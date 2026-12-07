@@ -788,6 +788,7 @@ export default function AskAi({
         const draftSpl = draftReview?.saved?.search ?? draftReview?.validatedSpl ?? draftReview?.editedSpl ?? draft?.spl;
         const draftTitle = draftReview?.saved?.searchName ?? draftReview?.title ?? draft?.title ?? '';
         const canValidate = draftSpl !== undefined && canValidateDraft(draftSpl);
+        const requiresManualReview = !canValidate && !draftReview?.saved;
         const viewLabel = draftReview?.saved ? 'View saved SPL' : 'View draft SPL';
         const explainLabel = draftReview?.saved ? 'Explain this search' : 'Explain this draft';
 
@@ -821,15 +822,17 @@ export default function AskAi({
                             ) : canValidate ? (
                                 <Button label="Validate SPL" disabled={actionsDisabled}
                                     onClick={(event) => { void reviewDraft(turn, false, event.currentTarget); }} />
-                            ) : (
-                                <Link appearance="standalone" openInNewContext to={splunkSearchAppUrl('', range)}>
-                                    Open in Search
-                                </Link>
-                            )}
+                            ) : null}
                             {!draftReview?.saved && (
                                 <Button appearance="secondary" label="Copy SPL"
                                     aria-label={`Copy SPL for ${draftTitle}`}
                                     onClick={(event) => { void copyDraft(turn.id, draftSpl, event.currentTarget); }} />
+                            )}
+                            {requiresManualReview && (
+                                <Link appearance="standalone" openInNewContext
+                                    to={splunkSearchAppUrl('', range, turn.draftReference?.dispatchContext)}>
+                                    Open Search to paste SPL
+                                </Link>
                             )}
                             {searchbaseInstalled === true && (draftReview?.saved ? (
                                 <Link appearance="standalone" openInNewContext
@@ -854,12 +857,9 @@ export default function AskAi({
                                     void findMatches(prompt, true, draftSpl);
                                 }} />
                         </ActionRow>
-                        {!canValidate && !draftReview?.saved && (
-                            <p>{settings?.writable
-                                ? 'Use Edit draft to revise the SPL before saving.'
-                                : searchbaseInstalled === true
-                                ? 'Copy the SPL, then paste it into Search to review it or into Searchbase to save it manually.'
-                                : 'Copy the SPL, then paste it into Search to review it.'}</p>
+                        {requiresManualReview && (
+                            <p>Copy the SPL and paste it into Search to review before running.
+                                {settings?.writable && ' To save from Ask AI, revise it in Edit draft.'}</p>
                         )}
                         <SearchStatus role="status">{draftReview?.copyStatus}</SearchStatus>
                         {draftReview?.error && <Message type="error" role="alert">{draftReview.error}</Message>}
