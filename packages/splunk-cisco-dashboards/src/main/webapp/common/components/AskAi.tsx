@@ -830,7 +830,7 @@ export default function AskAi({
                             )}
                             {requiresManualReview && (
                                 <Link appearance="standalone" openInNewContext
-                                    to={splunkSearchAppUrl('', range, turn.draftReference?.dispatchContext)}>
+                                    to={splunkSearchAppUrl('', range, 'search')}>
                                     Open Search to paste SPL
                                 </Link>
                             )}
