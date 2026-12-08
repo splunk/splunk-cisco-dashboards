@@ -212,6 +212,10 @@ interface Result {
 
 interface DraftReview {
     addingToSearchbase?: boolean;
+    description?: string;
+    category?: string;
+    subCategory?: string;
+    tags?: string;
     id?: string;
     validatedSpl?: string;
     editedSpl?: string;
@@ -228,6 +232,17 @@ interface ChatTurn extends AssistantTurn {
     recommendation?: SearchbaseRecord;
     draftReference?: SearchbaseRecord;
     draftReview?: DraftReview;
+}
+
+function draftMetadata(turn: ChatTurn) {
+    const review = turn.draftReview;
+    const reference = turn.draftReference;
+    return {
+        description: review?.description ?? turn.answer?.explanation ?? '',
+        category: review?.category ?? (reference?.category.trim() || 'Custom'),
+        subCategory: review?.subCategory ?? (reference?.subCategory.trim() || 'Search'),
+        tags: review?.tags ?? [...new Set(['Ask AI', ...(reference?.tags ?? [])])].join(', '),
+    };
 }
 
 export default function AskAi({
@@ -537,8 +552,7 @@ export default function AskAi({
             if (save) {
                 const id = turn.draftReview?.id ?? createAskAiDraftId();
                 const saved = await saveDraftToSearchbase(draft, id, {
-                    description: turn.draftReview?.editedSpl === undefined ? reply.explanation : draft.title,
-                    reference: turn.draftReference,
+                    ...draftMetadata(turn),
                     manuallyReviewed: turn.draftReview?.addingToSearchbase,
                 }, signal, (spl) => {
                     if (spl !== undefined) updateDraftReview(turn.id, { id, validatedSpl: spl });
@@ -803,12 +817,19 @@ export default function AskAi({
         const viewLabel = draftReview?.saved ? 'View saved SPL' : 'View draft SPL';
         const explainLabel = draftReview?.saved ? 'Explain this search' : 'Explain this draft';
 
+        const metadata = draftMetadata(turn);
         const draftFields = (
             <Content>
                 <ControlGroup label="Search name">
                     <Text autoFocus={draftReview?.addingToSearchbase} value={draftTitle} maxLength={160} disabled={editsLocked}
                         onChange={(_, { value }) => updateDraftReview(turn.id, { title: value, error: undefined })} />
                 </ControlGroup>
+                {draftReview?.addingToSearchbase && (
+                    <ControlGroup label="Description">
+                        <TextArea value={metadata.description} rowsMin={2} rowsMax={4} disabled={editsLocked}
+                            onChange={(_, { value }) => updateDraftReview(turn.id, { description: value })} />
+                    </ControlGroup>
+                )}
                 <ControlGroup label="Search SPL">
                     <TextArea value={draftSpl} rowsMin={3} rowsMax={9} disabled={editsLocked}
                         spellCheck={false} autoCorrect="off" autoCapitalize="off"
@@ -890,6 +911,22 @@ export default function AskAi({
                                 <Heading level={4} variant="title4">Review before adding to Searchbase</Heading>
                                 <p>Your draft is ready. Select Save to Searchbase to create the search.</p>
                                 {draftFields}
+                                <CollapsiblePanel appearance="subtle" inset={false} title="Classification">
+                                    <Content>
+                                        <ControlGroup label="Category">
+                                            <Text value={metadata.category} disabled={editsLocked}
+                                                onChange={(_, { value }) => updateDraftReview(turn.id, { category: value })} />
+                                        </ControlGroup>
+                                        <ControlGroup label="Sub-category">
+                                            <Text value={metadata.subCategory} disabled={editsLocked}
+                                                onChange={(_, { value }) => updateDraftReview(turn.id, { subCategory: value })} />
+                                        </ControlGroup>
+                                        <ControlGroup label="Tags" help="Separate tags with commas.">
+                                            <Text value={metadata.tags} disabled={editsLocked}
+                                                onChange={(_, { value }) => updateDraftReview(turn.id, { tags: value })} />
+                                        </ControlGroup>
+                                    </Content>
+                                </CollapsiblePanel>
                                 <ActionRow>
                                     <Button label="Save to Searchbase" disabled={actionsDisabled}
                                         onClick={(event) => { void reviewDraft(turn, true, event.currentTarget); }} />

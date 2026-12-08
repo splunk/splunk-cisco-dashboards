@@ -762,7 +762,7 @@ Use **Find searches** to browse Searchbase by product, metric, or monitoring goa
 
 Ask a question, then send a follow-up to refine the draft. Expand **View draft SPL** to check the data source, fields, and calculation. **Validate SPL** checks syntax. For example, a host-wide memory metric includes other processes on the host. To measure Splunk itself, verify that the query selects Splunk process telemetry.
 
-Select **Open in Search** to run the displayed SPL with the workspace time range. With write access, select **Add to Searchbase**, review the prefilled name and SPL, then select **Save to Searchbase**. Splunk checks the syntax before saving. The confirmation names the saved search. Select **Open in Searchbase** to view its **Basic Information**. To place a saved match, choose a workspace section and select **Add for me** for this browser or **Add for everyone** for the shared layout if you manage that workspace.
+Select **Open in Search** to run the displayed SPL with the workspace time range. With write access, select **Add to Searchbase**, review the name, description, and SPL, and expand **Classification** to edit the category, sub-category, or tags. Select **Save to Searchbase** when ready. Splunk checks the syntax before saving. The confirmation names the saved search. Select **Open in Searchbase** to view its **Basic Information**. To place a saved match, choose a workspace section and select **Add for me** for this browser or **Add for everyone** for the shared layout if you manage that workspace.
 
 ### Configure the Signal Rail
 

@@ -235,7 +235,7 @@ test("saving a reviewed draft parses it without execution and recovers an existi
   } });
   const metadata = {
     description: "Count by device. <script>example</script> & review",
-    reference: { category: "Compliance and Auditing", subCategory: "Search", tags: ["AI Defense", "Ask AI"] },
+    category: "Compliance and Auditing", subCategory: "Search", tags: "Ask AI, AI Defense, Ask AI",
   };
   const writes = [];
   assert.equal(await saveDraftToSearchbase(draft, id, metadata, new AbortController().signal,

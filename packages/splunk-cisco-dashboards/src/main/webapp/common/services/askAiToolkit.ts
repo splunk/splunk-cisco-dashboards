@@ -295,7 +295,9 @@ async function parseDraft(reviewed: string, signal: AbortSignal): Promise<string
 interface DraftMetadata {
     description: string;
     manuallyReviewed?: boolean;
-    reference?: Pick<SearchbaseRecord, 'category' | 'subCategory' | 'tags'>;
+    category?: string;
+    subCategory?: string;
+    tags?: string;
 }
 
 export function createAskAiDraftId(now = new Date()): string {
@@ -331,8 +333,7 @@ export async function saveDraftToSearchbase(
     const now = new Date();
     const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
         .toISOString().slice(0, 19).replace('T', ' ');
-    const { reference } = metadata;
-    const tags = [...new Set(['Ask AI', ...(reference?.tags ?? []).map((tag) => tag.trim()).filter(Boolean)])];
+    const tags = [...new Set((metadata.tags ?? 'Ask AI').split(',').map((tag) => tag.trim()).filter(Boolean))];
     const body = new URLSearchParams({
         name: id,
         search_name: draft.title,
@@ -342,8 +343,8 @@ export async function saveDraftToSearchbase(
         date_created: localDate,
         date_updated: localDate,
         description: searchbaseDescription(metadata.description.trim() || draft.title),
-        category: reference?.category.trim() || 'Custom',
-        sub_category: reference?.subCategory.trim() || 'Search',
+        category: metadata.category?.trim() || 'Custom',
+        sub_category: metadata.subCategory?.trim() || 'Search',
         tags: tags.join(', '),
         search_origin: 'custom',
         // Searchbase uses the digest of the title and exact SPL it stores.
