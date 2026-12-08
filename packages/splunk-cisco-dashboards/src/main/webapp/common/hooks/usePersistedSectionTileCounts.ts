@@ -30,7 +30,7 @@
  * out-of-range tile count.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SectionId } from '@/common/hooks/useMetric';
 import { ALL_SECTION_IDS } from '@/common/hooks/usePersistedSectionLayout';
 import {
@@ -107,16 +107,26 @@ const storageKeyForBounds = (bounds: SectionTileCountBounds): string =>
 
 const readFromStorage = (bounds: SectionTileCountBounds): SectionTileCountMap => {
     const fallback = buildDefaults(bounds);
-    if (typeof window === 'undefined' || !window.localStorage) return fallback;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return fallback;
+    }
     try {
         const raw = readUserScopedStorageItem(storageKeyForBounds(bounds));
-        if (!raw) return fallback;
+        if (!raw) {
+            return fallback;
+        }
         const parsed = JSON.parse(raw) as Partial<PersistedShape>;
-        if (!parsed || parsed.v !== STORAGE_VERSION || !parsed.counts) return fallback;
+        if (!parsed || parsed.v !== STORAGE_VERSION || !parsed.counts) {
+            return fallback;
+        }
         const out: SectionTileCountMap = { ...fallback };
         for (const [key, value] of Object.entries(parsed.counts)) {
-            if (!isSectionId(key)) continue;
-            if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+            if (!isSectionId(key)) {
+                continue;
+            }
+            if (typeof value !== 'number' || !Number.isFinite(value)) {
+                continue;
+            }
             out[key] = clamp(value, bounds.minCount, bounds.maxCount);
         }
         return out;
@@ -129,7 +139,9 @@ const writeToStorage = (
     counts: SectionTileCountMap,
     bounds: SectionTileCountBounds
 ): void => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
     try {
         const payload: PersistedShape = { v: STORAGE_VERSION, counts };
         window.localStorage.setItem(storageKeyForBounds(bounds), JSON.stringify(payload));
@@ -140,7 +152,9 @@ const writeToStorage = (
 };
 
 const clearStorage = (bounds: SectionTileCountBounds): void => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
     try {
         window.localStorage.removeItem(storageKeyForBounds(bounds));
     } catch {
@@ -149,7 +163,9 @@ const clearStorage = (bounds: SectionTileCountBounds): void => {
 };
 
 const hasStoredCounts = (bounds: SectionTileCountBounds): boolean => {
-    if (typeof window === 'undefined' || !window.localStorage) return false;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return false;
+    }
     try {
         return readUserScopedStorageItem(storageKeyForBounds(bounds)) !== null;
     } catch {
@@ -169,61 +185,68 @@ export interface UsePersistedSectionTileCountsResult {
 }
 
 export const usePersistedSectionTileCounts = (
-    bounds: SectionTileCountBounds = {
+    input: SectionTileCountBounds = {
         minCount: WORKSPACE_SOURCES[EXECUTIVE_WORKSPACE_SOURCE_ID].minTileCount,
         maxCount: WORKSPACE_SOURCES[EXECUTIVE_WORKSPACE_SOURCE_ID].maxTileCount,
         defaultCount: WORKSPACE_SOURCES[EXECUTIVE_WORKSPACE_SOURCE_ID].fallbackTileCount,
         workspaceId: EXECUTIVE_WORKSPACE_SOURCE_ID,
     }
 ): UsePersistedSectionTileCountsResult => {
+    const { minCount, maxCount, defaultCount, fallbackDefault, workspaceId, availableSections } = input;
+    const bounds = useMemo<SectionTileCountBounds>(
+        () => ({ minCount, maxCount, defaultCount, fallbackDefault, workspaceId, availableSections }),
+        [minCount, maxCount, defaultCount, fallbackDefault, workspaceId, availableSections]
+    );
     const [counts, setCounts] = useState<SectionTileCountMap>(() => readFromStorage(bounds));
-    const defaultSignature = JSON.stringify(buildDefaults(bounds));
     const storageKey = storageKeyForBounds(bounds);
-    const boundsSignature = JSON.stringify({
-        minCount: bounds.minCount,
-        maxCount: bounds.maxCount,
-        defaultSignature,
-        fallbackDefault: bounds.fallbackDefault,
-        workspaceId: bounds.workspaceId ?? EXECUTIVE_WORKSPACE_SOURCE_ID,
-    });
 
     useEffect(() => {
-        if (hasStoredCounts(bounds)) return;
+        if (hasStoredCounts(bounds)) {
+            return;
+        }
         setCounts(buildDefaults(bounds));
-    }, [boundsSignature]);
+    }, [bounds]);
 
     // Cross-tab sync: pick up changes made in another tab via the
     // standard `storage` event so the layout stays consistent across
     // multiple Splunk Web tabs the user may have open.
     useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
+        if (typeof window === 'undefined') {
+            return undefined;
+        }
         const onStorage = (e: StorageEvent) => {
-            if (e.key !== storageKey) return;
+            if (e.key !== storageKey) {
+                return;
+            }
             setCounts(readFromStorage(bounds));
         };
         window.addEventListener('storage', onStorage);
         return () => window.removeEventListener('storage', onStorage);
-    }, [boundsSignature, storageKey]);
+    }, [bounds, storageKey]);
 
     const setCount = useCallback(
         (section: SectionId, count: number) => {
-            if (!isSectionId(section)) return;
+            if (!isSectionId(section)) {
+                return;
+            }
             const clamped = clamp(count, bounds.minCount, bounds.maxCount);
             setCounts((prev) => {
-                if (prev[section] === clamped) return prev;
+                if (prev[section] === clamped) {
+                    return prev;
+                }
                 const next = { ...prev, [section]: clamped };
                 writeToStorage(next, bounds);
                 return next;
             });
         },
-        [boundsSignature]
+        [bounds]
     );
 
     const resetAll = useCallback(() => {
         const fresh = buildDefaults(bounds);
         clearStorage(bounds);
         setCounts(fresh);
-    }, [boundsSignature]);
+    }, [bounds]);
 
     return { counts, bounds, setCount, resetAll };
 };

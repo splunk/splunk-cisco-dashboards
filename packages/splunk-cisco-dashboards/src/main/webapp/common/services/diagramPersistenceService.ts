@@ -1,3 +1,4 @@
+/* eslint max-classes-per-file: ["error", 2] -- Public error types distinguish invalid input from storage failures. */
 /**
  * diagramPersistenceService — read/write the
  * `network_diagrams.conf` config file that backs the Network
@@ -114,7 +115,7 @@ const CONF_BASENAME = 'network_diagrams';
  * btool-CLI surprises. NOTE: spaces are URL-encoded by
  * `encodeURIComponent` before they hit the network.
  */
-const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,63}$/;
+const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/;
 
 const DIAGRAM_PAYLOAD_VERSION = 1;
 
@@ -166,7 +167,9 @@ const FACTORY_DIAGRAM_NAMES: ReadonlySet<string> = new Set<string>([
  *  Page UI uses this to grey out the Delete button (or relabel it
  *  to Revert) on shipped diagrams. */
 export const isFactoryDiagram = (name: string | null | undefined): boolean => {
-    if (!name) return false;
+    if (!name) {
+        return false;
+    }
     return FACTORY_DIAGRAM_NAMES.has(name);
 };
 
@@ -464,7 +467,9 @@ interface DiagramRow extends DiagramSummary {
 const MOCK_STORE: Map<string, DiagramRow> = new Map();
 
 const isInSplunkRuntime = (): boolean => {
-    if (typeof window === 'undefined') return false;
+    if (typeof window === 'undefined') {
+        return false;
+    }
     if ((window as unknown as { __SPLUNK_RUNTIME__?: boolean }).__SPLUNK_RUNTIME__ === false) {
         return false;
     }
@@ -486,6 +491,7 @@ export class InvalidDiagramNameError extends Error {
 
 export class DiagramPersistenceError extends Error {
     public readonly status?: number;
+
     constructor(message: string, status?: number) {
         super(message);
         this.name = 'DiagramPersistenceError';
@@ -500,7 +506,9 @@ const assertValidName = (name: string): void => {
 };
 
 const optionalString = (raw: unknown): string => {
-    if (typeof raw !== 'string') return '';
+    if (typeof raw !== 'string') {
+        return '';
+    }
     return raw;
 };
 
@@ -510,10 +518,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const normalizeCustomStencilAsset = (
     raw: unknown
 ): CustomStencilAsset | undefined => {
-    if (!isRecord(raw)) return undefined;
+    if (!isRecord(raw)) {
+        return undefined;
+    }
     const id = optionalString(raw.id).trim();
     const label = optionalString(raw.label).trim();
-    const mediaType = raw.mediaType;
+    const {mediaType} = raw;
     const src = normalizeSharedImageSource(raw.src);
     if (
         !id ||
@@ -551,11 +561,17 @@ const sanitizeDiagramNode = (node: SavedDiagramNode): SavedDiagramNode => {
  *  as a string ("12", not 12). Empty / NaN / negative → undefined
  *  so the consumer can decide between "absent" and "explicitly 0". */
 const optionalInt = (raw: unknown): number | undefined => {
-    if (raw === undefined || raw === null) return undefined;
+    if (raw === undefined || raw === null) {
+        return undefined;
+    }
     const s = typeof raw === 'string' ? raw.trim() : String(raw);
-    if (!s) return undefined;
+    if (!s) {
+        return undefined;
+    }
     const n = Number.parseInt(s, 10);
-    if (!Number.isFinite(n) || n < 0) return undefined;
+    if (!Number.isFinite(n) || n < 0) {
+        return undefined;
+    }
     return n;
 };
 
@@ -572,7 +588,7 @@ const computeAssetBindings = (payload: SavedDiagramPayload): string => {
         // node `id` itself for inventory drops; we don't try to
         // reconstruct that here — only freshly-saved nodes
         // populate the bindings list.
-        const assetId = (n as { assetId?: string }).assetId;
+        const {assetId} = (n as { assetId?: string });
         if (typeof assetId === 'string' && assetId.trim().length > 0) {
             bound.add(assetId.trim());
         }
@@ -598,7 +614,9 @@ const computeDiagramTitle = (payload: SavedDiagramPayload): string => {
  * suffix to stay port-independent.
  */
 const getCsrfToken = (): string | null => {
-    if (typeof document === 'undefined') return null;
+    if (typeof document === 'undefined') {
+        return null;
+    }
     const match = document.cookie.match(/(?:^|;\s*)splunkweb_csrf_token_\w+=([^;]+)/);
     return match ? decodeURIComponent(match[1]) : null;
 };
@@ -680,9 +698,9 @@ const friendlyMessage = (
     }
     if (status >= 500) {
         return (
-            `Couldn't ${verb}: Splunk reported an internal error (HTTP ${status})` +
-            (detail ? `: ${detail}` : '') +
-            '. Retry; if it persists, check splunkd.log.'
+            `Couldn't ${verb}: Splunk reported an internal error (HTTP ${status})${
+            detail ? `: ${detail}` : ''
+            }. Retry; if it persists, check splunkd.log.`
         );
     }
     if (detail) {
@@ -698,11 +716,13 @@ const withRetry = async <T>(
     let lastErr: unknown;
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
         try {
+            // eslint-disable-next-line no-await-in-loop -- Retry only after the previous request and its backoff have finished.
             return await fn();
         } catch (err) {
             lastErr = err;
             if (attempt < maxAttempts - 1) {
                 const delayMs = 250 * (attempt === 0 ? 1 : 3);
+                // eslint-disable-next-line no-await-in-loop -- Retry only after the previous request and its backoff have finished.
                 await new Promise<void>((resolve) => {
                     setTimeout(resolve, delayMs);
                 });
@@ -749,7 +769,7 @@ const fetchAllRows = async (): Promise<DiagramRow[]> => {
     const appName = getSearchAppContext();
     const headers: Record<string, string> = { Accept: 'application/json' };
     const csrf = getCsrfToken();
-    if (csrf) headers['X-Splunk-Form-Key'] = csrf;
+    if (csrf) {headers['X-Splunk-Form-Key'] = csrf;}
     const url = `${buildBaseUrl(appName, false)}?output_mode=json&count=0`;
 
     let res: Response;
@@ -787,8 +807,12 @@ const fetchAllRows = async (): Promise<DiagramRow[]> => {
         const name = optionalString(e.name);
         // Skip the magic `default` stanza Splunk auto-injects with
         // server-side defaults — it's not a real diagram.
-        if (!name || name === 'default') continue;
-        if (!NAME_PATTERN.test(name)) continue;
+        if (!name || name === 'default') {
+            continue;
+        }
+        if (!NAME_PATTERN.test(name)) {
+            continue;
+        }
         // Build 115.7 — propagate `acl.removable` so the page can
         // tell whether DELETE will actually do anything (true only
         // when the stanza exists in local/ and the user has
@@ -822,23 +846,23 @@ const coerceRow = (
     content: Record<string, unknown>,
     hasLocalOverride: boolean
 ): DiagramRow => {
-    const payloadJson = optionalString(content['payload_json']);
-    const explicitVersion = optionalInt(content['schema_version']);
+    const payloadJson = optionalString(content.payload_json);
+    const explicitVersion = optionalInt(content.schema_version);
     const isLegacy = explicitVersion === undefined || explicitVersion < 2;
 
     // Fast-path: schema 2 — trust the on-disk metadata.
     if (!isLegacy) {
         return {
             name,
-            updatedAt: optionalString(content['updated_at']),
-            updatedBy: optionalString(content['updated_by']),
+            updatedAt: optionalString(content.updated_at),
+            updatedBy: optionalString(content.updated_by),
             schemaVersion: explicitVersion,
-            title: optionalString(content['title']),
-            description: optionalString(content['description']),
-            nodeCount: optionalInt(content['node_count']),
-            edgeCount: optionalInt(content['edge_count']),
-            groupCount: optionalInt(content['group_count']),
-            assetBindings: optionalString(content['asset_bindings']),
+            title: optionalString(content.title),
+            description: optionalString(content.description),
+            nodeCount: optionalInt(content.node_count),
+            edgeCount: optionalInt(content.edge_count),
+            groupCount: optionalInt(content.group_count),
+            assetBindings: optionalString(content.asset_bindings),
             hasLocalOverride,
             payloadJson,
         };
@@ -868,8 +892,8 @@ const coerceRow = (
     }
     return {
         name,
-        updatedAt: optionalString(content['updated_at']),
-        updatedBy: optionalString(content['updated_by']),
+        updatedAt: optionalString(content.updated_at),
+        updatedBy: optionalString(content.updated_by),
         schemaVersion: 1,
         title,
         nodeCount,
@@ -906,7 +930,7 @@ const upsertRowRest = async (row: DiagramRow): Promise<void> => {
         'X-Requested-With': 'XMLHttpRequest',
     };
     const csrf = getCsrfToken();
-    if (csrf) headers['X-Splunk-Form-Key'] = csrf;
+    if (csrf) {headers['X-Splunk-Form-Key'] = csrf;}
 
     // Build 115.5 — write the schema-2 metadata fields alongside
     // the body. Empty strings are written explicitly (rather than
@@ -947,7 +971,9 @@ const upsertRowRest = async (row: DiagramRow): Promise<void> => {
             }`
         );
     }
-    if (res.ok) return;
+    if (res.ok) {
+        return;
+    }
 
     if (res.status === 404) {
         // Stanza doesn't exist yet — fall through to create.
@@ -1017,7 +1043,7 @@ const deleteRowRest = async (name: string): Promise<void> => {
         'X-Requested-With': 'XMLHttpRequest',
     };
     const csrf = getCsrfToken();
-    if (csrf) headers['X-Splunk-Form-Key'] = csrf;
+    if (csrf) {headers['X-Splunk-Form-Key'] = csrf;}
 
     const url = `${buildBaseUrl(appName, true)}/${encodeURIComponent(name)}?output_mode=json`;
     let res: Response;
@@ -1039,7 +1065,9 @@ const deleteRowRest = async (name: string): Promise<void> => {
     // 404 is a no-op success: the stanza was already gone (or
     // only existed in default/, which we can't delete via REST
     // anyway).
-    if (res.ok || res.status === 404) return;
+    if (res.ok || res.status === 404) {
+        return;
+    }
     let body: unknown = null;
     try {
         body = await res.json();
@@ -1056,11 +1084,15 @@ const deleteRowRest = async (name: string): Promise<void> => {
  *  field. Best-effort only — falls back to `unknown` outside
  *  the runtime. */
 const getCurrentUser = (): string => {
-    if (typeof window === 'undefined') return 'unknown';
-    const $C = (window as unknown as { $C?: Record<string, unknown> }).$C;
+    if (typeof window === 'undefined') {
+        return 'unknown';
+    }
+    const {$C} = (window as unknown as { $C?: Record<string, unknown> });
     if ($C && typeof $C === 'object') {
-        const u = $C['USERNAME'];
-        if (typeof u === 'string' && u.trim().length > 0) return u.trim();
+        const u = $C.USERNAME;
+        if (typeof u === 'string' && u.trim().length > 0) {
+            return u.trim();
+        }
     }
     return 'unknown';
 };
@@ -1160,7 +1192,9 @@ export const loadDiagram = async (
     assertValidName(name);
     const rows = await fetchAllRows();
     const row = rows.find((r) => r.name === name);
-    if (!row) return null;
+    if (!row) {
+        return null;
+    }
     if (!row.payloadJson) {
         // Empty payload — treat as a fresh, blank diagram with this
         // name. (Shouldn't happen via this service, but handle it
@@ -1270,5 +1304,8 @@ export const deleteDiagram = async (name: string): Promise<void> => {
 /** Resolve to true iff `getSearchAppContext()` agrees the diagram
  *  service is targeting the right app. Used in tests to assert
  *  we never accidentally write to a different namespace. */
-export const __debug_targetsApp = (): boolean =>
+const debugTargetsApp = (): boolean =>
     getSearchAppContext() === LOOKUP_NAMESPACE;
+
+// eslint-disable-next-line camelcase -- Preserve the existing exported diagnostic name.
+export { debugTargetsApp as __debug_targetsApp };

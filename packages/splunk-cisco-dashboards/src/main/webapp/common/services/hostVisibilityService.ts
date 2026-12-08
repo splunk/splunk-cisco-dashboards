@@ -94,7 +94,9 @@ export const EMPTY_HOST_VISIBILITY_INDEX: HostVisibilityIndex = {
 };
 
 const normaliseHost = (raw: string | undefined | null): string | null => {
-    if (!raw) return null;
+    if (!raw) {
+        return null;
+    }
     const trimmed = String(raw).trim().toLowerCase();
     return trimmed.length > 0 ? trimmed : null;
 };
@@ -112,11 +114,15 @@ const buildIndex = (
     const map = new Map<string, HostVisibilityRecord>();
     let imported = 0;
     for (const row of rows) {
-        if (imported >= MAX_HOSTS) break;
-        const host = normaliseHost(row['host'] as string | undefined);
-        if (!host) continue;
-        const lastTime = Number(row['lastTime'] ?? 0);
-        const totalCount = Number(row['totalCount'] ?? 0);
+        if (imported >= MAX_HOSTS) {
+            break;
+        }
+        const host = normaliseHost(row.host as string | undefined);
+        if (!host) {
+            continue;
+        }
+        const lastTime = Number(row.lastTime ?? 0);
+        const totalCount = Number(row.totalCount ?? 0);
         const safeLastTime = Number.isFinite(lastTime) ? lastTime : 0;
         const ageSec = nowSec - safeLastTime;
         const state: HostVisibilityRecord['state'] =
@@ -138,9 +144,13 @@ const buildIndex = (
         },
         isReporting: (h) => {
             const k = normaliseHost(h);
-            if (!k) return undefined;
+            if (!k) {
+                return undefined;
+            }
             const rec = map.get(k);
-            if (!rec) return undefined;
+            if (!rec) {
+                return undefined;
+            }
             return rec.state === 'reporting';
         },
         size: map.size,

@@ -558,7 +558,7 @@ assert.match(
 );
 assert.match(
   topologyPersistenceService,
-  /if \(!row\) return null;[\s\S]*?shared topology configuration exists but has no payload/,
+  /if \(!row\)\s*\{\s*return null;\s*\}[\s\S]*?shared topology configuration exists but has no payload/,
   "An invalid existing topology stanza must not be treated as an absent stanza",
 );
 assert.match(

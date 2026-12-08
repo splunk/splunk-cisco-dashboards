@@ -170,7 +170,9 @@ export const getDashboardManagerScope = (dashboard, currentUsername) => {
 // user. The server ACL remains the authority for read and write access.
 export const matchesDashboardManagerScope = (dashboard, currentUsername, scope) => {
   const dashboardScope = getDashboardManagerScope(dashboard, currentUsername);
-  if (!dashboardScope) return false;
+  if (!dashboardScope) {
+    return false;
+  }
   if (scope === "shared") {
     return dashboardScope !== "included" &&
       ["app", "global"].includes(normalizeValue(dashboard?.sharing));

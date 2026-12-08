@@ -52,13 +52,19 @@ export class SignalTickerPreferenceError extends Error {
 }
 
 const isInSplunkRuntime = (): boolean => {
-    if (typeof window === 'undefined') return false;
+    if (typeof window === 'undefined') {
+        return false;
+    }
     const runtime = window as unknown as {
         __SPLUNK_RUNTIME__?: boolean;
         $C?: unknown;
     };
-    if (runtime.__SPLUNK_RUNTIME__ === false) return false;
-    if (runtime.__SPLUNK_RUNTIME__ === true) return true;
+    if (runtime.__SPLUNK_RUNTIME__ === false) {
+        return false;
+    }
+    if (runtime.__SPLUNK_RUNTIME__ === true) {
+        return true;
+    }
     return (
         Boolean(runtime.$C) ||
         Boolean(document.cookie?.includes('splunkweb_csrf_token'))
@@ -66,8 +72,10 @@ const isInSplunkRuntime = (): boolean => {
 };
 
 export const getSignalTickerPreferenceOwner = (): string | null => {
-    if (typeof window === 'undefined') return null;
-    const $C = (window as unknown as { $C?: Record<string, unknown> }).$C;
+    if (typeof window === 'undefined') {
+        return null;
+    }
+    const {$C} = (window as unknown as { $C?: Record<string, unknown> });
     const username = $C?.USERNAME;
     return typeof username === 'string' && username.trim()
         ? username.trim()
@@ -129,12 +137,16 @@ const fetchWithBoundedRetry = async (
     let lastError: unknown;
     for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
+            // eslint-disable-next-line no-await-in-loop -- Wait for the response and retry delay before sending another preference request.
             const response = await fetch(url, init);
-            if (response.status < 500 || attempt === 1) return response;
+            if (response.status < 500 || attempt === 1) {
+                return response;
+            }
             lastError = new Error(`HTTP ${response.status}`);
         } catch (error) {
             lastError = error;
         }
+        // eslint-disable-next-line no-await-in-loop -- Wait for the response and retry delay before sending another preference request.
         await new Promise<void>((resolve) => {
             window.setTimeout(resolve, 200 + attempt * 400);
         });
@@ -172,7 +184,9 @@ const preferenceStanzaExists = async (
 ): Promise<boolean> => {
     const key = stanzaPresenceKey(owner, name);
     const knownPresence = stanzaPresence.get(key);
-    if (knownPresence !== undefined) return knownPresence;
+    if (knownPresence !== undefined) {
+        return knownPresence;
+    }
     return Boolean(
         await lookupPreferenceEntry(
             owner,
@@ -196,7 +210,7 @@ export const loadSignalTickerPreference = async (
         name,
         "Couldn't load your Signal Rail preferences"
     );
-    if (!entry) return { available: true, patch: null };
+    if (!entry) {return { available: true, patch: null };}
 
     const content = entry.content ?? {};
     const rawJson = content.preferences_json;
@@ -248,7 +262,9 @@ export const saveSignalTickerPreference = async (
     patch: SignalTickerPreferencePatch
 ): Promise<boolean> => {
     const owner = getSignalTickerPreferenceOwner();
-    if (!isInSplunkRuntime() || !owner) return false;
+    if (!isInSplunkRuntime() || !owner) {
+        return false;
+    }
 
     const name = stanzaName(workspaceId);
     const fields = preferenceFields(patch, owner);
@@ -322,7 +338,9 @@ export const deleteSignalTickerPreference = async (
     workspaceId: WorkspaceId
 ): Promise<boolean> => {
     const owner = getSignalTickerPreferenceOwner();
-    if (!isInSplunkRuntime() || !owner) return false;
+    if (!isInSplunkRuntime() || !owner) {
+        return false;
+    }
 
     const name = stanzaName(workspaceId);
     const key = stanzaPresenceKey(owner, name);

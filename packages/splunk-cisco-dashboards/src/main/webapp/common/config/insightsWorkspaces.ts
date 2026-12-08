@@ -640,13 +640,17 @@ export const getWorkspaceFromLocation = (
     workspaces.find((workspace) => workspace.id === DEFAULT_WORKSPACE_ID) ??
     workspaces[0] ??
     PACKAGED_WORKSPACE_FALLBACKS[0];
-  if (typeof window === "undefined") return fallback;
+  if (typeof window === "undefined") {
+    return fallback;
+  }
 
   const params = new URLSearchParams(window.location.search);
   const explicit = params.get("workspace") ?? params.get("overview_profile");
   if (explicit) {
     const selected = workspaces.find((workspace) => workspace.id === explicit);
-    if (selected) return selected;
+    if (selected) {
+        return selected;
+    }
   }
 
   const parts = window.location.pathname.split("/").filter(Boolean);
@@ -655,7 +659,9 @@ export const getWorkspaceFromLocation = (
   const legacyWorkspace = workspaces.find((workspace) =>
     workspace.legacyViewNames.includes(viewName),
   );
-  if (legacyWorkspace) return legacyWorkspace;
+  if (legacyWorkspace) {
+    return legacyWorkspace;
+  }
 
   const rememberedId = readLastWorkspaceId();
   return (
@@ -674,7 +680,9 @@ export const sectionIdSetForWorkspace = (
 const USER_STORAGE_SCOPE_MARKER = ".user.";
 
 export const getCurrentSplunkUsername = (): string | null => {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined") {
+    return null;
+  }
   const runtime = window as unknown as {
     $C?: Record<string, unknown>;
   };
@@ -705,16 +713,26 @@ export const legacyStorageKeyFromUserScoped = (
 export const readUserScopedStorageItem = (
   storageKey: string,
 ): string | null => {
-  if (typeof window === "undefined" || !window.localStorage) return null;
+  if (typeof window === "undefined" || !window.localStorage) {
+    return null;
+  }
   try {
     const scopedValue = window.localStorage.getItem(storageKey);
-    if (scopedValue !== null) return scopedValue;
-    if (!getCurrentSplunkUsername()) return null;
+    if (scopedValue !== null) {
+        return scopedValue;
+    }
+    if (!getCurrentSplunkUsername()) {
+        return null;
+    }
 
     const legacyKey = legacyStorageKeyFromUserScoped(storageKey);
-    if (!legacyKey) return null;
+    if (!legacyKey) {
+        return null;
+    }
     const legacyValue = window.localStorage.getItem(legacyKey);
-    if (legacyValue === null) return null;
+    if (legacyValue === null) {
+        return null;
+    }
 
     window.localStorage.setItem(storageKey, legacyValue);
     window.localStorage.removeItem(legacyKey);
@@ -729,8 +747,12 @@ export function readLastWorkspaceId(): WorkspaceId | null {
     userScopedStorageKey(LAST_WORKSPACE_STORAGE_KEY),
   );
   const trimmed = value?.trim();
-  if (trimmed) return trimmed;
-  if (typeof document === "undefined") return null;
+  if (trimmed) {
+    return trimmed;
+  }
+  if (typeof document === "undefined") {
+    return null;
+  }
   try {
     const prefix = `${LAST_WORKSPACE_COOKIE_NAME}=`;
     const encoded = document.cookie
@@ -788,9 +810,11 @@ export const legacyWorkspaceStorageKey = (
 ): string => {
   // Keep the original Executive keys unscoped so existing users retain
   // their preferences after the profile-to-workspace migration.
-  if (workspaceId === EXECUTIVE_WORKSPACE_SOURCE_ID) return baseKey;
+  if (workspaceId === EXECUTIVE_WORKSPACE_SOURCE_ID) {
+    return baseKey;
+  }
   const versionMatch = baseKey.match(/\.v\d+$/);
-  if (!versionMatch) return `${baseKey}.${workspaceId}`;
+  if (!versionMatch) {return `${baseKey}.${workspaceId}`;}
   return `${baseKey.slice(0, versionMatch.index)}.${workspaceId}${versionMatch[0]}`;
 };
 

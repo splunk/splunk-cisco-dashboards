@@ -67,11 +67,17 @@ const sanitizeSections = (
     const next: SectionId[] = [];
     const seen = new Set<SectionId>();
     for (const value of source) {
-        if (!options.availableSet.has(value)) continue;
-        if (seen.has(value)) continue;
+        if (!options.availableSet.has(value)) {
+            continue;
+        }
+        if (seen.has(value)) {
+            continue;
+        }
         seen.add(value);
         next.push(value);
-        if (next.length >= options.maxSections) break;
+        if (next.length >= options.maxSections) {
+            break;
+        }
     }
     if (next.length < options.minSections) {
         return [...options.defaultSections].slice(0, options.maxSections);
@@ -85,7 +91,9 @@ const readFromStorage = (options: ReturnType<typeof buildOptions>): SectionId[] 
     }
     try {
         const raw = readUserScopedStorageItem(options.storageKey);
-        if (!raw) return sanitizeSections(options.defaultSections, options);
+        if (!raw) {
+            return sanitizeSections(options.defaultSections, options);
+        }
         const parsed = JSON.parse(raw) as Partial<PersistedShape>;
         if (!parsed || parsed.v !== STORAGE_VERSION) {
             return sanitizeSections(options.defaultSections, options);
@@ -100,7 +108,9 @@ const writeToStorage = (
     sections: SectionId[],
     options: ReturnType<typeof buildOptions>
 ): void => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
     try {
         const payload: PersistedShape = {
             v: STORAGE_VERSION,
@@ -131,9 +141,13 @@ export const usePersistedSectionLayout = (
     );
 
     useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
+        if (typeof window === 'undefined') {
+            return undefined;
+        }
         const onStorage = (e: StorageEvent) => {
-            if (e.key !== options.storageKey) return;
+            if (e.key !== options.storageKey) {
+                return;
+            }
             setSectionsState(readFromStorage(options));
         };
         window.addEventListener('storage', onStorage);
@@ -149,11 +163,15 @@ export const usePersistedSectionLayout = (
     const addSection = useCallback(
         (section?: SectionId) => {
             setSectionsState((prev) => {
-                if (prev.length >= options.maxSections) return prev;
+                if (prev.length >= options.maxSections) {
+                    return prev;
+                }
                 const nextSection =
                     section ??
                     options.availableSections.find((candidate) => !prev.includes(candidate));
-                if (!nextSection || prev.includes(nextSection)) return prev;
+                if (!nextSection || prev.includes(nextSection)) {
+                    return prev;
+                }
                 const next = sanitizeSections([...prev, nextSection], options);
                 writeToStorage(next, options);
                 return next;
@@ -164,7 +182,9 @@ export const usePersistedSectionLayout = (
 
     const removeSection = useCallback((section: SectionId) => {
         setSectionsState((prev) => {
-            if (!prev.includes(section) || prev.length <= options.minSections) return prev;
+            if (!prev.includes(section) || prev.length <= options.minSections) {
+                return prev;
+            }
             const next = sanitizeSections(
                 prev.filter((candidate) => candidate !== section),
                 options

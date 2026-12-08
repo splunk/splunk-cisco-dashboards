@@ -70,11 +70,17 @@ export async function isSearchBaseInstalled() {
             ...getDefaultFetchInit(),
             method: 'GET',
         });
-        if (response.status === 404) return false;
-        if (!response.ok) return null;
+        if (response.status === 404) {
+            return false;
+        }
+        if (!response.ok) {
+            return null;
+        }
         const data = await response.json();
         const app = data.entry?.find((entry) => entry.name === 'searchbase');
-        if (!app || /^(1|true|yes)$/i.test(String(app.content?.disabled))) return null;
+        if (!app || /^(1|true|yes)$/i.test(String(app.content?.disabled))) {
+            return null;
+        }
         return true;
     } catch {
         return null;

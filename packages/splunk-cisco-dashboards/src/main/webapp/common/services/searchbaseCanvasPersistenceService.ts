@@ -14,7 +14,7 @@ const CONF_BASENAME = 'searchbase_canvases';
 const CURRENT_SCHEMA_VERSION = 1;
 const PAYLOAD_VERSION = 1;
 const MAX_PAYLOAD_BYTES = 128 * 1024;
-const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,63}$/;
+const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/;
 const PAGE_SIZES = new Set([10, 25, 50, 100]);
 
 type TileSpan = 1 | 2 | 4;
@@ -79,7 +79,9 @@ const optionalString = (raw: unknown): string =>
     typeof raw === 'string' ? raw : '';
 
 const optionalInt = (raw: unknown): number | undefined => {
-    if (raw === undefined || raw === null) return undefined;
+    if (raw === undefined || raw === null) {
+        return undefined;
+    }
     const value = Number.parseInt(String(raw), 10);
     return Number.isFinite(value) && value >= 0 ? value : undefined;
 };
@@ -91,19 +93,29 @@ const isPageSize = (value: unknown): value is PageSize =>
     PAGE_SIZES.has(Number(value));
 
 const normalizeVizOverride = (value: unknown): string | undefined => {
-    if (typeof value !== 'string') return undefined;
+    if (typeof value !== 'string') {
+        return undefined;
+    }
     const trimmed = value.trim().toLowerCase();
-    if (!trimmed || !trimmed.startsWith('splunk.')) return undefined;
+    if (!trimmed || !trimmed.startsWith('splunk.')) {
+        return undefined;
+    }
     return trimmed.slice(0, 64);
 };
 
 const SAFE_FIELD_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_.:]{0,127}$/;
 
 const normalizeOverlayField = (value: unknown): string | null | undefined => {
-    if (value === null) return null;
-    if (typeof value !== 'string') return undefined;
+    if (value === null) {
+        return null;
+    }
+    if (typeof value !== 'string') {
+        return undefined;
+    }
     const trimmed = value.trim();
-    if (!trimmed) return undefined;
+    if (!trimmed) {
+        return undefined;
+    }
     return SAFE_FIELD_NAME_PATTERN.test(trimmed) ? trimmed : undefined;
 };
 
@@ -116,22 +128,32 @@ const assertValidName = (name: string): void => {
 };
 
 const isInSplunkRuntime = (): boolean => {
-    if (typeof window === 'undefined') return false;
+    if (typeof window === 'undefined') {
+        return false;
+    }
     const runtime = window as unknown as { __SPLUNK_RUNTIME__?: boolean; $C?: unknown };
-    if (runtime.__SPLUNK_RUNTIME__ === false) return false;
-    if (runtime.__SPLUNK_RUNTIME__ === true) return true;
+    if (runtime.__SPLUNK_RUNTIME__ === false) {
+        return false;
+    }
+    if (runtime.__SPLUNK_RUNTIME__ === true) {
+        return true;
+    }
     return Boolean(runtime.$C) || Boolean(document.cookie?.includes('splunkweb_csrf_token'));
 };
 
 const getCsrfToken = (): string | null => {
-    if (typeof document === 'undefined') return null;
+    if (typeof document === 'undefined') {
+        return null;
+    }
     const match = document.cookie.match(/(?:^|;\s*)splunkweb_csrf_token_\w+=([^;]+)/);
     return match ? decodeURIComponent(match[1]) : null;
 };
 
 const getCurrentUser = (): string => {
-    if (typeof window === 'undefined') return 'unknown';
-    const $C = (window as unknown as { $C?: Record<string, unknown> }).$C;
+    if (typeof window === 'undefined') {
+        return 'unknown';
+    }
+    const {$C} = (window as unknown as { $C?: Record<string, unknown> });
     const username = $C?.USERNAME;
     return typeof username === 'string' && username.trim()
         ? username.trim()
@@ -173,10 +195,12 @@ const withRetry = async <T>(fn: () => Promise<T>): Promise<T> => {
     let lastError: unknown;
     for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
+            // eslint-disable-next-line no-await-in-loop -- Retry only after the previous request and its backoff have finished.
             return await fn();
         } catch (error) {
             lastError = error;
             if (attempt < 2) {
+                // eslint-disable-next-line no-await-in-loop -- Retry only after the previous request and its backoff have finished.
                 await new Promise<void>((resolve) => {
                     setTimeout(resolve, attempt === 0 ? 250 : 750);
                 });
@@ -194,7 +218,9 @@ const sanitizePayload = (raw: unknown): SavedSearchbaseCanvasPayload => {
     const pageSize = isPageSize(payload.pageSize) ? payload.pageSize : 25;
     const tiles = Array.isArray(payload.tiles)
         ? payload.tiles.flatMap((tile): SavedSearchbaseCanvasTile[] => {
-              if (!tile || typeof tile !== 'object') return [];
+              if (!tile || typeof tile !== 'object') {
+                return [];
+              }
               const candidate = tile as Partial<SavedSearchbaseCanvasTile>;
               if (
                   typeof candidate.id !== 'string' ||
@@ -288,7 +314,7 @@ const fetchAllRows = async (): Promise<CanvasRow[]> => {
     const appName = getSearchAppContext();
     const headers: Record<string, string> = { Accept: 'application/json' };
     const csrf = getCsrfToken();
-    if (csrf) headers['X-Splunk-Form-Key'] = csrf;
+    if (csrf) {headers['X-Splunk-Form-Key'] = csrf;}
     const url = `${buildBaseUrl(appName, false)}?output_mode=json&count=0`;
 
     let response: Response;
@@ -324,7 +350,9 @@ const fetchAllRows = async (): Promise<CanvasRow[]> => {
     const entries = Array.isArray(json.entry) ? json.entry : [];
     return entries.flatMap((entry): CanvasRow[] => {
         const name = optionalString(entry.name);
-        if (!name || name === 'default' || !NAME_PATTERN.test(name)) return [];
+        if (!name || name === 'default' || !NAME_PATTERN.test(name)) {
+            return [];
+        }
         return [coerceRow(name, entry.content ?? {}, entry.acl?.removable === true)];
     });
 };
@@ -366,7 +394,9 @@ const upsertRow = async (row: CanvasRow): Promise<void> => {
             }`
         );
     }
-    if (response.ok) return;
+    if (response.ok) {
+        return;
+    }
 
     if (response.status === 404) {
         const createBody = new URLSearchParams(body);
@@ -379,7 +409,9 @@ const upsertRow = async (row: CanvasRow): Promise<void> => {
         const createResponse = await withRetry(() =>
             fetch(buildBaseUrl(appName, true), createInit)
         );
-        if (createResponse.ok) return;
+        if (createResponse.ok) {
+            return;
+        }
         let createError: unknown = null;
         try {
             createError = await createResponse.json();
@@ -420,7 +452,9 @@ export const loadSearchbaseCanvas = async (
     assertValidName(trimmed);
     const rows = await fetchAllRows();
     const row = rows.find((candidate) => candidate.name === trimmed);
-    if (!row) return null;
+    if (!row) {
+        return null;
+    }
     if (!row.payloadJson) {
         return {
             version: PAYLOAD_VERSION,
@@ -489,7 +523,9 @@ export const deleteSearchbaseCanvas = async (name: string): Promise<void> => {
     });
 
     const response = await withRetry(() => fetch(url, deleteInit));
-    if (response.ok || response.status === 404) return;
+    if (response.ok || response.status === 404) {
+        return;
+    }
     let body: unknown = null;
     try {
         body = await response.json();

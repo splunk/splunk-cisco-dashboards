@@ -136,7 +136,7 @@ const buildElkTree = (
     topology: DiscoveredTopology
 ): { root: ElkNode; zonesUsed: Map<string, TopologyDiscoveredZone> } => {
     const zonesById = new Map<string, TopologyDiscoveredZone>();
-    for (const z of topology.zones) zonesById.set(z.id, z);
+    for (const z of topology.zones) {zonesById.set(z.id, z);}
 
     // Devices keyed by the zone bucket they fall into. We use the
     // device's siteLabel string as the key for the spike since the
@@ -162,7 +162,7 @@ const buildElkTree = (
             (z) => z.name === bucket || z.id === bucket
         );
         const zoneId = matchedZone?.id ?? bucket;
-        if (matchedZone) zonesUsed.set(zoneId, matchedZone);
+        if (matchedZone) {zonesUsed.set(zoneId, matchedZone);}
 
         zoneChildren.push({
             id: zoneId,
@@ -262,7 +262,9 @@ export const layoutTopology = async (
 
         for (const child of zone.children ?? []) {
             const node = topology.nodes.find((n) => n.id === child.id);
-            if (!node) continue;
+            if (!node) {
+                continue;
+            }
             nodes.push({
                 id: child.id,
                 type: `device:${node.shape}`,

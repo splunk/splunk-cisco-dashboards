@@ -1,5 +1,5 @@
-import { parseWorkspaceVisualizations } from "@/common/config/workspaceVisualizations";
 import { createFetchInit } from "@splunk/splunk-utils/fetch";
+import { parseWorkspaceVisualizations } from "@/common/config/workspaceVisualizations";
 
 import {
   PACKAGED_WORKSPACE_FALLBACKS,
@@ -67,13 +67,19 @@ interface ConfRestEntry {
 }
 
 const isInSplunkRuntime = (): boolean => {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined") {
+    return false;
+  }
   const runtime = window as unknown as {
     __SPLUNK_RUNTIME__?: boolean;
     $C?: unknown;
   };
-  if (runtime.__SPLUNK_RUNTIME__ === false) return false;
-  if (runtime.__SPLUNK_RUNTIME__ === true) return true;
+  if (runtime.__SPLUNK_RUNTIME__ === false) {
+    return false;
+  }
+  if (runtime.__SPLUNK_RUNTIME__ === true) {
+    return true;
+  }
   return (
     Boolean(runtime.$C) ||
     Boolean(document.cookie?.includes("splunkweb_csrf_token"))
@@ -87,8 +93,10 @@ const buildMutationBaseUrl = (): string =>
   `/en-US/splunkd/__raw/servicesNS/nobody/${APP_NAME}/scd_insights_workspaces`;
 
 const getCurrentUser = (): string => {
-  if (typeof window === "undefined") return "unknown";
-  const $C = (window as unknown as { $C?: Record<string, unknown> }).$C;
+  if (typeof window === "undefined") {
+    return "unknown";
+  }
+  const {$C} = (window as unknown as { $C?: Record<string, unknown> });
   const username = $C?.USERNAME;
   return typeof username === "string" && username.trim()
     ? username.trim()
@@ -99,24 +107,38 @@ const optionalString = (raw: unknown): string | undefined =>
   typeof raw === "string" && raw.trim() ? raw.trim() : undefined;
 
 const optionalInt = (raw: unknown): number | undefined => {
-  if (raw === undefined || raw === null || raw === "") return undefined;
+  if (raw === undefined || raw === null || raw === "") {
+    return undefined;
+  }
   const parsed = Number.parseInt(String(raw), 10);
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
 const optionalNumber = (raw: unknown): number | undefined => {
-  if (raw === undefined || raw === null || raw === "") return undefined;
+  if (raw === undefined || raw === null || raw === "") {
+    return undefined;
+  }
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
 const readBoolean = (raw: unknown, fallback: boolean): boolean => {
-  if (typeof raw === "boolean") return raw;
-  if (typeof raw === "number") return raw !== 0;
-  if (typeof raw !== "string") return fallback;
+  if (typeof raw === "boolean") {
+    return raw;
+  }
+  if (typeof raw === "number") {
+    return raw !== 0;
+  }
+  if (typeof raw !== "string") {
+    return fallback;
+  }
   const normalized = raw.trim().toLowerCase();
-  if (["1", "true", "yes", "on"].includes(normalized)) return true;
-  if (["0", "false", "no", "off"].includes(normalized)) return false;
+  if (["1", "true", "yes", "on"].includes(normalized)) {
+    return true;
+  }
+  if (["0", "false", "no", "off"].includes(normalized)) {
+    return false;
+  }
   return fallback;
 };
 
@@ -128,13 +150,17 @@ const readRegionalView = (raw: unknown): "map" | "table" =>
 
 const splitCsv = (raw: unknown): string[] => {
   const value = optionalString(raw);
-  if (!value) return [];
+  if (!value) {
+    return [];
+  }
   const seen = new Set<string>();
   return value
     .split(",")
     .map((part) => part.trim())
     .filter((part) => {
-      if (!part || seen.has(part)) return false;
+      if (!part || seen.has(part)) {
+        return false;
+      }
       seen.add(part);
       return true;
     });
@@ -176,7 +202,7 @@ const parseSignalItemEntries = (
 ): Map<string, SignalTickerItem> => {
   const items = new Map<string, SignalTickerItem>();
   for (const entry of entries) {
-    const name = entry.name;
+    const {name} = entry;
     if (
       typeof name !== "string" ||
       !name.startsWith(SIGNAL_ITEM_STANZA_PREFIX)
@@ -195,7 +221,7 @@ const parseSignalItemEntries = (
       thresholdDirection: content.threshold_direction,
       thresholdUnit: content.threshold_unit,
     });
-    if (item) items.set(item.id, item);
+    if (item) {items.set(item.id, item);}
   }
   return items;
 };
@@ -209,7 +235,7 @@ const parseSignalRailEntries = (
   const itemsById = parseSignalItemEntries(entries);
 
   for (const entry of entries) {
-    const name = entry.name;
+    const {name} = entry;
     if (
       typeof name !== "string" ||
       !name.startsWith(SIGNAL_RAIL_STANZA_PREFIX)
@@ -217,7 +243,9 @@ const parseSignalRailEntries = (
       continue;
     }
     const workspaceId = name.slice(SIGNAL_RAIL_STANZA_PREFIX.length);
-    if (!isWorkspaceId(workspaceId) || !workspaceIds.has(workspaceId)) continue;
+    if (!isWorkspaceId(workspaceId) || !workspaceIds.has(workspaceId)) {
+        continue;
+    }
 
     const fallback =
       signalRails[workspaceId] ?? getDefaultSignalTickerConfig(workspaceId);
@@ -248,7 +276,7 @@ const parseSignalRailEntries = (
           : fallback.fontSize,
       items: hasItemsField ? configuredItems : fallback.items,
     });
-    if (parsed) signalRails[workspaceId] = parsed;
+    if (parsed) {signalRails[workspaceId] = parsed;}
   }
 
   return signalRails;
@@ -289,11 +317,15 @@ const parseWorkspaceEntry = (
     return null;
   }
   const id = stanzaName.slice(WORKSPACE_STANZA_PREFIX.length);
-  if (!isWorkspaceId(id)) return null;
+  if (!isWorkspaceId(id)) {
+    return null;
+  }
 
   const content = entry.content ?? {};
   const sourceWorkspace = content.source_workspace;
-  if (!isWorkspaceSourceId(sourceWorkspace)) return null;
+  if (!isWorkspaceSourceId(sourceWorkspace)) {
+    return null;
+  }
   const source = getWorkspaceSource(sourceWorkspace);
   const sourceSectionIds = new Set(
     source.sections.map((section) => section.id),
@@ -364,13 +396,17 @@ export const parseInsightsWorkspaceEntries = (
     }
     const rest = stanzaName.slice(LAYOUT_STANZA_PREFIX.length);
     const separator = rest.indexOf(".");
-    if (separator <= 0) continue;
+    if (separator <= 0) {
+        continue;
+    }
     const workspaceId = rest.slice(0, separator);
     const sectionId = rest.slice(separator + 1);
     const workspace = workspaceById.get(workspaceId);
-    if (!workspace || !isWorkspaceSectionId(sectionId)) continue;
+    if (!workspace || !isWorkspaceSectionId(sectionId)) {
+        continue;
+    }
     if (!workspace.sections.some((section) => section.id === sectionId))
-      continue;
+      {continue;}
     const content = entry.content ?? {};
     const visibleCount = optionalInt(content.visible_count);
     const config = layouts[workspaceId] ?? {};
@@ -410,7 +446,9 @@ const loadWorkspaceEntries = async (): Promise<ConfRestEntry[]> => {
     );
   }
   const json = (await response.json()) as { entry?: ConfRestEntry[] };
-  if (!Array.isArray(json.entry)) throw new Error("Invalid Insights workspace configuration.");
+  if (!Array.isArray(json.entry)) {
+    throw new Error("Invalid Insights workspace configuration.");
+  }
   return json.entry;
 };
 
@@ -446,8 +484,8 @@ const signalItemFields = (item: SignalTickerItem): Record<string, string> => {
   const fields: Record<string, string> = {
     search_name: item.searchName,
   };
-  if (item.label) fields.label = item.label;
-  if (item.valueField) fields.value_field = item.valueField;
+  if (item.label) {fields.label = item.label;}
+  if (item.valueField) {fields.value_field = item.valueField;}
   if (item.thresholdWarning !== undefined) {
     fields.threshold_warning = String(item.thresholdWarning);
   }
@@ -457,7 +495,7 @@ const signalItemFields = (item: SignalTickerItem): Record<string, string> => {
   if (item.thresholdDirection) {
     fields.threshold_direction = item.thresholdDirection;
   }
-  if (item.thresholdUnit) fields.threshold_unit = item.thresholdUnit;
+  if (item.thresholdUnit) {fields.threshold_unit = item.thresholdUnit;}
   return fields;
 };
 
@@ -465,7 +503,9 @@ const upsertStanza = async (
   stanzaName: string,
   fields: Record<string, string>,
 ): Promise<void> => {
-  if (!isInSplunkRuntime()) return;
+  if (!isInSplunkRuntime()) {
+    return;
+  }
   const body = new URLSearchParams({
     ...fields,
     updated_at: new Date().toISOString(),
@@ -481,7 +521,9 @@ const upsertStanza = async (
       headers: { Accept: "application/json" },
     }),
   );
-  if (response.ok) return;
+  if (response.ok) {
+    return;
+  }
 
   if (response.status === 404) {
     const createBody = new URLSearchParams(body);
@@ -494,7 +536,9 @@ const upsertStanza = async (
         headers: { Accept: "application/json" },
       }),
     );
-    if (createResponse.ok) return;
+    if (createResponse.ok) {
+        return;
+    }
     throw new Error(
       await extractErrorMessage(
         createResponse,
@@ -512,7 +556,9 @@ const upsertStanza = async (
 };
 
 const deleteStanza = async (stanzaName: string): Promise<void> => {
-  if (!isInSplunkRuntime()) return;
+  if (!isInSplunkRuntime()) {
+    return;
+  }
   const response = await fetch(
     `${buildMutationBaseUrl()}/${encodeURIComponent(stanzaName)}?output_mode=json`,
     createFetchInit({
@@ -520,7 +566,9 @@ const deleteStanza = async (stanzaName: string): Promise<void> => {
       headers: { Accept: "application/json" },
     }),
   );
-  if (response.ok || response.status === 404) return;
+  if (response.ok || response.status === 404) {
+    return;
+  }
   throw new Error(
     await extractErrorMessage(
       response,
@@ -591,7 +639,9 @@ const layoutSectionsEqual = (
 const assertWorkspaceIsCurrent = async (
   expectedWorkspace: InsightsWorkspace,
 ): Promise<void> => {
-  if (!isInSplunkRuntime()) return;
+  if (!isInSplunkRuntime()) {
+    return;
+  }
   const latest = await loadInsightsWorkspaces();
   const current = latest.workspaces.find(
     (workspace) => workspace.id === expectedWorkspace.id,
@@ -608,11 +658,15 @@ const assertLayoutIsCurrent = async (
   layout: WorkspaceLayoutConfig,
   expectedLayout: WorkspaceLayoutConfig,
 ): Promise<void> => {
-  if (!isInSplunkRuntime()) return;
+  if (!isInSplunkRuntime()) {
+    return;
+  }
   const latest = await loadInsightsWorkspaces();
   const currentLayout = latest.layouts[workspace.id] ?? {};
   for (const section of workspace.sections) {
-    if (!layout[section.id]) continue;
+    if (!layout[section.id]) {
+        continue;
+    }
     if (
       !layoutSectionsEqual(
         currentLayout[section.id],
@@ -638,13 +692,13 @@ export const saveInsightsWorkspace = async (
     );
   }
   const workspace = createInsightsWorkspace(input);
-  if (expectedWorkspace) await assertWorkspaceIsCurrent(expectedWorkspace);
+  if (expectedWorkspace) {await assertWorkspaceIsCurrent(expectedWorkspace);}
   await upsertStanza(
     workspaceStanzaName(workspace.id),
     workspaceFields(workspace),
   );
-  if (layout) await saveWorkspaceLayout(workspace, layout);
-  if (signalRail) await saveWorkspaceSignalRail(workspace, signalRail);
+  if (layout) {await saveWorkspaceLayout(workspace, layout);}
+  if (signalRail) {await saveWorkspaceSignalRail(workspace, signalRail);}
   return workspace;
 };
 
@@ -657,6 +711,7 @@ export const saveWorkspaceSignalRail = async (
     throw new Error("Signal Rail configuration is invalid.");
   }
   for (const item of sanitized.items) {
+    // eslint-disable-next-line no-await-in-loop -- Apply workspace changes in order and stop on the first failed write.
     await upsertStanza(signalItemStanzaName(item.id), signalItemFields(item));
   }
   await upsertStanza(signalRailStanzaName(workspace.id), {
@@ -675,13 +730,18 @@ export const saveWorkspaceLayout = async (
   layout: WorkspaceLayoutConfig,
   expectedLayout?: WorkspaceLayoutConfig,
 ): Promise<void> => {
-  if (!isInSplunkRuntime()) return;
+  if (!isInSplunkRuntime()) {
+    return;
+  }
   if (expectedLayout) {
     await assertLayoutIsCurrent(workspace, layout, expectedLayout);
   }
   for (const section of workspace.sections) {
     const sectionConfig = layout[section.id];
-    if (!sectionConfig) continue;
+    if (!sectionConfig) {
+        continue;
+    }
+    // eslint-disable-next-line no-await-in-loop -- Apply workspace changes in order and stop on the first failed write.
     await upsertStanza(layoutStanzaName(workspace.id, section.id), {
       viz_overrides: JSON.stringify(parseWorkspaceVisualizations(sectionConfig.vizOverrides)),
       tiles: sectionConfig.tiles
@@ -736,7 +796,9 @@ export const resetBuiltInInsightsWorkspace = async (
     );
   }
 
-  if (!isInSplunkRuntime()) return;
+  if (!isInSplunkRuntime()) {
+    return;
+  }
   const entries = await loadWorkspaceEntries();
   const layoutPrefix = `${LAYOUT_STANZA_PREFIX}${workspace.id}.`;
   const layouts = new Set(packagedWorkspace.sections.map((section) =>
@@ -745,16 +807,20 @@ export const resetBuiltInInsightsWorkspace = async (
   const railName = signalRailStanzaName(workspace.id);
   const itemsUsedElsewhere = new Set<string>();
   for (const { name, content } of entries) {
-    if (typeof name !== "string") continue;
+    if (typeof name !== "string") {
+        continue;
+    }
     if (name.startsWith(layoutPrefix) && /^[a-z][a-z0-9_]{0,63}$/.test(name.slice(layoutPrefix.length))) {
       layouts.add(name);
     }
     if (name.startsWith(SIGNAL_RAIL_STANZA_PREFIX) && name !== railName) {
-      for (const id of splitCsv(content?.items)) itemsUsedElsewhere.add(id);
+      for (const id of splitCsv(content?.items)) {itemsUsedElsewhere.add(id);}
     }
   }
   for (const other of PACKAGED_WORKSPACE_FALLBACKS) {
-    if (other.id === workspace.id) continue;
+    if (other.id === workspace.id) {
+        continue;
+    }
     for (const { id } of getDefaultSignalTickerConfig(other.id).items) {
       itemsUsedElsewhere.add(id);
     }
@@ -765,9 +831,11 @@ export const resetBuiltInInsightsWorkspace = async (
   await deleteStanza(railName);
   for (const id of packagedSignalItemIds) {
     if (/^[a-z][a-z0-9_]{0,127}$/.test(id) && !itemsUsedElsewhere.has(id)) {
+      // eslint-disable-next-line no-await-in-loop -- Apply workspace changes in order and stop on the first failed write.
       await deleteStanza(signalItemStanzaName(id));
     }
   }
-  for (const name of layouts) await deleteStanza(name);
+  // eslint-disable-next-line no-await-in-loop -- Apply workspace changes in order and stop on the first failed write.
+  for (const name of layouts) {await deleteStanza(name);}
   await deleteStanza(workspaceStanzaName(workspace.id));
 };

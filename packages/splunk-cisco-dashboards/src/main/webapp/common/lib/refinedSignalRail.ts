@@ -11,4 +11,5 @@ export const isRetiredSignalRailStyle = (value: string | null): boolean =>
 
 /** Search shortcuts may use an app-relative path or an explicit HTTP(S) URL. */
 export const isSignalRailSearchHref = (href: string | undefined): href is string =>
+    // eslint-disable-next-line no-control-regex -- The control-byte range is intentional for this input check.
     Boolean(href && (/^\/(?!\/)/.test(href) || /^https?:\/\//i.test(href)) && !/[\u0000-\u0020\\]/.test(href));

@@ -81,25 +81,33 @@ const readFromStorage = (
     storageKey: string,
     availableSections: readonly SectionId[]
 ): SectionTileOrderMap => {
-    if (typeof window === 'undefined' || !window.localStorage) return {};
+    if (typeof window === 'undefined' || !window.localStorage) {return {};}
     try {
         const raw = readUserScopedStorageItem(storageKey);
-        if (!raw) return {};
+        if (!raw) {return {};}
         const parsed = JSON.parse(raw) as Partial<PersistedShape>;
-        if (!parsed || parsed.v !== STORAGE_VERSION || !parsed.order) return {};
+        if (!parsed || parsed.v !== STORAGE_VERSION || !parsed.order) {return {};}
         const out: SectionTileOrderMap = {};
         for (const [section, ids] of Object.entries(parsed.order)) {
-            if (!isSectionId(section, availableSections) || !Array.isArray(ids)) continue;
+            if (!isSectionId(section, availableSections) || !Array.isArray(ids)) {
+                continue;
+            }
             const cleaned: string[] = [];
             const seen = new Set<string>();
             for (const id of ids) {
-                if (typeof id !== 'string') continue;
-                if (!TILE_ID_PATTERN.test(id)) continue;
-                if (seen.has(id)) continue;
+                if (typeof id !== 'string') {
+                    continue;
+                }
+                if (!TILE_ID_PATTERN.test(id)) {
+                    continue;
+                }
+                if (seen.has(id)) {
+                    continue;
+                }
                 seen.add(id);
                 cleaned.push(id);
             }
-            if (cleaned.length > 0) out[section] = cleaned;
+            if (cleaned.length > 0) {out[section] = cleaned;}
         }
         return out;
     } catch {
@@ -108,7 +116,9 @@ const readFromStorage = (
 };
 
 const writeToStorage = (storageKey: string, order: SectionTileOrderMap): void => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
     try {
         const payload: PersistedShape = { v: STORAGE_VERSION, order };
         window.localStorage.setItem(storageKey, JSON.stringify(payload));
@@ -127,7 +137,9 @@ const reconcileOrder = (
     persistedIds: string[] | undefined,
     canonicalIds: string[]
 ): string[] | null => {
-    if (!persistedIds || persistedIds.length === 0) return null;
+    if (!persistedIds || persistedIds.length === 0) {
+        return null;
+    }
     const canonicalSet = new Set(canonicalIds);
     // 1. Keep persisted ids that still exist, in user-preferred order.
     const kept = persistedIds.filter((id) => canonicalSet.has(id));
@@ -177,10 +189,6 @@ export const usePersistedSectionTileOrder = (
 ): UsePersistedSectionTileOrderResult => {
     const storageKey = storageKeyForWorkspace(options.workspaceId);
     const availableSections = options.availableSections ?? ALL_SECTION_IDS;
-    const optionsSignature = JSON.stringify({
-        storageKey,
-        availableSections,
-    });
     const [orderMap, setOrderMap] = useState<SectionTileOrderMap>(() =>
         readFromStorage(storageKey, availableSections)
     );
@@ -189,14 +197,18 @@ export const usePersistedSectionTileOrder = (
     // standard `storage` event so the layout stays consistent across
     // multiple Splunk Web tabs the user may have open.
     useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
+        if (typeof window === 'undefined') {
+            return undefined;
+        }
         const onStorage = (e: StorageEvent) => {
-            if (e.key !== storageKey) return;
+            if (e.key !== storageKey) {
+                return;
+            }
             setOrderMap(readFromStorage(storageKey, availableSections));
         };
         window.addEventListener('storage', onStorage);
         return () => window.removeEventListener('storage', onStorage);
-    }, [optionsSignature, storageKey]);
+    }, [availableSections, storageKey]);
 
     const getOrder = useCallback(
         (section: SectionId, canonicalIds: string[]): string[] => {
@@ -208,13 +220,21 @@ export const usePersistedSectionTileOrder = (
     );
 
     const setOrder = useCallback((section: SectionId, ids: string[]) => {
-        if (!isSectionId(section, availableSections)) return;
+        if (!isSectionId(section, availableSections)) {
+            return;
+        }
         const cleaned: string[] = [];
         const seen = new Set<string>();
         for (const id of ids) {
-            if (typeof id !== 'string') continue;
-            if (!TILE_ID_PATTERN.test(id)) continue;
-            if (seen.has(id)) continue;
+            if (typeof id !== 'string') {
+                continue;
+            }
+            if (!TILE_ID_PATTERN.test(id)) {
+                continue;
+            }
+            if (seen.has(id)) {
+                continue;
+            }
             seen.add(id);
             cleaned.push(id);
         }
@@ -228,18 +248,22 @@ export const usePersistedSectionTileOrder = (
             writeToStorage(storageKey, next);
             return next;
         });
-    }, [optionsSignature, storageKey]);
+    }, [availableSections, storageKey]);
 
     const resetSection = useCallback((section: SectionId) => {
-        if (!isSectionId(section, availableSections)) return;
+        if (!isSectionId(section, availableSections)) {
+            return;
+        }
         setOrderMap((prev) => {
-            if (!(section in prev)) return prev;
+            if (!(section in prev)) {
+                return prev;
+            }
             const next: SectionTileOrderMap = { ...prev };
             delete next[section];
             writeToStorage(storageKey, next);
             return next;
         });
-    }, [optionsSignature, storageKey]);
+    }, [availableSections, storageKey]);
 
     const resetAll = useCallback(() => {
         writeToStorage(storageKey, {});

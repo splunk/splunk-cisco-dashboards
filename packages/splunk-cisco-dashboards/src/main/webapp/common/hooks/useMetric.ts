@@ -68,7 +68,9 @@ export interface ThresholdLine {
  * decimal otherwise. The optional `unit` is appended verbatim.
  */
 export const formatThresholdNumber = (n: number, unit?: string): string => {
-  if (!Number.isFinite(n)) return "";
+  if (!Number.isFinite(n)) {
+    return "";
+  }
   const body = Number.isInteger(n) ? n.toLocaleString() : n.toFixed(1);
   return unit ? `${body}${unit}` : body;
 };
@@ -95,9 +97,13 @@ export const deriveThresholdLines = (
   thresholds?: MetricThresholds,
   unit?: string,
 ): ThresholdLine[] | undefined => {
-  if (!thresholds || thresholds.enabled === false) return undefined;
+  if (!thresholds || thresholds.enabled === false) {
+    return undefined;
+  }
   const { warning, critical, direction } = thresholds;
-  if (warning === undefined && critical === undefined) return undefined;
+  if (warning === undefined && critical === undefined) {
+    return undefined;
+  }
   const fmt = (n: number) => formatThresholdNumber(n, unit);
   const lines: ThresholdLine[] = [];
   if (direction === "higher_is_better") {
@@ -421,8 +427,10 @@ export interface MetricResultCacheOptions {
 // ---------------------------------------------------------------------------
 
 const seededRandom = (seed: number): (() => number) => {
+  // eslint-disable-next-line no-bitwise -- The calculation requires unsigned 32-bit arithmetic.
   let s = seed >>> 0;
   return () => {
+    // eslint-disable-next-line no-bitwise -- The calculation requires unsigned 32-bit arithmetic.
     s = (s * 1664525 + 1013904223) >>> 0;
     return s / 0xffffffff;
   };
@@ -447,8 +455,12 @@ const generateMockSparkline = (
 const SAVED_SEARCH_NAME_PATTERN = /^[\w\s\-.:()]+$/;
 
 const buildSavedSearchSpl = (name: string): string => {
-  if (!name || name.length > 256) return "";
-  if (!SAVED_SEARCH_NAME_PATTERN.test(name)) return "";
+  if (!name || name.length > 256) {
+    return "";
+  }
+  if (!SAVED_SEARCH_NAME_PATTERN.test(name)) {
+    return "";
+  }
   return `| savedsearch "${name}"`;
 };
 
@@ -461,8 +473,12 @@ const resolveMetricSpl = (cfg: {
   spl?: string;
   savedSearch?: string;
 }): string => {
-  if (cfg.spl && cfg.spl.trim().length > 0) return cfg.spl;
-  if (cfg.savedSearch) return buildSavedSearchSpl(cfg.savedSearch);
+  if (cfg.spl && cfg.spl.trim().length > 0) {
+    return cfg.spl;
+  }
+  if (cfg.savedSearch) {
+    return buildSavedSearchSpl(cfg.savedSearch);
+  }
   return "";
 };
 
@@ -475,12 +491,20 @@ export const computeStatus = (
   }
   const { warning, critical, direction } = thresholds;
   if (direction === "higher_is_better") {
-    if (critical !== undefined && value < critical) return "critical";
-    if (warning !== undefined && value < warning) return "warning";
+    if (critical !== undefined && value < critical) {
+        return "critical";
+    }
+    if (warning !== undefined && value < warning) {
+        return "warning";
+    }
     return "healthy";
   }
-  if (critical !== undefined && value > critical) return "critical";
-  if (warning !== undefined && value > warning) return "warning";
+  if (critical !== undefined && value > critical) {
+    return "critical";
+  }
+  if (warning !== undefined && value > warning) {
+    return "warning";
+  }
   return "healthy";
 };
 
@@ -497,7 +521,7 @@ const buildMock = (
   spl: string,
   savedSearch: string,
 ): MetricResult => {
-  const value = cfg.mock.value;
+  const {value} = cfg.mock;
   return {
     value,
     change: cfg.mock.change,
@@ -565,8 +589,12 @@ const detectNumericFields = (
   const fields: string[] = [];
   for (const row of rows) {
     for (const [field, raw] of Object.entries(row)) {
-      if (isInternalResultField(field) || seen.has(field)) continue;
-      if (!isUsableNumericValue(raw)) continue;
+      if (isInternalResultField(field) || seen.has(field)) {
+        continue;
+      }
+      if (!isUsableNumericValue(raw)) {
+        continue;
+      }
       seen.add(field);
       fields.push(field);
     }
@@ -577,19 +605,27 @@ const detectNumericFields = (
 const autoDetectValueField = (
   rows: ReadonlyArray<Record<string, unknown>>,
 ): string | null => {
-  if (rows.length === 0) return null;
+  if (rows.length === 0) {
+    return null;
+  }
 
   for (const name of PREFERRED_VALUE_FIELDS) {
     for (const r of rows) {
-      if (isUsableNumericValue(r[name])) return name;
+      if (isUsableNumericValue(r[name])) {
+        return name;
+      }
     }
   }
   // Splunk uses leading underscore for system fields (_time, _span,
   // _raw, etc.) which we never want to surface as a headline value.
   for (const r of rows) {
     for (const [key, val] of Object.entries(r)) {
-      if (isInternalResultField(key)) continue;
-      if (isUsableNumericValue(val)) return key;
+      if (isInternalResultField(key)) {
+        continue;
+      }
+      if (isUsableNumericValue(val)) {
+        return key;
+      }
     }
   }
   return null;
@@ -602,7 +638,9 @@ const autoDetectValueField = (
  * field, so trailing empty `timechart` buckets don't become a fake 0.
  */
 const rowToNumber = (raw: unknown): number => {
-  if (raw === null || raw === undefined || raw === "") return 0;
+  if (raw === null || raw === undefined || raw === "") {
+    return 0;
+  }
   const n = Number(raw);
   return Number.isFinite(n) ? n : 0;
 };
@@ -617,7 +655,9 @@ const rowToNumber = (raw: unknown): number => {
 // branch the result took. Off by default so executives never see
 // debug spam in their console.
 const isMetricDebug = (): boolean => {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined") {
+    return false;
+  }
   return Boolean(
     (window as unknown as { __SCD_DEBUG_METRICS__?: boolean })
       .__SCD_DEBUG_METRICS__,
@@ -625,7 +665,9 @@ const isMetricDebug = (): boolean => {
 };
 
 const isCanvasDebug = (): boolean => {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined") {
+    return false;
+  }
   try {
     if (window.localStorage?.getItem("searchbase.canvas.debug") === "1") {
       return true;
@@ -643,7 +685,9 @@ const isCanvasDebug = (): boolean => {
 };
 
 const canvasDebug = (...args: unknown[]): void => {
-  if (!isCanvasDebug()) return;
+  if (!isCanvasDebug()) {
+    return;
+  }
   // eslint-disable-next-line no-console
   console.debug(...args);
 };
@@ -652,13 +696,17 @@ const canvasNotice = (
   outcome: string,
   detail: Record<string, unknown>,
 ): void => {
-  if (!isCanvasDebug()) return;
+  if (!isCanvasDebug()) {
+    return;
+  }
   // eslint-disable-next-line no-console
   console.info(`[SSNE Tile] ${outcome} ${JSON.stringify(detail)}`);
 };
 
 const debugLog = (id: string, msg: string, payload: unknown): void => {
-  if (!isMetricDebug()) return;
+  if (!isMetricDebug()) {
+    return;
+  }
   // eslint-disable-next-line no-console
   console.debug(`[scd-metric][${id}] ${msg}`, payload);
 };
@@ -669,13 +717,17 @@ const debugLog = (id: string, msg: string, payload: unknown): void => {
 // null if neither parses.
 const extractRowTimestamp = (row: Record<string, unknown>): number | null => {
   const raw = row._time;
-  if (raw === undefined || raw === null) return null;
+  if (raw === undefined || raw === null) {
+    return null;
+  }
   if (typeof raw === "number" && Number.isFinite(raw)) {
     // Heuristic: epoch < 1e12 → seconds; else ms.
     return raw < 1e12 ? raw * 1000 : raw;
   }
   const str = String(raw).trim();
-  if (str === "") return null;
+  if (str === "") {
+    return null;
+  }
   const numeric = Number(str);
   if (Number.isFinite(numeric)) {
     return numeric < 1e12 ? numeric * 1000 : numeric;
@@ -817,7 +869,9 @@ export const useMetric = (
 
     Promise.all([livePromise, previousPromise])
       .then(([liveRes, prevRes]) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         const rows = (liveRes?.results ?? []) as Array<Record<string, unknown>>;
 
         // Truly empty result (Splunk returned no rows at all).
@@ -977,13 +1031,16 @@ export const useMetric = (
               .filter((t): t is number => t !== null);
         const explicitChange = Number(latestChangeRow?.[changeField]);
         const baseline = rowToNumber(firstValueRow[valueField]);
-        const change = Number.isFinite(explicitChange)
-          ? explicitChange
-          : isSingleRow
-            ? 0
-            : baseline !== 0
-              ? Math.round(((value - baseline) / baseline) * 100)
-              : 0;
+        let change;
+        if (Number.isFinite(explicitChange)) {
+          change = explicitChange;
+        } else if (isSingleRow) {
+          change = 0;
+        } else if (baseline !== 0) {
+          change = Math.round(((value - baseline) / baseline) * 100);
+        } else {
+          change = 0;
+        }
 
         // Comparison overlay. Two mutually-exclusive sources:
         //   1. `baselineField` - read from the live-search rows
@@ -1000,11 +1057,14 @@ export const useMetric = (
           cfg.baselineField && fieldExists(cfg.baselineField)
             ? cfg.baselineField
             : undefined;
-        const previousSparkData = baselineField
-          ? rows.map((r) => rowToNumber(r[baselineField]))
-          : isSingleRow
-            ? []
-            : prevRows.map((r) => rowToNumber(r[valueField]));
+        let previousSparkData: number[];
+        if (baselineField) {
+          previousSparkData = rows.map((r) => rowToNumber(r[baselineField]));
+        } else if (isSingleRow) {
+          previousSparkData = [];
+        } else {
+          previousSparkData = prevRows.map((r) => rowToNumber(r[valueField]));
+        }
         const availableOverlayFields = detectNumericFields(rows).filter(
           (field) =>
             field !== valueField &&
@@ -1049,7 +1109,9 @@ export const useMetric = (
         });
       })
       .catch((err) => {
-        if (cancelled || isAbortError(err)) return;
+        if (cancelled || isAbortError(err)) {
+            return;
+        }
         const failure = classifySearchDispatchError(err);
         console.error(
           `[useMetric] dispatch failed stanzaId=${cfg.id} ` +
@@ -1140,7 +1202,9 @@ export interface KpiConfig {
 
 const formatKpiValue = (raw: unknown, unit?: string): string => {
   const text = String(raw).trim();
-  if (!unit || !text || text.includes(unit)) return text;
+  if (!unit || !text || text.includes(unit)) {
+    return text;
+  }
   // Only append units to plain numeric outputs. String headlines like
   // "3 of 4 available" should render exactly as emitted by SPL.
   if (/^-?\d[\d,]*(?:\.\d+)?$/.test(text)) {
@@ -1229,7 +1293,9 @@ export const useKpi = (
       signal: controller.signal,
     })
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         const rows = (res?.results ?? []) as Array<Record<string, unknown>>;
         if (rows.length === 0) {
           debugLog(cfg.id, "kpi no rows", { rangeLabel: range.label });
@@ -1297,7 +1363,7 @@ export const useKpi = (
         // backwards through trailing empty buckets. This makes
         // the headline reflect the most recent real reading
         // rather than 0 from a final empty bucket.
-        let raw: unknown = undefined;
+        let raw: unknown;
         for (let i = rows.length - 1; i >= 0; i -= 1) {
           const candidate = rows[i][valueField];
           if (
@@ -1340,7 +1406,9 @@ export const useKpi = (
         });
       })
       .catch((err) => {
-        if (cancelled || isAbortError(err)) return;
+        if (cancelled || isAbortError(err)) {
+            return;
+        }
         debugLog(cfg.id, "kpi dispatch threw", {
           error: err instanceof Error ? err.message : String(err),
           spl,
@@ -1444,7 +1512,9 @@ const DEFAULT_TABLE_ROW_LIMIT = 50;
  * sparkline mapper and this hook agree on what counts as "table".
  */
 export const isTableViz = (splunkViz: string | undefined): boolean => {
-  if (typeof splunkViz !== "string") return false;
+  if (typeof splunkViz !== "string") {
+    return false;
+  }
   return splunkViz.trim().toLowerCase() === "splunk.table";
 };
 
@@ -1461,7 +1531,9 @@ export const isTableViz = (splunkViz: string | undefined): boolean => {
  * row shape is the same.
  */
 export const isBarBreakdownViz = (splunkViz: string | undefined): boolean => {
-  if (typeof splunkViz !== "string") return false;
+  if (typeof splunkViz !== "string") {
+    return false;
+  }
   return splunkViz.trim().toLowerCase() === "splunk.bar";
 };
 
@@ -1558,7 +1630,9 @@ export const useTableData = (
       signal: controller.signal,
     })
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         const allRows = (res?.results ?? []) as Array<Record<string, unknown>>;
         if (allRows.length === 0) {
           debugLog(cfg.id, "table no rows", { rangeLabel: range.label });
@@ -1578,8 +1652,12 @@ export const useTableData = (
             // Splunk's leading-underscore fields (_time,
             // _span, _raw, _bkt, …) are noise in a
             // categorical tile — skip them by convention.
-            if (key.startsWith("_")) continue;
-            if (seenKeys.has(key)) continue;
+            if (key.startsWith("_")) {
+                continue;
+            }
+            if (seenKeys.has(key)) {
+                continue;
+            }
             seenKeys.add(key);
             columns.push(key);
           }
@@ -1614,7 +1692,9 @@ export const useTableData = (
         });
       })
       .catch((err) => {
-        if (cancelled || isAbortError(err)) return;
+        if (cancelled || isAbortError(err)) {
+            return;
+        }
         const failure = classifySearchDispatchError(err);
         console.error("[useTableData] dispatch failed", {
           stanzaId: cfg.id,

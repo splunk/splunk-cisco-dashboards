@@ -70,7 +70,9 @@ export const splunkSearchbaseUrl = (stanzaId?: string, mode: 'view' | 'edit' = '
     const localeMatch = path.match(/^\/([^/]+)\/app\//) ?? path.match(/^\/([a-z]{2}-[A-Z]{2})\//);
     const locale = localeMatch ? localeMatch[1] : 'en-US';
     const startUrl = `/${locale}/app/searchbase/start`;
-    if (stanzaId === undefined) return startUrl;
+    if (stanzaId === undefined) {
+        return startUrl;
+    }
     const recordUrl = `${startUrl}#/${mode}/${encodeURIComponent(stanzaId)}`;
     return mode === 'edit' ? `${recordUrl}#basic-information` : recordUrl;
 };
@@ -82,7 +84,9 @@ export const openSplunkSearch = (
     range: SplunkSearchTimeRange = DEFAULT_DRILLDOWN_RANGE,
     appName?: string
 ): void => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {
+        return;
+    }
     const url = splunkSearchAppUrl(spl, range, appName);
     window.open(url, '_blank', 'noopener,noreferrer');
 };

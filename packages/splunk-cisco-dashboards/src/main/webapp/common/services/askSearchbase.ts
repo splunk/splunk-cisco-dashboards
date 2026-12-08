@@ -24,28 +24,40 @@ export const rankSearchbaseMatches = (
     forModelExamples = false,
 ): SearchbaseRecord[] => {
     const terms = questionTerms(question);
-    if (!terms.length) return [];
+    if (!terms.length) {
+        return [];
+    }
 
     const phrase = terms.join(' ');
     const minimumMatches = forModelExamples ? 1 : Math.ceil(terms.length * 0.7);
     const minimumPrimaryMatches = forModelExamples ? 1 : Math.ceil(terms.length / 2);
     return records.flatMap((record) => {
-        if (record.searchInternal || record.searchHidden || !record.id || !record.search?.trim()) return [];
+        if (record.searchInternal || record.searchHidden || !record.id || !record.search?.trim()) {
+            return [];
+        }
 
         const name = termsFor(record.searchName);
         const metadata = termsFor([record.category, record.subCategory, ...record.tags].join(' '));
         const description = termsFor(record.description.replace(/<[^>]*>/g, ' '));
         const primaryMatches = terms.filter((word) => name.has(word) || metadata.has(word) || description.has(word));
-        if (primaryMatches.length < minimumPrimaryMatches) return [];
+        if (primaryMatches.length < minimumPrimaryMatches) {
+            return [];
+        }
 
         const searchTerms = termsFor(record.search.slice(0, 4096));
         const matched = terms.filter((word) => primaryMatches.includes(word) || searchTerms.has(word));
-        if (matched.length < minimumMatches) return [];
+        if (matched.length < minimumMatches) {
+            return [];
+        }
 
         const titlePhrase = ` ${[...name].join(' ')} `.includes(` ${phrase} `);
         const score = matched.reduce((sum, word) => {
-            if (name.has(word)) return sum + 6;
-            if (metadata.has(word)) return sum + 3;
+            if (name.has(word)) {
+                return sum + 6;
+            }
+            if (metadata.has(word)) {
+                return sum + 3;
+            }
             return sum + (description.has(word) ? 2 : 1);
         }, 0);
         return [{ record, score: score + (titlePhrase ? 8 : 0), coverage: matched.length }];
@@ -61,7 +73,7 @@ export const rankSearchbaseMatches = (
 export function rankAssistantSearchMatches(records: readonly SearchbaseRecord[], question: string) {
     const task = question.split(/[.!?](?:\s|$)/, 1)[0]?.trim() || question;
     const matches = rankSearchbaseMatches(records, task);
-    if (matches.length >= 5) return { matches, examples: matches.slice(0, 5) };
+    if (matches.length >= 5) {return { matches, examples: matches.slice(0, 5) };}
 
     const related = rankSearchbaseMatches(records, task, true);
     // Product names can include words removed during scoring, such as "Dashboard".

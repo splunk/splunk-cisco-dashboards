@@ -4,9 +4,13 @@ export interface SignalRailPoint { time: number; value: number }
 export const observedSignalSeries = (
     source: string, values: readonly number[], timestamps: readonly number[],
 ): SignalRailPoint[] => {
-    if (source !== 'live' || values.length < 2 || timestamps.length !== values.length) return [];
+    if (source !== 'live' || values.length < 2 || timestamps.length !== values.length) {
+        return [];
+    }
     const paired = values.map((value, i) => ({ time: timestamps[i], value }));
-    if (paired.some(p => !Number.isFinite(new Date(p.time).getTime()) || !Number.isFinite(p.value))) return [];
+    if (paired.some(p => !Number.isFinite(new Date(p.time).getTime()) || !Number.isFinite(p.value))) {
+        return [];
+    }
     const ordered = [...new Map(paired.map(p => [p.time, p])).values()].sort((a, b) => a.time - b.time);
     return ordered.length < 2 ? [] : ordered.slice(-60);
 };

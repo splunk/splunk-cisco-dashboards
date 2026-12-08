@@ -23,9 +23,13 @@ const APP_STATIC_IMAGE_PATH_PATTERN =
  * values are intentionally rejected.
  */
 export const normalizeSharedImageSource = (value: unknown): string | undefined => {
-  if (typeof value !== "string") return undefined;
+  if (typeof value !== "string") {
+    return undefined;
+  }
   const source = value.trim();
-  if (!source || source.length > MAX_SHARED_IMAGE_SOURCE_BYTES) return undefined;
+  if (!source || source.length > MAX_SHARED_IMAGE_SOURCE_BYTES) {
+    return undefined;
+  }
   return IMAGE_DATA_URI_PATTERN.test(source) || APP_STATIC_IMAGE_PATH_PATTERN.test(source)
     ? source
     : undefined;
@@ -39,7 +43,9 @@ export const normalizeSharedImageSource = (value: unknown): string | undefined =
 export const normalizeDashboardBackgroundSource = (
   value: unknown,
 ): string | undefined => {
-  if (typeof value !== "string") return undefined;
+  if (typeof value !== "string") {
+    return undefined;
+  }
   const source = value.trim();
   if (!source || source.length > MAX_DASHBOARD_BACKGROUND_SOURCE_BYTES) {
     return undefined;

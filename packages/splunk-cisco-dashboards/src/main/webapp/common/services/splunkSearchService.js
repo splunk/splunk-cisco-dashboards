@@ -35,6 +35,7 @@ import querystring from "querystring";
 // comments, etc.), so we reject only control characters that cannot be
 // part of a valid search body.
 const UNSAFE_CONTROL_CHAR_PATTERN =
+  // eslint-disable-next-line no-control-regex -- The control-byte range is intentional for this input check.
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 // SPL length cap. The previous 32 KiB ceiling was conservative
 // dashboard-defaults — fine for "search index=cisco | stats..."
@@ -48,7 +49,9 @@ const UNSAFE_CONTROL_CHAR_PATTERN =
 const MAX_SPL_LENGTH = 300 * 1024;
 
 const isCanvasDebug = () => {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined") {
+    return false;
+  }
   try {
     if (window.localStorage?.getItem("searchbase.canvas.debug") === "1") {
       return true;
@@ -67,7 +70,9 @@ const isCanvasDebug = () => {
 
 let canvasDebugBannerShown = false;
 const announceCanvasDebug = () => {
-  if (canvasDebugBannerShown || !isCanvasDebug()) return;
+  if (canvasDebugBannerShown || !isCanvasDebug()) {
+    return;
+  }
   canvasDebugBannerShown = true;
   // Warning level is deliberate: Chrome's default console level always shows
   // this one-time activation banner, even when verbose/debug messages are
@@ -81,14 +86,18 @@ const announceCanvasDebug = () => {
 };
 
 const canvasDebug = (...args) => {
-  if (!isCanvasDebug()) return;
+  if (!isCanvasDebug()) {
+    return;
+  }
   announceCanvasDebug();
   // eslint-disable-next-line no-console
   console.debug(...args);
 };
 
 const canvasTrace = (outcome, detail) => {
-  if (!isCanvasDebug()) return;
+  if (!isCanvasDebug()) {
+    return;
+  }
   announceCanvasDebug();
   // Intentionally use info so operators see the high-level timeline with the
   // browser console's default filters. Low-level queue internals remain under
@@ -112,8 +121,12 @@ const isTrueSearchJobValue = (value) =>
 
 const dispatchStageLabel = (priority) => {
   const normalized = normalizeDispatchPriority(priority);
-  if (normalized === INTERACTIVE_DRILLDOWN_PRIORITY) return "Interactive drilldown";
-  if (normalized === 0) return "Signal Rail";
+  if (normalized === INTERACTIVE_DRILLDOWN_PRIORITY) {
+    return "Interactive drilldown";
+  }
+  if (normalized === 0) {
+    return "Signal Rail";
+  }
   if (normalized >= 10 && normalized < 100) {
     return `Section stage ${Math.floor(normalized / 10)}`;
   }
@@ -154,9 +167,15 @@ const resolveSearchAppContext = (appContext) => {
 };
 
 const isInSplunkRuntime = () => {
-  if (typeof window === "undefined") return false;
-  if (window.__SPLUNK_RUNTIME__ === false) return false;
-  if (window.__SPLUNK_RUNTIME__ === true) return true;
+  if (typeof window === "undefined") {
+    return false;
+  }
+  if (window.__SPLUNK_RUNTIME__ === false) {
+    return false;
+  }
+  if (window.__SPLUNK_RUNTIME__ === true) {
+    return true;
+  }
   return (
     Boolean(window.$C) ||
     Boolean(document.cookie && document.cookie.includes("splunkweb_csrf_token"))
@@ -388,7 +407,9 @@ export const subscribeSearchCapacityFailures = (listener) => {
 const dispatchWaitQueue = [];
 
 const normalizeDispatchPriority = (value) => {
-  if (value === INTERACTIVE_DRILLDOWN_PRIORITY) return value;
+  if (value === INTERACTIVE_DRILLDOWN_PRIORITY) {
+    return value;
+  }
   const parsed = Number(value);
   return Number.isFinite(parsed)
     ? Math.max(0, Math.round(parsed))
@@ -446,7 +467,9 @@ const queuedPriorityCount = (priority) =>
 const nextQueuedPriority = () => {
   let next = null;
   for (const entry of dispatchWaitQueue) {
-    if (entry.signal?.aborted || entry.priority === INTERACTIVE_DRILLDOWN_PRIORITY) continue;
+    if (entry.signal?.aborted || entry.priority === INTERACTIVE_DRILLDOWN_PRIORITY) {
+        continue;
+    }
     if (next === null || entry.priority < next) {
       next = entry.priority;
     }
@@ -465,21 +488,26 @@ const drainDispatchQueue = () => {
     if (nextIndex === -1) {
       if (activeDispatchPriority === null) {
         activeDispatchPriority = nextQueuedPriority();
-        if (activeDispatchPriority === null) return;
+        if (activeDispatchPriority === null) {
+            return;
+        }
       }
+      const stagePriority = activeDispatchPriority;
       nextIndex = dispatchWaitQueue.findIndex(
-        (entry) => entry.priority === activeDispatchPriority,
+        (entry) => entry.priority === stagePriority,
       );
       if (nextIndex === -1) {
         // Wait for the active dashboard stage to settle before advancing.
-        if (dispatchInFlight > 0) return;
+        if (dispatchInFlight > 0) {
+            return;
+        }
         activeDispatchPriority = null;
         continue;
       }
     }
 
     const [next] = dispatchWaitQueue.splice(nextIndex, 1);
-    if (next?.onAbortCleanup) next.onAbortCleanup();
+    if (next?.onAbortCleanup) {next.onAbortCleanup();}
     if (next?.signal?.aborted) {
       next.reject(makeAbortError());
       continue;
@@ -555,7 +583,9 @@ const acquireDispatchSlot = (signal, requestedPriority) => {
     if (signal) {
       const onAbort = () => {
         signal.removeEventListener("abort", onAbort);
-        if (entry.granted) return;
+        if (entry.granted) {
+            return;
+        }
         removeQueuedEntry(entry);
         canvasDebug("[search/queue] abort", {
           queueLength: dispatchWaitQueue.length,
@@ -597,9 +627,13 @@ const acquireDispatchSlot = (signal, requestedPriority) => {
   return {
     promise,
     promotePriority: (priority) => {
-      if (!entry || entry.granted) return;
+      if (!entry || entry.granted) {
+        return;
+      }
       const nextPriority = normalizeDispatchPriority(priority);
-      if (nextPriority >= entry.priority) return;
+      if (nextPriority >= entry.priority) {
+        return;
+      }
       entry.priority = nextPriority;
       if (
         nextPriority !== INTERACTIVE_DRILLDOWN_PRIORITY &&
@@ -664,9 +698,15 @@ export const isAbortError = (err) =>
   (err && typeof err === "object" && err.name === "AbortError");
 
 const isNetworkError = (err) => {
-  if (!err || typeof err !== "object") return false;
-  if (isAbortError(err)) return false;
-  if (err instanceof TypeError) return true;
+  if (!err || typeof err !== "object") {
+    return false;
+  }
+  if (isAbortError(err)) {
+    return false;
+  }
+  if (err instanceof TypeError) {
+    return true;
+  }
   const message = typeof err.message === "string" ? err.message : "";
   return /failed to fetch|network|load failed/i.test(message);
 };
@@ -731,12 +771,12 @@ const dispatchOneShot = async (searchParameters, namespaceOptions, signal) => {
   );
 
   if (response.status !== 200) {
-    const status = response.status;
+    const {status} = response;
     let message = `Search dispatch failed (HTTP ${status})`;
     try {
       const body = await response.json();
       const serverText = splunkJobErrorText(body);
-      if (serverText) message = serverText;
+      if (serverText) {message = serverText;}
     } catch {
       // Non-JSON 503 bodies are common under load; keep the HTTP status message.
     }
@@ -774,6 +814,7 @@ const dispatchOneShotWithRetry = async (
     // eslint-disable-next-line no-await-in-loop
     await waitForSearchCapacity(signal);
     try {
+      // eslint-disable-next-line no-await-in-loop -- Keep job dispatch, polling and retry delays sequential for this search.
       const payload = await dispatchOneShot(
         searchParameters,
         namespaceOptions,
@@ -820,6 +861,7 @@ const dispatchOneShotWithRetry = async (
         throw err;
       }
       if (!capacityLimited) {
+        // eslint-disable-next-line no-await-in-loop -- Keep job dispatch, polling and retry delays sequential for this search.
         await cancellableSleep(delayMs, signal);
       }
     }
@@ -860,7 +902,9 @@ const managedSearchResultsUrl = (sid, namespaceOptions) =>
   );
 
 const cancelManagedSearchJob = async (sid, namespaceOptions) => {
-  if (!sid) return;
+  if (!sid) {
+    return;
+  }
   try {
     await fetch(
       managedSearchUrl(
@@ -932,7 +976,9 @@ export const runManagedSearch = async ({
   const searchLabel = tag || "managed-search";
   const startedAt = Date.now();
 
-  if (signal?.aborted) throw makeAbortError();
+  if (signal?.aborted) {
+    throw makeAbortError();
+  }
   if (!isInSplunkRuntime()) {
     const response = await mockSearch({ tag });
     onProgress?.({ sid: "", dispatchState: "DONE", progress: 1 });
@@ -972,11 +1018,15 @@ export const runManagedSearch = async ({
       isFailed: false,
     };
     while (!state.isDone && !state.isFinalized) {
-      if (signal?.aborted) throw makeAbortError();
+      if (signal?.aborted) {
+        throw makeAbortError();
+      }
+      // eslint-disable-next-line no-await-in-loop -- Keep job dispatch, polling and retry delays sequential for this search.
       const statusResponse = await fetch(
         `${managedSearchUrl(`/${encodeURIComponent(sid)}`, namespace)}?output_mode=json`,
         { ...getDefaultFetchInit(), signal },
       );
+      // eslint-disable-next-line no-await-in-loop -- Keep job dispatch, polling and retry delays sequential for this search.
       const statusPayload = await readManagedSearchResponse(
         statusResponse,
         200,
@@ -996,6 +1046,7 @@ export const runManagedSearch = async ({
         );
       }
       if (!state.isDone && !state.isFinalized) {
+        // eslint-disable-next-line no-await-in-loop -- Keep job dispatch, polling and retry delays sequential for this search.
         await cancellableSleep(MANAGED_SEARCH_POLL_MS, signal);
       }
     }
@@ -1037,12 +1088,12 @@ export const runManagedSearch = async ({
  * Test-only: clear the failure cache. Exported so React tests can
  * exercise retry paths without leaking state across test cases.
  */
-export const __resetFailedSplCache = () => FAILED_SPL_CACHE.clear();
+const resetFailedSplCache = () => FAILED_SPL_CACHE.clear();
 
 /**
  * Test-only: reset the dispatch concurrency queue between cases.
  */
-export const __resetDispatchQueue = () => {
+const resetDispatchQueue = () => {
   IN_FLIGHT_SEARCHES.forEach((entry) => {
     entry.controller.abort();
   });
@@ -1153,7 +1204,8 @@ export const runSearch = async ({
   const resolvedAppContext = resolveSearchAppContext(appContext);
   const normalizedPriority = normalizeDispatchPriority(dispatchPriority);
   const requestEnqueuedAt = Date.now();
-  const requestId = ++searchDiagnosticSequence;
+  searchDiagnosticSequence += 1;
+  const requestId = searchDiagnosticSequence;
   const searchLabel = tag || "unnamed-search";
   const stage = dispatchStageLabel(normalizedPriority);
 
@@ -1422,3 +1474,5 @@ export const SPL = Object.freeze({
     "search index=cisco sourcetype=cisco:asa OR sourcetype=cisco:ftd severity=* | table _time severity signature src_ip device",
   CPU: "search index=cisco sourcetype=cisco:snmp | stats avg(cpu_pct) as cpu_pct by hostname",
 });
+
+export { resetFailedSplCache as __resetFailedSplCache, resetDispatchQueue as __resetDispatchQueue };

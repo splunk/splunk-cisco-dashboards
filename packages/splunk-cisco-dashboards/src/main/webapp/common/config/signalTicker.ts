@@ -483,9 +483,13 @@ const parseSpeed = (raw: unknown): SignalTickerSpeed | undefined => {
   }
   if (typeof raw === "string") {
     const legacy = LEGACY_SPEED_MAP[raw.trim().toLowerCase()];
-    if (legacy !== undefined) return legacy;
+    if (legacy !== undefined) {
+        return legacy;
+    }
     const parsed = Number(raw);
-    if (Number.isFinite(parsed)) return clampSpeed(parsed);
+    if (Number.isFinite(parsed)) {
+        return clampSpeed(parsed);
+    }
   }
   return undefined;
 };
@@ -515,12 +519,16 @@ export const makeSignalTickerItemId = (
 export const sanitizeSignalTickerItem = (
   raw: unknown,
 ): SignalTickerItem | null => {
-  if (!raw || typeof raw !== "object") return null;
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
   const source = raw as Record<string, unknown>;
   const id = typeof source.id === "string" ? source.id.trim() : "";
   const searchName =
     typeof source.searchName === "string" ? source.searchName.trim() : "";
-  if (!ID_PATTERN.test(id)) return null;
+  if (!ID_PATTERN.test(id)) {
+    return null;
+  }
   if (
     searchName.length === 0 ||
     searchName.length > 256 ||
@@ -575,10 +583,14 @@ const sanitizeItems = (raw: unknown): SignalTickerItem[] => {
   const items: SignalTickerItem[] = [];
   for (const rawItem of rawItems) {
     const item = sanitizeSignalTickerItem(rawItem);
-    if (!item || seen.has(item.id)) continue;
+    if (!item || seen.has(item.id)) {
+        continue;
+    }
     seen.add(item.id);
     items.push(item);
-    if (items.length >= MAX_SIGNAL_TICKER_ITEMS) break;
+    if (items.length >= MAX_SIGNAL_TICKER_ITEMS) {
+        break;
+    }
   }
   return items;
 };
@@ -586,10 +598,14 @@ const sanitizeItems = (raw: unknown): SignalTickerItem[] => {
 const sanitizePreferenceItem = (
   raw: unknown,
 ): SignalTickerPreferenceItem | null => {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return null;
+  }
   const source = raw as Record<string, unknown>;
   const id = typeof source.id === "string" ? source.id.trim() : "";
-  if (!ID_PATTERN.test(id)) return null;
+  if (!ID_PATTERN.test(id)) {
+    return null;
+  }
   const item: SignalTickerPreferenceItem = { id };
 
   if (source.searchName !== undefined) {
@@ -604,7 +620,7 @@ const sanitizePreferenceItem = (
     }
     item.searchName = searchName;
   }
-  if (source.label === null) item.label = null;
+  if (source.label === null) {item.label = null;}
   else if (
     typeof source.label === "string" &&
     source.label.trim().length > 0 &&
@@ -612,35 +628,35 @@ const sanitizePreferenceItem = (
   ) {
     item.label = source.label.trim();
   }
-  if (source.valueField === null) item.valueField = null;
+  if (source.valueField === null) {item.valueField = null;}
   else if (
     typeof source.valueField === "string" &&
     FIELD_NAME_PATTERN.test(source.valueField.trim())
   ) {
     item.valueField = source.valueField.trim();
   }
-  if (source.thresholdWarning === null) item.thresholdWarning = null;
+  if (source.thresholdWarning === null) {item.thresholdWarning = null;}
   else if (
     typeof source.thresholdWarning === "number" &&
     Number.isFinite(source.thresholdWarning)
   ) {
     item.thresholdWarning = source.thresholdWarning;
   }
-  if (source.thresholdCritical === null) item.thresholdCritical = null;
+  if (source.thresholdCritical === null) {item.thresholdCritical = null;}
   else if (
     typeof source.thresholdCritical === "number" &&
     Number.isFinite(source.thresholdCritical)
   ) {
     item.thresholdCritical = source.thresholdCritical;
   }
-  if (source.thresholdDirection === null) item.thresholdDirection = null;
+  if (source.thresholdDirection === null) {item.thresholdDirection = null;}
   else if (
     source.thresholdDirection === "higher_is_better" ||
     source.thresholdDirection === "lower_is_better"
   ) {
     item.thresholdDirection = source.thresholdDirection;
   }
-  if (source.thresholdUnit === null) item.thresholdUnit = null;
+  if (source.thresholdUnit === null) {item.thresholdUnit = null;}
   else if (
     typeof source.thresholdUnit === "string" &&
     UNIT_PATTERN.test(source.thresholdUnit.trim())
@@ -653,15 +669,21 @@ const sanitizePreferenceItem = (
 const sanitizePreferenceItems = (
   raw: unknown,
 ): SignalTickerPreferenceItem[] => {
-  if (!Array.isArray(raw)) return [];
+  if (!Array.isArray(raw)) {
+    return [];
+  }
   const seen = new Set<string>();
   const items: SignalTickerPreferenceItem[] = [];
   for (const candidate of raw) {
     const item = sanitizePreferenceItem(candidate);
-    if (!item || seen.has(item.id)) continue;
+    if (!item || seen.has(item.id)) {
+        continue;
+    }
     seen.add(item.id);
     items.push(item);
-    if (items.length >= MAX_SIGNAL_TICKER_ITEMS) break;
+    if (items.length >= MAX_SIGNAL_TICKER_ITEMS) {
+        break;
+    }
   }
   return items;
 };
@@ -669,7 +691,9 @@ const sanitizePreferenceItems = (
 export const sanitizeSignalTickerConfig = (
   raw: unknown,
 ): SignalTickerConfig | null => {
-  if (!raw || typeof raw !== "object") return null;
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
   const source = raw as Record<string, unknown>;
   const enabled =
     typeof source.enabled === "boolean"
@@ -703,16 +727,18 @@ export const sanitizeSignalTickerConfig = (
 export const sanitizeSignalTickerPreferencePatch = (
   raw: unknown,
 ): SignalTickerPreferencePatch | null => {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return null;
+  }
   const source = raw as Record<string, unknown>;
   const patch: SignalTickerPreferencePatch = {};
-  if (typeof source.enabled === "boolean") patch.enabled = source.enabled;
+  if (typeof source.enabled === "boolean") {patch.enabled = source.enabled;}
   if (typeof source.showPriorityDrilldown === "boolean") {
     patch.showPriorityDrilldown = source.showPriorityDrilldown;
   }
-  if (source.rows === 1 || source.rows === 2) patch.rows = source.rows;
+  if (source.rows === 1 || source.rows === 2) {patch.rows = source.rows;}
   const speed = parseSpeed(source.speed);
-  if (speed !== undefined) patch.speed = speed;
+  if (speed !== undefined) {patch.speed = speed;}
   if (source.density === "compact" || source.density === "comfortable") {
     patch.density = source.density;
   }
@@ -760,9 +786,9 @@ export const createSignalTickerDisplayPreferencePatch = (
   current: SignalTickerConfig,
 ): SignalTickerPreferencePatch | null => {
   const patch: SignalTickerPreferencePatch = {};
-  if (current.speed !== base.speed) patch.speed = current.speed;
-  if (current.density !== base.density) patch.density = current.density;
-  if (current.fontSize !== base.fontSize) patch.fontSize = current.fontSize;
+  if (current.speed !== base.speed) {patch.speed = current.speed;}
+  if (current.density !== base.density) {patch.density = current.density;}
+  if (current.fontSize !== base.fontSize) {patch.fontSize = current.fontSize;}
   return Object.keys(patch).length > 0 ? patch : null;
 };
 
@@ -770,7 +796,9 @@ export const applySignalTickerDisplayPreferencePatch = (
   base: SignalTickerConfig,
   patch: SignalTickerPreferencePatch | null,
 ): SignalTickerConfig => {
-  if (!patch) return cloneSignalTickerConfig(base);
+  if (!patch) {
+    return cloneSignalTickerConfig(base);
+  }
   return (
     sanitizeSignalTickerConfig({
       ...base,
@@ -786,14 +814,14 @@ export const createSignalTickerPreferencePatch = (
   current: SignalTickerConfig,
 ): SignalTickerPreferencePatch | null => {
   const patch: SignalTickerPreferencePatch = {};
-  if (current.enabled !== base.enabled) patch.enabled = current.enabled;
+  if (current.enabled !== base.enabled) {patch.enabled = current.enabled;}
   if (current.showPriorityDrilldown !== base.showPriorityDrilldown) {
     patch.showPriorityDrilldown = current.showPriorityDrilldown;
   }
-  if (current.rows !== base.rows) patch.rows = current.rows;
-  if (current.speed !== base.speed) patch.speed = current.speed;
-  if (current.density !== base.density) patch.density = current.density;
-  if (current.fontSize !== base.fontSize) patch.fontSize = current.fontSize;
+  if (current.rows !== base.rows) {patch.rows = current.rows;}
+  if (current.speed !== base.speed) {patch.speed = current.speed;}
+  if (current.density !== base.density) {patch.density = current.density;}
+  if (current.fontSize !== base.fontSize) {patch.fontSize = current.fontSize;}
   if (!sameItems(current.items, base.items)) {
     const baseById = new Map(base.items.map((item) => [item.id, item]));
     patch.items = current.items.map((item) => {
@@ -830,14 +858,18 @@ export const applySignalTickerPreferencePatch = (
   base: SignalTickerConfig,
   patch: SignalTickerPreferencePatch | null,
 ): SignalTickerConfig => {
-  if (!patch) return cloneSignalTickerConfig(base);
+  if (!patch) {
+    return cloneSignalTickerConfig(base);
+  }
   const baseById = new Map(base.items.map((item) => [item.id, item]));
   const items = patch.items
     ? patch.items
         .map((delta): SignalTickerItem | null => {
           const inherited = baseById.get(delta.id);
           const searchName = delta.searchName ?? inherited?.searchName;
-          if (!searchName) return null;
+          if (!searchName) {
+            return null;
+          }
           const candidate: Record<string, unknown> = {
             ...(inherited ?? {}),
             id: delta.id,
@@ -852,8 +884,8 @@ export const applySignalTickerPreferencePatch = (
             "thresholdUnit",
           ] as const) {
             const value = delta[key];
-            if (value === null) delete candidate[key];
-            else if (value !== undefined) candidate[key] = value;
+            if (value === null) {delete candidate[key];}
+            else if (value !== undefined) {candidate[key] = value;}
           }
           return sanitizeSignalTickerItem(candidate);
         })
@@ -888,7 +920,9 @@ export const migrateSignalTickerConfig = (
   let changed = false;
   const items = config.items.map((item) => {
     const searchName = RENAMED_SEARCH_NAMES.get(item.searchName);
-    if (!searchName) return item;
+    if (!searchName) {
+        return item;
+    }
     changed = true;
     return { ...item, searchName };
   });

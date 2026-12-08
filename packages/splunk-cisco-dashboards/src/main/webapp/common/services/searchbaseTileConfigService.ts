@@ -92,6 +92,7 @@ export interface TileDataMappingPatch {
 
 export class SearchbaseTileConfigError extends Error {
     status?: number;
+
     constructor(message: string, status?: number) {
         super(message);
         this.name = 'SearchbaseTileConfigError';
@@ -100,22 +101,30 @@ export class SearchbaseTileConfigError extends Error {
 }
 
 const isInSplunkRuntime = (): boolean => {
-    if (typeof window === 'undefined') return false;
+    if (typeof window === 'undefined') {
+        return false;
+    }
     const runtime = window as unknown as { __SPLUNK_RUNTIME__?: boolean; $C?: unknown };
-    if (runtime.__SPLUNK_RUNTIME__ === false) return false;
-    if (runtime.__SPLUNK_RUNTIME__ === true) return true;
+    if (runtime.__SPLUNK_RUNTIME__ === false) {
+        return false;
+    }
+    if (runtime.__SPLUNK_RUNTIME__ === true) {
+        return true;
+    }
     return Boolean(runtime.$C) || Boolean(document.cookie?.includes('splunkweb_csrf_token'));
 };
 
 const getCsrfToken = (): string | null => {
-    if (typeof document === 'undefined') return null;
+    if (typeof document === 'undefined') {
+        return null;
+    }
     const match = document.cookie.match(/(?:^|;\s*)splunkweb_csrf_token_\w+=([^;]+)/);
     return match ? decodeURIComponent(match[1]) : null;
 };
 
 const buildStanzaUrl = (owner: string, appName: string, stanza?: string): string =>
-    `/en-US/splunkd/__raw/servicesNS/${owner}/${appName}/configs/conf-${CONF_BASENAME}` +
-    (stanza ? `/${encodeURIComponent(stanza)}` : '');
+    `/en-US/splunkd/__raw/servicesNS/${owner}/${appName}/configs/conf-${CONF_BASENAME}${
+    stanza ? `/${encodeURIComponent(stanza)}` : ''}`;
 
 const extractErrorMessage = async (response: Response, fallback: string): Promise<string> => {
     try {
@@ -144,11 +153,11 @@ interface ConfStanzaEntry {
 const loadEffectiveStanza = async (
     stanza: string
 ): Promise<{ vizOptions: Record<string, unknown>; raw: Record<string, unknown> }> => {
-    if (!isInSplunkRuntime()) return { vizOptions: {}, raw: {} };
+    if (!isInSplunkRuntime()) {return { vizOptions: {}, raw: {} };}
     const appName = getSearchAppContext() || APP_NAME;
     const headers: Record<string, string> = { Accept: 'application/json' };
     const csrf = getCsrfToken();
-    if (csrf) headers['X-Splunk-Form-Key'] = csrf;
+    if (csrf) {headers['X-Splunk-Form-Key'] = csrf;}
 
     const response = await fetch(`${buildStanzaUrl('-', appName, stanza)}?output_mode=json`, {
         method: 'GET',
@@ -184,7 +193,9 @@ const writeStanzaKeys = async (
     stanza: string,
     fields: Record<string, string>
 ): Promise<void> => {
-    if (!isInSplunkRuntime()) return;
+    if (!isInSplunkRuntime()) {
+        return;
+    }
     const appName = getSearchAppContext() || APP_NAME;
     const body = new URLSearchParams({ ...fields, output_mode: 'json' });
     const postInit = createFetchInit({
@@ -193,7 +204,9 @@ const writeStanzaKeys = async (
         headers: { Accept: 'application/json' },
     });
     const response = await fetch(buildStanzaUrl('nobody', appName, stanza), postInit);
-    if (response.ok) return;
+    if (response.ok) {
+        return;
+    }
     throw new SearchbaseTileConfigError(
         await extractErrorMessage(response, `Couldn't save searchbase.conf stanza "${stanza}"`),
         response.status
@@ -344,7 +357,9 @@ export const saveTileSearchBinding = async (
     carryForward: { label?: string; valueField?: string; thresholds?: TileThresholdsPatch },
     workspaceId: WorkspaceSourceId = EXECUTIVE_WORKSPACE_SOURCE_ID
 ): Promise<void> => {
-    if (fromStanzaId === toStanzaId) return;
+    if (fromStanzaId === toStanzaId) {
+        return;
+    }
 
     const { vizOptions: toVizOptions } = await loadEffectiveStanza(toStanzaId);
     const patchedTo = patchOverviewEntry(toVizOptions, tileId, workspaceId, (entry) => ({
@@ -388,10 +403,14 @@ export const saveTileDrilldowns = async (
         if (!STANZA_ID_PATTERN.test(targetId)) {
             throw new SearchbaseTileConfigError(`Invalid drilldown stanza id: ${rawId}`);
         }
-        if (seen.has(targetId)) continue;
+        if (seen.has(targetId)) {
+            continue;
+        }
         seen.add(targetId);
         normalizedIds.push(targetId);
-        if (normalizedIds.length >= DRILLDOWN_TARGET_LIMIT) break;
+        if (normalizedIds.length >= DRILLDOWN_TARGET_LIMIT) {
+            break;
+        }
     }
     await writeStanzaKeys(stanzaId, {
         drilldown_stanza_ids: normalizedIds.join(','),
@@ -431,10 +450,14 @@ const normalizedDrilldownFields = (
                 `Invalid drilldown stanza id: ${rawId}`,
             );
         }
-        if (seen.has(targetId)) continue;
+        if (seen.has(targetId)) {
+            continue;
+        }
         seen.add(targetId);
         normalizedIds.push(targetId);
-        if (normalizedIds.length >= DRILLDOWN_TARGET_LIMIT) break;
+        if (normalizedIds.length >= DRILLDOWN_TARGET_LIMIT) {
+            break;
+        }
     }
     return {
         drilldown_stanza_ids: normalizedIds.join(','),
@@ -507,7 +530,9 @@ const patchFactoryMapFooterEntry = (
     patch: FactoryTileConfigPatch,
     sourceEntry?: Record<string, unknown> | null,
 ): Record<string, unknown> => {
-    if (patch.target?.kind !== 'mapFooter') return vizOptions;
+    if (patch.target?.kind !== 'mapFooter') {
+        return vizOptions;
+    }
 
     const next = { ...vizOptions };
     const existing = mapFooterEntry(vizOptions);
@@ -535,7 +560,9 @@ const removeFactoryMapFooterEntry = (
     vizOptions: Record<string, unknown>,
     patch: FactoryTileConfigPatch,
 ): Record<string, unknown> => {
-    if (patch.target?.kind !== 'mapFooter') return vizOptions;
+    if (patch.target?.kind !== 'mapFooter') {
+        return vizOptions;
+    }
     const next = { ...vizOptions };
     const existing = mapFooterEntry(vizOptions);
     if (
@@ -644,10 +671,20 @@ export const saveFactoryTileConfig = async (patch: FactoryTileConfigPatch): Prom
 };
 
 const overviewEntries = (value: unknown): unknown[] =>
-    Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : [];
+    {
+    if (Array.isArray(value)) {
+        return value;
+    } if (value && typeof value === 'object') {
+        return [value];
+    }
+        return [];
+
+};
 
 const removeRedundantTileOverrides = async (stanzas: Set<string>): Promise<void> => {
-    if (stanzas.size === 0) return;
+    if (stanzas.size === 0) {
+        return;
+    }
     const body = new URLSearchParams({ stanzas: JSON.stringify([...stanzas]), output_mode: 'json' });
     const response = await fetch(
         `/en-US/splunkd/__raw/servicesNS/nobody/${APP_NAME}/scd_insights_workspaces/searchbase_viz_cleanup`,
@@ -669,7 +706,9 @@ const removeRedundantTileOverrides = async (stanzas: Set<string>): Promise<void>
 export const resetInsightsWorkspaceTileConfig = async (
     packagedWorkspace: InsightsWorkspace
 ): Promise<void> => {
-    if (!isInSplunkRuntime()) return;
+    if (!isInSplunkRuntime()) {
+        return;
+    }
 
     const appName = getSearchAppContext() || APP_NAME;
     const response = await fetch(
@@ -691,7 +730,9 @@ export const resetInsightsWorkspaceTileConfig = async (
 
     const packagedSections = new Set<string>(packagedWorkspace.sections.map(({ id }) => id));
     const inScope = (value: unknown): boolean => {
-        if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+        if (!value || typeof value !== 'object' || Array.isArray(value)) {
+            return false;
+        }
         const definition = value as Record<string, unknown>;
         return typeof definition.section === 'string' &&
             packagedSections.has(definition.section.trim()) &&
@@ -717,7 +758,9 @@ export const resetInsightsWorkspaceTileConfig = async (
         seen.add(stanza.name);
         const rawOptions = stanza.content?.viz_options;
         if (typeof rawOptions !== 'string' || (!packaged.length && !rawOptions.includes('"overview"'))) {
-            if (!packaged.length) continue;
+            if (!packaged.length) {
+                continue;
+            }
         }
         let options: Record<string, unknown> = {};
         if (typeof rawOptions === 'string' && rawOptions.trim()) {
@@ -729,14 +772,16 @@ export const resetInsightsWorkspaceTileConfig = async (
         }
         const current = overviewEntries(options.overview);
         const selected = current.filter(inScope);
-        if (packaged.length || selected.length) cleanupCandidates.add(stanza.name);
-        if (JSON.stringify(selected) === JSON.stringify(packaged)) continue;
+        if (packaged.length || selected.length) {cleanupCandidates.add(stanza.name);}
+        if (JSON.stringify(selected) === JSON.stringify(packaged)) {
+            continue;
+        }
         const restored = [
             ...current.filter((definition) => !inScope(definition)),
             ...packaged,
         ];
-        if (restored.length) options.overview = restored;
-        else delete options.overview;
+        if (restored.length) {options.overview = restored;}
+        else {delete options.overview;}
         (packaged.length ? restorations : removals).set(stanza.name, JSON.stringify(options));
     }
 
@@ -752,9 +797,10 @@ export const resetInsightsWorkspaceTileConfig = async (
         // Restore original owners before removing moved entries. A retry can
         // resolve a brief duplicate if a later write fails.
         for (const [stanza, vizOptions] of [...restorations, ...removals]) {
+            // eslint-disable-next-line no-await-in-loop -- Complete each restoration before applying the next reset operation.
             await writeStanzaKeys(stanza, { viz_options: vizOptions });
         }
-        if (appName === APP_NAME) await removeRedundantTileOverrides(cleanupCandidates);
+        if (appName === APP_NAME) {await removeRedundantTileOverrides(cleanupCandidates);}
     } finally {
         clearSearchbaseCache();
     }

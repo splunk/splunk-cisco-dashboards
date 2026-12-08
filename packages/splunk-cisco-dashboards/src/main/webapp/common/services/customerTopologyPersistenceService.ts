@@ -115,7 +115,9 @@ const optionalString = (raw: unknown): string =>
     typeof raw === 'string' ? raw : '';
 
 const optionalInt = (raw: unknown): number | undefined => {
-    if (raw === undefined || raw === null) return undefined;
+    if (raw === undefined || raw === null) {
+        return undefined;
+    }
     const value = Number.parseInt(String(raw), 10);
     return Number.isFinite(value) && value >= 0 ? value : undefined;
 };
@@ -137,7 +139,9 @@ export const sanitizeCustomerTopologySectionTitles = (
     };
     for (const id of CUSTOMER_TOPOLOGY_SECTION_IDS) {
         const value = source[id];
-        if (typeof value !== 'string') continue;
+        if (typeof value !== 'string') {
+            continue;
+        }
         const trimmed = value.trim().replace(/\s+/g, ' ');
         next[id] =
             trimmed && trimmed !== legacyFactoryTitles[id]
@@ -148,9 +152,13 @@ export const sanitizeCustomerTopologySectionTitles = (
 };
 
 const sanitizePayload = (raw: unknown): SavedCustomerTopologyPayload | null => {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        return null;
+    }
     const payload = raw as Partial<SavedCustomerTopologyPayload>;
-    if (!hasBoundedCustomerTopology(payload.topology)) return null;
+    if (!hasBoundedCustomerTopology(payload.topology)) {
+        return null;
+    }
     const topology = payload.topology as CustomerTopology;
     const isLegacyFactoryTopology = topology.id === DEFAULT_TOPOLOGY_ID;
     const migratedTopology = isLegacyFactoryTopology
@@ -179,10 +187,16 @@ const sanitizePayload = (raw: unknown): SavedCustomerTopologyPayload | null => {
 };
 
 const isInSplunkRuntime = (): boolean => {
-    if (typeof window === 'undefined') return false;
+    if (typeof window === 'undefined') {
+        return false;
+    }
     const runtime = window as unknown as { __SPLUNK_RUNTIME__?: boolean; $C?: unknown };
-    if (runtime.__SPLUNK_RUNTIME__ === false) return false;
-    if (runtime.__SPLUNK_RUNTIME__ === true) return true;
+    if (runtime.__SPLUNK_RUNTIME__ === false) {
+        return false;
+    }
+    if (runtime.__SPLUNK_RUNTIME__ === true) {
+        return true;
+    }
     return Boolean(runtime.$C) || Boolean(document.cookie?.includes('splunkweb_csrf_token'));
 };
 
@@ -229,8 +243,10 @@ const buildMutationInit = (body: URLSearchParams): RequestInit => {
 };
 
 const getCurrentUser = (): string => {
-    if (typeof window === 'undefined') return 'unknown';
-    const $C = (window as unknown as { $C?: Record<string, unknown> }).$C;
+    if (typeof window === 'undefined') {
+        return 'unknown';
+    }
+    const {$C} = (window as unknown as { $C?: Record<string, unknown> });
     const username = $C?.USERNAME;
     return typeof username === 'string' && username.trim()
         ? username.trim()
@@ -285,10 +301,12 @@ const withRetry = async <T>(fn: () => Promise<T>): Promise<T> => {
     let lastError: unknown;
     for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
+            // eslint-disable-next-line no-await-in-loop -- Retry only after the previous request and its backoff have finished.
             return await fn();
         } catch (error) {
             lastError = error;
             if (attempt < 2) {
+                // eslint-disable-next-line no-await-in-loop -- Retry only after the previous request and its backoff have finished.
                 await new Promise<void>((resolve) => {
                     setTimeout(resolve, attempt === 0 ? 250 : 750);
                 });
@@ -300,10 +318,14 @@ const withRetry = async <T>(fn: () => Promise<T>): Promise<T> => {
 
 const readDevPayload = (stanzaName: string): SavedCustomerTopologyPayload | null => {
     const mockPayload = mockPayloadByStanza.get(stanzaName) ?? null;
-    if (typeof window === 'undefined') return mockPayload;
+    if (typeof window === 'undefined') {
+        return mockPayload;
+    }
     try {
         const raw = window.localStorage.getItem(devStorageKeyForStanza(stanzaName));
-        if (!raw) return mockPayload;
+        if (!raw) {
+            return mockPayload;
+        }
         return sanitizePayload(JSON.parse(raw));
     } catch {
         return mockPayload;
@@ -315,7 +337,9 @@ const writeDevPayload = (
     payload: SavedCustomerTopologyPayload
 ): void => {
     mockPayloadByStanza.set(stanzaName, payload);
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {
+        return;
+    }
     try {
         window.localStorage.setItem(
             devStorageKeyForStanza(stanzaName),
@@ -346,7 +370,9 @@ const coerceRow = (
 const fetchRow = async (stanzaName: string): Promise<CustomerTopologyRow | null> => {
     if (!isInSplunkRuntime()) {
         const payload = readDevPayload(stanzaName);
-        if (!payload) return null;
+        if (!payload) {
+            return null;
+        }
         return {
             name: stanzaName,
             title: payload.topology.name,
@@ -364,7 +390,7 @@ const fetchRow = async (stanzaName: string): Promise<CustomerTopologyRow | null>
     const appName = getSearchAppContext();
     const headers: Record<string, string> = { Accept: 'application/json' };
     const csrf = getCsrfToken();
-    if (csrf) headers['X-Splunk-Form-Key'] = csrf;
+    if (csrf) {headers['X-Splunk-Form-Key'] = csrf;}
     const url = `${buildBaseUrl(appName, false)}?output_mode=json&count=0`;
 
     let response: Response;
@@ -400,14 +426,18 @@ const fetchRow = async (stanzaName: string): Promise<CustomerTopologyRow | null>
     const json = (await response.json()) as { entry?: ConfRestEntry[] };
     const entries = Array.isArray(json.entry) ? json.entry : [];
     const entry = entries.find((candidate) => candidate.name === stanzaName);
-    if (!entry) return null;
+    if (!entry) {
+        return null;
+    }
     return coerceRow(stanzaName, entry.content ?? {});
 };
 
 export const loadCustomerTopologyConfig =
     async (topologyId?: string): Promise<SavedCustomerTopologyPayload | null> => {
         const row = await fetchRow(stanzaNameForTopology(topologyId));
-        if (!row) return null;
+        if (!row) {
+            return null;
+        }
         if (!row.payloadJson) {
             throw new CustomerTopologyPersistenceError(
                 'The shared topology configuration exists but has no payload. Repair or reset it before editing.'
@@ -422,7 +452,9 @@ export const loadCustomerTopologyConfig =
             );
         }
         const payload = sanitizePayload(parsedPayload);
-        if (payload) return payload;
+        if (payload) {
+            return payload;
+        }
         throw new CustomerTopologyPersistenceError(
             'The shared topology configuration is invalid. Repair or reset it before editing.'
         );
@@ -527,7 +559,9 @@ export const saveCustomerTopologyConfig = async (
             }`
         );
     }
-    if (response.ok) return safePayload;
+    if (response.ok) {
+        return safePayload;
+    }
 
     if (response.status === 404 && stanzaExists !== false) {
         const createBody = new URLSearchParams(body);
@@ -536,7 +570,9 @@ export const saveCustomerTopologyConfig = async (
         const createResponse = await withRetry(() =>
             fetch(buildMutationBaseUrl(appName), createInit)
         );
-        if (createResponse.ok) return safePayload;
+        if (createResponse.ok) {
+            return safePayload;
+        }
         let createError: unknown = null;
         try {
             createError = await createResponse.json();

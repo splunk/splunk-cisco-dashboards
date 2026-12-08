@@ -72,12 +72,18 @@ const readStoredConfig = (
     storageKey: string,
     workspaceId: WorkspaceId
 ): SignalTickerConfig | null => {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return null;
+    }
     try {
         const raw = window.localStorage.getItem(storageKey);
-        if (!raw) return null;
+        if (!raw) {
+            return null;
+        }
         const parsed = JSON.parse(raw) as Partial<PersistedShape>;
-        if (!parsed || parsed.v !== LEGACY_STORAGE_VERSION) return null;
+        if (!parsed || parsed.v !== LEGACY_STORAGE_VERSION) {
+            return null;
+        }
         const sanitized = sanitizeSignalTickerConfig(parsed.config);
         return sanitized
             ? migrateSignalTickerConfig(
@@ -96,12 +102,18 @@ const readBrowserFallback = (
     workspaceId: WorkspaceId
 ): SignalTickerConfig | null => {
     const userScoped = readStoredConfig(userStorageKey, workspaceId);
-    if (userScoped) return userScoped;
+    if (userScoped) {
+        return userScoped;
+    }
 
     const legacy = readStoredConfig(legacyStorageKey, workspaceId);
-    if (!legacy) return null;
+    if (!legacy) {
+        return null;
+    }
     const packagedDefault = getDefaultSignalTickerConfig(workspaceId);
-    if (signalTickerConfigsEqual(legacy, packagedDefault)) return null;
+    if (signalTickerConfigsEqual(legacy, packagedDefault)) {
+        return null;
+    }
     try {
         const raw = window.localStorage.getItem(legacyStorageKey);
         if (raw) {
@@ -119,7 +131,9 @@ const writeBrowserFallback = (
     storageKey: string,
     config: SignalTickerConfig
 ): void => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
     try {
         const payload: PersistedShape = {
             v: LEGACY_STORAGE_VERSION,
@@ -133,7 +147,9 @@ const writeBrowserFallback = (
 };
 
 const clearBrowserStorage = (...storageKeys: string[]): void => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
     try {
         for (const storageKey of storageKeys) {
             window.localStorage.removeItem(storageKey);
@@ -221,7 +237,7 @@ export const usePersistedSignalTicker = (
                             );
                         }
                         clearBrowserStorage(userStorageKey, legacyStorageKey);
-                        if (reset) remoteAvailableRef.current = saved;
+                        if (reset) {remoteAvailableRef.current = saved;}
                         if (
                             activeRef.current &&
                             generation === saveGenerationRef.current
@@ -231,7 +247,7 @@ export const usePersistedSignalTicker = (
                             setPersistenceError(undefined);
                         }
                     } catch (error) {
-                        if (!reset) writeBrowserFallback(userStorageKey, nextConfig);
+                        if (!reset) {writeBrowserFallback(userStorageKey, nextConfig);}
                         if (
                             activeRef.current &&
                             generation === saveGenerationRef.current
@@ -243,7 +259,9 @@ export const usePersistedSignalTicker = (
                                     : String(error)
                             );
                         }
-                        if (reset) throw error;
+                        if (reset) {
+                            throw error;
+                        }
                     }
                 });
             return writeChainRef.current;
@@ -264,7 +282,7 @@ export const usePersistedSignalTicker = (
         }
         const pending = pendingConfigRef.current;
         pendingConfigRef.current = null;
-        if (pending) persistNow(pending);
+        if (pending) {persistNow(pending);}
     }, [persistNow]);
 
     const schedulePersist = useCallback(
@@ -305,7 +323,9 @@ export const usePersistedSignalTicker = (
         const generationAtLoad = saveGenerationRef.current;
         loadSignalTickerPreference(workspaceId)
             .then((result) => {
-                if (cancelled || generationAtLoad !== saveGenerationRef.current) return;
+                if (cancelled || generationAtLoad !== saveGenerationRef.current) {
+                    return;
+                }
                 remoteAvailableRef.current = result.available;
                 if (!result.available) {
                     if (!dirtySinceLoadRef.current) {
@@ -366,7 +386,9 @@ export const usePersistedSignalTicker = (
                 setPersistenceStatus('account');
             })
             .catch((error) => {
-                if (cancelled || generationAtLoad !== saveGenerationRef.current) return;
+                if (cancelled || generationAtLoad !== saveGenerationRef.current) {
+                    return;
+                }
                 remoteAvailableRef.current = false;
                 if (!dirtySinceLoadRef.current) {
                     const next = browserFallback ?? defaultConfig;
@@ -404,7 +426,9 @@ export const usePersistedSignalTicker = (
     const setConfig = useCallback(
         (nextConfig: SignalTickerConfig) => {
             const sanitized = sanitizeSignalTickerConfig(nextConfig);
-            if (!sanitized) return;
+            if (!sanitized) {
+                return;
+            }
             configRef.current = sanitized;
             dirtySinceLoadRef.current = true;
             setConfigState(sanitized);
@@ -432,7 +456,7 @@ export const usePersistedSignalTicker = (
         await persistNow(defaultConfig, true);
         configRef.current = defaultConfig;
         setConfigState(defaultConfig);
-    }, [defaultConfig, legacyStorageKey, persistNow, userStorageKey]);
+    }, [defaultConfig, persistNow]);
 
     const itemCount = useMemo(() => config.items.length, [config.items.length]);
     const isWorkspaceDefault = useMemo(

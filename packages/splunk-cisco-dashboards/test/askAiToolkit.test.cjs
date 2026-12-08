@@ -186,6 +186,8 @@ test("split timechart explanations receive the result shape and exact query", as
     const prompt = decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]);
     assert.match(prompt, /one series column per retained split value/);
     assert.match(prompt, /Later commands can reshape these columns/);
+    assert.match(prompt, /chooses the bucket width automatically/);
+    assert.match(prompt, /without example values unless those values are supplied/);
     assert.equal(JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1)).selectedSpl, spl);
     return { results: [{ ai_result_1: '{"explanation":"One series per transport color."}' }] };
   } });
