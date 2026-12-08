@@ -807,32 +807,25 @@ export default function AskAi({
                                 ? 'SPL syntax validated' : canValidate ? 'Draft SPL' : 'Draft SPL requires manual review'}
                         </p>
                         <ActionRow>
-                            {(draftReview?.validatedSpl || draftReview?.saved) ? (
-                                <Link appearance="standalone" openInNewContext
-                                    elementRef={(link) => {
-                                        if (link && returnFocusToSearch.current === turn.id) {
-                                            returnFocusToSearch.current = null;
-                                            if (document.activeElement === document.body) link.focus();
-                                        }
-                                    }}
-                                    to={splunkSearchAppUrl(addLeadingSearchCommand(draftSpl),
-                                        range, draftReview.saved?.dispatchContext)}>
-                                    Open in Search
-                                </Link>
-                            ) : canValidate ? (
+                            <Link appearance="standalone" openInNewContext
+                                elementRef={(link) => {
+                                    if (link && returnFocusToSearch.current === turn.id) {
+                                        returnFocusToSearch.current = null;
+                                        if (document.activeElement === document.body) link.focus();
+                                    }
+                                }}
+                                to={splunkSearchAppUrl(addLeadingSearchCommand(draftSpl),
+                                    range, draftReview?.saved?.dispatchContext ?? (requiresManualReview ? 'search' : undefined))}>
+                                Open in Search
+                            </Link>
+                            {canValidate && !draftReview?.validatedSpl && !draftReview?.saved && (
                                 <Button label="Validate SPL" disabled={actionsDisabled}
                                     onClick={(event) => { void reviewDraft(turn, false, event.currentTarget); }} />
-                            ) : null}
+                            )}
                             {!draftReview?.saved && (
                                 <Button appearance="secondary" label="Copy SPL"
                                     aria-label={`Copy SPL for ${draftTitle}`}
                                     onClick={(event) => { void copyDraft(turn.id, draftSpl, event.currentTarget); }} />
-                            )}
-                            {requiresManualReview && (
-                                <Link appearance="standalone" openInNewContext
-                                    to={splunkSearchAppUrl('', range, 'search')}>
-                                    Open Search to paste SPL
-                                </Link>
                             )}
                             {searchbaseInstalled === true && (draftReview?.saved ? (
                                 <Link appearance="standalone" openInNewContext
@@ -858,7 +851,7 @@ export default function AskAi({
                                 }} />
                         </ActionRow>
                         {requiresManualReview && (
-                            <p>Copy the SPL and paste it into Search to review before running.
+                            <p>Review the draft SPL before opening it. Open in Search runs it with your workspace time range.
                                 {settings?.writable && ' To save from Ask AI, revise it in Edit draft.'}</p>
                         )}
                         <SearchStatus role="status">{draftReview?.copyStatus}</SearchStatus>
