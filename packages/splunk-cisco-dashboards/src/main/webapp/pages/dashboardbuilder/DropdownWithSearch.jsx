@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import '../../common/styles/commonstyles.css';
 import Button from '@splunk/react-ui/Button';
@@ -53,14 +54,18 @@ const getConfigurationPanelLeft = () => {
 };
 
 const equalArrays = (a, b) => {
-    if (a.length !== b.length) return false;
+    if (a.length !== b.length) {
+        return false;
+    }
 
     const freq = {};
 
-    for (const s of a) freq[s] = (freq[s] || 0) + 1;
+    for (const s of a) {freq[s] = (freq[s] || 0) + 1;}
     for (const s of b) {
-        if (!freq[s]) return false;
-        freq[s]--;
+        if (!freq[s]) {
+            return false;
+        }
+        freq[s] -= 1;
     }
 
     return true;
@@ -74,13 +79,13 @@ const normalizeSearchKey = (value) => String(value || '').trim().toLowerCase();
 const isTableSearch = (search) => normalizeSearchKey(search.defaultViz) === 'splunk.table';
 
 const getVizIcon = (defaultViz) => {
-    if (!defaultViz) return <TableList width={20} height={20} />;
-    if (defaultViz.includes('table')) return <TableList width={20} height={20} />;
-    if (defaultViz.includes('bar')) return <ChartBar width={20} height={20} />;
-    if (defaultViz.includes('line')) return <ChartLine width={20} height={20} />;
-    if (defaultViz.includes('area')) return <ChartArea width={20} height={20} />;
-    if (defaultViz.includes('column')) return <ChartColumn width={20} height={20} />;
-    if (defaultViz.includes('pie')) return <ChartPie width={20} height={20} />;
+    if (!defaultViz) {return <TableList width={20} height={20} />;}
+    if (defaultViz.includes('table')) {return <TableList width={20} height={20} />;}
+    if (defaultViz.includes('bar')) {return <ChartBar width={20} height={20} />;}
+    if (defaultViz.includes('line')) {return <ChartLine width={20} height={20} />;}
+    if (defaultViz.includes('area')) {return <ChartArea width={20} height={20} />;}
+    if (defaultViz.includes('column')) {return <ChartColumn width={20} height={20} />;}
+    if (defaultViz.includes('pie')) {return <ChartPie width={20} height={20} />;}
     if (defaultViz.includes('singlevalueradial')) {
         return <ChartSingleValueRadial width={20} height={20} />;
     }
@@ -143,7 +148,9 @@ export default function DropdownWithSearch({
     const [confirmationOpen, setConfirmationOpen] = useState(false);
 
     const updateMenuPosition = useCallback(() => {
-        if (!isOpen || !dropdownRef.current) return;
+        if (!isOpen || !dropdownRef.current) {
+            return;
+        }
 
         const rect = dropdownRef.current.getBoundingClientRect();
         const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
@@ -194,8 +201,8 @@ export default function DropdownWithSearch({
     }, [isOpen, updateMenuPosition]);
 
     const updateSelection = (item) => {
-        if (selection.includes(item)) setSelection((prev) => prev.filter((it) => it !== item));
-        else setSelection((prev) => [...prev, item]);
+        if (selection.includes(item)) {setSelection((prev) => prev.filter((it) => it !== item));}
+        else {setSelection((prev) => [...prev, item]);}
     };
 
     const resetFilters = () => {
@@ -223,14 +230,20 @@ export default function DropdownWithSearch({
     );
 
     const visibilityFilteredSearches = searches.filter((search) => {
-        if (!includeHiddenSearches && search.searchHidden) return false;
+        if (!includeHiddenSearches && search.searchHidden) {
+            return false;
+        }
 
         const isDrilldownSearch =
             drilldownSearchNames.has(normalizeSearchKey(search.searchName)) ||
             drilldownSearchNames.has(normalizeSearchKey(search.id));
-        if (!includeDrilldownSearches && isDrilldownSearch) return false;
+        if (!includeDrilldownSearches && isDrilldownSearch) {
+            return false;
+        }
 
-        if (!includeTableSearches && isTableSearch(search)) return false;
+        if (!includeTableSearches && isTableSearch(search)) {
+            return false;
+        }
 
         return true;
     });
@@ -254,12 +267,12 @@ export default function DropdownWithSearch({
 
     const facetFilteredSearches = appScopedSearches.filter((search) => {
         if (selectedCategory !== ALL_CATEGORIES && search.category !== selectedCategory)
-            return false;
+            {return false;}
         if (
             selectedSubCategory !== ALL_SUB_CATEGORIES &&
             search.subCategory !== selectedSubCategory
         )
-            return false;
+            {return false;}
         return true;
     });
 
@@ -333,7 +346,9 @@ export default function DropdownWithSearch({
     };
 
     const commitSelection = () => {
-        if (selection.length === 0) return;
+        if (selection.length === 0) {
+            return;
+        }
         if (selection.length < 20) {
             applySelection();
             return;
@@ -392,7 +407,7 @@ export default function DropdownWithSearch({
                 <Button
                     appearance={appearance}
                     onClick={() => {
-                        if (!isOpen) resetFilters();
+                        if (!isOpen) {resetFilters();}
                         setIsOpen(!isOpen);
                     }}
                     label={label}
@@ -770,3 +785,29 @@ export function DropdownItem({
         </li>
     );
 }
+
+DropdownWithSearch.propTypes = {
+    label: PropTypes.node,
+    icon: PropTypes.node,
+    appearance: PropTypes.string,
+    ariaLabel: PropTypes.string,
+    className: PropTypes.string,
+    describedBy: PropTypes.string,
+    style: PropTypes.shape({}),
+    onSelect: PropTypes.func,
+    searches: PropTypes.arrayOf(PropTypes.shape({})),
+};
+
+DropdownItem.propTypes = {
+    label: PropTypes.string,
+    value: PropTypes.string,
+    icon: PropTypes.node,
+    updateSelection: PropTypes.func,
+    selection: PropTypes.arrayOf(PropTypes.string),
+    category: PropTypes.string,
+    subCategory: PropTypes.string,
+    app: PropTypes.string,
+    tags: PropTypes.arrayOf(PropTypes.string),
+    searchbaseUrl: PropTypes.string,
+    compact: PropTypes.bool,
+};

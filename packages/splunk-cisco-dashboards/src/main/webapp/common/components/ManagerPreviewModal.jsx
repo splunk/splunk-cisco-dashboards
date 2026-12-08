@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import Cross from '@splunk/react-icons/Cross';
@@ -44,10 +45,6 @@ export default function ManagerPreviewModal({
 
     const handleDragStart = useCallback(
         (event) => {
-            if (event.target.closest('button')) {
-                return;
-            }
-
             event.preventDefault();
 
             const rect = modalRef.current.getBoundingClientRect();
@@ -67,6 +64,19 @@ export default function ManagerPreviewModal({
         },
         [size],
     );
+
+    const moveWithArrowKey = (event) => {
+        const offsets = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] };
+        const offset = offsets[event.key];
+        if (!offset) {return;}
+        event.preventDefault();
+        const rect = modalRef.current.getBoundingClientRect();
+        setSize({ width: rect.width, height: rect.height });
+        setPosition({
+            x: Math.max(0, Math.min(rect.left + offset[0], window.innerWidth - rect.width)),
+            y: Math.max(0, Math.min(rect.top + offset[1], window.innerHeight - rect.height)),
+        });
+    };
 
     useEffect(() => {
         if (!isDragging) {
@@ -134,21 +144,24 @@ export default function ManagerPreviewModal({
 
     return ReactDOM.createPortal(
         <>
-            <div className="manager-preview-modal-overlay" onClick={onRequestClose} />
+            <button type="button" className="manager-preview-modal-overlay" aria-label="Close preview" tabIndex={-1} onClick={onRequestClose} />
             <div
                 ref={modalRef}
                 className={`manager-preview-modal-shell manager-preview-modal-shell-${colorScheme} ${
                     isActive ? 'manager-preview-modal-shell-active' : ''
                 }`}
                 style={modalStyle}
-                onClick={(event) => event.stopPropagation()}
                 role="dialog"
                 aria-modal="true"
                 aria-label={title}
                 tabIndex={-1}
             >
-                <div className="manager-preview-modal-header" onMouseDown={handleDragStart}>
-                    <div className="manager-preview-modal-title">{title}</div>
+                <div className="manager-preview-modal-header">
+                    <button type="button" className="manager-preview-modal-title" aria-label={`Move ${title} using the arrow keys`}
+                        onMouseDown={handleDragStart} onKeyDown={moveWithArrowKey}
+                        style={{ background: 'transparent', border: 0, color: 'inherit', textAlign: 'left', flex: 1, cursor: 'move' }}>
+                        {title}
+                    </button>
                     <button
                         type="button"
                         ref={closeButtonRef}
@@ -173,3 +186,15 @@ export default function ManagerPreviewModal({
         document.body,
     );
 }
+
+ManagerPreviewModal.propTypes = {
+    open: PropTypes.bool,
+    title: PropTypes.string,
+    onRequestClose: PropTypes.func,
+    children: PropTypes.node,
+    footerContent: PropTypes.node,
+    bodyClassName: PropTypes.string,
+    bodyStyle: PropTypes.shape({}),
+    initialWidth: PropTypes.number,
+    initialHeight: PropTypes.number,
+};

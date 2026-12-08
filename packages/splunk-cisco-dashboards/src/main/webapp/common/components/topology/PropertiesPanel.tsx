@@ -29,6 +29,10 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type {
+    Node as RFNode,
+    Edge as RFEdge,
+} from '@xyflow/react';
 import {
     Activity,
     ArrowLeft,
@@ -43,10 +47,6 @@ import {
     type SuiIcon,
 } from '@/common/icons/SuiIcon';
 import { cn } from '@/common/lib/utils';
-import type {
-    Node as RFNode,
-    Edge as RFEdge,
-} from '@xyflow/react';
 import type {
     DeviceShapeId,
     TopologyDiscoveredNode,
@@ -417,12 +417,52 @@ const BindToHostField: React.FC<{
             } ${a.model ?? ''}`.toLowerCase();
             if (haystack.includes(q)) {
                 out.push(a);
-                if (out.length >= 25) break;
+                if (out.length >= 25) {
+                    break;
+                }
             }
         }
         return out;
     }, [query, assetIndex]);
 
+    const renderAssetMatches = () => {
+      if (open && matches.length > 0) {
+        return (
+                        <ul className="absolute z-30 mt-1 left-0 right-0 max-h-64 overflow-auto rounded border  sui-border-default  sui-bg-section shadow-lg">
+                            {matches.map((a) => (
+                                <li key={a.id}>
+                                    <button
+                                        type="button"
+                                        className="block w-full text-left px-2 py-1.5  sui-hover-bg-info"
+                                        onClick={() => {
+                                            onBind(a.id);
+                                            setQuery('');
+                                            setOpen(false);
+                                        }}
+                                    >
+                                        <div className="sui-color-default  sui-color-active truncate">
+                                            {a.label ?? a.id}
+                                        </div>
+                                        <div className="text-xs  sui-color-default truncate">
+                                            {a.shortLabel ?? a.id}
+                                            {a.vendor ? ` · ${a.vendor}` : ''}
+                                            {a.model ? ` ${a.model}` : ''}
+                                        </div>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    );
+      }
+      if (open && query.length > 0) {
+        return (
+                        <div className="absolute z-30 mt-1 left-0 right-0 px-3 py-2 rounded border  sui-border-default  sui-bg-section text-xs sui-color-muted shadow-sm">
+                            No hosts match “{query}”.
+                        </div>
+                    );
+      }
+      return null;
+    };
     return (
         <div className="px-3 py-1.5" ref={containerRef}>
             <label className="block text-xs font-medium  sui-color-default mb-1">
@@ -475,36 +515,7 @@ const BindToHostField: React.FC<{
                             }
                         }}
                     />
-                    {open && matches.length > 0 ? (
-                        <ul className="absolute z-30 mt-1 left-0 right-0 max-h-64 overflow-auto rounded border  sui-border-default  sui-bg-section shadow-lg">
-                            {matches.map((a) => (
-                                <li key={a.id}>
-                                    <button
-                                        type="button"
-                                        className="block w-full text-left px-2 py-1.5  sui-hover-bg-info"
-                                        onClick={() => {
-                                            onBind(a.id);
-                                            setQuery('');
-                                            setOpen(false);
-                                        }}
-                                    >
-                                        <div className="sui-color-default  sui-color-active truncate">
-                                            {a.label ?? a.id}
-                                        </div>
-                                        <div className="text-xs  sui-color-default truncate">
-                                            {a.shortLabel ?? a.id}
-                                            {a.vendor ? ` · ${a.vendor}` : ''}
-                                            {a.model ? ` ${a.model}` : ''}
-                                        </div>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : open && query.length > 0 ? (
-                        <div className="absolute z-30 mt-1 left-0 right-0 px-3 py-2 rounded border  sui-border-default  sui-bg-section text-xs sui-color-muted shadow-sm">
-                            No hosts match “{query}”.
-                        </div>
-                    ) : null}
+                    {renderAssetMatches()}
                 </div>
             )}
             <p className="mt-1 text-xs  sui-color-default leading-tight">
@@ -565,24 +576,26 @@ const NodePropertiesForm: React.FC<{
     // Matches the device-card render in shapes.tsx exactly so the
     // inspector and card stay in sync for every dropped device.
     const rawVendor =
-        typeof data.node?.raw?.['vendor'] === 'string'
-            ? (data.node.raw['vendor'] as string)
+        typeof data.node?.raw?.vendor === 'string'
+            ? (data.node.raw.vendor as string)
             : '';
     const rawModel =
-        typeof data.node?.raw?.['platform_id'] === 'string'
-            ? (data.node.raw['platform_id'] as string)
+        typeof data.node?.raw?.platform_id === 'string'
+            ? (data.node.raw.platform_id as string)
             : '';
     const initialVendor = data.node?.vendor ?? rawVendor;
     const initialModel = data.node?.model ?? rawModel;
     // Build 115.13 — IP fallback chain mirrors the device card:
     // explicit override → asset_inventory `ip_address` →
     // splunk_inventory `management_ip` → empty.
-    const rawIp =
-        typeof data.node?.raw?.['ip_address'] === 'string'
-            ? (data.node.raw['ip_address'] as string)
-            : typeof data.node?.raw?.['management_ip'] === 'string'
-              ? (data.node.raw['management_ip'] as string)
-              : '';
+    let rawIp;
+    if (typeof data.node?.raw?.ip_address === 'string') {
+        rawIp = data.node.raw.ip_address as string;
+    } else if (typeof data.node?.raw?.management_ip === 'string') {
+        rawIp = data.node.raw.management_ip as string;
+    } else {
+        rawIp = '';
+    }
     const initialIpAddress = data.node?.ipAddress ?? rawIp;
 
     // Build 115.5 — derive the bound asset id from a positive
@@ -655,12 +668,16 @@ const NodePropertiesForm: React.FC<{
      *  short-name skew between asset_inventory and
      *  `| metadata type=hosts`. */
     const matchAssetByName = (): string | null => {
-        if (!assetIndex || initialBoundAssetId) return null;
+        if (!assetIndex || initialBoundAssetId) {
+            return null;
+        }
         const norm = (s: string): string => s.trim().toLowerCase();
         const shortOf = (s: string): string => norm(s).split('.')[0] ?? '';
         const candidates = [norm(label), norm(shortLabel), shortOf(label)]
             .filter((c) => c.length > 0);
-        if (candidates.length === 0) return null;
+        if (candidates.length === 0) {
+            return null;
+        }
         let match: string | null = null;
         let matchCount = 0;
         for (const asset of assetIndex.values()) {
@@ -668,8 +685,8 @@ const NodePropertiesForm: React.FC<{
                 asset.id,
                 asset.label,
                 asset.shortLabel,
-                (asset.raw?.['hostname'] as string | undefined) ?? '',
-                (asset.raw?.['device_name'] as string | undefined) ?? '',
+                (asset.raw?.hostname as string | undefined) ?? '',
+                (asset.raw?.device_name as string | undefined) ?? '',
             ]
                 .filter(Boolean)
                 .flatMap((alias) => [norm(alias), shortOf(alias)]);
@@ -677,7 +694,7 @@ const NodePropertiesForm: React.FC<{
             if (hit) {
                 match = asset.id;
                 matchCount += 1;
-                if (matchCount > 1) return null; // ambiguous → punt
+                if (matchCount > 1) {return null;} // ambiguous → punt
             }
         }
         return match;
@@ -1043,7 +1060,6 @@ const TitlePropertiesForm: React.FC<{
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     placeholder="Diagram title (for example, Enterprise Network)"
-                    autoFocus
                 />
             </Field>
 
@@ -1291,7 +1307,6 @@ const TextBoxPropertiesForm: React.FC<{
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     placeholder="e.g. REST API — TCP 8089"
-                    autoFocus
                 />
             </Field>
 
@@ -1622,6 +1637,16 @@ const EdgePropertiesForm: React.FC<{
     // visually inert.
     const animationActive = direction !== 'none';
 
+    let animationColorHelp;
+    if (animationActive) {
+      if (animationColor) {
+        animationColorHelp = `Custom colour ${animationColor}`;
+      } else {
+        animationColorHelp = 'Auto — colour matches the edge kind.';
+      }
+    } else {
+      animationColorHelp = 'Pick a direction above to show the flowing-dot animation.';
+    }
     return (
         <>
             <SectionHeader>Endpoints</SectionHeader>
@@ -1884,11 +1909,7 @@ const EdgePropertiesForm: React.FC<{
                     </button>
                 </div>
                 <p className="mt-1 text-xs  sui-color-default">
-                    {animationActive
-                        ? animationColor
-                            ? `Custom colour ${animationColor}`
-                            : 'Auto — colour matches the edge kind.'
-                        : 'Pick a direction above to show the flowing-dot animation.'}
+                    {animationColorHelp}
                 </p>
             </Field>
 
@@ -1954,7 +1975,9 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
     onEdgeUpdate,
     onDelete,
 }) => {
-    if (!selection) return null;
+    if (!selection) {
+        return null;
+    }
 
     // Build 113: title nodes route to a different form than device
     // nodes. The discriminator is the React Flow node `type`.
@@ -1967,16 +1990,69 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
     const isTextBoxNode =
         selection.kind === 'node' && selection.node.type === TEXT_BOX_NODE_TYPE;
 
-    const headerText = isTitleNode
-        ? 'Title properties'
-        : isRegionNode
-          ? 'Region properties'
-          : isTextBoxNode
-            ? 'Text box properties'
-            : selection.kind === 'node'
-              ? 'Node properties'
-              : 'Edge properties';
+    let headerText;
+    if (isTitleNode) {
+        headerText = 'Title properties';
+    } else if (isRegionNode) {
+        headerText = 'Region properties';
+    } else if (isTextBoxNode) {
+        headerText = 'Text box properties';
+    } else if (selection.kind === 'node') {
+        headerText = 'Node properties';
+    } else {
+        headerText = 'Edge properties';
+    }
 
+    const renderSelectionProperties = () => {
+      if (selection.kind === 'node' && isTitleNode && onTitleUpdate) {
+        return (
+                    <TitlePropertiesForm
+                        node={selection.node}
+                        onApply={onTitleUpdate}
+                        onApplyComplete={onClose}
+                        onDelete={(id) => onDelete(id, 'node')}
+                    />
+                );
+      }
+      if (selection.kind === 'node' && isRegionNode && onRegionUpdate) {
+        return (
+                    <RegionPropertiesForm
+                        node={selection.node}
+                        onApply={onRegionUpdate}
+                        onApplyComplete={onClose}
+                        onDelete={(id) => onDelete(id, 'node')}
+                    />
+                );
+      }
+      if (selection.kind === 'node' && isTextBoxNode && onTextBoxUpdate) {
+        return (
+                    <TextBoxPropertiesForm
+                        node={selection.node}
+                        onApply={onTextBoxUpdate}
+                        onApplyComplete={onClose}
+                        onDelete={(id) => onDelete(id, 'node')}
+                    />
+                );
+      }
+      if (selection.kind === 'node') {
+        return (
+                    <NodePropertiesForm
+                        node={selection.node}
+                        onApply={onNodeUpdate}
+                        onApplyComplete={onClose}
+                        onDelete={(id) => onDelete(id, 'node')}
+                        assetIndex={assetIndex}
+                    />
+                );
+      }
+      return (
+                    <EdgePropertiesForm
+                        edge={selection.edge}
+                        onApply={onEdgeUpdate}
+                        onDelete={(id) => onDelete(id, 'edge')}
+                    />
+                );
+    };
     return (
         <aside
             className={cn(
@@ -2001,42 +2077,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                 </button>
             </header>
             <div className="flex-1 overflow-y-auto">
-                {selection.kind === 'node' && isTitleNode && onTitleUpdate ? (
-                    <TitlePropertiesForm
-                        node={selection.node}
-                        onApply={onTitleUpdate}
-                        onApplyComplete={onClose}
-                        onDelete={(id) => onDelete(id, 'node')}
-                    />
-                ) : selection.kind === 'node' && isRegionNode && onRegionUpdate ? (
-                    <RegionPropertiesForm
-                        node={selection.node}
-                        onApply={onRegionUpdate}
-                        onApplyComplete={onClose}
-                        onDelete={(id) => onDelete(id, 'node')}
-                    />
-                ) : selection.kind === 'node' && isTextBoxNode && onTextBoxUpdate ? (
-                    <TextBoxPropertiesForm
-                        node={selection.node}
-                        onApply={onTextBoxUpdate}
-                        onApplyComplete={onClose}
-                        onDelete={(id) => onDelete(id, 'node')}
-                    />
-                ) : selection.kind === 'node' ? (
-                    <NodePropertiesForm
-                        node={selection.node}
-                        onApply={onNodeUpdate}
-                        onApplyComplete={onClose}
-                        onDelete={(id) => onDelete(id, 'node')}
-                        assetIndex={assetIndex}
-                    />
-                ) : (
-                    <EdgePropertiesForm
-                        edge={selection.edge}
-                        onApply={onEdgeUpdate}
-                        onDelete={(id) => onDelete(id, 'edge')}
-                    />
-                )}
+                {renderSelectionProperties()}
             </div>
         </aside>
     );

@@ -1,48 +1,26 @@
+import { XMLParser } from "fast-xml-parser";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import ColumnLayout from "@splunk/react-ui/ColumnLayout";
 
 import "../../common/styles/commonstyles.css";
-import { default as SplunkControlGroup } from "@splunk/react-ui/ControlGroup";
+import SplunkControlGroup from "@splunk/react-ui/ControlGroup";
 import Text from "@splunk/react-ui/Text";
 import Card from "@splunk/react-ui/Card";
 import CardLayout from "@splunk/react-ui/CardLayout";
 import Button from "@splunk/react-ui/Button";
-import AskAi from "../../common/components/AskAi";
 import Pencil from "@splunk/react-icons/Pencil";
 import MagnifierPlus from "@splunk/react-icons/MagnifierPlus";
 import TrashCanCross from "@splunk/react-icons/TrashCanCross";
-import {
-  getDashboards,
-  deleteDashboard,
-  updateDashMetadata,
-  normalizeDashboardTheme,
-  syncDashboardManagerNavigation,
-} from "../../common/lib/splunk";
 import { DashboardContextProvider } from "@splunk/dashboard-context";
-import EnterprisePreset from "./dashboardPreset";
-import SearchBaseDataSource from "./SearchBaseDataSource";
-import SimpleTimePicker from "./custominput/SimpleTimePicker";
-import VizKpi from "../../common/components/templatewizard/viz-kpi/VizKpi";
-import VizOther from "../../common/components/templatewizard/viz-other/VizOther";
-import SpaceManagerViz from "./SpaceManager/SpaceManagerViz";
 import Modal from "@splunk/react-ui/Modal";
 import { useNavigate } from "react-router-dom";
-import DashboardStudioEditor from "./DashboardStudioEditor";
-import { GridSVG, AbsolutSVG } from "./DashboardStudioEditor";
-import { addDash } from "../../common/lib/splunk";
-import { getNewDashboardId, getDashboardIdError } from "./dashboardCreationId";
 
 import { cloneDeep } from "lodash-es";
 import Trash from "@splunk/react-icons/enterprise/Trash";
 import { TOAST_TYPES } from "@splunk/react-toast-notifications/ToastConstants";
-import { notifyDashboard, dashboardResponseMessage } from "./dashboardNotifications";
 import TextArea from "@splunk/react-ui/TextArea";
 import RadioList from "@splunk/react-ui/RadioList";
 import Tooltip from "@splunk/react-ui/Tooltip";
-import CustomTooltip from "../../common/components/CustomTooltip/CustomTooltip";
-import ManagerPreviewModal from "../../common/components/ManagerPreviewModal";
-import { actionMenus } from "../../common/udf/presets";
-import createSEIIconRegistry from "../../common/udf/IconProviders/createSEIIconRegistry";
 import Paginator from "@splunk/react-ui/Paginator";
 import Table from "@splunk/react-ui/Table";
 import WaitSpinner from "@splunk/react-ui/WaitSpinner";
@@ -54,8 +32,28 @@ import QuestionCircle from "@splunk/react-icons/QuestionCircle";
 import Plus from "@splunk/react-icons/Plus";
 import ArrowSquareTopRight from "@splunk/react-icons/ArrowSquareTopRight";
 import Magnifier from "@splunk/react-icons/Magnifier";
+import createSEIIconRegistry from "../../common/udf/IconProviders/createSEIIconRegistry";
+import { actionMenus } from "../../common/udf/presets";
+import ManagerPreviewModal from "../../common/components/ManagerPreviewModal";
+import CustomTooltip from "../../common/components/CustomTooltip/CustomTooltip";
+import { notifyDashboard, dashboardResponseMessage } from "./dashboardNotifications";
+import { getNewDashboardId, getDashboardIdError } from "./dashboardCreationId";
+import { addDash ,
+  getDashboards,
+  deleteDashboard,
+  updateDashMetadata,
+  normalizeDashboardTheme,
+  syncDashboardManagerNavigation,
+} from "../../common/lib/splunk";
+import DashboardStudioEditor, { GridSVG, AbsolutSVG , initialDefinition } from "./DashboardStudioEditor";
+import SpaceManagerViz from "./SpaceManager/SpaceManagerViz";
+import VizOther from "../../common/components/templatewizard/viz-other/VizOther";
+import VizKpi from "../../common/components/templatewizard/viz-kpi/VizKpi";
+import SimpleTimePicker from "./custominput/SimpleTimePicker";
+import SearchBaseDataSource from "./SearchBaseDataSource";
+import EnterprisePreset from "./dashboardPreset";
+import AskAi from "../../common/components/AskAi";
 import DashboardPermissionsModal from "./DashboardPermissionsModal";
-import { initialDefinition } from "./DashboardStudioEditor";
 import DrilldownActionViz from "./DrilldownActionViz";
 import { INSIGHTS_APP_ID } from "../../common/lib/constants";
 import {
@@ -449,17 +447,17 @@ export default function DBHomePage() {
   const refreshDashboards = () => {
     return getDashboards().then((response) => {
       if (response.status >= 200 && response.status <= 299) {
-        const { XMLParser } = require("fast-xml-parser");
+
         const parser = new XMLParser({
           ignoreAttributes: false,
           attributeNamePrefix: "",
         });
 
         const insightDash = response.entry
-          .filter((c) => c.content.isDashboard && c.content.version == "2")
+          .filter((c) => c.content.isDashboard && String(c.content.version) === "2")
           .map((r) => {
             try {
-              let jObj = parser.parse(r.content["eai:data"]);
+              const jObj = parser.parse(r.content["eai:data"]);
               const data = JSON.parse(
                 jObj.dashboard.definition.replace(/\n/g, "").startsWith("{{")
                   ? jObj.dashboard.definition
@@ -487,12 +485,12 @@ export default function DBHomePage() {
                 tag,
                 deleteLink: r.links?.remove || r.links?.edit,
                 title: r.name,
-                label: r.content["label"],
+                label: r.content.label,
                 description,
                 theme: normalizeDashboardTheme(jObj.dashboard.theme),
                 searchText: buildDashboardSearchText({
                   title: r.name,
-                  label: r.content["label"],
+                  label: r.content.label,
                   description,
                   app,
                   contentApp,
@@ -506,7 +504,7 @@ export default function DBHomePage() {
               return undefined;
             }
           })
-          .filter((c) => c != undefined);
+          .filter((c) => (c !== undefined && c !== null));
 
         setDashboards(insightDash);
       } else {
@@ -731,7 +729,7 @@ export default function DBHomePage() {
 
   const handleDeleteDashboard = () => {
     if (DashboardToDelete)
-      deleteDashboard(
+      {deleteDashboard(
         DashboardToDelete.title,
         DashboardToDelete.app,
         DashboardToDelete.owner,
@@ -770,9 +768,231 @@ export default function DBHomePage() {
           message: "The delete request could not be confirmed. Reload Dashboard Manager to check whether the dashboard still exists.",
           type: TOAST_TYPES.ERROR,
         });
-      });
+      });}
   };
 
+  const renderDashboardLibrary = () => {
+    if (filteredDashboards.length > 0 &&
+                dashboardLibraryView === "cards") {
+      return (
+                  <CardLayout
+                    gutterSize={20}
+                    cardMaxWidth={350}
+                    cardMinWidth={350}
+                    cardWidth={350}
+                  >
+                    {visibleDashboards.map((dash) => (
+                      <Card
+                        key={dash.title}
+                        className="dashboard-manager-library-card"
+                        onClick={() => {
+                          handlePreviewDashboard(dash);
+                        }}
+                      >
+                        <Card.Header className="dashboard-manager-library-card-header">
+                          <div className="dashboard-manager-library-card-header-copy">
+                            <div className="dashboard-manager-library-card-title-row">
+                              <span
+                                className="dashboard-manager-library-card-title"
+                                title={dash.label || dash.title}
+                              >
+                                {truncateDashboardTitle(
+                                  dash.label || dash.title,
+                                )}
+                              </span>
+                              <FileCharts className="dashboard-manager-library-card-title-icon" />
+                            </div>
+                            <div
+                              className="dashboard-manager-library-card-name"
+                              title={dash.title}
+                            >
+                              {dash.title}
+                            </div>
+                          </div>
+                        </Card.Header>
+                        <Card.Body className="dashboard-manager-library-card-body">
+                          <b>Author:</b> {dash.author || "Unknown"}
+                          <br />
+                          <b>Sharing:</b> {dash.sharingLabel}
+                          <br />
+                          <b>Description:</b>{" "}
+                          <div
+                            className="dashboard-manager-library-card-description"
+                            title={
+                              dash.description || "No description provided."
+                            }
+                          >
+                            {truncateDashboardDescription(dash.description)}
+                          </div>
+                        </Card.Body>
+
+                        <Card.Footer className="dashboard-manager-library-card-footer">
+                          <div className="dashboard-manager-card-footer-content">
+                            <div className="dashboard-manager-card-footer-row">
+                              <div className="dashboard-manager-library-card-actions">
+                                <Button
+                                  appearance="secondary"
+                                  label="Permissions"
+                                  aria-haspopup="dialog"
+                                  data-permissions-key={`${dash.app}/${dash.title}`}
+                                  aria-label={`Permissions for ${dash.label || dash.title}`}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    permissionsReturnFocus.current = event.currentTarget;
+                                    setPermissionsStatus("");
+                                    setPermissionsTarget(dash);
+                                  }}
+                                />
+                                <Tooltip content="Edit dashboard metadata">
+                                  <Button
+                                    appearance="subtle"
+                                    icon={<FileCharts />}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleOpenDashboardMetadataEditor(dash);
+                                    }}
+                                  />
+                                </Tooltip>
+                                <Tooltip content="Edit dashboard">
+                                  <Button
+                                    appearance="primary"
+                                    icon={<Pencil />}
+                                    label="Edit"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleEditDashboard(dash);
+                                    }}
+                                  />
+                                </Tooltip>
+
+                                <Tooltip content="Delete dashboard">
+                                  <Button
+                                    appearance="subtle"
+                                    icon={<TrashCanCross />}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleRequestDeleteDashboard(dash);
+                                    }}
+                                  />
+                                </Tooltip>
+                                <Tooltip content="Preview Dashboard">
+                                  <Button
+                                    appearance="subtle"
+                                    icon={<MagnifierPlus />}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handlePreviewDashboard(dash);
+                                    }}
+                                  />
+                                </Tooltip>
+                                <Tooltip content="Open dashboard">
+                                  <Button
+                                    appearance="subtle"
+                                    icon={<ArrowSquareTopRight />}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleOpenDashboard(dash);
+                                    }}
+                                  />
+                                </Tooltip>
+                              </div>
+                            </div>
+                          </div>
+                        </Card.Footer>
+                      </Card>
+                    ))}
+                  </CardLayout>
+                );
+    }
+    if (filteredDashboards.length > 0) {
+      return (
+                  <div className="dashboard-manager-library-table-wrapper">
+                    <Table className="dashboard-manager-library-table">
+                      <Table.Head>
+                        <Table.HeadCell width={180}>Label</Table.HeadCell>
+                        <Table.HeadCell width={180}>Name</Table.HeadCell>
+                        <Table.HeadCell width={90}>Author</Table.HeadCell>
+                        <Table.HeadCell width={130}>App</Table.HeadCell>
+                        <Table.HeadCell width={90}>Sharing</Table.HeadCell>
+                        <Table.HeadCell>Description</Table.HeadCell>
+                        <Table.HeadCell width={300}>Actions</Table.HeadCell>
+                      </Table.Head>
+                      <Table.Body>
+                        {visibleDashboards.map((dash) => (
+                          <Table.Row key={`${dash.title}-table-row`}>
+                            <Table.Cell>{dash.label}</Table.Cell>
+                            <Table.Cell>{dash.title}</Table.Cell>
+                            <Table.Cell>{dash.author}</Table.Cell>
+                            <Table.Cell>{dash.app}</Table.Cell>
+                            <Table.Cell>{dash.sharingLabel}</Table.Cell>
+                            <Table.Cell>
+                              <span
+                                className="dashboard-manager-library-table-description"
+                                title={dash.description || ""}
+                              >
+                                {dash.description}
+                              </span>
+                            </Table.Cell>
+                            <Table.Cell>
+                              <div className="dashboard-manager-library-table-actions">
+                                <Button
+                                  appearance="secondary"
+                                  label="Permissions"
+                                  aria-haspopup="dialog"
+                                  data-permissions-key={`${dash.app}/${dash.title}`}
+                                  aria-label={`Permissions for ${dash.label || dash.title}`}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    permissionsReturnFocus.current = event.currentTarget;
+                                    setPermissionsStatus("");
+                                    setPermissionsTarget(dash);
+                                  }}
+                                />
+                                <Button
+                                  appearance="primary"
+                                  label="Open"
+                                  to={buildDashboardStudioUrl(dash.title)}
+                                  openInNewContext
+                                />
+                                <Button
+                                  appearance="subtle"
+                                  icon={<MagnifierPlus />}
+                                  label="Preview"
+                                  onClick={() => handlePreviewDashboard(dash)}
+                                />
+                                <Button
+                                  appearance="secondary"
+                                  icon={<FileCharts />}
+                                  label="Metadata"
+                                  onClick={() =>
+                                    handleOpenDashboardMetadataEditor(dash)
+                                  }
+                                />
+                                <Button
+                                  appearance="secondary"
+                                  icon={<Pencil />}
+                                  label="Edit"
+                                  to={buildDashboardStudioUrl(dash.title, "edit")}
+                                />
+                                <Button
+                                  appearance="subtle"
+                                  icon={<TrashCanCross />}
+                                  label="Delete"
+                                  onClick={() =>
+                                    handleRequestDeleteDashboard(dash)
+                                  }
+                                />
+                              </div>
+                            </Table.Cell>
+                          </Table.Row>
+                        ))}
+                      </Table.Body>
+                    </Table>
+                  </div>
+                );
+    }
+    return null;
+  };
   return (
     <>
       <Modal
@@ -842,9 +1062,7 @@ export default function DBHomePage() {
                     aria-label="Dashboard ID"
                     value={dashboardId}
                     disabled={
-                      isCreatingDashboard || Boolean(createdDashboardId)
-                        ? true
-                        : dashboardIdOverride === null ? "dimmed" : false
+                      isCreatingDashboard || Boolean(createdDashboardId) || (dashboardIdOverride === null && "dimmed")
                     }
                     onChange={(e, { value }) => {
                       setDashboardIdOverride(value);
@@ -886,7 +1104,7 @@ export default function DBHomePage() {
                   onChange={(e, { value }) => {
                     setDashboardDescription(value);
                   }}
-                ></TextArea>
+                 />
               </SplunkControlGroup>
             </div>
             <SplunkControlGroup
@@ -928,7 +1146,7 @@ export default function DBHomePage() {
                   onClick={() => {
                     setGridLayout("absolute");
                   }}
-                  selected={gridLayout == "absolute"}
+                  selected={gridLayout === "absolute"}
                 >
                   <Card.Body className="dashboard-builder-layout-card-body">
                     <div className="dashboard-builder-layout-card-content">
@@ -938,7 +1156,7 @@ export default function DBHomePage() {
                           Full layout control
                         </p>
                       </div>
-                      <AbsolutSVG></AbsolutSVG>
+                      <AbsolutSVG />
                     </div>
                   </Card.Body>
                 </Card>
@@ -947,7 +1165,7 @@ export default function DBHomePage() {
                   onClick={() => {
                     setGridLayout("grid");
                   }}
-                  selected={gridLayout == "grid"}
+                  selected={gridLayout === "grid"}
                 >
                   <Card.Body className="dashboard-builder-layout-card-body">
                     <div className="dashboard-builder-layout-card-content">
@@ -957,7 +1175,7 @@ export default function DBHomePage() {
                           Quick organization
                         </p>
                       </div>
-                      <GridSVG></GridSVG>
+                      <GridSVG />
                     </div>
                   </Card.Body>
                 </Card>
@@ -1001,7 +1219,7 @@ export default function DBHomePage() {
       >
         <Modal.Header
           title="Delete Confirmation"
-          icon={<Trash style={{ width: 30, height: 30 }}></Trash>}
+          icon={<Trash style={{ width: 30, height: 30 }} />}
         />
 
         <Modal.Body>
@@ -1017,13 +1235,13 @@ export default function DBHomePage() {
             onClick={() => {
               handleDeleteDashboard();
             }}
-          ></Button>
+           />
           <Button
             label="Cancel"
             onClick={() => {
               setOpenDeleteDashboard(false);
             }}
-          ></Button>
+           />
         </Modal.Footer>
       </Modal>
 
@@ -1106,7 +1324,7 @@ export default function DBHomePage() {
                   onChange={(e, { value }) => {
                     setDashboardMetadataDescription(value);
                   }}
-                ></TextArea>
+                 />
               </SplunkControlGroup>
             </div>
             <div className="dashboard-builder-metadata-note">
@@ -1180,7 +1398,7 @@ export default function DBHomePage() {
       >
         {selectedDash && (
           <DashboardContextProvider
-            //preset={EnterpriseViewOnlyPreset}
+            // preset={EnterpriseViewOnlyPreset}
             preset={customPresets}
             featureFlags={featureFlags}
             initialDefinition={selectedDash.definition}
@@ -1191,8 +1409,8 @@ export default function DBHomePage() {
               initialDashboard={selectedDash}
               actionMenus={actionMenus}
               preset={customPresets}
-              embededMode={true}
-              readOnly={true}
+              embededMode
+              readOnly
             />
           </DashboardContextProvider>
         )}
@@ -1243,7 +1461,7 @@ export default function DBHomePage() {
                             </p>
                           </div>
                         }
-                      ></Tooltip>
+                       />
                     </div>
                   </div>
                   <div className="sub-title">{dashboardManagerSubtitle}</div>
@@ -1258,7 +1476,7 @@ export default function DBHomePage() {
                       const currentSrc =
                         event.currentTarget.getAttribute("src");
                       if (currentSrc !== fallbackSrc) {
-                        event.currentTarget.src = fallbackSrc;
+                        event.currentTarget.setAttribute("src", fallbackSrc);
                       }
                     }}
                   />
@@ -1267,13 +1485,13 @@ export default function DBHomePage() {
                   <AskAi context="Dashboard Manager" />
                   <Button
                     className="manager-header-primary-button"
-                    label={"Create New"}
+                    label="Create New"
                     appearance="primary"
-                    icon={<Plus></Plus>}
+                    icon={<Plus />}
                     onClick={() => {
                       setOpenCreateDashboard(true);
                     }}
-                  ></Button>
+                   />
                 </div>
               </div>
             </div>
@@ -1428,7 +1646,7 @@ export default function DBHomePage() {
                         <Magnifier className="dashboard-manager-search-icon" />
                       }
                       inline
-                    ></Text>
+                     />
                   </div>
                 </div>
               </ColumnLayout.Column>
@@ -1455,11 +1673,11 @@ export default function DBHomePage() {
               aria-labelledby={`dashboard-manager-scope-${dashboardScope}`}
             >
               <ColumnLayout.Column>
-                {dashboards.length == 0 && (
+                {dashboards.length === 0 && (
                   <WaitSpinner
                     size="large"
                     style={{ margin: 30 }}
-                  ></WaitSpinner>
+                   />
                 )}
                 <div
                   className="dashboard-manager-library-status"
@@ -1470,220 +1688,7 @@ export default function DBHomePage() {
                     ? "No dashboards match the current filters."
                     : ""}
                 </div>
-                {filteredDashboards.length > 0 &&
-                dashboardLibraryView === "cards" ? (
-                  <CardLayout
-                    gutterSize={20}
-                    cardMaxWidth={350}
-                    cardMinWidth={350}
-                    cardWidth={350}
-                  >
-                    {visibleDashboards.map((dash) => (
-                      <Card
-                        key={dash.title}
-                        className="dashboard-manager-library-card"
-                        onClick={() => {
-                          handlePreviewDashboard(dash);
-                        }}
-                      >
-                        <Card.Header className="dashboard-manager-library-card-header">
-                          <div className="dashboard-manager-library-card-header-copy">
-                            <div className="dashboard-manager-library-card-title-row">
-                              <span
-                                className="dashboard-manager-library-card-title"
-                                title={dash.label || dash.title}
-                              >
-                                {truncateDashboardTitle(
-                                  dash.label || dash.title,
-                                )}
-                              </span>
-                              <FileCharts className="dashboard-manager-library-card-title-icon" />
-                            </div>
-                            <div
-                              className="dashboard-manager-library-card-name"
-                              title={dash.title}
-                            >
-                              {dash.title}
-                            </div>
-                          </div>
-                        </Card.Header>
-                        <Card.Body className="dashboard-manager-library-card-body">
-                          <b>Author:</b> {dash.author || "Unknown"}
-                          <br />
-                          <b>Sharing:</b> {dash.sharingLabel}
-                          <br />
-                          <b>Description:</b>{" "}
-                          <div
-                            className="dashboard-manager-library-card-description"
-                            title={
-                              dash.description || "No description provided."
-                            }
-                          >
-                            {truncateDashboardDescription(dash.description)}
-                          </div>
-                        </Card.Body>
-
-                        <Card.Footer className="dashboard-manager-library-card-footer">
-                          <div className="dashboard-manager-card-footer-content">
-                            <div className="dashboard-manager-card-footer-row">
-                              <div className="dashboard-manager-library-card-actions">
-                                <Button
-                                  appearance="secondary"
-                                  label="Permissions"
-                                  aria-haspopup="dialog"
-                                  data-permissions-key={`${dash.app}/${dash.title}`}
-                                  aria-label={`Permissions for ${dash.label || dash.title}`}
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    permissionsReturnFocus.current = event.currentTarget;
-                                    setPermissionsStatus("");
-                                    setPermissionsTarget(dash);
-                                  }}
-                                />
-                                <Tooltip content="Edit dashboard metadata">
-                                  <Button
-                                    appearance="subtle"
-                                    icon={<FileCharts />}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleOpenDashboardMetadataEditor(dash);
-                                    }}
-                                  />
-                                </Tooltip>
-                                <Tooltip content="Edit dashboard">
-                                  <Button
-                                    appearance="primary"
-                                    icon={<Pencil />}
-                                    label="Edit"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleEditDashboard(dash);
-                                    }}
-                                  />
-                                </Tooltip>
-
-                                <Tooltip content="Delete dashboard">
-                                  <Button
-                                    appearance="subtle"
-                                    icon={<TrashCanCross />}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleRequestDeleteDashboard(dash);
-                                    }}
-                                  />
-                                </Tooltip>
-                                <Tooltip content="Preview Dashboard">
-                                  <Button
-                                    appearance="subtle"
-                                    icon={<MagnifierPlus />}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handlePreviewDashboard(dash);
-                                    }}
-                                  />
-                                </Tooltip>
-                                <Tooltip content="Open dashboard">
-                                  <Button
-                                    appearance="subtle"
-                                    icon={<ArrowSquareTopRight />}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleOpenDashboard(dash);
-                                    }}
-                                  />
-                                </Tooltip>
-                              </div>
-                            </div>
-                          </div>
-                        </Card.Footer>
-                      </Card>
-                    ))}
-                  </CardLayout>
-                ) : filteredDashboards.length > 0 ? (
-                  <div className="dashboard-manager-library-table-wrapper">
-                    <Table className="dashboard-manager-library-table">
-                      <Table.Head>
-                        <Table.HeadCell width={180}>Label</Table.HeadCell>
-                        <Table.HeadCell width={180}>Name</Table.HeadCell>
-                        <Table.HeadCell width={90}>Author</Table.HeadCell>
-                        <Table.HeadCell width={130}>App</Table.HeadCell>
-                        <Table.HeadCell width={90}>Sharing</Table.HeadCell>
-                        <Table.HeadCell>Description</Table.HeadCell>
-                        <Table.HeadCell width={300}>Actions</Table.HeadCell>
-                      </Table.Head>
-                      <Table.Body>
-                        {visibleDashboards.map((dash) => (
-                          <Table.Row key={`${dash.title}-table-row`}>
-                            <Table.Cell>{dash.label}</Table.Cell>
-                            <Table.Cell>{dash.title}</Table.Cell>
-                            <Table.Cell>{dash.author}</Table.Cell>
-                            <Table.Cell>{dash.app}</Table.Cell>
-                            <Table.Cell>{dash.sharingLabel}</Table.Cell>
-                            <Table.Cell>
-                              <span
-                                className="dashboard-manager-library-table-description"
-                                title={dash.description || ""}
-                              >
-                                {dash.description}
-                              </span>
-                            </Table.Cell>
-                            <Table.Cell>
-                              <div className="dashboard-manager-library-table-actions">
-                                <Button
-                                  appearance="secondary"
-                                  label="Permissions"
-                                  aria-haspopup="dialog"
-                                  data-permissions-key={`${dash.app}/${dash.title}`}
-                                  aria-label={`Permissions for ${dash.label || dash.title}`}
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    permissionsReturnFocus.current = event.currentTarget;
-                                    setPermissionsStatus("");
-                                    setPermissionsTarget(dash);
-                                  }}
-                                />
-                                <Button
-                                  appearance="primary"
-                                  label="Open"
-                                  to={buildDashboardStudioUrl(dash.title)}
-                                  openInNewContext
-                                />
-                                <Button
-                                  appearance="subtle"
-                                  icon={<MagnifierPlus />}
-                                  label="Preview"
-                                  onClick={() => handlePreviewDashboard(dash)}
-                                />
-                                <Button
-                                  appearance="secondary"
-                                  icon={<FileCharts />}
-                                  label="Metadata"
-                                  onClick={() =>
-                                    handleOpenDashboardMetadataEditor(dash)
-                                  }
-                                />
-                                <Button
-                                  appearance="secondary"
-                                  icon={<Pencil />}
-                                  label="Edit"
-                                  to={buildDashboardStudioUrl(dash.title, "edit")}
-                                />
-                                <Button
-                                  appearance="subtle"
-                                  icon={<TrashCanCross />}
-                                  label="Delete"
-                                  onClick={() =>
-                                    handleRequestDeleteDashboard(dash)
-                                  }
-                                />
-                              </div>
-                            </Table.Cell>
-                          </Table.Row>
-                        ))}
-                      </Table.Body>
-                    </Table>
-                  </div>
-                ) : null}
+                {renderDashboardLibrary()}
               </ColumnLayout.Column>
             </ColumnLayout.Row>
           </section>

@@ -19,7 +19,7 @@ const SaveButton = ({ onClick, isDirty, definition }) => {
     const kiOptions = kiVizOptions?.kis;
     const areKisPresent = Array.isArray(kiOptions) && kiOptions.length > 0;
     const areThresholdValuesInvalid =
-        areKisPresent && kiOptions.some((ki) => !!ki.threshold && isNaN(ki.threshold));
+        areKisPresent && kiOptions.some((ki) => !!ki.threshold && Number.isNaN(Number(ki.threshold)));
 
     // keep the save button disabled if definition is not changed or
     // definition is changed but key indicator group name is invalid or

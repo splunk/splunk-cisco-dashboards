@@ -1,3 +1,6 @@
+import useSplunkTheme from "@splunk/themes/useSplunkTheme";
+import { _ } from "@splunk/ui-utils/i18n";
+import { XMLParser } from "fast-xml-parser";
 /* eslint-disable react/prop-types */
 /*
   Editable Dashboard code snippet referred from Dashboard framework example.
@@ -9,12 +12,11 @@ import React, {
   useEffect,
   useRef,
 } from "react";
-import { _ } from "@splunk/ui-utils/i18n";
+
 import PropTypes from "prop-types";
 import { cloneDeep, isEqual } from "lodash-es";
 import Dashboard from "@splunk/dashboard";
-import AskAi from "../../common/components/AskAi";
-import { DrilldownEditors } from "@splunk/dashboard-editors";
+import { DataSourceEditors } from "@splunk/dashboard-editors";
 import { DashboardContextProvider } from "@splunk/dashboard-context";
 import {
   app as splunkApp,
@@ -28,23 +30,15 @@ import EditorGroup from "@splunk/dashboard-toolbar/groups/EditorGroup";
 import { testTileConfig } from "@splunk/visualization-context/MapContext";
 import ModeSwitch from "@splunk/dashboard-toolbar/buttons/ModeSwitch";
 import Button from "@splunk/react-ui/Button";
+import ButtonGroup from "@splunk/react-ui/ButtonGroup";
 import Dropdown from "@splunk/react-ui/Dropdown";
 import Menu from "@splunk/react-ui/Menu";
-import SquaresLayered from "@splunk/react-icons/SquaresLayered";
-import editableActions from "./editableActions";
-import actions from "./actions";
-import SaveButton from "./SaveButton";
-import InsightKpiButton from "./InsightKpiButton";
-import EventHandlerPresets from "./presets/EventHandlerPresets";
-import InsightKpiEditor from "./InsightKpi/InsightKpiEditor";
 
-import Layout from "@splunk/react-icons/Layout";
 import FileCharts from "@splunk/react-icons/FileCharts";
 import Plus from "@splunk/react-icons/Plus";
 import PencilUnderline from "@splunk/react-icons/PencilUnderline";
-import LayoutOverview from "@splunk/react-icons/LayoutOverview";
 
-import { default as SplunkControlGroup } from "@splunk/react-ui/ControlGroup";
+import SplunkControlGroup from "@splunk/react-ui/ControlGroup";
 import Modal from "@splunk/react-ui/Modal";
 import Message from "@splunk/react-ui/Message";
 import Tooltip from "@splunk/react-ui/Tooltip";
@@ -54,28 +48,27 @@ import TabLayout from "@splunk/react-ui/TabLayout";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import Input from "@splunk/react-search/components/Input";
 import defaultSPLSyntax from "@splunk/dashboard-utils/defaultSPLSyntax.json";
-import {
-  VisualizationGroup,
-  Zoom,
-  HistoryGroup,
-  SidebarControlGroup,
-  GridLineSwitch,
-  IconGallery,
-  Image,
-  Markdown,
-  Shapes,
-} from "@splunk/dashboard-toolbar";
+import { VisualizationGroup, Zoom, HistoryGroup, SidebarControlGroup } from "@splunk/dashboard-toolbar";
 import Cog from "@splunk/react-icons/Cog";
 
 import Card from "@splunk/react-ui/Card";
+
+import { defaultFetchInit } from "@splunk/splunk-utils/fetch";
+
+import { TOAST_TYPES } from "@splunk/react-toast-notifications/ToastConstants";
+import WaitSpinner from "@splunk/react-ui/WaitSpinner";
+import CollapsiblePanel from "@splunk/react-ui/CollapsiblePanel";
+import DOMPurify from "dompurify";
+import Link from "@splunk/react-ui/Link";
+import actions from "./actions";
+import SaveButton from "./SaveButton";
+import InsightKpiButton from "./InsightKpiButton";
 import {
   getDashboards,
   getCurrentSplunkUsername,
   normalizeDashboardTheme,
   syncDashboardManagerNavigation,
-} from "../../common/lib/splunk";
-import { defaultFetchInit } from "@splunk/splunk-utils/fetch";
-import { INSIGHTS_APP_ID } from "../../common/lib/constants";
+ getDashboard , addDash , isVersionLower, getServerInfo } from "../../common/lib/splunk";
 import {
   DASHBOARD_MANAGER_FRAMEWORK_VIEW_NAMES,
   DASHBOARD_MANAGER_TAG,
@@ -84,26 +77,14 @@ import {
   isDashboardManagerDashboard,
   requiresDashboardManagerRuntime,
 } from "../../common/config/managedStudioViews";
-import { getDashboard } from "../../common/lib/splunk";
 import { escapeCdata } from "../../common/lib/xmlCdata";
-import "../../common/styles/commonstyles.css";
-import { TOAST_TYPES } from "@splunk/react-toast-notifications/ToastConstants";
-import { notifyDashboard } from "./dashboardNotifications";
-import { addDash } from "../../common/lib/splunk";
-import { SearchBaseDataSourcePanel } from "./SearchBaseDataSourcePanel";
-import { splunkSearchbaseUrl } from "../../common/lib/splunkSearchUrl";
-import { DataSourceEditors } from "@splunk/dashboard-editors";
+import AskAi from "../../common/components/AskAi";
+
 import SelectSearchbaseSearchSidebar from "./SelectSearchbaseSearchSidebar";
+import { splunkSearchbaseUrl } from "../../common/lib/splunkSearchUrl";
+import { SearchBaseDataSourcePanel } from "./SearchBaseDataSourcePanel";
+import { notifyDashboard } from "./dashboardNotifications";
 import { getSearchBaseConfStanza } from "../../common/lib/searchbase";
-import WaitSpinner from "@splunk/react-ui/WaitSpinner";
-import CollapsiblePanel from "@splunk/react-ui/CollapsiblePanel";
-import DOMPurify from "dompurify";
-import Link from "@splunk/react-ui/Link";
-import ButtonGroup from "@splunk/react-ui/ButtonGroup";
-import styled from "styled-components";
-import useSplunkTheme from "@splunk/themes/useSplunkTheme";
-import { isVersionLower, getServerInfo } from "../../common/lib/splunk";
-import Paintbrush from "@splunk/react-icons/Paintbrush";
 import BackgroundButton, {
   FACTORY_DEFAULT_BACKGROUND_DATA,
 } from "./BackgroundButton";
@@ -126,6 +107,7 @@ import {
   parseDashboardMetricInfoUrl,
 } from "../../common/lib/dashboardDrilldown";
 import { bindPanelFullscreenFocus } from "./fullscreenFocus";
+import "../../common/styles/commonstyles.css";
 
 const ENABLE_EXPERIMENTAL_SPACE_MANAGER = false;
 const DASHBOARD_STUDIO_HEIGHT = 1200;
@@ -179,10 +161,7 @@ const calculateViewportFitScale = ({
 const calculateWidthFitScale = ({ canvasWidth, viewportWidth }) =>
   Math.max(0.25, viewportWidth / canvasWidth);
 
-const StyledCardContent = styled.div`
-  height: 160px;
-  background: #fff;
-`;
+
 
 const EXPORT_TRACKED_DATA_SOURCE_TYPES = new Set([
   "ds.search",
@@ -392,7 +371,7 @@ async function updateDash(
     <description>${escapeXml(description)}</description>
     <tag>${escapeXml(tag)}</tag>
    <definition><![CDATA[${escapeCdata(jsonDefinition)}]]></definition>
-   
+
    <meta type="hiddenElements"><![CDATA[
         {
         "hideEdit": ${requiresDashboardManagerRuntime(jsonDefinition)},
@@ -408,6 +387,7 @@ async function updateDash(
   let lastResponse;
 
   for (const namespaceOwner of namespaceOwners) {
+    // eslint-disable-next-line no-await-in-loop -- Try the fallback namespace only after the current write returns.
     const response = await fetch(
       `/en-US/splunkd/__raw/servicesNS/${encodeURIComponent(
         namespaceOwner,
@@ -417,9 +397,10 @@ async function updateDash(
       {
         ...defaultFetchInit,
         method: "POST",
-        body: body,
+        body,
       },
     );
+    // eslint-disable-next-line no-await-in-loop -- Try the fallback namespace only after the current write returns.
     const data = await response.json();
     data.status = response.status;
     lastResponse = data;
@@ -570,85 +551,85 @@ export const AbsolutSVG = () => {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <g clip-path="url(#clip0)">
-        <path d="M0 0H89.9167V52H0V0Z" fill="white"></path>
-        <path d="M3.08714 -27.5804L2.5835 84.9253" stroke="#E1E6EB"></path>
-        <path d="M7.08714 -27.5629L6.5835 84.9428" stroke="#E1E6EB"></path>
-        <path d="M11.0871 -27.5448L10.5835 84.9609" stroke="#E1E6EB"></path>
-        <path d="M15.0871 -27.5267L14.5835 84.979" stroke="#E1E6EB"></path>
-        <path d="M19.0871 -27.5092L18.5835 84.9965" stroke="#E1E6EB"></path>
-        <path d="M23.0871 -27.4911L22.5835 85.0146" stroke="#E1E6EB"></path>
-        <path d="M27.0871 -27.473L26.5835 85.0327" stroke="#E1E6EB"></path>
-        <path d="M31.0871 -27.4554L30.5835 85.0503" stroke="#E1E6EB"></path>
-        <path d="M35.0871 -27.4375L34.5835 85.0682" stroke="#E1E6EB"></path>
-        <path d="M39.0871 -27.4193L38.5835 85.0864" stroke="#E1E6EB"></path>
-        <path d="M43.0861 -27.4017L42.5825 85.104" stroke="#E1E6EB"></path>
-        <path d="M47.0861 -27.3837L46.5825 85.122" stroke="#E1E6EB"></path>
-        <path d="M51.0861 -27.3656L50.5825 85.1401" stroke="#E1E6EB"></path>
-        <path d="M55.0861 -27.348L54.5825 85.1577" stroke="#E1E6EB"></path>
-        <path d="M59.0861 -27.33L58.5825 85.1757" stroke="#E1E6EB"></path>
-        <path d="M63.0861 -27.3119L62.5825 85.1938" stroke="#E1E6EB"></path>
-        <path d="M67.0861 -27.2943L66.5825 85.2114" stroke="#E1E6EB"></path>
-        <path d="M71.0861 -27.2762L70.5825 85.2295" stroke="#E1E6EB"></path>
-        <path d="M75.0861 -27.2583L74.5825 85.2474" stroke="#E1E6EB"></path>
-        <path d="M79.0861 -27.2406L78.5825 85.2651" stroke="#E1E6EB"></path>
-        <path d="M83.0861 -27.2225L82.5825 85.2832" stroke="#E1E6EB"></path>
-        <path d="M87.0861 -27.2045L86.5825 85.3012" stroke="#E1E6EB"></path>
-        <path d="M100.952 3.35839L-11.5537 2.85913" stroke="#E1E6EB"></path>
-        <path d="M100.933 7.35839L-11.5723 6.85913" stroke="#E1E6EB"></path>
-        <path d="M100.916 11.3584L-11.5898 10.8591" stroke="#E1E6EB"></path>
-        <path d="M100.898 15.3584L-11.6074 14.8591" stroke="#E1E6EB"></path>
-        <path d="M100.881 19.3584L-11.625 18.8591" stroke="#E1E6EB"></path>
-        <path d="M100.863 23.3584L-11.6426 22.8591" stroke="#E1E6EB"></path>
-        <path d="M100.846 27.3584L-11.6602 26.8591" stroke="#E1E6EB"></path>
-        <path d="M100.827 31.3584L-11.6787 30.8591" stroke="#E1E6EB"></path>
-        <path d="M100.809 35.3584L-11.6963 34.8591" stroke="#E1E6EB"></path>
-        <path d="M100.792 39.3584L-11.7139 38.8591" stroke="#E1E6EB"></path>
-        <path d="M100.774 43.3582L-11.7314 42.8589" stroke="#E1E6EB"></path>
-        <path d="M100.757 47.3582L-11.749 46.8589" stroke="#E1E6EB"></path>
-        <path d="M100.738 51.3582L-11.7676 50.8589" stroke="#E1E6EB"></path>
+      <g clipPath="url(#clip0)">
+        <path d="M0 0H89.9167V52H0V0Z" fill="white" />
+        <path d="M3.08714 -27.5804L2.5835 84.9253" stroke="#E1E6EB" />
+        <path d="M7.08714 -27.5629L6.5835 84.9428" stroke="#E1E6EB" />
+        <path d="M11.0871 -27.5448L10.5835 84.9609" stroke="#E1E6EB" />
+        <path d="M15.0871 -27.5267L14.5835 84.979" stroke="#E1E6EB" />
+        <path d="M19.0871 -27.5092L18.5835 84.9965" stroke="#E1E6EB" />
+        <path d="M23.0871 -27.4911L22.5835 85.0146" stroke="#E1E6EB" />
+        <path d="M27.0871 -27.473L26.5835 85.0327" stroke="#E1E6EB" />
+        <path d="M31.0871 -27.4554L30.5835 85.0503" stroke="#E1E6EB" />
+        <path d="M35.0871 -27.4375L34.5835 85.0682" stroke="#E1E6EB" />
+        <path d="M39.0871 -27.4193L38.5835 85.0864" stroke="#E1E6EB" />
+        <path d="M43.0861 -27.4017L42.5825 85.104" stroke="#E1E6EB" />
+        <path d="M47.0861 -27.3837L46.5825 85.122" stroke="#E1E6EB" />
+        <path d="M51.0861 -27.3656L50.5825 85.1401" stroke="#E1E6EB" />
+        <path d="M55.0861 -27.348L54.5825 85.1577" stroke="#E1E6EB" />
+        <path d="M59.0861 -27.33L58.5825 85.1757" stroke="#E1E6EB" />
+        <path d="M63.0861 -27.3119L62.5825 85.1938" stroke="#E1E6EB" />
+        <path d="M67.0861 -27.2943L66.5825 85.2114" stroke="#E1E6EB" />
+        <path d="M71.0861 -27.2762L70.5825 85.2295" stroke="#E1E6EB" />
+        <path d="M75.0861 -27.2583L74.5825 85.2474" stroke="#E1E6EB" />
+        <path d="M79.0861 -27.2406L78.5825 85.2651" stroke="#E1E6EB" />
+        <path d="M83.0861 -27.2225L82.5825 85.2832" stroke="#E1E6EB" />
+        <path d="M87.0861 -27.2045L86.5825 85.3012" stroke="#E1E6EB" />
+        <path d="M100.952 3.35839L-11.5537 2.85913" stroke="#E1E6EB" />
+        <path d="M100.933 7.35839L-11.5723 6.85913" stroke="#E1E6EB" />
+        <path d="M100.916 11.3584L-11.5898 10.8591" stroke="#E1E6EB" />
+        <path d="M100.898 15.3584L-11.6074 14.8591" stroke="#E1E6EB" />
+        <path d="M100.881 19.3584L-11.625 18.8591" stroke="#E1E6EB" />
+        <path d="M100.863 23.3584L-11.6426 22.8591" stroke="#E1E6EB" />
+        <path d="M100.846 27.3584L-11.6602 26.8591" stroke="#E1E6EB" />
+        <path d="M100.827 31.3584L-11.6787 30.8591" stroke="#E1E6EB" />
+        <path d="M100.809 35.3584L-11.6963 34.8591" stroke="#E1E6EB" />
+        <path d="M100.792 39.3584L-11.7139 38.8591" stroke="#E1E6EB" />
+        <path d="M100.774 43.3582L-11.7314 42.8589" stroke="#E1E6EB" />
+        <path d="M100.757 47.3582L-11.749 46.8589" stroke="#E1E6EB" />
+        <path d="M100.738 51.3582L-11.7676 50.8589" stroke="#E1E6EB" />
         <path
           d="M51.557 17.2144H27.9482V40.3573H51.557V17.2144Z"
           stroke="#00A4FD"
-          stroke-dasharray="2 2"
-        ></path>
+          strokeDasharray="2 2"
+         />
         <path
           d="M61.9682 11.6431H38.3594V34.786H61.9682V11.6431Z"
           fill="#C3CBD4"
-        ></path>
+         />
         <path
           d="M63.3594 10.1431H61.3594C61.0832 10.1431 60.8594 10.3669 60.8594 10.6431V12.6431C60.8594 12.9192 61.0832 13.1431 61.3594 13.1431H63.3594C63.6355 13.1431 63.8594 12.9192 63.8594 12.6431V10.6431C63.8594 10.3669 63.6355 10.1431 63.3594 10.1431Z"
           fill="#00A4FD"
-        ></path>
+         />
         <path
           d="M63.3594 33.1431H61.3594C61.0832 33.1431 60.8594 33.3669 60.8594 33.6431V35.6431C60.8594 35.9192 61.0832 36.1431 61.3594 36.1431H63.3594C63.6355 36.1431 63.8594 35.9192 63.8594 35.6431V33.6431C63.8594 33.3669 63.6355 33.1431 63.3594 33.1431Z"
           fill="#00A4FD"
-        ></path>
+         />
         <path
           d="M39.3594 33.1431H37.3594C37.0832 33.1431 36.8594 33.3669 36.8594 33.6431V35.6431C36.8594 35.9192 37.0832 36.1431 37.3594 36.1431H39.3594C39.6355 36.1431 39.8594 35.9192 39.8594 35.6431V33.6431C39.8594 33.3669 39.6355 33.1431 39.3594 33.1431Z"
           fill="#00A4FD"
-        ></path>
+         />
         <path
           d="M39.3594 10.1431H37.3594C37.0832 10.1431 36.8594 10.3669 36.8594 10.6431V12.6431C36.8594 12.9192 37.0832 13.1431 37.3594 13.1431H39.3594C39.6355 13.1431 39.8594 12.9192 39.8594 12.6431V10.6431C39.8594 10.3669 39.6355 10.1431 39.3594 10.1431Z"
           fill="#00A4FD"
-        ></path>
+         />
         <path
           d="M61.9682 11.6431H38.3594V34.786H61.9682V11.6431Z"
           stroke="#00A4FD"
-        ></path>
+         />
         <path
           d="M52.6809 26.0151L55.5383 36.5367C55.7168 37.1938 56.6101 37.2999 56.9287 36.7017L58.9211 32.9615L62.7323 31.9653C63.375 31.7973 63.4908 30.9402 62.9167 30.5996L53.7875 25.1835C53.2068 24.839 52.5048 25.3666 52.6809 26.0151Z"
           fill="#171D21"
           stroke="white"
-        ></path>
+         />
         <path
           d="M-0.00011003 1.20401e-05V-0.887085H-0.887207V1.20401e-05H-0.00011003ZM89.9166 1.20401e-05H90.8037V-0.887085H89.9166V1.20401e-05ZM89.9166 52V52.8871H90.8037V52H89.9166ZM-0.00011003 52H-0.887207V52.8871H-0.00011003V52ZM-0.00011003 0.887109H89.9166V-0.887085H-0.00011003V0.887109ZM89.0295 1.20401e-05V52H90.8037V1.20401e-05H89.0295ZM89.9166 51.1129H-0.00011003V52.8871H89.9166V51.1129ZM0.886987 52V1.20401e-05H-0.887207V52H0.886987Z"
           fill="#818D99"
-        ></path>
+         />
       </g>
       <defs>
         <clipPath id="clip0">
-          <rect width="90" height="52" fill="white"></rect>
+          <rect width="90" height="52" fill="white" />
         </clipPath>
       </defs>
     </svg>
@@ -664,39 +645,39 @@ export const GridSVG = () => {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <g clip-path="url(#clip0)">
+      <g clipPath="url(#clip0)">
         <path
           d="M21.7502 27.402C21.7502 27.1406 21.3473 26.9287 20.8502 26.9287C20.3531 26.9287 19.9502 27.1406 19.9502 27.402V51.5269C19.9502 51.7882 20.3531 52.0001 20.8502 52.0001C21.3473 52.0001 21.7502 51.7882 21.7502 51.5269V27.402Z"
           fill="#00A4FD"
-        ></path>
+         />
         <path
           d="M58.1825 0.5H0.5V23.6429H58.1825V0.5Z"
           fill="#818D99"
           stroke="#C3CBD4"
-        ></path>
+         />
         <path
           d="M89.4162 0.5H62.0215V23.6429H89.4162V0.5Z"
           fill="#818D99"
           stroke="#C3CBD4"
-        ></path>
+         />
         <path
           d="M89.4167 27.4287H23.2158V51.5001H89.4167V27.4287Z"
           fill="#818D99"
           stroke="#C3CBD4"
-        ></path>
+         />
         <path
           d="M18.4298 27.4287H0.5V37.5716H18.4298V27.4287Z"
           fill="#818D99"
           stroke="#C3CBD4"
-        ></path>
+         />
         <path
           d="M18.4298 41.3572H0.5V51.5001H18.4298V41.3572Z"
           fill="#818D99"
           stroke="#C3CBD4"
-        ></path>
+         />
         <mask
           id="mask0"
-          mask-type="alpha"
+          style={{ maskType: "alpha" }}
           maskUnits="userSpaceOnUse"
           x="17"
           y="32"
@@ -706,26 +687,26 @@ export const GridSVG = () => {
           <path
             d="M32.9521 32.9722H17.9521V46.9722H32.9521V32.9722Z"
             fill="white"
-          ></path>
+           />
           <path
             d="M24.8989 33.9722C24.6227 33.9722 24.3989 34.196 24.3989 34.4722V39.4812H22.5059V38.5479C22.5059 38.353 22.2929 38.2331 22.1263 38.3341L19.0725 40.1856C18.912 40.2829 18.912 40.5158 19.0725 40.6131L22.1263 42.4646C22.2929 42.5656 22.5059 42.4457 22.5059 42.2508V41.3175H24.3989V45.4083C24.3989 45.6845 24.6227 45.9083 24.8989 45.9083H25.7919C26.068 45.9083 26.2919 45.6845 26.2919 45.4083V41.3175H28.1849V42.2508C28.1849 42.4457 28.3979 42.5656 28.5645 42.4646L31.6182 40.6131C31.7787 40.5158 31.7787 40.2829 31.6182 40.1856L28.5645 38.3341C28.3979 38.2331 28.1849 38.353 28.1849 38.5479V39.4812H26.2919V34.4722C26.2919 34.196 26.068 33.9722 25.7919 33.9722H24.8989Z"
             fill="black"
-          ></path>
+           />
         </mask>
         <g mask="url(#mask0)">
           <path
             d="M24.3989 39.4812V40.4812H25.3989V39.4812H24.3989ZM22.5059 39.4812H21.5059V40.4812H22.5059V39.4812ZM22.1263 38.3341L21.6078 37.479L22.1263 38.3341ZM19.0725 40.1856L19.591 41.0407L19.0725 40.1856ZM19.0725 40.6131L19.591 39.758L19.0725 40.6131ZM22.1263 42.4646L21.6078 43.3197L22.1263 42.4646ZM22.5059 41.3175V40.3175H21.5059V41.3175H22.5059ZM24.3989 41.3175H25.3989V40.3175H24.3989V41.3175ZM26.2919 41.3175V40.3175H25.2919V41.3175H26.2919ZM28.1849 41.3175H29.1849V40.3175H28.1849V41.3175ZM28.5645 42.4646L29.0829 43.3197L28.5645 42.4646ZM31.6182 40.6131L31.0998 39.758L31.6182 40.6131ZM31.6182 40.1856L31.0998 41.0407L31.6182 40.1856ZM28.5645 38.3341L29.0829 37.479L28.5645 38.3341ZM28.1849 39.4812V40.4812H29.1849V39.4812H28.1849ZM26.2919 39.4812H25.2919V40.4812H26.2919V39.4812ZM25.3989 34.4722C25.3989 34.7483 25.175 34.9722 24.8989 34.9722V32.9722C24.0705 32.9722 23.3989 33.6437 23.3989 34.4722H25.3989ZM25.3989 39.4812V34.4722H23.3989V39.4812H25.3989ZM22.5059 40.4812H24.3989V38.4812H22.5059V40.4812ZM23.5059 39.4812V38.5479H21.5059V39.4812H23.5059ZM23.5059 38.5479C23.5059 37.5736 22.4409 36.9739 21.6078 37.479L22.6447 39.1892C22.1449 39.4922 21.5059 39.1324 21.5059 38.5479H23.5059ZM21.6078 37.479L18.5541 39.3305L19.591 41.0407L22.6447 39.1892L21.6078 37.479ZM18.5541 39.3304C17.7515 39.8171 17.7515 40.9816 18.5541 41.4682L19.591 39.758C20.0725 40.05 20.0725 40.7487 19.591 41.0407L18.5541 39.3304ZM18.5541 41.4682L21.6078 43.3197L22.6447 41.6095L19.591 39.758L18.5541 41.4682ZM21.6078 43.3197C22.4409 43.8248 23.5059 43.225 23.5059 42.2508H21.5059C21.5059 41.6663 22.1449 41.3064 22.6447 41.6095L21.6078 43.3197ZM23.5059 42.2508V41.3175H21.5059V42.2508H23.5059ZM24.3989 40.3175H22.5059V42.3175H24.3989V40.3175ZM25.3989 45.4083V41.3175H23.3989V45.4083H25.3989ZM24.8989 44.9083C25.175 44.9083 25.3989 45.1322 25.3989 45.4083H23.3989C23.3989 46.2368 24.0705 46.9083 24.8989 46.9083V44.9083ZM25.7919 44.9083H24.8989V46.9083H25.7919V44.9083ZM25.2919 45.4083C25.2919 45.1322 25.5157 44.9083 25.7919 44.9083V46.9083C26.6203 46.9083 27.2919 46.2368 27.2919 45.4083H25.2919ZM25.2919 41.3175V45.4083H27.2919V41.3175H25.2919ZM28.1849 40.3175H26.2919V42.3175H28.1849V40.3175ZM29.1849 42.2508V41.3175H27.1849V42.2508H29.1849ZM28.046 41.6095C28.5458 41.3064 29.1849 41.6663 29.1849 42.2508H27.1849C27.1849 43.225 28.2499 43.8248 29.0829 43.3197L28.046 41.6095ZM31.0998 39.758L28.046 41.6095L29.0829 43.3197L32.1367 41.4682L31.0998 39.758ZM31.0998 41.0407C30.6182 40.7487 30.6182 40.05 31.0998 39.758L32.1367 41.4682C32.9393 40.9816 32.9393 39.8171 32.1367 39.3305L31.0998 41.0407ZM28.046 39.1892L31.0998 41.0407L32.1367 39.3305L29.0829 37.479L28.046 39.1892ZM29.1849 38.5479C29.1849 39.1324 28.5458 39.4922 28.046 39.1892L29.0829 37.479C28.2499 36.9739 27.1849 37.5736 27.1849 38.5479H29.1849ZM29.1849 39.4812V38.5479H27.1849V39.4812H29.1849ZM26.2919 40.4812H28.1849V38.4812H26.2919V40.4812ZM25.2919 34.4722V39.4812H27.2919V34.4722H25.2919ZM25.7919 34.9722C25.5157 34.9722 25.2919 34.7483 25.2919 34.4722H27.2919C27.2919 33.6437 26.6203 32.9722 25.7919 32.9722V34.9722ZM24.8989 34.9722H25.7919V32.9722H24.8989V34.9722Z"
             fill="white"
-          ></path>
+           />
           <path
             d="M24.8989 33.9722C24.6227 33.9722 24.3989 34.196 24.3989 34.4722V39.4812H22.5059V38.5479C22.5059 38.353 22.2929 38.2331 22.1263 38.3341L19.0725 40.1856C18.912 40.2829 18.912 40.5158 19.0725 40.6131L22.1263 42.4646C22.2929 42.5656 22.5059 42.4457 22.5059 42.2508V41.3175H24.3989V45.4083C24.3989 45.6845 24.6227 45.9083 24.8989 45.9083H25.7919C26.068 45.9083 26.2919 45.6845 26.2919 45.4083V41.3175H28.1849V42.2508C28.1849 42.4457 28.3979 42.5656 28.5645 42.4646L31.6182 40.6131C31.7787 40.5158 31.7787 40.2829 31.6182 40.1856L28.5645 38.3341C28.3979 38.2331 28.1849 38.353 28.1849 38.5479V39.4812H26.2919V34.4722C26.2919 34.196 26.068 33.9722 25.7919 33.9722H24.8989Z"
             fill="#171D21"
-          ></path>
+           />
         </g>
       </g>
       <defs>
         <clipPath id="clip0">
-          <rect width="90" height="52" fill="white"></rect>
+          <rect width="90" height="52" fill="white" />
         </clipPath>
       </defs>
     </svg>
@@ -764,27 +745,33 @@ const SearchbaseDataSourceEditor = (props) => {
   const { onOptionsChange, options, dashboardApi } = props;
   const [search, setSearch] = useState();
 
-  const [timeRange, setTimeRange] = useState(
-    props.options.queryParameters == undefined
-      ? { mode: "input", earliest: "", latest: "", token: undefined }
-      : !props.options.queryParameters.earliest ||
-          !props.options.queryParameters.earliest
-        ? { mode: "input", earliest: "", latest: "", token: undefined }
-        : props.options.queryParameters.earliest[0] == "$"
-          ? {
+  const getInitialTimeRange = () => {
+    if ((props.options.queryParameters === undefined || props.options.queryParameters === null)) {
+      return { mode: "input", earliest: "", latest: "", token: undefined };
+    }
+    if (!props.options.queryParameters.earliest ||
+          !props.options.queryParameters.earliest) {
+      return { mode: "input", earliest: "", latest: "", token: undefined };
+    }
+    if (props.options.queryParameters.earliest[0] === "$") {
+      return {
               mode: "input",
               earliest: "",
               latest: "",
               token: props.options.queryParameters.earliest
                 .replaceAll("$", "")
                 .split(".")[0],
-            }
-          : { mode: "default", earliest: "", latest: "", token: undefined },
+            };
+    }
+    return { mode: "default", earliest: "", latest: "", token: undefined };
+  };
+  const [timeRange, setTimeRange] = useState(
+    getInitialTimeRange(),
   );
 
   const timeRangeInputs = Object.entries(dashboardApi.getDefinition().inputs)
     .filter(
-      ([_, input]) =>
+      ([, input]) =>
         input.type === "input.timerange" ||
         input.type === "input.simpleTimePicker",
     )
@@ -806,10 +793,11 @@ const SearchbaseDataSourceEditor = (props) => {
       };
       getSearchDefinition();
     }
-  }, []);
+  }, [options.ownerApp, options.ref]);
 
   useEffect(() => {
-    if (timeRange.earliest && timeRange.latest) {
+    if (timeRange.earliest && timeRange.latest &&
+        (options.queryParameters?.earliest !== timeRange.earliest || options.queryParameters?.latest !== timeRange.latest)) {
       onOptionsChange({
         ...options,
         queryParameters: {
@@ -818,14 +806,12 @@ const SearchbaseDataSourceEditor = (props) => {
         },
       });
     }
-  }, [timeRange]);
+  }, [onOptionsChange, options, timeRange]);
 
-  return (
-    <>
-      {search ? (
+  return search ? (
         <>
           <CollapsiblePanel
-            defaultOpen={true}
+            defaultOpen
             title={
               <div
                 style={{
@@ -863,7 +849,7 @@ const SearchbaseDataSourceEditor = (props) => {
               </span>
               <ButtonGroup>
                 <Button
-                  selected={timeRange.mode == "input"}
+                  selected={timeRange.mode === "input"}
                   onClick={() =>
                     setTimeRange((prev) => ({
                       ...prev,
@@ -877,7 +863,7 @@ const SearchbaseDataSourceEditor = (props) => {
                 </Button>
 
                 <Button
-                  selected={timeRange.mode == "default"}
+                  selected={timeRange.mode === "default"}
                   onClick={() =>
                     setTimeRange((prev) => ({
                       ...prev,
@@ -895,7 +881,7 @@ const SearchbaseDataSourceEditor = (props) => {
                   margin: 0,
                 }}
               >
-                {timeRange.mode == "default" ? (
+                {timeRange.mode === "default" ? (
                   <span style={{ color: "#666", fontSize: 11 }}>
                     Default dispatch earliest and latest time set in the search
                     definition (searchbase.conf)
@@ -918,18 +904,14 @@ const SearchbaseDataSourceEditor = (props) => {
                       }))
                     }
                     defaultValue={
-                      timeRange.token
-                        ? timeRange.token
-                        : timeRangeInputs && timeRangeInputs.length > 0
-                          ? timeRangeInputs[0].token
-                          : undefined
+                      timeRange.token || timeRangeInputs?.[0]?.token
                     }
                   >
                     {timeRangeInputs.map((tr) => (
                       <Select.Option
                         label={`${tr.title} (${tr.token})`}
                         value={tr.token}
-                      ></Select.Option>
+                       />
                     ))}
                   </Select>
                 )}
@@ -939,32 +921,42 @@ const SearchbaseDataSourceEditor = (props) => {
           <CollapsiblePanel defaultOpen={false} title="Description">
             <div
               style={{ margin: 15 }}
+              // eslint-disable-next-line react/no-danger -- Only DOMPurify-sanitized description markup is rendered.
               dangerouslySetInnerHTML={{
                 __html: DOMPurify.sanitize(search.content.description, {
                   USE_PROFILES: { html: true },
                 }),
               }}
-            ></div>
+             />
           </CollapsiblePanel>
           <CollapsiblePanel defaultOpen={false} title="Related Information">
             <div
               style={{ margin: 15 }}
+              // eslint-disable-next-line react/no-danger -- Only DOMPurify-sanitized description markup is rendered.
               dangerouslySetInnerHTML={{
                 __html: DOMPurify.sanitize(search.content.related_info, {
                   USE_PROFILES: { html: true },
                 }),
               }}
-            ></div>
+             />
           </CollapsiblePanel>
         </>
       ) : (
-        <WaitSpinner size="large" style={{ margin: 15 }}></WaitSpinner>
-      )}
-    </>
-  ); //<div style={{ minHeight: 100, background: '#FF0000' }}>SearchBase Editor</div>;
+        <WaitSpinner size="large" style={{ margin: 15 }} />
+      );
 };
 
 // code snippet referred from dashboard framework examples
+const additionalSidebars = {
+    searchbaseChooser: {
+      title: _("Select a searchbase search"),
+      key: "searchbase-search-selector",
+      panel: SelectSearchbaseSearchSidebar,
+      requiredSelectedViz: false,
+      enableCloseButton: false,
+    },
+  };
+
 const DashboardStudioEditor = ({
   tokens,
   confirmLeaveDirtyPage,
@@ -982,7 +974,7 @@ const DashboardStudioEditor = ({
   skipServerInfoLoad = false,
   showClose = true,
   onSearchStatusChange,
-  //hasCloneSharingPermission,
+  // hasCloneSharingPermission,
 }) => {
   const navigate = useNavigate();
   const { dashboardid, currentmode } = useParams();
@@ -999,10 +991,10 @@ const DashboardStudioEditor = ({
 
   const [editedDefinition, setEditedDefinition] = useState(undefined);
 
-  const [definitionInSourceEditor, setDefinitionInSourceEditor] =
+  const [, setDefinitionInSourceEditor] =
     useState(null);
 
-  const [validEditorJson, setValidEditorJson] = useState(true);
+  const [, setValidEditorJson] = useState(true);
 
   const [unsavedDefinition, setUnsavedDefinition] = useState(false);
 
@@ -1113,8 +1105,16 @@ const DashboardStudioEditor = ({
       editorTheme.interactiveColorOverlaySelected,
   };
   const [dashID, setDashID] = useState(openID);
+  let initialDashboardMode;
+  if (readOnly) {
+    initialDashboardMode = "view";
+  } else if (openID) {
+    initialDashboardMode = "edit";
+  } else {
+    initialDashboardMode = requestedRouteMode;
+  }
   const [dashMode, setDashMode] = useState(
-    readOnly ? "view" : openID ? "edit" : requestedRouteMode,
+    initialDashboardMode,
   );
   const [showEditContextNotice, setShowEditContextNotice] = useState(false);
   const previousDashModeRef = useRef();
@@ -1144,8 +1144,8 @@ const DashboardStudioEditor = ({
   }, [dashMode]);
 
   // This fix was provided by UDF team.
-  delete self.requirejs;
-  delete self.require;
+  delete window.requirejs;
+  delete window.require;
   const mapTileConfig = { defaultTileConfig: testTileConfig };
 
   useEffect(() => {
@@ -1169,7 +1169,7 @@ const DashboardStudioEditor = ({
   }, [apiRef, openID, readOnly, requestedRouteMode]);
 
   useEffect(() => {
-    setDashID((prev) => {
+    setDashID(() => {
       return openID ?? dashboardid;
     });
   }, [openID, dashboardid]);
@@ -1180,15 +1180,15 @@ const DashboardStudioEditor = ({
         ([response, currentUsername]) => {
           if (response.status >= 200 && response.status <= 299) {
             const insightDash = response.entry
-              .filter((c) => c.content.isDashboard && c.content.version == "2")
+              .filter((c) => c.content.isDashboard && String(c.content.version) === "2")
               .map((r) => {
-                const { XMLParser } = require("fast-xml-parser");
+
                 const parser = new XMLParser({
                   ignoreAttributes: false,
                   attributeNamePrefix: "",
                 });
                 try {
-                  let jObj = parser.parse(r.content["eai:data"]);
+                  const jObj = parser.parse(r.content["eai:data"]);
                   const normalizedDefinition =
                     jObj.dashboard.definition.replace(/\n/g, "");
                   const data = JSON.parse(
@@ -1206,7 +1206,7 @@ const DashboardStudioEditor = ({
                     owner: r.acl?.owner || r.content["eai:userName"],
                     sharing: r.acl?.sharing || "app",
                     title: r.name,
-                    label: r.content["label"],
+                    label: r.content.label,
                     tag: jObj.dashboard.tag || r.content.tag || "",
                     theme: normalizeDashboardTheme(jObj.dashboard.theme),
                     template: data.template ? data.template : false,
@@ -1215,7 +1215,7 @@ const DashboardStudioEditor = ({
                   return undefined;
                 }
               })
-              .filter((c) => c != undefined)
+              .filter((c) => (c !== undefined && c !== null))
               .filter((dashboard) =>
                 isDashboardManagerDashboard(dashboard, currentUsername),
               );
@@ -1235,11 +1235,11 @@ const DashboardStudioEditor = ({
     if (!skipServerInfoLoad && !serverInfo) {
       getServerInfo().then((response) => {
         setServerInfo({
-          serverName: response.entry[0].content["serverName"],
+          serverName: response.entry[0].content.serverName,
           isSplunkCloud: Object.keys(response.entry[0].content).includes(
             "instance_type",
           )
-            ? response.entry[0].content["instance_type"] != ""
+            ? response.entry[0].content.instance_type !== ""
             : false,
         });
       });
@@ -1253,19 +1253,23 @@ const DashboardStudioEditor = ({
   }, [initialDashboard]);
 
   useEffect(() => {
-    if (!dashID && (openID || dashboardid)) return;
-    if (initialDashboard) return;
-    if (dashID == undefined) {
+    if (!dashID && (openID || dashboardid)) {
+        return;
+    }
+    if (initialDashboard) {
+        return;
+    }
+    if ((dashID === undefined || dashID === null)) {
       setOpenDashboardModal(true);
     } else {
       getDashboard(dashID).then((response) => {
         if (response.status >= 200 && response.status <= 299) {
-          const { XMLParser } = require("fast-xml-parser");
+
           const parser = new XMLParser({
             ignoreAttributes: false,
             attributeNamePrefix: "",
           });
-          let jObj = parser.parse(response.entry[0].content["eai:data"]);
+          const jObj = parser.parse(response.entry[0].content["eai:data"]);
 
           try {
             setEditedDefinition(
@@ -1296,15 +1300,14 @@ const DashboardStudioEditor = ({
                 response.entry[0].content["eai:userName"],
               sharing: response.entry[0].acl?.sharing || "app",
               title: response.entry[0].name,
-              label: response.entry[0].content["label"],
-              description: response.entry[0].content["description"],
-              tag: jObj.dashboard.tag || response.entry[0].content["tag"] || "",
+              label: response.entry[0].content.label,
+              description: response.entry[0].content.description,
+              tag: jObj.dashboard.tag || response.entry[0].content.tag || "",
               theme: normalizeDashboardTheme(jObj.dashboard.theme),
             });
           } catch (e) {
             console.error(e);
           }
-        } else {
         }
       });
     }
@@ -1320,9 +1323,7 @@ const DashboardStudioEditor = ({
   );
   const hasPendingDashboardChanges = isDirty || unsavedDefinition;
 
-  const source = useMemo(() => {
-    return editedDefinition;
-  }, [editedDefinition]);
+
 
   const setSource = useCallback(
     (newSource) => {
@@ -1364,22 +1365,20 @@ const DashboardStudioEditor = ({
       );
 
       if (response.status >= 200 && response.status <= 299) {
-        console.log(response);
         notifyDashboard({
           message: `Dashboard saved successfully...`,
           type: TOAST_TYPES.SUCCESS,
         });
         setUnsavedDefinition(false);
         setCurrentDashboard((prev) => {
-          let newDs = cloneDeep(prev);
+          const newDs = cloneDeep(prev);
           newDs.data = JSON.stringify(definitionToSave);
           newDs.label = dashboardLabel;
           newDs.description = dashboardDescription;
           return newDs;
         });
-        if (onDashboardSaved) onDashboardSaved();
+        if (onDashboardSaved) {onDashboardSaved();}
       } else {
-        console.log(response);
         notifyDashboard({
           message: `An error occurred while saving the dashboard. ${getSplunkResponseErrorMessage(
             response,
@@ -1406,7 +1405,9 @@ const DashboardStudioEditor = ({
 
   const handleModeChange = useCallback(
     (newMode) => {
-      if (readOnly) return;
+      if (readOnly) {
+        return;
+      }
       if (!embededMode) {
         const dashboardName = openID ?? dashboardid;
         if (!dashID) {
@@ -1414,7 +1415,7 @@ const DashboardStudioEditor = ({
         }
 
         if (newMode === "edit") {
-          //setMode(newMode);
+          // setMode(newMode);
           navigate(`/${dashboardName}/${newMode}`);
         } else {
           navigate(`/${dashboardName}`);
@@ -1437,7 +1438,7 @@ const DashboardStudioEditor = ({
         });
       }
     },
-    [unsavedDefinition],
+    [dashID, dashboardid, embededMode, handleSaveClick, navigate, openID, readOnly, unsavedDefinition],
   );
 
   const returnToDashboardManager = useCallback(() => {
@@ -1457,7 +1458,7 @@ const DashboardStudioEditor = ({
       newDefinition.layout.layoutDefinitions
     ) {
       if (newDefinition.layout.globalInputs && newDefinition.layout.options)
-        setEditedDefinition((prev) => {
+        {setEditedDefinition(() => {
           return {
             ...newDefinition,
             layout: {
@@ -1470,9 +1471,9 @@ const DashboardStudioEditor = ({
               },
             },
           };
-        });
+        });}
       else if (newDefinition.layout.options)
-        setEditedDefinition((prev) => {
+        {setEditedDefinition(() => {
           return {
             ...newDefinition,
             layout: {
@@ -1484,9 +1485,9 @@ const DashboardStudioEditor = ({
               },
             },
           };
-        });
+        });}
       else if (newDefinition.layout.globalInputs)
-        setEditedDefinition((prev) => {
+        {setEditedDefinition(() => {
           return {
             ...newDefinition,
             layout: {
@@ -1494,15 +1495,15 @@ const DashboardStudioEditor = ({
               globalInputs: newDefinition.layout.globalInputs,
             },
           };
-        });
+        });}
       else
-        setEditedDefinition({
+        {setEditedDefinition({
           ...newDefinition,
           layout: Object.values(newDefinition.layout.layoutDefinitions)[0],
-        });
-    } else setEditedDefinition(newDefinition);
+        });}
+    } else {setEditedDefinition(newDefinition);}
     setUnsavedDefinition(true);
-  }, []);
+  }, [serverInfo?.isSplunkCloud]);
 
   const handleEnterSourceMode = useCallback(() => {
     setDefinitionInSourceEditor(formatJSON(JSON.stringify(editedDefinition)));
@@ -1510,7 +1511,7 @@ const DashboardStudioEditor = ({
   }, [editedDefinition, setDefinitionInSourceEditor, setIsCodeEditable]);
 
   const handleExitSourceMode = useCallback(() => {
-    /*if (!validEditorJson) {
+    /* if (!validEditorJson) {
             // show Error toast if definition in sourceEditor is invalid.
 
             notifyDashboard({
@@ -1521,14 +1522,9 @@ const DashboardStudioEditor = ({
         }
 
         // close SourceEditor only if definitionInSourceEditor is valid
-        setEditedDefinition(JSON.parse(definitionInSourceEditor)); // set definitionInSourceEditor in definition*/
+        setEditedDefinition(JSON.parse(definitionInSourceEditor)); // set definitionInSourceEditor in definition */
     setIsCodeEditable(false);
-  }, [
-    validEditorJson,
-    definitionInSourceEditor,
-    setEditedDefinition,
-    setIsCodeEditable,
-  ]);
+  }, [setIsCodeEditable]);
 
   const iconRegistry = useMemo(() => createSEIIconRegistry(), []);
 
@@ -1571,11 +1567,11 @@ const DashboardStudioEditor = ({
       // updating token
       dashboardApiElem.current.setTokenBindings(tokenModel);
     }
-  }, [tokens, dashboardApiElem]);
+  }, [tokens, dashboardApiElem, isDashboardMounted]);
 
   useEffect(() => {
-    if (dashboardCoreApi == null && apiRef) setDashboardCoreApi(apiRef);
-  }, [apiRef]);
+    if (dashboardCoreApi == null && apiRef) {setDashboardCoreApi(apiRef);}
+  }, [apiRef, dashboardCoreApi, setDashboardCoreApi]);
 
   useEffect(() => {
     const isViewMode = (dashMode ?? "view") === "view";
@@ -1875,7 +1871,7 @@ const DashboardStudioEditor = ({
                 appearance="default"
                 aria-label="Back to Manager"
                 onClick={handleBackToManagerClick}
-              ></Button>
+               />
             </Tooltip>
           )}
         </ItemGroup>,
@@ -1908,7 +1904,7 @@ const DashboardStudioEditor = ({
             style={{ marginRight: 10 }}
             label="Convert"
             onClick={(event) => { convertButtonRef.current = event.currentTarget; setConversionError(""); setOpenConvertModal(true); }}
-          ></Button>
+           />
           <ModeSwitch key="modeSwitch" />
           <SaveButton key="save" onClick={handleSaveClick} isDirty={isDirty} />
           <Tooltip
@@ -1921,25 +1917,12 @@ const DashboardStudioEditor = ({
               appearance="default"
               aria-label="Back to Manager"
               onClick={handleBackToManagerClick}
-            ></Button>
+             />
           </Tooltip>
         </ItemGroup>,
       ],
     }),
-    [
-      currentDashboard,
-      dashID,
-      editedDefinition,
-      handleBackToManagerClick,
-      handleEnterSourceMode,
-      handleCloneDashboard,
-      handleExportDashboardJson,
-      handleSaveClick,
-      hideDashboardEdit,
-      isDirty,
-      setIsCodeEditable,
-      showClose,
-    ],
+    [currentDashboard, dashID, handleBackToManagerClick, handleEnterSourceMode, handleCloneDashboard, handleExportDashboardJson, handleSaveClick, hideDashboardEdit, isDirty, showClose],
   );
 
   /*
@@ -1950,7 +1933,7 @@ const DashboardStudioEditor = ({
       view: actionMenusOptions.view,
       edit: actionMenusOptions.edit,
     }),
-    [],
+    [actionMenusOptions.edit, actionMenusOptions.view],
   );
 
   const handleDashboardInitialization = useCallback(() => {
@@ -2182,17 +2165,13 @@ const DashboardStudioEditor = ({
         onExit={handleExitSourceMode}
       />
     ) : null;
-  }, [
-    isCodeEditable,
-    editedDefinition,
-    definitionInSourceEditor,
-    setSource,
-    handleExitSourceMode,
-  ]);
+  }, [isCodeEditable, editedDefinition, setSource, handleExitSourceMode]);
 
   const handlePageLeave = useCallback(
     (e) => {
-      if (!dashID) return true;
+      if (!dashID) {
+        return true;
+      }
       if (confirmLeaveDirtyPage && isDirty) {
         // Cancel the event
         e.preventDefault();
@@ -2204,7 +2183,7 @@ const DashboardStudioEditor = ({
 
       return true;
     },
-    [isDirty, confirmLeaveDirtyPage],
+    [dashID, confirmLeaveDirtyPage, isDirty],
   );
 
   useEffect(() => {
@@ -2214,15 +2193,7 @@ const DashboardStudioEditor = ({
     };
   }, [handlePageLeave]);
 
-  const additionalSidebars = {
-    searchbaseChooser: {
-      title: _("Select a searchbase search"),
-      key: "searchbase-search-selector",
-      panel: SelectSearchbaseSearchSidebar,
-      requiredSelectedViz: false,
-      enableCloseButton: false,
-    },
-  };
+
 
   const uiEditorPanel = useMemo(() => {
     return isCodeEditable ? null : (
@@ -2276,16 +2247,16 @@ const DashboardStudioEditor = ({
                     : dashMode || "view"
                 ]
           }
-          actionMenus={actionMenus[dashMode ? dashMode : "view"]}
-          dashboardApiRef={(apiRef) => {
-            dashboardApiElem.current = apiRef; // referencing dashboardApi
-            //if (dashboardCoreApi == null) setDashboardCoreApi(apiRef);
-            setApiRef(apiRef);
+          actionMenus={actionMenus[dashMode || "view"]}
+          dashboardApiRef={(editorApi) => {
+            dashboardApiElem.current = editorApi; // referencing dashboardApi
+            // if (dashboardCoreApi == null) setDashboardCoreApi(apiRef);
+            setApiRef(editorApi);
           }}
           visualizationEditors={
             {
-              /*'splunk.template_kpi': templateVizEditor,
-                        'splunk.template_other': templateVizEditor,*/
+              /* 'splunk.template_kpi': templateVizEditor,
+                        'splunk.template_other': templateVizEditor, */
             }
           }
           dataSourceEditors={{
@@ -2297,35 +2268,16 @@ const DashboardStudioEditor = ({
         />
       </div>
     );
-  }, [
-    isCodeEditable,
-    dashID,
-    dashMode,
-    embeddedDashboardHeight,
-    useViewportFitView,
-    dashboardUsesSearchbase,
-    showEditContextNotice,
-    handleModeChange,
-    handleDefinitionChange,
-    toolbarMenus,
-    tokens,
-    source,
-    actionMenus,
-    dashboardCorePlugin,
-  ]);
+  }, [isCodeEditable, dashID, useViewportFitView, dashMode, dashboardUsesSearchbase, showEditContextNotice, embeddedDashboardHeight, readOnly, toolbarMenus, actionMenus]);
 
-  const handleRequestClickAway = ({ reason }) => {
-    if (reason === "escapeKey") {
-      setOpenDashboardModal(false);
-    }
-  };
+
 
   const handleOpenClick = () => {
-    if (activeModeId == "create") {
+    if (activeModeId === "create") {
       // create a new dashboard and then open it
 
       const dashid = `scd_${dashboardTitle.replaceAll(" ", "_").replaceAll("#", "")}`;
-      let jsonDefinition = cloneDeep(initialDefinition);
+      const jsonDefinition = cloneDeep(initialDefinition);
       jsonDefinition.title = dashboardTitle;
       jsonDefinition.layout.type = gridLayout;
 
@@ -2340,7 +2292,6 @@ const DashboardStudioEditor = ({
         "app",
       ).then((response) => {
         if (response.status >= 200 && response.status <= 299) {
-          console.log(response);
           syncDashboardManagerNavigation([
             ...dashboards,
             {
@@ -2355,14 +2306,13 @@ const DashboardStudioEditor = ({
           });
           setOpenDashboardModal(false);
           setTimeout(() => {
-            //navigate(`/${dashid}/edit`, { replace: true });
+            // navigate(`/${dashid}/edit`, { replace: true });
             window.open(
               `/app/splunk-cisco-dashboards/dashboard_manager#/${dashid}/edit`,
               "_self",
             );
           }, 500);
         } else {
-          console.log(response);
           notifyDashboard({
             message: `An error occurred while creating the new dashboard. ${getSplunkResponseErrorMessage(
               response,
@@ -2383,7 +2333,7 @@ const DashboardStudioEditor = ({
         `/app/splunk-cisco-dashboards/dashboard_manager#/${selectedOpenDashboard}/edit`,
         "_self",
       );
-      //navigate(`/${selectedOpenDashboard}/edit`, { replace: true });
+      // navigate(`/${selectedOpenDashboard}/edit`, { replace: true });
     }
   };
 
@@ -2479,17 +2429,18 @@ const DashboardStudioEditor = ({
           return;
         }
 
-        element.textContent =
-          "No matching telemetry was found in the selected time range. The condition this panel detects may not have occurred; confirm its data source is onboarded, or widen the time range.";
+        element.replaceChildren(
+          "No matching telemetry was found in the selected time range. The condition this panel detects may not have occurred; confirm its data source is onboarded, or widen the time range.",
+        );
         element.style.setProperty(
           "color",
           usesDarkSurface(element) ? "#e2e8f0" : "#334155",
           "important",
         );
-        element.style.lineHeight = "1.4";
-        element.style.maxWidth = "32rem";
+        element.style.setProperty("line-height", "1.4");
+        element.style.setProperty("max-width", "32rem");
         element.setAttribute("aria-label", "No matching telemetry was found");
-        element.dataset.scdContextualEmptyState = "true";
+        element.setAttribute("data-scd-contextual-empty-state", "true");
       });
     };
 
@@ -2621,12 +2572,12 @@ const DashboardStudioEditor = ({
             <TabLayout.Panel
               label="Create New"
               panelId="create"
-              icon={<Plus></Plus>}
+              icon={<Plus />}
             >
               <SplunkControlGroup label="Dashboard Title">
                 <Text
                   value={dashboardTitle}
-                  error={dashboardTitle == ""}
+                  error={dashboardTitle === ""}
                   onChange={(e, { value }) => {
                     setDashboardTitle(value);
                   }}
@@ -2643,7 +2594,7 @@ const DashboardStudioEditor = ({
                     onClick={() => {
                       setGridLayout("absolute");
                     }}
-                    selected={gridLayout == "absolute"}
+                    selected={gridLayout === "absolute"}
                     style={{
                       marginRight: 10,
                       borderRadius: 4,
@@ -2669,7 +2620,7 @@ const DashboardStudioEditor = ({
                             Full layout control
                           </p>
                         </div>
-                        <AbsolutSVG></AbsolutSVG>
+                        <AbsolutSVG />
                       </div>
                     </Card.Body>
                   </Card>
@@ -2677,7 +2628,7 @@ const DashboardStudioEditor = ({
                     onClick={() => {
                       setGridLayout("grid");
                     }}
-                    selected={gridLayout == "grid"}
+                    selected={gridLayout === "grid"}
                     style={{
                       marginLeft: 10,
                       borderRadius: 4,
@@ -2703,7 +2654,7 @@ const DashboardStudioEditor = ({
                             Quick organization
                           </p>
                         </div>
-                        <GridSVG></GridSVG>
+                        <GridSVG />
                       </div>
                     </Card.Body>
                   </Card>
@@ -2713,24 +2664,24 @@ const DashboardStudioEditor = ({
             <TabLayout.Panel
               label="Edit Existing"
               panelId="open"
-              icon={<PencilUnderline></PencilUnderline>}
+              icon={<PencilUnderline />}
             >
               <SplunkControlGroup label="Dashboard Title">
                 <Select
                   value={selectedOpenDashboard}
-                  error={selectedOpenDashboard == ""}
+                  error={selectedOpenDashboard === ""}
                   onChange={(e, { value }) => {
                     setSelectedOpenDashboard(value);
                   }}
                   filter
                 >
                   {dashboards
-                    .filter((c) => c.template == false)
+                    .filter((c) => c.template != null && Number(c.template) === 0)
                     .map((dashboard) => (
                       <Select.Option
                         value={dashboard.title}
                         label={dashboard.label}
-                      ></Select.Option>
+                       />
                     ))}
                 </Select>
               </SplunkControlGroup>
@@ -2740,10 +2691,10 @@ const DashboardStudioEditor = ({
         <Modal.Footer>
           <Button
             appearance="primary"
-            label={activeModeId == "create" ? "Create" : "Open"}
+            label={activeModeId === "create" ? "Create" : "Open"}
             disabled={
-              (activeModeId == "create" && dashboardTitle == "") ||
-              (activeModeId == "open" && selectedOpenDashboard == "")
+              (activeModeId === "create" && dashboardTitle === "") ||
+              (activeModeId === "open" && selectedOpenDashboard === "")
             }
             onClick={handleOpenClick}
           />
@@ -2773,16 +2724,10 @@ const DashboardStudioEditor = ({
         mode={dashboardDrilldown?.mode || "drilldown"}
         onRequestClose={() => setDashboardDrilldown(null)}
       />
-      {currentDashboard == undefined ? (
-        <></>
-      ) : (
+      {currentDashboard != null && (
         <div
           className={
-            serverInfo?.isSplunkCloud
-              ? `dashboardbuilderview dashboardbuilderview-${dashboardColorScheme}`
-              : isVersionLower(versionLabel, "9.4.0")
-                ? `dashboardbuilderview dashboardbuilderview-${dashboardColorScheme} hidetabs`
-                : `dashboardbuilderview dashboardbuilderview-${dashboardColorScheme}`
+            `dashboardbuilderview dashboardbuilderview-${dashboardColorScheme}${!serverInfo?.isSplunkCloud && isVersionLower(versionLabel, "9.4.0") ? " hidetabs" : ""}`
           }
           style={{ minHeight: "100%", ...dashboardBuilderThemeStyle }}
           id="collection_container"
@@ -2796,13 +2741,13 @@ const DashboardStudioEditor = ({
             mapTileConfig={mapTileConfig}
             initialDefinition={runtimeDashboardDefinition}
             onDefinitionChange={handleDefinitionChange}
-            initialMode={dashMode ? dashMode : "view"}
+            initialMode={dashMode || "view"}
             initialTokenBinding={tokens} // takes initial token
             onModeChange={handleModeChange}
             dashboardPlugin={dashboardCorePlugin}
             eventsConfig={{
-              eventActions: eventActions,
-              fieldActions: fieldActions,
+              eventActions,
+              fieldActions,
               isSplunkWebAvailable: true,
             }}
           >
@@ -2830,7 +2775,6 @@ DashboardStudioEditor.defaultProps = {
       }
     }
   },
-  dashboardMode: "view",
   confirmLeaveDirtyPage: true,
   tokens: {
     default: {},
@@ -2848,15 +2792,13 @@ DashboardStudioEditor.propTypes = {
     dataSources: PropTypes.shape().isRequired,
     inputs: PropTypes.shape().isRequired,
   }).isRequired,
-  dashboardMode: PropTypes.string,
   confirmLeaveDirtyPage: PropTypes.bool,
   tokens: PropTypes.shape({
     default: PropTypes.shape(),
   }),
   actionMenus: PropTypes.arrayOf(PropTypes.node.isRequired),
   onSearchStatusChange: PropTypes.func,
-  pageName: PropTypes.string.isRequired,
-  //hasCloneSharingPermission: PropTypes.bool.isRequired,
+  // hasCloneSharingPermission: PropTypes.bool.isRequired,
 };
 
 export default DashboardStudioEditor;

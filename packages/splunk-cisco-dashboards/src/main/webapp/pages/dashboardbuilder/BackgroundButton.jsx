@@ -1,11 +1,15 @@
-import React, { useCallback, useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
+import React, { useState, useEffect } from 'react';
 import Button from '@splunk/react-ui/Button';
-import Paintbrush from '@splunk/react-icons/Paintbrush';
+
 import Palette from '@splunk/react-icons/Palette';
 import Tooltip from '@splunk/react-ui/Tooltip';
 import Modal from '@splunk/react-ui/Modal';
 import Picture from '@splunk/react-icons/Picture';
 import '../../common/styles/commonstyles.css';
+import CardLayout from '@splunk/react-ui/CardLayout';
+import Card from '@splunk/react-ui/Card';
+import { cloneDeep } from 'lodash-es';
 import { getBackgrounds, addBackgrounds } from '../../common/lib/splunk';
 import {
     isAllowedDashboardBackgroundFile,
@@ -13,9 +17,6 @@ import {
     normalizeDashboardBackgroundSource,
 } from '../../common/lib/imageSource';
 import { useCanManageInsightsWorkspaces } from '../../common/hooks/useCanManageInsightsWorkspaces';
-import CardLayout from '@splunk/react-ui/CardLayout';
-import Card from '@splunk/react-ui/Card';
-import { cloneDeep, isEqual } from 'lodash-es';
 
 export const FACTORY_DEFAULT_BACKGROUND_NAME =
     'background://page-spotlight-bottom-glow-low-intensity';
@@ -72,7 +73,9 @@ export const prepareBackgroundChoices = (entries = []) => {
         )
         .map((background) => {
             const source = normalizeDashboardBackgroundSource(background.content.data);
-            if (!source) return undefined;
+            if (!source) {
+                return undefined;
+            }
             return {
                 ...background,
                 content: {
@@ -144,8 +147,8 @@ export function ImageBase64Encoder({ setNewBG, setDisplayError }) {
     const handleDrag = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (e.type === 'dragenter' || e.type === 'dragover') setDragActive(true);
-        else if (e.type === 'dragleave') setDragActive(false);
+        if (e.type === 'dragenter' || e.type === 'dragover') {setDragActive(true);}
+        else if (e.type === 'dragleave') {setDragActive(false);}
     };
 
     return (
@@ -232,7 +235,7 @@ const BackgroundButton = (props) => {
 
     const applyNewBG = () => {
         const { dashboardApi } = props;
-        let def = cloneDeep(dashboardApi.getDefinition());
+        const def = cloneDeep(dashboardApi.getDefinition());
         const selectedBackground = backgrounds.find((bg) => bg.name === selectedBG);
         if (!selectedBackground) {
             return;
@@ -268,7 +271,7 @@ const BackgroundButton = (props) => {
             >
                 <Modal.Header
                     title="Background and Theme Selector"
-                    icon={<Picture style={{ width: 30, height: 30 }}></Picture>}
+                    icon={<Picture style={{ width: 30, height: 30 }} />}
                 />
 
                 <Modal.Body id="">
@@ -308,7 +311,7 @@ const BackgroundButton = (props) => {
                                             alt={`${bg.content.name} dashboard background`}
                                             src={bg.content.data}
                                             style={{ display: 'block', width: 240 }}
-                                        ></img>
+                                         />
                                     </Card.Body>
                                 </Card>
                             ))}
@@ -333,7 +336,7 @@ const BackgroundButton = (props) => {
                                     setOpenBackgroundModal(true);
                                 }}
                                 style={{ maxWidth: 160 }}
-                            ></Button>
+                             />
                         )}
                         <div style={{ display: 'flex', gap: '10px' }}>
                             <Button
@@ -343,13 +346,13 @@ const BackgroundButton = (props) => {
                                 }}
                                 appearance="primary"
                                 disabled={!backgrounds.some((bg) => bg.name === selectedBG)}
-                            ></Button>
+                             />
                             <Button
                                 label="Cancel"
                                 onClick={() => {
                                     setOpenChangeBackgroundModal(false);
                                 }}
-                            ></Button>
+                             />
                         </div>
                     </div>
                 </Modal.Footer>
@@ -362,7 +365,7 @@ const BackgroundButton = (props) => {
                 >
                     <Modal.Header
                         title="Upload New Backgrounds"
-                        icon={<Picture style={{ width: 30, height: 30 }}></Picture>}
+                        icon={<Picture style={{ width: 30, height: 30 }} />}
                     />
 
                     <Modal.Body>
@@ -373,7 +376,7 @@ const BackgroundButton = (props) => {
                         <ImageBase64Encoder
                             setNewBG={setNewBG}
                             setDisplayError={setDisplayError}
-                        ></ImageBase64Encoder>
+                         />
                         {displayError && (
                             <span style={{ color: '#FF0000' }}>
                                 Use a PNG, JPEG, GIF, or WebP image no larger than 2 MB.
@@ -387,15 +390,15 @@ const BackgroundButton = (props) => {
                                 handleUploadBG();
                             }}
                             appearance="primary"
-                            disabled={newBG == undefined || newBG == '' || newBG == false}
-                        ></Button>
+                            disabled={!isAllowedDashboardBackgroundUpload(newBG)}
+                         />
                         <Button
                             label="Cancel"
                             onClick={() => {
                                 setOpenBackgroundModal(false);
                                 setNewBG(undefined);
                             }}
-                        ></Button>
+                         />
                     </Modal.Footer>
                 </Modal>
             )}
@@ -415,10 +418,20 @@ const BackgroundButton = (props) => {
                         setNewBG(undefined);
                         setOpenChangeBackgroundModal(true);
                     }}
-                ></Button>
+                 />
             </Tooltip>
         </>
     );
 };
 
 export default BackgroundButton;
+
+ImageBase64Encoder.propTypes = {
+    setNewBG: PropTypes.func,
+    setDisplayError: PropTypes.func,
+};
+
+BackgroundButton.propTypes = {
+    dashboardApi: PropTypes.shape({ getDefinition: PropTypes.func, getActiveTab: PropTypes.func, updateDefinition: PropTypes.func }),
+    iconColor: PropTypes.string,
+};

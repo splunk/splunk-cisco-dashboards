@@ -34,8 +34,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const searchbaseTopologyMapRole = (record: SearchbaseRecord): string => {
     const raw = record.vizOptions?.topologyMap;
-    if (!isRecord(raw)) return '';
-    const role = raw.role;
+    if (!isRecord(raw)) {
+        return '';
+    }
+    const {role} = raw;
     return typeof role === 'string' ? role.trim() : '';
 };
 
@@ -61,13 +63,17 @@ const searchbaseIsTeA2AInventory = (record: SearchbaseRecord): boolean => {
 };
 
 const optionalString = (raw: unknown): string | undefined => {
-    if (typeof raw !== 'string') return undefined;
+    if (typeof raw !== 'string') {
+        return undefined;
+    }
     const trimmed = raw.trim();
     return trimmed.length > 0 ? trimmed : undefined;
 };
 
 const optionalNumber = (raw: unknown): number | undefined => {
-    if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+    if (typeof raw === 'number' && Number.isFinite(raw)) {
+        return raw;
+    }
     if (typeof raw === 'string' && raw.trim().length > 0) {
         const parsed = Number(raw);
         return Number.isFinite(parsed) ? parsed : undefined;
@@ -77,11 +83,13 @@ const optionalNumber = (raw: unknown): number | undefined => {
 
 const tokenListFromValue = (raw: unknown): string[] => {
     const value = optionalString(raw);
-    if (!value) return [];
+    if (!value) {
+        return [];
+    }
     const out: string[] = [];
     const add = (candidate: string) => {
         const trimmed = candidate.trim();
-        if (trimmed.length > 1 && !out.includes(trimmed)) out.push(trimmed);
+        if (trimmed.length > 1 && !out.includes(trimmed)) {out.push(trimmed);}
     };
     add(value);
     value.split(/[\n,|/]+/).forEach(add);
@@ -129,7 +137,9 @@ const pickRepresentativeDeviceId = (
     topology: DiscoveredTopology,
     siteTokens: string[]
 ): string | undefined => {
-    if (siteTokens.length === 0) return undefined;
+    if (siteTokens.length === 0) {
+        return undefined;
+    }
     const lowerTokens = siteTokens
         .map((t) => t.trim().toLowerCase())
         .filter((t) => t.length > 0);
@@ -137,7 +147,9 @@ const pickRepresentativeDeviceId = (
         const haystack = (n.siteLabel ?? '').toLowerCase();
         return lowerTokens.some((t) => haystack.includes(t));
     });
-    if (matches.length === 0) return undefined;
+    if (matches.length === 0) {
+        return undefined;
+    }
     const preferred = matches.find(
         (m) => m.shape === 'router' || m.shape === 'firewall'
     );
@@ -201,33 +213,37 @@ export const fetchThousandEyesA2AEdges = async (
     const edges: TopologyDiscoveredEdge[] = [];
     for (const row of rows) {
         const sourceTokens = [
-            ...tokenListFromValue(row['sourceLocation']),
-            ...tokenListFromValue(row['sourceAgent']),
-            ...tokenListFromValue(row['sourceAgents']),
+            ...tokenListFromValue(row.sourceLocation),
+            ...tokenListFromValue(row.sourceAgent),
+            ...tokenListFromValue(row.sourceAgents),
         ];
         const targetTokens = [
-            ...tokenListFromValue(row['targetLocation']),
-            ...tokenListFromValue(row['targetAgent']),
-            ...tokenListFromValue(row['targetAgents']),
+            ...tokenListFromValue(row.targetLocation),
+            ...tokenListFromValue(row.targetAgent),
+            ...tokenListFromValue(row.targetAgents),
         ];
-        if (sourceTokens.length === 0 || targetTokens.length === 0) continue;
+        if (sourceTokens.length === 0 || targetTokens.length === 0) {
+            continue;
+        }
 
         const sourceId = pickRepresentativeDeviceId(topology, sourceTokens);
         const targetId = pickRepresentativeDeviceId(topology, targetTokens);
-        if (!sourceId || !targetId) continue;
+        if (!sourceId || !targetId) {
+            continue;
+        }
 
-        const status = mapTeStatus(optionalString(row['status']));
-        const latencyMs = optionalNumber(row['latencyMs']);
-        const lossPct = optionalNumber(row['lossPct']);
-        const jitterMs = optionalNumber(row['jitterMs']);
+        const status = mapTeStatus(optionalString(row.status));
+        const latencyMs = optionalNumber(row.latencyMs);
+        const lossPct = optionalNumber(row.lossPct);
+        const jitterMs = optionalNumber(row.jitterMs);
         const labelParts: string[] = [];
-        if (latencyMs !== undefined) labelParts.push(`${latencyMs} ms`);
-        if (lossPct !== undefined) labelParts.push(`${lossPct}% loss`);
-        if (jitterMs !== undefined) labelParts.push(`${jitterMs} ms jitter`);
+        if (latencyMs !== undefined) {labelParts.push(`${latencyMs} ms`);}
+        if (lossPct !== undefined) {labelParts.push(`${lossPct}% loss`);}
+        if (jitterMs !== undefined) {labelParts.push(`${jitterMs} ms jitter`);}
         const label = labelParts.length > 0 ? labelParts.join(' · ') : 'TE A2A';
 
         edges.push({
-            id: `te__${edgeIdPart(row['candidateId'])}__${sourceId}__${targetId}`,
+            id: `te__${edgeIdPart(row.candidateId)}__${sourceId}__${targetId}`,
             sourceId,
             targetId,
             kind: 'synthetic_a2a',
@@ -250,7 +266,7 @@ export const fetchAllEdges = async (
     const results = await Promise.allSettled([fetchThousandEyesA2AEdges(topology)]);
     const out: TopologyDiscoveredEdge[] = [];
     for (const r of results) {
-        if (r.status === 'fulfilled') out.push(...r.value);
+        if (r.status === 'fulfilled') {out.push(...r.value);}
     }
     return out;
 };

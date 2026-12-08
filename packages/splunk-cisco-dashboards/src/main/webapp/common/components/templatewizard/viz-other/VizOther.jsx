@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import SplunkVisualization from '@splunk/visualizations/common/SplunkVisualization';
 import PlusSquare from '@splunk/react-icons/PlusSquare';
 import Pencil from '@splunk/react-icons/Pencil';
@@ -21,8 +21,8 @@ import Bar from '@splunk/visualizations/Bar';
 import Column from '@splunk/visualizations/Column';
 import Line from '@splunk/visualizations/Line';
 import Pie from '@splunk/visualizations/Pie';
-import useDashboardStore from '../../../state/dashboardStore';
 import ComboBox from '@splunk/react-ui/ComboBox';
+import useDashboardStore from '../../../state/dashboardStore';
 
 const VizOther = (props) => {
     const vizTypeMap = {
@@ -36,7 +36,6 @@ const VizOther = (props) => {
 
     const handleChartTypeChange = (e, { value }) => {
         setSelectedChartType(value);
-        console.log('Selected app filter:', value);
         // 🔍 Add table filtering here if needed
     };
 
@@ -44,12 +43,12 @@ const VizOther = (props) => {
 
     const [selectedSearchQuery, setSelectedSearchQuery] = useState('');
 
-    const { width, height, options, title } = props;
+    const { width, height, title } = props;
     // const backgroundColor = options?.backgroundColor || 'transparent';
     const backgroundColor = '#000000';
     const [isModalOpen, setIsModalOpen] = useState(false);
 
-    const { updateDashboardDefinition, incrementRefreshKey } = useDashboardStore();
+    const { incrementRefreshKey } = useDashboardStore();
 
     const [selectedVizId, setSelectedVizId] = useState(null); // Stores the selected visualization ID
     const [editableTitle, setEditableTitle] = useState(title); // Store user-modified title
@@ -57,61 +56,174 @@ const VizOther = (props) => {
     const [selectedViz, setSelectedViz] = useState(null); // Inside JSX - Move it!
 
     // Toggle States
-    const [showThresholding, setShowThresholding] = useState(false);
-    const [showSparkline, setShowSparkline] = useState(false);
-    const [showTrend, setShowTrend] = useState(false); // NEW: Default OFF
-    const [refreshKey, setRefreshKey] = useState(0); // 🔄 Force refresh when toggled
-
-    const [isEditingTitle, setIsEditingTitle] = useState(false); // Toggle edit mode
-
+    const [, setRefreshKey] = useState(0);
     const [searchTerm, setSearchTerm] = useState('');
 
-    // console.log("VizOther Props:", props);
+    const [searchData, setSearchData] = useState([]);
+    const [loading, setLoading] = useState(true);
 
-    // Context for Thresholding (Only affects trend color)
-    const singleValueContext = useMemo(
-        () => ({
-            trendColorThresholds: showThresholding
-                ? [
-                      { from: 0, value: '#118832' }, // Green if positive
-                      { to: 0, value: '#D41F1F' }, // Red if negative
-                  ]
-                : undefined, // Default color if thresholding is off
-        }),
-        [showThresholding]
-    );
+    const [modalOpen, setModalOpen] = useState(false);
+    const [modalContent, setModalContent] = useState('');
 
-    // Dynamic SingleValue options (Sparkline & Trend)
-    const singleValueOptions = useMemo(
-        () => ({
-            trendValue: '> sparklineValues | delta(-2)', // Trend always computed
-            trendDisplay: showTrend ? 'absolute' : 'off', // **New trend toggle logic**
-            trendColor: showThresholding
-                ? '> trendValue | rangeValue(trendColorThresholds)' // Apply thresholds if ON
-                : '#ffffff', // Default color if OFF
-            sparklineStrokeColor: showThresholding
-                ? '> trendValue | rangeValue(trendColorThresholds)' // Apply thresholds if ON
-                : '#ffffff', // Default color if OFF
-            sparklineDisplay: showSparkline ? 'below' : 'off', // Sparkline toggle
-        }),
-        [showThresholding, showSparkline, showTrend]
-    );
-
-    // Toggle Functions
-    const toggleSparkline = () => {
-        setShowSparkline((prev) => !prev);
-        setRefreshKey((prev) => prev + 1); // Force refresh
+    const handleClick = (description) => {
+        setModalContent(description);
+        setModalOpen(true);
     };
 
-    const toggleTrend = () => {
-        setShowTrend((prev) => !prev);
-        setRefreshKey((prev) => prev + 1); // Force refresh
+    const [selectedRows, setSelectedRows] = useState([]);
+
+    const handleToggleRow = (event, { rowIndex }) => {
+        setSelectedRows(
+            (prevSelected) =>
+                prevSelected.includes(rowIndex) ? [] : [rowIndex] // ✅ Ensure only one selection at a time
+        );
+
+
+ // ✅ Log which row was clicked
+
+        if (searchData.columns && searchData.columns.length >= 3) {
+            const selectedQuery = searchData.columns[2][rowIndex] || ''; // ✅ Fetch the saved search query
+
+            setSelectedSearchQuery(selectedQuery); // ✅ Store the query in state
+
+ // ✅ Log the selected search query
+        } else {
+            console.warn(
+                '⚠️ No search query found in column index 2! Check if `searchData.columns` has enough data.'
+            );
+        }
     };
+
+    const rowSelectionState = () => {
+        if (selectedRows.length === 0) {
+            return 'none';
+        }
+        if (selectedRows.length === searchData.columns[0].length) {
+            return 'all';
+        }
+        return 'some';
+    };
+
+    useEffect(() => {
+        const searchQuery =
+            '| rest /servicesNS/-/-/saved/searches | fields title description search eai:acl.app';
+
+        const job = SearchJob.create(
+            {
+                search: searchQuery,
+                earliest_time: '-30d',
+                latest_time: 'now',
+            },
+            { app: 'splunk-cisco-dashboards' }
+        );
+
+        if (!job) {
+            console.error('❌ Failed to create search job!');
+            setLoading(false);
+            return undefined;
+        }
+
+        const subscription = job
+            .getResults({ output_mode: 'json_cols', count: '0' })
+            .subscribe((results) => {
+
+                if (
+                    results?.columns?.length > 0 &&
+                    results?.fields?.length > 0
+                ) {
+                    setSearchData({
+                        fields: results.fields.map((field) => ({
+                            name: field,
+                        })),
+                        columns: results.columns,
+                    });
+
+                    // Extract index of "eai:acl.app"
+                    const appFieldIndex = results.fields.indexOf('eai:acl.app');
+
+                    if (appFieldIndex !== -1) {
+                        const rawAppList = results.columns[appFieldIndex];
+                        const uniqueApps = [...new Set(rawAppList)].sort();
+
+                        setAppList(uniqueApps); // 👈 Save to state
+                    } else {
+                        console.warn(
+                            "⚠️ 'eai:acl.app' field not found in results."
+                        );
+                    }
+
+                } else {
+                    console.warn('⚠️ No valid rows found in search results.');
+                }
+
+                setLoading(false);
+            });
+
+        return () => {
+            subscription.unsubscribe();
+        };
+    }, []);
+
+    const filteredData =
+        searchData.columns?.length > 0
+            ? searchData.columns[0]
+                  .map((_, rowIndex) => {
+                      const searchTitle = searchData.columns[0][rowIndex];
+                      const description = searchData.columns[1][rowIndex] || '';
+                      const query = searchData.columns[2][rowIndex] || '';
+                      const app = searchData.columns[3]?.[rowIndex] || '';
+                      return {
+                          title: searchTitle,
+                          description,
+                          query,
+                          app,
+                          originalIndex: rowIndex,
+                      };
+                  })
+                  .filter((row) => {
+                      const matchesSearch =
+                          row.title
+                              .toLowerCase()
+                              .includes(searchTerm.toLowerCase()) ||
+                          row.description
+                              .toLowerCase()
+                              .includes(searchTerm.toLowerCase());
+                      const matchesApp =
+                          selectedChartType === 'All Apps' ||
+                          row.app === selectedChartType;
+                      return matchesSearch && matchesApp;
+                  })
+            : [];
+
+    const [tableWidth, setTableWidth] = useState(700); // Default width
+
+    useEffect(() => {
+        const updateWidth = () => {
+            const modalElement = document.querySelector('.modal-classname'); // Adjust selector if needed
+            if (modalElement) {
+                setTableWidth(modalElement.clientWidth); // Get dynamic width
+            }
+        };
+
+        window.addEventListener('resize', updateWidth);
+        updateWidth(); // Initial calculation
+
+        return () => window.removeEventListener('resize', updateWidth);
+    }, []);
+
+    // Dynamically calculate column widths based on tableWidth
+    const selectionColumnWidth = Math.round(tableWidth * 0.1); // 10%
+    const titleColumnWidth = Math.round(tableWidth * 0.65); // 65%
+    const descriptionColumnWidth = Math.round(tableWidth * 0.25); // 25%
+
 
     return (
         <>
-            <div
+            <button
+                type="button"
+                aria-label="Choose visualization"
                 style={{
+                    border: 0, padding: 0, color: 'inherit',
                     width,
                     height,
                     backgroundColor,
@@ -139,7 +251,7 @@ const VizOther = (props) => {
                         style={{ fontSize: '50px', width: '50px', height: '50px' }}
                     />
                 </div>
-            </div>
+            </button>
 
             {/* Modal */}
             <Modal
@@ -214,7 +326,7 @@ const VizOther = (props) => {
 
                                 {/* 📊 Bar Chart */}
                                 <div style={{ width: '100%', height: '300px' }}>
-                                    {selectedViz === 'bar' ? (
+                                    {selectedViz === 'bar' && (
                                         <Bar
                                             width="100%"
                                             height="80%"
@@ -239,7 +351,8 @@ const VizOther = (props) => {
                                                 },
                                             }}
                                         />
-                                    ) : selectedViz === 'barBeside' ? (
+                                    )}
+                                    {selectedViz === 'barBeside' && (
                                         <Column
                                             width="100%"
                                             height="80%"
@@ -270,7 +383,8 @@ const VizOther = (props) => {
                                                 },
                                             }}
                                         />
-                                    ) : selectedViz === 'line' ? (
+                                    )}
+                                    {selectedViz === 'line' && (
                                         <Line
                                             width="100%"
                                             height="80%"
@@ -310,7 +424,8 @@ const VizOther = (props) => {
                                                 },
                                             }}
                                         />
-                                    ) : selectedViz === 'pie' ? (
+                                    )}
+                                    {selectedViz === 'pie' && (
                                         <Pie
                                             width="100%"
                                             height="80%"
@@ -358,7 +473,7 @@ const VizOther = (props) => {
                                                 },
                                             }}
                                         />
-                                    ) : null}
+                                    )}
                                 </div>
                             </div>
                         ) : (
@@ -429,9 +544,10 @@ const VizOther = (props) => {
                                         label: 'Pie Chart',
                                         type: 'pie',
                                     },
-                                ].map(({ icon, label, type }, index) => (
-                                    <div
-                                        key={index}
+                                ].map(({ icon, label, type }) => (
+                                    <button
+                                        type="button"
+                                        key={type}
                                         style={{
                                             display: 'flex',
                                             flexDirection: 'column',
@@ -454,7 +570,6 @@ const VizOther = (props) => {
                                             e.currentTarget.style.transform = 'scale(1)'; // Reset scale
                                         }}
                                         onClick={() => {
-                                            console.log('Setting selectedViz to:', type);
                                             setSelectedViz(type);
                                             setRefreshKey((prev) => prev + 1); // Forces re-render
                                         }}
@@ -463,423 +578,231 @@ const VizOther = (props) => {
                                         <Typography as="h4" variant="title3">
                                             {label}
                                         </Typography>
-                                    </div>
+                                    </button>
                                 ))}
                             </div>
                         )}
                     </div>
                     <Divider />
 
-                    {/* ✅ Correct Splunk Search Integration */}
-                    {(() => {
-                        const [searchData, setSearchData] = useState([]);
-                        const [loading, setLoading] = useState(true);
+                    <div style={{ marginTop: '20px' }}>
+                        {/* ✅ Scrollable table body while keeping headers fixed */}
+                        <Typography
+                            as="h4"
+                            variant="title3"
+                            style={{ marginBottom: '12px' }}
+                        >
+                            Select a single Saved Search below:
+                        </Typography>
+                        <div style={{ marginTop: '20px' }} />
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '16px',
+                                flexWrap: 'wrap',
+                            }}
+                        >
+                            <Tooltip content="If you know the name of the Saved Search you're looking for, enter it here">
+                                <Text
+                                    inline
+                                    canClear
+                                    value={searchTerm}
+                                    onChange={(e, { value }) => setSearchTerm(value)}
+                                    startAdornment={
+                                        <div style={{ display: 'flex', padding: '0 8px' }}>
+                                            <Magnifier />
+                                        </div>
+                                    }
+                                    style={{ minWidth: '250px', flexGrow: 1 }}
+                                />
+                            </Tooltip>
 
-                        const [modalOpen, setModalOpen] = useState(false);
-                        const [modalContent, setModalContent] = useState('');
+                            <ComboBox
+                                value={selectedChartType}
+                                onChange={handleChartTypeChange}
+                                inline
+                                placeholder="Filter by app"
+                                style={{ minWidth: '220px' }}
+                            >
+                                <ComboBox.Option
+                                    value="All Apps"
+                                    description="Show saved searches from all apps"
+                                />
+                                {appList.map((app) => (
+                                    <ComboBox.Option key={app} value={app} />
+                                ))}
+                            </ComboBox>
+                        </div>
 
-                        const handleClick = (description) => {
-                            setModalContent(description);
-                            setModalOpen(true);
-                        };
+                        <div
+                            style={{
+                                maxHeight: '200px',
+                                overflowY: 'auto',
+                                border: '1px solid #ccc',
+                                marginTop: '20px',
+                            }}
+                        >
+                            <Table
+                                key={searchData?.columns?.length || 0}
+                                onRequestToggleAllRows={null}
+                                rowSelection={rowSelectionState()}
+                                stripeRows
+                            >
+                                <Table.Head>
+                                    <Table.HeadCell width={selectionColumnWidth} />{' '}
+                                    {/* Selection */}
+                                    <Table.HeadCell width={titleColumnWidth}>
+                                        Title
+                                    </Table.HeadCell>
+                                    <Table.HeadCell width={descriptionColumnWidth}>
+                                        Description
+                                    </Table.HeadCell>
+                                </Table.Head>
 
-                        const [selectedRows, setSelectedRows] = useState([]);
+                                <Table.Body>
+                                    {loading && (
+                                        <Table.Row>
+                                            <Table.Cell colSpan={3}>Loading...</Table.Cell>
+                                        </Table.Row>
+                                    )}
+                                    {!loading && filteredData.length > 0 && (
+                                        filteredData.map((row) => (
+                                            <Table.Row
+                                                key={row.originalIndex} // Use original index as key
+                                                onRequestToggle={(event) =>
+                                                    handleToggleRow(event, {
+                                                        rowIndex: row.originalIndex,
+                                                    })
+                                                }
+                                                selected={selectedRows.includes(
+                                                    row.originalIndex
+                                                )}
+                                            >
+                                                <Table.Cell>{row.title}</Table.Cell>
+                                                <Table.Cell>
+                                                    {row.description ? (
+                                                        <button
+                                                            type="button"
+                                                            style={{
+                                                                border: 0, padding: 0, background: 'transparent',
+                                                                color: 'white',
+                                                                cursor: 'pointer',
+                                                                textDecoration: 'underline',
+                                                            }}
+                                                            onClick={() =>
+                                                                handleClick(row.description)
+                                                            }
+                                                        >
+                                                            Read{' '}
+                                                            <ArrowSquareTopRightInset />
+                                                        </button>
+                                                    ) : (
+                                                        ''
+                                                    )}
+                                                </Table.Cell>
+                                            </Table.Row>
+                                        ))
+                                    )}
+                                    {!loading && filteredData.length === 0 && (
+                                        <Table.Row>
+                                            <Table.Cell colSpan={3}>
+                                                No results found.
+                                            </Table.Cell>
+                                        </Table.Row>
+                                    )}
+                                </Table.Body>
+                            </Table>
+                        </div>
 
-                        const handleToggleRow = (event, { rowIndex }) => {
-                            setSelectedRows(
-                                (prevSelected) =>
-                                    prevSelected.includes(rowIndex) ? [] : [rowIndex] // ✅ Ensure only one selection at a time
-                            );
+                        {/* Modal for Description */}
+                        <Modal open={modalOpen} onRequestClose={() => setModalOpen(false)}>
+                            <Modal.Header>Description</Modal.Header>
+                            <Modal.Body>{modalContent}</Modal.Body>
+                            <Modal.Footer>
+                                <Button
+                                    onClick={() => setModalOpen(false)}
+                                    label="Close"
+                                />
+                                <Button
+                                    appearance="primary"
+                                    onClick={() => {
+                                        const {
+                                            dashboardDefinition,
+                                            setDashboardDefinition,
+                                        } = useDashboardStore.getState();
 
-                            console.log('Search Column Data:', searchData.columns[2]);
 
-                            console.log('🔍 Clicked Row Index:', rowIndex); // ✅ Log which row was clicked
-
-                            if (searchData.columns && searchData.columns.length >= 3) {
-                                const selectedQuery = searchData.columns[2][rowIndex] || ''; // ✅ Fetch the saved search query
-
-                                setSelectedSearchQuery(selectedQuery); // ✅ Store the query in state
-
-                                console.log('✅ Selected Search Query:', selectedQuery); // ✅ Log the selected search query
-                            } else {
-                                console.warn(
-                                    '⚠️ No search query found in column index 2! Check if `searchData.columns` has enough data.'
-                                );
-                            }
-                        };
-
-                        const handleToggleAll = () => {
-                            if (selectedRows.length === searchData.columns[0].length) {
-                                setSelectedRows([]);
-                            } else {
-                                setSelectedRows(searchData.columns[0].map((_, index) => index));
-                            }
-                        };
-
-                        const rowSelectionState = () => {
-                            if (selectedRows.length === 0) return 'none';
-                            if (selectedRows.length === searchData.columns[0].length) return 'all';
-                            return 'some';
-                        };
-
-                        useEffect(() => {
-                            const searchQuery =
-                                '| rest /servicesNS/-/-/saved/searches | fields title description search eai:acl.app';
-
-                            const job = SearchJob.create(
-                                {
-                                    search: searchQuery,
-                                    earliest_time: '-30d',
-                                    latest_time: 'now',
-                                },
-                                { app: 'splunk-cisco-dashboards' }
-                            );
-
-                            if (!job) {
-                                console.error('❌ Failed to create search job!');
-                                setLoading(false);
-                                return;
-                            }
-
-                            const subscription = job
-                                .getResults({ output_mode: 'json_cols', count: '0' })
-                                .subscribe((results) => {
-                                    console.log('📊 Raw Search Results:', results);
-
-                                    if (
-                                        results?.columns?.length > 0 &&
-                                        results?.fields?.length > 0
-                                    ) {
-                                        setSearchData({
-                                            fields: results.fields.map((field) => ({
-                                                name: field,
-                                            })),
-                                            columns: results.columns,
-                                        });
-
-                                        // Extract index of "eai:acl.app"
-                                        const appFieldIndex = results.fields.indexOf('eai:acl.app');
-
-                                        if (appFieldIndex !== -1) {
-                                            const rawAppList = results.columns[appFieldIndex];
-                                            const uniqueApps = [...new Set(rawAppList)].sort();
-
-                                            setAppList(uniqueApps); // 👈 Save to state
-                                        } else {
+                                        if (!dashboardDefinition || !selectedVizId) {
                                             console.warn(
-                                                "⚠️ 'eai:acl.app' field not found in results."
+                                                '❌ Missing required data for insertion! Aborting.'
                                             );
+                                            return;
                                         }
 
-                                        console.log('✅ Processed Search Data:', results.columns);
-                                    } else {
-                                        console.warn('⚠️ No valid rows found in search results.');
-                                    }
+                                        const updatedDefinition =
+                                            structuredClone(dashboardDefinition);
 
-                                    setLoading(false);
-                                });
+                                        // Generate a unique data source ID based on visualization ID
+                                        const dataSourceId = `ds_${selectedVizId}`;
 
-                            return () => {
-                                subscription.unsubscribe();
-                            };
-                        }, []);
 
-                        const filteredData =
-                            searchData.columns?.length > 0
-                                ? searchData.columns[0]
-                                      .map((_, rowIndex) => {
-                                          const title = searchData.columns[0][rowIndex];
-                                          const description = searchData.columns[1][rowIndex] || '';
-                                          const query = searchData.columns[2][rowIndex] || '';
-                                          const app = searchData.columns[3]?.[rowIndex] || '';
-                                          return {
-                                              title,
-                                              description,
-                                              query,
-                                              app,
-                                              originalIndex: rowIndex,
-                                          };
-                                      })
-                                      .filter((row) => {
-                                          const matchesSearch =
-                                              row.title
-                                                  .toLowerCase()
-                                                  .includes(searchTerm.toLowerCase()) ||
-                                              row.description
-                                                  .toLowerCase()
-                                                  .includes(searchTerm.toLowerCase());
-                                          const matchesApp =
-                                              selectedChartType === 'All Apps' ||
-                                              row.app === selectedChartType;
-                                          return matchesSearch && matchesApp;
-                                      })
-                                : [];
+                                        // Update the visualization title
+                                        if (
+                                            updatedDefinition.visualizations &&
+                                            updatedDefinition.visualizations[selectedVizId]
+                                        ) {
+                                            updatedDefinition.visualizations[
+                                                selectedVizId
+                                            ].title = editableTitle || '';
+                                        }
 
-                        const [tableWidth, setTableWidth] = useState(700); // Default width
+                                        // Ensure `dataSources` exists
+                                        if (!updatedDefinition.dataSources) {
+                                            updatedDefinition.dataSources = {};
+                                        }
 
-                        useEffect(() => {
-                            const updateWidth = () => {
-                                const modalElement = document.querySelector('.modal-classname'); // Adjust selector if needed
-                                if (modalElement) {
-                                    setTableWidth(modalElement.clientWidth); // Get dynamic width
-                                }
-                            };
+                                        // Insert the new data source using the **selected search query**
+                                        updatedDefinition.dataSources[dataSourceId] = {
+                                            name: dataSourceId,
+                                            options: {
+                                                query:
+                                                    selectedSearchQuery ||
+                                                    '| makeresults | eval field=0 | table field', // ✅ Ensure fallback
+                                                queryParameters: {
+                                                    earliest: '-24h@h',
+                                                    latest: 'now',
+                                                },
+                                            },
+                                            type: 'ds.search',
+                                        };
 
-                            window.addEventListener('resize', updateWidth);
-                            updateWidth(); // Initial calculation
 
-                            return () => window.removeEventListener('resize', updateWidth);
-                        }, []);
+                                        // Ensure visualization exists and link the data source
+                                        if (
+                                            updatedDefinition.visualizations &&
+                                            updatedDefinition.visualizations[selectedVizId]
+                                        ) {
+                                            updatedDefinition.visualizations[
+                                                selectedVizId
+                                            ].dataSources = { primary: dataSourceId };
+                                            updatedDefinition.visualizations[
+                                                selectedVizId
+                                            ].type =
+                                                vizTypeMap[selectedViz] || 'splunk.bar';
+                                        }
 
-                        // Dynamically calculate column widths based on tableWidth
-                        const selectionColumnWidth = Math.round(tableWidth * 0.1); // 10%
-                        const titleColumnWidth = Math.round(tableWidth * 0.65); // 65%
-                        const descriptionColumnWidth = Math.round(tableWidth * 0.25); // 25%
+                                        setDashboardDefinition(updatedDefinition);
+                                        incrementRefreshKey(); // ✅ Forces UI re-render
 
-                        return (
-                            <div style={{ marginTop: '20px' }}>
-                                {/* ✅ Scrollable table body while keeping headers fixed */}
-                                <Typography
-                                    as="h4"
-                                    variant="title3"
-                                    style={{ marginBottom: '12px' }}
-                                >
-                                    Select a single Saved Search below:
-                                </Typography>
-                                <div style={{ marginTop: '20px' }} />
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '16px',
-                                        flexWrap: 'wrap',
                                     }}
                                 >
-                                    <Tooltip content="If you know the name of the Saved Search you're looking for, enter it here">
-                                        <Text
-                                            inline
-                                            canClear
-                                            value={searchTerm}
-                                            onChange={(e, { value }) => setSearchTerm(value)}
-                                            startAdornment={
-                                                <div style={{ display: 'flex', padding: '0 8px' }}>
-                                                    <Magnifier />
-                                                </div>
-                                            }
-                                            style={{ minWidth: '250px', flexGrow: 1 }}
-                                        />
-                                    </Tooltip>
+                                    Insert
+                                </Button>
+                            </Modal.Footer>
+                        </Modal>
+                    </div>
 
-                                    <ComboBox
-                                        value={selectedChartType}
-                                        onChange={handleChartTypeChange}
-                                        inline
-                                        placeholder="Filter by app"
-                                        style={{ minWidth: '220px' }}
-                                    >
-                                        <ComboBox.Option
-                                            value="All Apps"
-                                            description="Show saved searches from all apps"
-                                        />
-                                        {appList.map((app, index) => (
-                                            <ComboBox.Option key={index} value={app} />
-                                        ))}
-                                    </ComboBox>
-                                </div>
-
-                                <div
-                                    style={{
-                                        maxHeight: '200px',
-                                        overflowY: 'auto',
-                                        border: '1px solid #ccc',
-                                        marginTop: '20px',
-                                    }}
-                                >
-                                    <Table
-                                        key={searchData?.columns?.length || 0}
-                                        onRequestToggleAllRows={null}
-                                        rowSelection={rowSelectionState()}
-                                        stripeRows={true}
-                                    >
-                                        <Table.Head>
-                                            <Table.HeadCell width={selectionColumnWidth} />{' '}
-                                            {/* Selection */}
-                                            <Table.HeadCell width={titleColumnWidth}>
-                                                Title
-                                            </Table.HeadCell>
-                                            <Table.HeadCell width={descriptionColumnWidth}>
-                                                Description
-                                            </Table.HeadCell>
-                                        </Table.Head>
-
-                                        <Table.Body>
-                                            {loading ? (
-                                                <Table.Row>
-                                                    <Table.Cell colSpan={3}>Loading...</Table.Cell>
-                                                </Table.Row>
-                                            ) : filteredData.length > 0 ? (
-                                                filteredData.map((row) => (
-                                                    <Table.Row
-                                                        key={row.originalIndex} // Use original index as key
-                                                        onRequestToggle={(event) =>
-                                                            handleToggleRow(event, {
-                                                                rowIndex: row.originalIndex,
-                                                            })
-                                                        }
-                                                        selected={selectedRows.includes(
-                                                            row.originalIndex
-                                                        )}
-                                                    >
-                                                        <Table.Cell>{row.title}</Table.Cell>
-                                                        <Table.Cell>
-                                                            {row.description ? (
-                                                                <span
-                                                                    style={{
-                                                                        color: 'white',
-                                                                        cursor: 'pointer',
-                                                                        textDecoration: 'underline',
-                                                                    }}
-                                                                    onClick={() =>
-                                                                        handleClick(row.description)
-                                                                    }
-                                                                >
-                                                                    Read{' '}
-                                                                    <ArrowSquareTopRightInset />
-                                                                </span>
-                                                            ) : (
-                                                                ''
-                                                            )}
-                                                        </Table.Cell>
-                                                    </Table.Row>
-                                                ))
-                                            ) : (
-                                                <Table.Row>
-                                                    <Table.Cell colSpan={3}>
-                                                        No results found.
-                                                    </Table.Cell>
-                                                </Table.Row>
-                                            )}
-                                        </Table.Body>
-                                    </Table>
-                                </div>
-
-                                {/* Modal for Description */}
-                                <Modal open={modalOpen} onRequestClose={() => setModalOpen(false)}>
-                                    <Modal.Header>Description</Modal.Header>
-                                    <Modal.Body>{modalContent}</Modal.Body>
-                                    <Modal.Footer>
-                                        <Button
-                                            onClick={() => setModalOpen(false)}
-                                            label="Close"
-                                        />
-                                        <Button
-                                            appearance="primary"
-                                            onClick={() => {
-                                                const {
-                                                    dashboardDefinition,
-                                                    setDashboardDefinition,
-                                                } = useDashboardStore.getState();
-
-                                                console.log(
-                                                    '🟢 Attempting to insert visualization...'
-                                                );
-                                                console.log(
-                                                    '🟢 Current Selected Search Query:',
-                                                    selectedSearchQuery
-                                                );
-
-                                                if (!dashboardDefinition || !selectedVizId) {
-                                                    console.warn(
-                                                        '❌ Missing required data for insertion! Aborting.'
-                                                    );
-                                                    return;
-                                                }
-
-                                                const updatedDefinition =
-                                                    structuredClone(dashboardDefinition);
-
-                                                // Generate a unique data source ID based on visualization ID
-                                                const dataSourceId = `ds_${selectedVizId}`;
-
-                                                console.log(
-                                                    '🔍 BEFORE Insert - Current dataSources:',
-                                                    updatedDefinition.dataSources
-                                                );
-
-                                                // Update the visualization title
-                                                if (
-                                                    updatedDefinition.visualizations &&
-                                                    updatedDefinition.visualizations[selectedVizId]
-                                                ) {
-                                                    updatedDefinition.visualizations[
-                                                        selectedVizId
-                                                    ].title = editableTitle || '';
-                                                }
-
-                                                // Ensure `dataSources` exists
-                                                if (!updatedDefinition.dataSources) {
-                                                    updatedDefinition.dataSources = {};
-                                                }
-
-                                                // Insert the new data source using the **selected search query**
-                                                updatedDefinition.dataSources[dataSourceId] = {
-                                                    name: dataSourceId,
-                                                    options: {
-                                                        query:
-                                                            selectedSearchQuery ||
-                                                            '| makeresults | eval field=0 | table field', // ✅ Ensure fallback
-                                                        queryParameters: {
-                                                            earliest: '-24h@h',
-                                                            latest: 'now',
-                                                        },
-                                                    },
-                                                    type: 'ds.search',
-                                                };
-
-                                                console.log(
-                                                    '✅ AFTER Insert - Updated dataSources:',
-                                                    JSON.stringify(
-                                                        updatedDefinition.dataSources,
-                                                        null,
-                                                        2
-                                                    )
-                                                );
-
-                                                // Ensure visualization exists and link the data source
-                                                if (
-                                                    updatedDefinition.visualizations &&
-                                                    updatedDefinition.visualizations[selectedVizId]
-                                                ) {
-                                                    updatedDefinition.visualizations[
-                                                        selectedVizId
-                                                    ].dataSources = { primary: dataSourceId };
-                                                    updatedDefinition.visualizations[
-                                                        selectedVizId
-                                                    ].type =
-                                                        vizTypeMap[selectedViz] || 'splunk.bar';
-                                                }
-
-                                                setDashboardDefinition(updatedDefinition);
-                                                incrementRefreshKey(); // ✅ Forces UI re-render
-
-                                                // Log AFTER state update & re-render
-                                                setTimeout(() => {
-                                                    const { dashboardDefinition: updatedState } =
-                                                        useDashboardStore.getState();
-                                                    console.log(
-                                                        '🔄 AFTER RE-RENDER - Final Dashboard Definition:',
-                                                        updatedState
-                                                    );
-                                                }, 100);
-                                            }}
-                                        >
-                                            Insert
-                                        </Button>
-                                    </Modal.Footer>
-                                </Modal>
-                            </div>
-                        );
-                    })()}
                 </Modal.Body>
 
                 <Modal.Footer>
@@ -896,10 +819,6 @@ const VizOther = (props) => {
                             }
 
                             // 🚨 Log the search query to ensure it's updated
-                            console.log(
-                                '🟢 Using Search Query Before Insert:',
-                                selectedSearchQuery
-                            );
 
                             if (!selectedSearchQuery) {
                                 console.warn(
@@ -947,15 +866,6 @@ const VizOther = (props) => {
                             setDashboardDefinition(updatedDefinition);
                             incrementRefreshKey(); // ✅ Forces UI re-render
 
-                            // 🚀 Log AFTER state update
-                            setTimeout(() => {
-                                const { dashboardDefinition: updatedState } =
-                                    useDashboardStore.getState();
-                                console.log(
-                                    '🔄 AFTER RE-RENDER - Final Dashboard Definition:',
-                                    updatedState
-                                );
-                            }, 100);
                         }}
                     >
                         Insert

@@ -1,13 +1,13 @@
 import React from 'react';
 import 'monaco-editor/esm/vs/editor/contrib/find/browser/findController.js';
 
-import EnterprisePreset from './dashboardPreset';
 import {
     Route,
     RouterProvider,
     createHashRouter,
     createRoutesFromElements,
 } from 'react-router-dom';
+import EnterprisePreset from './dashboardPreset';
 
 import '../../common/shims/requirejs-emotion-shim';
 import VizKpi from '../../common/components/templatewizard/viz-kpi/VizKpi';

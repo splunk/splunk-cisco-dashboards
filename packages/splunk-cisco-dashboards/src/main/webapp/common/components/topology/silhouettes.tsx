@@ -134,7 +134,9 @@ export const SHAPE_FAMILY: Record<DeviceShapeId, SilhouetteFamily> = {
 export const resolveSilhouetteFamily = (
     shape: DeviceShapeId | undefined
 ): SilhouetteFamily => {
-    if (!shape) return 'card';
+    if (!shape) {
+        return 'card';
+    }
     return SHAPE_FAMILY[shape] ?? 'card';
 };
 
@@ -221,12 +223,13 @@ const PortRow: React.FC<{
     // RJ45 jacks" without us needing to draw the lattice detail.
     const gap = ports >= 12 ? 0.6 : 1.2;
     const portWidth = (width - (ports - 1) * gap) / ports;
+    const portPositions = Array.from({ length: ports }, (_, i) => x + i * (portWidth + gap));
     return (
         <g>
-            {Array.from({ length: ports }).map((_, i) => (
+            {portPositions.map(portX => (
                 <rect
-                    key={i}
-                    x={x + i * (portWidth + gap)}
+                    key={portX}
+                    x={portX}
                     y={y}
                     width={portWidth}
                     height={height}
@@ -240,10 +243,10 @@ const PortRow: React.FC<{
                 // makes the array read as "live ports" instead of
                 // "decorative grille".
                 <g>
-                    {Array.from({ length: ports }).map((_, i) => (
+                    {portPositions.map((portX, i) => (
                         <circle
-                            key={`led-${i}`}
-                            cx={x + i * (portWidth + gap) + portWidth / 2}
+                            key={portX}
+                            cx={portX + portWidth / 2}
                             cy={y - 1.5}
                             r={0.6}
                             fill={accent}
@@ -259,7 +262,7 @@ const PortRow: React.FC<{
 // -----------------------------------------------------------------
 // Switch — 1U rack-mount, 16 ports, status LCD, dual port rows.
 // -----------------------------------------------------------------
-const SwitchChassis: React.FC<SilhouetteProps> = ({ className }) => (
+const SwitchChassis: React.FC<Pick<SilhouetteProps, 'className'>> = ({ className }) => (
     <svg
         viewBox={SVG_VIEWBOX}
         preserveAspectRatio="xMidYMid meet"
@@ -337,7 +340,7 @@ const SwitchChassis: React.FC<SilhouetteProps> = ({ className }) => (
 // L3 Switch — 2U chassis, taller, with an explicit "L3" badge
 //   and four uplink SFP cages on the front face.
 // -----------------------------------------------------------------
-const L3SwitchChassis: React.FC<SilhouetteProps> = ({ className }) => (
+const L3SwitchChassis: React.FC<Pick<SilhouetteProps, 'className'>> = ({ className }) => (
     <svg
         viewBox={SVG_VIEWBOX}
         preserveAspectRatio="xMidYMid meet"
@@ -396,10 +399,10 @@ const L3SwitchChassis: React.FC<SilhouetteProps> = ({ className }) => (
         <circle cx={46} cy={26} r={1} fill="currentColor" opacity={0.6} />
         {/* SFP uplink cages (top right) — 4 wider slots */}
         <g>
-            {Array.from({ length: 4 }).map((_, i) => (
+            {[62, 68, 74, 80].map(portX => (
                 <rect
-                    key={i}
-                    x={62 + i * 6}
+                    key={portX}
+                    x={portX}
                     y={22}
                     width={5}
                     height={8}
@@ -433,7 +436,7 @@ const L3SwitchChassis: React.FC<SilhouetteProps> = ({ className }) => (
 //   right side connecting them. Most visually distinctive switch
 //   family — three discrete units = "stack" reads instantly.
 // -----------------------------------------------------------------
-const StackChassis: React.FC<SilhouetteProps> = ({ className }) => (
+const StackChassis: React.FC<Pick<SilhouetteProps, 'className'>> = ({ className }) => (
     <svg
         viewBox={SVG_VIEWBOX}
         preserveAspectRatio="xMidYMid meet"
@@ -525,7 +528,7 @@ const StackChassis: React.FC<SilhouetteProps> = ({ className }) => (
 //   LCD status screen, console port, two fat uplinks, and an
 //   antenna stub poking out the top.
 // -----------------------------------------------------------------
-const RouterChassis: React.FC<SilhouetteProps> = ({ className }) => (
+const RouterChassis: React.FC<Pick<SilhouetteProps, 'className'>> = ({ className }) => (
     <svg
         viewBox={SVG_VIEWBOX}
         preserveAspectRatio="xMidYMid meet"
@@ -625,9 +628,9 @@ const RouterChassis: React.FC<SilhouetteProps> = ({ className }) => (
         <circle cx={66} cy={52.5} r={0.8} fill="currentColor" opacity={0.6} />
         {/* Three fat uplink ports across the bottom. */}
         <g>
-            {[28, 47, 66].map((x, i) => (
+            {[28, 47, 66].map(x => (
                 <rect
-                    key={i}
+                    key={x}
                     x={x}
                     y={60}
                     width={12}
@@ -665,7 +668,7 @@ const RouterChassis: React.FC<SilhouetteProps> = ({ className }) => (
 //   front face + a red LED rail communicating "security
 //   appliance".
 // -----------------------------------------------------------------
-const FirewallChassis: React.FC<SilhouetteProps> = ({ className }) => (
+const FirewallChassis: React.FC<Pick<SilhouetteProps, 'className'>> = ({ className }) => (
     <svg
         viewBox={SVG_VIEWBOX}
         preserveAspectRatio="xMidYMid meet"
@@ -741,7 +744,7 @@ const FirewallChassis: React.FC<SilhouetteProps> = ({ className }) => (
         />
         {/* Six small ports */}
         <g>
-            {[54, 60, 66, 72, 78].map((x, i) => (
+            {[54, 60, 66, 72, 78].map((x) => (
                 <rect
                     key={x}
                     x={x}
@@ -772,7 +775,7 @@ const FirewallChassis: React.FC<SilhouetteProps> = ({ className }) => (
 //   ripples + a single antenna tower silhouette signal "wireless
 //   controller" instantly.
 // -----------------------------------------------------------------
-const WlcChassis: React.FC<SilhouetteProps> = ({ className }) => (
+const WlcChassis: React.FC<Pick<SilhouetteProps, 'className'>> = ({ className }) => (
     <svg
         viewBox={SVG_VIEWBOX}
         preserveAspectRatio="xMidYMid meet"
@@ -983,7 +986,7 @@ const RackChassis: React.FC<SilhouetteProps> = ({ shape, Icon, className }) => {
 // Non-rack family silhouettes (unchanged from 115.13)
 // =============================================================================
 
-const DiscSilhouette: React.FC<SilhouetteProps> = ({ Icon, className }) => (
+const DiscSilhouette: React.FC<Pick<SilhouetteProps, 'Icon' | 'className'>> = ({ Icon, className }) => (
     <svg
         viewBox={SVG_VIEWBOX}
         preserveAspectRatio="xMidYMid meet"
@@ -1038,7 +1041,7 @@ const DiscSilhouette: React.FC<SilhouetteProps> = ({ Icon, className }) => (
     </svg>
 );
 
-const CylinderSilhouette: React.FC<SilhouetteProps> = ({ Icon, className }) => (
+const CylinderSilhouette: React.FC<Pick<SilhouetteProps, 'Icon' | 'className'>> = ({ Icon, className }) => (
     <svg
         viewBox={SVG_VIEWBOX}
         preserveAspectRatio="xMidYMid meet"
@@ -1089,7 +1092,7 @@ const CylinderSilhouette: React.FC<SilhouetteProps> = ({ Icon, className }) => (
     </svg>
 );
 
-const CloudSilhouette: React.FC<SilhouetteProps> = ({ Icon, className }) => (
+const CloudSilhouette: React.FC<Pick<SilhouetteProps, 'Icon' | 'className'>> = ({ Icon, className }) => (
     <svg
         viewBox={SVG_VIEWBOX}
         preserveAspectRatio="xMidYMid meet"
@@ -1114,7 +1117,7 @@ const CloudSilhouette: React.FC<SilhouetteProps> = ({ Icon, className }) => (
     </svg>
 );
 
-const BuildingSilhouette: React.FC<SilhouetteProps> = ({ Icon, className }) => (
+const BuildingSilhouette: React.FC<Pick<SilhouetteProps, 'Icon' | 'className'>> = ({ Icon, className }) => (
     <svg
         viewBox={SVG_VIEWBOX}
         preserveAspectRatio="xMidYMid meet"
@@ -1174,7 +1177,7 @@ const BuildingSilhouette: React.FC<SilhouetteProps> = ({ Icon, className }) => (
     </svg>
 );
 
-const UsersGroupSilhouette: React.FC<SilhouetteProps> = ({ className }) => (
+const UsersGroupSilhouette: React.FC<Pick<SilhouetteProps, 'className'>> = ({ className }) => (
     <svg
         viewBox={SVG_VIEWBOX}
         preserveAspectRatio="xMidYMid meet"
@@ -1212,7 +1215,7 @@ const UsersGroupSilhouette: React.FC<SilhouetteProps> = ({ className }) => (
     </svg>
 );
 
-const EndpointSilhouette: React.FC<SilhouetteProps> = ({ Icon, className }) => (
+const EndpointSilhouette: React.FC<Pick<SilhouetteProps, 'Icon' | 'className'>> = ({ Icon, className }) => (
     <svg
         viewBox={SVG_VIEWBOX}
         preserveAspectRatio="xMidYMid meet"
@@ -1230,7 +1233,7 @@ const EndpointSilhouette: React.FC<SilhouetteProps> = ({ Icon, className }) => (
     </svg>
 );
 
-const CardSilhouette: React.FC<SilhouetteProps> = ({ Icon, className }) => (
+const CardSilhouette: React.FC<Pick<SilhouetteProps, 'Icon' | 'className'>> = ({ Icon, className }) => (
     <div
         className={cn(
             'w-full h-full flex items-center justify-center p-[12%]',
@@ -1279,31 +1282,27 @@ export const ShapeSilhouette: React.FC<{
     }
     switch (family) {
         case 'disc':
-            return <DiscSilhouette shape={shape} Icon={Icon} className={className} />;
+            return <DiscSilhouette Icon={Icon} className={className} />;
         case 'cylinder':
             return (
-                <CylinderSilhouette shape={shape} Icon={Icon} className={className} />
+                <CylinderSilhouette Icon={Icon} className={className} />
             );
         case 'cloud':
-            return <CloudSilhouette shape={shape} Icon={Icon} className={className} />;
+            return <CloudSilhouette Icon={Icon} className={className} />;
         case 'building':
             return (
-                <BuildingSilhouette shape={shape} Icon={Icon} className={className} />
+                <BuildingSilhouette Icon={Icon} className={className} />
             );
         case 'usersGroup':
             return (
-                <UsersGroupSilhouette
-                    shape={shape}
-                    Icon={Icon}
-                    className={className}
-                />
+                <UsersGroupSilhouette className={className} />
             );
         case 'endpoint':
             return (
-                <EndpointSilhouette shape={shape} Icon={Icon} className={className} />
+                <EndpointSilhouette Icon={Icon} className={className} />
             );
         case 'card':
         default:
-            return <CardSilhouette shape={shape} Icon={Icon} className={className} />;
+            return <CardSilhouette Icon={Icon} className={className} />;
     }
 };

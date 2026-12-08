@@ -1,36 +1,21 @@
+import PropTypes from 'prop-types';
 import DefaultDataSourcesPanel from '@splunk/dashboard-datasource-panel';
 import { noop } from '@splunk/dashboard-utils';
 import Button from '@splunk/react-ui/Button';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Pencil from '@splunk/react-icons/Pencil';
-import Trash from '@splunk/react-icons/enterprise/Trash';
+
 import Menu from '@splunk/react-ui/Menu';
 import _ from 'lodash';
 import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
 import Link from '@splunk/react-ui/Link';
 import TrashCanCross from '@splunk/react-icons/TrashCanCross';
-import Clickable from '@splunk/react-ui/Clickable';
+
 import Modal from '@splunk/react-ui/Modal';
-import Message from '@splunk/react-ui/Message';
+
 import Tooltip from '@splunk/react-ui/Tooltip';
 
-const styles = {
-    container: {
-        display: 'flex',
-        justifyContent: 'space-between',
-        width: '400px',
-    },
-    label: {
-        alignSelf: 'center',
-        overflow: 'hidden',
-        paddingRight: '12px',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-    },
-    buttonGroup: {
-        display: 'flex',
-    },
-};
+
 
 const EditIcon = <Pencil variant="filled" />;
 const DeleteIcon = <TrashCanCross variant="filled" />;
@@ -53,9 +38,7 @@ const MyDataSourceItem = ({
         [id, editDataSource]
     );
 
-    const handleDelete = useCallback(() => {
-        deleteDataSource?.({ id, isUsed: true });
-    }, [id, deleteDataSource]);
+
 
     const handleRequestClickAway = ({ reason }) => {
         if (reason === 'escapeKey') {
@@ -101,7 +84,7 @@ const MyDataSourceItem = ({
                 </form>
             </Modal>
             <Menu.Item
-                //disabled={!itemSelected}
+                // disabled={!itemSelected}
                 style={{
                     padding: '0px 10px 0px 30px',
                     cursor: itemSelected ? 'pointer' : 'default',
@@ -120,8 +103,8 @@ const MyDataSourceItem = ({
                             icon={DeleteIcon}
                             onClick={(e) => {
                                 e.stopPropagation();
-                                if (used) setOpenDelete(true);
-                                else deleteDataSource(id);
+                                if (used) {setOpenDelete(true);}
+                                else {deleteDataSource(id);}
                             }}
                             style={{ borderRadius: 0, border: '0px solid black' }}
                         />
@@ -129,7 +112,7 @@ const MyDataSourceItem = ({
                 }
                 onClick={() => selectSBSearch(id)}
             >
-                {used ? name : name + ' (Unused)'}
+                {used ? name : `${name  } (Unused)`}
             </Menu.Item>
         </>
     );
@@ -143,17 +126,17 @@ export const SearchBaseDataSourcePanel = ({
     deleteDataSource = noop,
     ...rest
 }) => {
-    const [selectedViz, setSelectedViz] = useState(rest.selectedItem);
+    const selectedViz = rest.selectedItem;
     const [sbDataSources, setSbDataSources] = useState(
         Object.entries(dashboardApi.getDataSourceRegistry().definition).filter(
-            ([key, value]) => value.type === 'ds.searchbase'
+            ([, value]) => value.type === 'ds.searchbase'
         )
     );
 
     useEffect(() => {
-        setSbDataSources((prev) =>
+        setSbDataSources(
             Object.entries(dashboardApi.getDataSourceRegistry().definition).filter(
-                ([key, value]) => value.type === 'ds.searchbase'
+                ([, value]) => value.type === 'ds.searchbase'
             )
         );
     }, [dashboardApi]);
@@ -171,7 +154,7 @@ export const SearchBaseDataSourcePanel = ({
                         },
                     },
                 });
-            } else if (dsTemplate.type === 'ds.searchbase') {
+            } if (dsTemplate.type === 'ds.searchbase') {
                 return dashboardApi.openPanel({
                     activePanel: 'searchbaseChooser',
                     panelProps: {
@@ -202,21 +185,20 @@ export const SearchBaseDataSourcePanel = ({
         (dsTemplate) => {
             return editDataSource(dsTemplate);
         },
-        [dashboardApi, editDataSource, from, rest.dataSourceBindingType]
+        [editDataSource]
     );
 
     const handleDelete = useCallback(
         (dsTemplate) => {
             return deleteDataSource(dsTemplate);
         },
-        [dashboardApi, deleteDataSource, from, rest.dataSourceBindingType]
+        [deleteDataSource]
     );
 
     const selectSBSearch = (id) => {
-        console.log(`selected sb search : ${id}`);
         if (selectedViz) {
-            let def = _.cloneDeep(dashboardApi.getDefinition());
-            def.visualizations[selectedViz['id']].dataSources = { primary: id };
+            const def = _.cloneDeep(dashboardApi.getDefinition());
+            def.visualizations[selectedViz.id].dataSources = { primary: id };
             dashboardApi.updateDefinition(def);
         }
     };
@@ -230,35 +212,29 @@ export const SearchBaseDataSourcePanel = ({
         return false;
     };
 
-    const dataSourceListItems = useMemo(() => {
-        if (!sbDataSources) {
-            return null;
-        }
-
-        return sbDataSources.map(([id, info]) => (
-            <MyDataSourceItem
-                key={id}
-                id={id}
-                name={id /*info.dataSourceName*/}
-                editDataSource={editDataSource}
-                deleteDataSource={() => deleteSBDataSource(id)}
-                selectSBSearch={() => selectSBSearch(id)}
-                used={isDatasourceUsed(id, dashboardApi.getDefinition())}
-                itemSelected={selectedViz != undefined}
-            />
-        ));
-    }, [sbDataSources, editDataSource, deleteDataSource]);
-
     const deleteSBDataSource = (id) => {
         const ds = { ...dashboardApi.getDefinition().dataSources };
         if (ds[id]) {
             delete ds[id];
             dashboardApi.updateDefinition({ ...dashboardApi.getDefinition(), dataSources: ds });
-            setSbDataSources((prev) =>
-                Object.entries(ds).filter(([key, value]) => value.type === 'ds.searchbase')
+            setSbDataSources(
+                Object.entries(ds).filter(([, value]) => value.type === 'ds.searchbase')
             );
         }
     };
+
+    const dataSourceListItems = sbDataSources.map(([id]) => (
+            <MyDataSourceItem
+                key={id}
+                id={id}
+                name={id /* info.dataSourceName */}
+                editDataSource={editDataSource}
+                deleteDataSource={() => deleteSBDataSource(id)}
+                selectSBSearch={() => selectSBSearch(id)}
+                used={isDatasourceUsed(id, dashboardApi.getDefinition())}
+                itemSelected={(selectedViz !== undefined && selectedViz !== null)}
+            />
+    ));
 
     return (
         <div>
@@ -293,10 +269,10 @@ export const SearchBaseDataSourcePanel = ({
                                     automatic.
                                 </div>
                             }
-                        ></Tooltip>
+                         />
                     </>
                 }
-                defaultOpen={true}
+                defaultOpen
             >
                 <Link
                     tag="button"
@@ -312,4 +288,22 @@ export const SearchBaseDataSourcePanel = ({
             </CollapsiblePanel>
         </div>
     );
+};
+
+MyDataSourceItem.propTypes = {
+    id: PropTypes.string,
+    name: PropTypes.string,
+    used: PropTypes.bool,
+    itemSelected: PropTypes.bool,
+    editDataSource: PropTypes.func,
+    deleteDataSource: PropTypes.func,
+    selectSBSearch: PropTypes.func,
+};
+
+SearchBaseDataSourcePanel.propTypes = {
+    dashboardApi: PropTypes.shape({ getDataSourceRegistry: PropTypes.func, openPanel: PropTypes.func, getDefinition: PropTypes.func, updateDefinition: PropTypes.func }),
+    from: PropTypes.shape({ activePanel: PropTypes.string }),
+    createDataSource: PropTypes.func,
+    editDataSource: PropTypes.func,
+    deleteDataSource: PropTypes.func,
 };

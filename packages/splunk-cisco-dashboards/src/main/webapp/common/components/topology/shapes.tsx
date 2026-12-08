@@ -38,11 +38,7 @@ import { Handle, NodeResizer, Position } from '@xyflow/react';
 import { ExternalLink } from '@/common/icons/SuiIcon';
 import { normalizeSharedImageSource } from '@/common/lib/imageSource';
 import { cn } from '@/common/lib/utils';
-import type {
-    HealthStatus,
-    TopologyDiscoveredNode,
-    DeviceShapeId,
-} from '@/common/services/topologyDiscovery';
+import type { HealthStatus, TopologyDiscoveredNode } from '@/common/services/topologyDiscovery';
 import type { CustomStencilAsset } from '@/common/services/diagramPersistenceService';
 import { ShapeSilhouette } from './silhouettes';
 import { useIpAddressVisibility } from '@/common/contexts/IpAddressVisibilityContext';
@@ -297,13 +293,13 @@ const DeviceShape: React.FC<{ data: ShapeData; selected?: boolean }> = ({
     const { node } = data;
     const status = STATUS_PRESETS[node.status];
     const detail =
-        (node.raw['device_type'] as string | undefined) ??
-        (node.raw['platform_id'] as string | undefined) ??
+        (node.raw.device_type as string | undefined) ??
+        (node.raw.platform_id as string | undefined) ??
         node.shape;
     const vendor =
-        node.vendor ?? (node.raw['vendor'] as string | undefined) ?? undefined;
+        node.vendor ?? (node.raw.vendor as string | undefined) ?? undefined;
     const model =
-        node.model ?? (node.raw['platform_id'] as string | undefined) ?? undefined;
+        node.model ?? (node.raw.platform_id as string | undefined) ?? undefined;
     const vendorModelLine =
         vendor && model ? `${vendor} · ${model}` : vendor ?? model ?? null;
 
@@ -316,8 +312,8 @@ const DeviceShape: React.FC<{ data: ShapeData; selected?: boolean }> = ({
     // resolves so the card doesn't grow a stray empty line for
     // unbound shapes that never had an IP.
     const rawIp =
-        (node.raw['ip_address'] as string | undefined) ??
-        (node.raw['management_ip'] as string | undefined) ??
+        (node.raw.ip_address as string | undefined) ??
+        (node.raw.management_ip as string | undefined) ??
         undefined;
     const ipAddress = node.ipAddress ?? rawIp;
     const ipVisible = useIpAddressVisibility();
@@ -330,16 +326,20 @@ const DeviceShape: React.FC<{ data: ShapeData; selected?: boolean }> = ({
     // default and the click is a no-op).
     const candidateHost: string | null = (() => {
         const candidates: Array<string | undefined | null> = [
-            (node.raw['hostname'] as string | undefined) ?? undefined,
-            (node.raw['device_name'] as string | undefined) ?? undefined,
+            (node.raw.hostname as string | undefined) ?? undefined,
+            (node.raw.device_name as string | undefined) ?? undefined,
             node.shortLabel,
             node.label,
             node.id,
         ];
         for (const candidate of candidates) {
-            if (typeof candidate !== 'string') continue;
+            if (typeof candidate !== 'string') {
+                continue;
+            }
             const trimmed = candidate.trim();
-            if (trimmed.length === 0) continue;
+            if (trimmed.length === 0) {
+                continue;
+            }
             return trimmed;
         }
         return null;
@@ -350,11 +350,13 @@ const DeviceShape: React.FC<{ data: ShapeData; selected?: boolean }> = ({
         // Stop the click from selecting the underlying node; the
         // operator wanted to drill into Splunk, not edit the shape.
         event.stopPropagation();
-        if (!candidateHost) return;
+        if (!candidateHost) {
+            return;
+        }
         const spl = buildMetadataHostSpl(candidateHost);
         openSplunkSearch(spl);
     };
-    const customStencil = data.customStencil;
+    const {customStencil} = data;
     const customStencilSrc = normalizeSharedImageSource(customStencil?.src);
     const title = `${node.label}\nStatus: ${status.label}${
         node.healthScore !== undefined ? ` (${node.healthScore})` : ''
@@ -555,6 +557,7 @@ const DeviceShape: React.FC<{ data: ShapeData; selected?: boolean }> = ({
                     <button
                         type="button"
                         onClick={handleOpenInSearch}
+                        aria-label={candidateHost ? `Open in Search: ${candidateHost}, ${status.label} (opens in a new window)` : status.label}
                         disabled={!candidateHost}
                         title={
                             candidateHost

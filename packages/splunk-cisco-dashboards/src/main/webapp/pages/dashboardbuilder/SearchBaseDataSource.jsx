@@ -1,14 +1,12 @@
 import hash from 'hash-it';
-import { mapKeys } from 'lodash';
+import { mapKeys , pick, get } from 'lodash';
 
-import { console, noop, getDefaultDataSourceName } from '@splunk/dashboard-utils';
-import { createPostSearchQueryArray, mergeSearches } from '@splunk/datasource-utils';
+import { console, noop } from '@splunk/dashboard-utils';
+import { DataSet } from '@splunk/datasource-utils';
 import SearchJob from '@splunk/search-job';
 import { _ } from '@splunk/ui-utils/i18n';
 
-import { DataSet, DS_STATUS } from '@splunk/datasource-utils';
 import { DataSource } from '@splunk/datasources';
-import { pick, get } from 'lodash';
 import { Observable } from 'rxjs';
 import moment from '@splunk/moment';
 import { app } from '@splunk/splunk-utils/config';
@@ -308,7 +306,7 @@ class SearchBaseSearch extends DataSource {
             }
 
             this.isPaused = false;
-            let data = await getSearchBaseConfStanza(this.options.ref, this.ownerApp);
+            const data = await getSearchBaseConfStanza(this.options.ref, this.ownerApp);
             if (data.status >= 200 && data.status < 300) {
                 const content = data.entry[0].content || {};
                 this.emptyResultMessage = getEmptyResultMessage(content, this.options.ref);
@@ -326,10 +324,10 @@ class SearchBaseSearch extends DataSource {
                 const sid = await this.searchJob.getSid().first().toPromise();
 
                 return sid;
-            } else {
-                console.error('failed to create search job:', e);
-                return null;
             }
+            console.error('Failed to create search job. HTTP status:', data.status);
+            return null;
+
         } catch (e) {
             if (e instanceof Error) {
                 console.error('failed to create search job:', e);
@@ -390,7 +388,7 @@ class SearchBaseSearch extends DataSource {
                 );
             }
         }
-    }*/
+    } */
 
     request(requestParams = {}) {
         if (this.setupError) {
@@ -412,7 +410,7 @@ class SearchBaseSearch extends DataSource {
 
         // One observable serves for all viz and ds subscription with same requestParams
         if (!requestResult && this.searchJob) {
-            let searchRequestParams = requestParams;
+            const searchRequestParams = requestParams;
 
             const params = {
                 ...defaultRequestParams,
@@ -542,7 +540,7 @@ class SearchBaseSearch extends DataSource {
         },
         error: (error) => {
             if (error instanceof Error) {
-                console.log(error);
+                console.error(error);
             }
         },
         complete: noop,

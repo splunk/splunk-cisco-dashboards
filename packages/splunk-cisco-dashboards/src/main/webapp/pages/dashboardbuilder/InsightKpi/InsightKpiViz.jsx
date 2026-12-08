@@ -1,12 +1,12 @@
-import React, { useEffect, useState, memo } from 'react';
+import React, { memo } from 'react';
 import PropTypes from 'prop-types';
-import { _ } from '@splunk/ui-utils/i18n';
+
 import SplunkVisualization from '@splunk/visualizations/common/SplunkVisualization';
 import { SingleValue as SingleValueIcon } from '@splunk/visualization-icons';
-import Card from '@splunk/react-ui/Card';
+
 import { isEqual, reduce, intersection } from 'lodash-es';
 import DOMPurify from 'dompurify';
-import ColumnLayout from '@splunk/react-ui/ColumnLayout';
+
 
 const containerStyle = {
     display: 'flex',
@@ -36,7 +36,7 @@ const descriptionStyle = {
 };
 
 const InsightKpiViz = (props) => {
-    const { options, title, dataSources, mode } = props;
+    const { options } = props;
 
     const sanitizedDescription = DOMPurify.sanitize(options.description, {
         USE_PROFILES: { html: true },
@@ -48,6 +48,7 @@ const InsightKpiViz = (props) => {
             <div style={pictureStyle}>Picture</div>
             <div
                 style={descriptionStyle}
+                // eslint-disable-next-line react/no-danger -- Only DOMPurify-sanitized description markup is rendered.
                 dangerouslySetInnerHTML={{ __html: sanitizedDescription }}
             />
         </div>
@@ -105,7 +106,7 @@ export default memo(InsightKpiViz, (prev, current) => {
     const propsUsed = ['options', 'title', 'dataSources', 'mode'];
     const changedPropNames = reduce(
         prev,
-        function (result, value, key) {
+        (result, value, key) => {
             return isEqual(value, current[key]) ? result : result.concat(key);
         },
         []

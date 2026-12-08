@@ -74,7 +74,9 @@ const buildAdjacency = (nodes: RFNode[], edges: RFEdge[]): AdjacencyMaps => {
         outgoingDegree.set(n.id, 0);
     }
     for (const e of edges) {
-        if (!children.has(e.source) || !children.has(e.target)) continue;
+        if (!children.has(e.source) || !children.has(e.target)) {
+            continue;
+        }
         children.get(e.source)!.push(e.target);
         incoming.set(e.target, (incoming.get(e.target) ?? 0) + 1);
         outgoingDegree.set(e.source, (outgoingDegree.get(e.source) ?? 0) + 1);
@@ -101,7 +103,7 @@ const bfsLevels = (
         if (visited.has(id)) {
             // Already at a shallower level on a different path; keep that.
             const existing = levels.get(id);
-            if (existing === undefined || depth < existing) levels.set(id, depth);
+            if (existing === undefined || depth < existing) {levels.set(id, depth);}
             continue;
         }
         visited.add(id);
@@ -121,7 +123,9 @@ const findRoots = (nodes: RFNode[], adj: AdjacencyMaps): string[] => {
     const roots = nodes
         .filter((n) => (adj.incoming.get(n.id) ?? 0) === 0)
         .map((n) => n.id);
-    if (roots.length > 0) return roots;
+    if (roots.length > 0) {
+        return roots;
+    }
     // No roots → cyclic graph. Pick the highest-out-degree node
     // (or the first node by id if degrees are tied) so the BFS
     // still produces SOMETHING reasonable.
@@ -200,10 +204,10 @@ const layoutComponent = (
         for (let i = 0; i < ids.length; i += 1) {
             const m = measureNode(nodeById.get(ids[i])!);
             w += m.width;
-            if (i < ids.length - 1) w += HORIZONTAL_GAP;
+            if (i < ids.length - 1) {w += HORIZONTAL_GAP;}
         }
         rowWidths.set(level, w);
-        if (w > maxRowWidth) maxRowWidth = w;
+        if (w > maxRowWidth) {maxRowWidth = w;}
     }
 
     // Position each node.
@@ -220,14 +224,16 @@ const layoutComponent = (
             const m = measureNode(nodeById.get(id)!);
             placements.set(id, { x: xCursor, y: yCursor });
             xCursor += m.width + HORIZONTAL_GAP;
-            if (m.height > rowHeight) rowHeight = m.height;
+            if (m.height > rowHeight) {rowHeight = m.height;}
         }
         yCursor += rowHeight + VERTICAL_GAP;
     }
 
     const out = nodes.map((n) => {
         const p = placements.get(n.id);
-        if (!p) return n;
+        if (!p) {
+            return n;
+        }
         return { ...n, position: { x: p.x, y: p.y } };
     });
     return { nodes: out, widthUsed: maxRowWidth };
@@ -243,26 +249,32 @@ const partitionComponents = (
 ): RFNode[][] => {
     const idToIdx = new Map(nodes.map((n, i) => [n.id, i]));
     const undirected = new Map<string, Set<string>>();
-    for (const n of nodes) undirected.set(n.id, new Set());
+    for (const n of nodes) {undirected.set(n.id, new Set());}
     for (const e of edges) {
-        if (!undirected.has(e.source) || !undirected.has(e.target)) continue;
+        if (!undirected.has(e.source) || !undirected.has(e.target)) {
+            continue;
+        }
         undirected.get(e.source)!.add(e.target);
         undirected.get(e.target)!.add(e.source);
     }
     const seen = new Set<string>();
     const components: RFNode[][] = [];
     for (const n of nodes) {
-        if (seen.has(n.id)) continue;
+        if (seen.has(n.id)) {
+            continue;
+        }
         const stack = [n.id];
         const comp: RFNode[] = [];
         while (stack.length > 0) {
             const id = stack.pop()!;
-            if (seen.has(id)) continue;
+            if (seen.has(id)) {
+                continue;
+            }
             seen.add(id);
             const idx = idToIdx.get(id);
-            if (idx !== undefined) comp.push(nodes[idx]);
+            if (idx !== undefined) {comp.push(nodes[idx]);}
             for (const neighbour of undirected.get(id) ?? []) {
-                if (!seen.has(neighbour)) stack.push(neighbour);
+                if (!seen.has(neighbour)) {stack.push(neighbour);}
             }
         }
         components.push(comp);
@@ -293,7 +305,9 @@ export const applyHierarchicalLayout = (
     { nodes, edges }: LayoutInputs,
     { onlyZeroPositions = true }: LayoutOptions = {}
 ): RFNode[] => {
-    if (nodes.length === 0) return nodes;
+    if (nodes.length === 0) {
+        return nodes;
+    }
 
     // Region-group nodes (`type: 'regionGroup'`) and any node
     // that already has a non-(0,0) position should be left
@@ -315,7 +329,9 @@ export const applyHierarchicalLayout = (
         }
         movable.push(n);
     }
-    if (movable.length === 0) return nodes;
+    if (movable.length === 0) {
+        return nodes;
+    }
 
     // Only consider edges that connect two movable nodes —
     // otherwise we'd accidentally inflate ranks based on edges

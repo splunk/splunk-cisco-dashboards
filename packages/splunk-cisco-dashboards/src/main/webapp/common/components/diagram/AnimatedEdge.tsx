@@ -131,7 +131,9 @@ interface AnimatedEdgeData {
 }
 
 const isFiniteAnchor = (anchor: unknown): anchor is DiagramEdgeAnchor => {
-    if (!anchor || typeof anchor !== 'object') return false;
+    if (!anchor || typeof anchor !== 'object') {
+        return false;
+    }
     const a = anchor as Partial<DiagramEdgeAnchor>;
     return Number.isFinite(a.x) && Number.isFinite(a.y);
 };
@@ -139,7 +141,9 @@ const isFiniteAnchor = (anchor: unknown): anchor is DiagramEdgeAnchor => {
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
 const isFinitePoint = (point: unknown): point is XYPosition => {
-    if (!point || typeof point !== 'object') return false;
+    if (!point || typeof point !== 'object') {
+        return false;
+    }
     const p = point as Partial<XYPosition>;
     return Number.isFinite(p.x) && Number.isFinite(p.y);
 };
@@ -210,6 +214,8 @@ const getBezierControlPoint = ({
                     point.y +
                     calculateControlOffset(otherPoint.y - point.y, BEZIER_CURVATURE),
             };
+        default:
+            return point;
     }
 };
 
@@ -251,7 +257,9 @@ const anchorSide = (
     anchor: DiagramEdgeAnchor | undefined,
     fallback: Position
 ): Position => {
-    if (!isFiniteAnchor(anchor)) return fallback;
+    if (!isFiniteAnchor(anchor)) {
+        return fallback;
+    }
     const distances = [
         { side: Position.Left, value: anchor.x },
         { side: Position.Right, value: 1 - anchor.x },
@@ -323,10 +331,18 @@ const reduceEndpointStatus = (
     a: HealthStatus | undefined,
     b: HealthStatus | undefined
 ): HealthStatus => {
-    if (a === 'critical' || b === 'critical') return 'critical';
-    if (a === 'warning' || b === 'warning') return 'warning';
-    if (a === 'healthy' && b === 'healthy') return 'healthy';
-    if (a === 'healthy' || b === 'healthy') return 'warning';
+    if (a === 'critical' || b === 'critical') {
+        return 'critical';
+    }
+    if (a === 'warning' || b === 'warning') {
+        return 'warning';
+    }
+    if (a === 'healthy' && b === 'healthy') {
+        return 'healthy';
+    }
+    if (a === 'healthy' || b === 'healthy') {
+        return 'warning';
+    }
     return 'unknown';
 };
 
@@ -460,28 +476,31 @@ export const AnimatedEdge: React.FC<EdgeProps> = ({
                   targetPosition: anchoredTargetPosition,
               })
             : undefined;
-    const [edgePath, labelX, labelY] = bendPoint
-        ? [
-              `M ${anchoredSourceX},${anchoredSourceY} Q ${bendControlPoint?.x ?? bendPoint.x},${bendControlPoint?.y ?? bendPoint.y} ${anchoredTargetX},${anchoredTargetY}`,
-              bendPoint.x,
-              bendPoint.y,
-          ]
-        : shouldUseStraightPath
-        ? getStraightPath({
-              sourceX: anchoredSourceX,
-              sourceY: anchoredSourceY,
-              targetX: anchoredTargetX,
-              targetY: anchoredTargetY,
-          })
-        : getBezierPath({
-              sourceX: anchoredSourceX,
-              sourceY: anchoredSourceY,
-              sourcePosition: anchoredSourcePosition,
-              targetX: anchoredTargetX,
-              targetY: anchoredTargetY,
-              targetPosition: anchoredTargetPosition,
-              curvature: BEZIER_CURVATURE,
-          });
+    const getEdgeGeometry = (): readonly [string, number, number, ...number[]] => {
+        if (bendPoint) {
+            return [
+                `M ${anchoredSourceX},${anchoredSourceY} Q ${bendControlPoint?.x ?? bendPoint.x},${bendControlPoint?.y ?? bendPoint.y} ${anchoredTargetX},${anchoredTargetY}`,
+                bendPoint.x,
+                bendPoint.y,
+            ];
+        }
+        const endpoints = {
+            sourceX: anchoredSourceX,
+            sourceY: anchoredSourceY,
+            targetX: anchoredTargetX,
+            targetY: anchoredTargetY,
+        };
+        if (shouldUseStraightPath) {
+            return getStraightPath(endpoints);
+        }
+        return getBezierPath({
+            ...endpoints,
+            sourcePosition: anchoredSourcePosition,
+            targetPosition: anchoredTargetPosition,
+            curvature: BEZIER_CURVATURE,
+        });
+    };
+    const [edgePath, labelX, labelY] = getEdgeGeometry();
 
     const direction: EdgeDirection = d.direction ?? 'none';
     const kind = d.kind ?? 'physical';
@@ -508,13 +527,17 @@ export const AnimatedEdge: React.FC<EdgeProps> = ({
     // not on every status update for unrelated nodes.
     const sourceStatus = useStore((s) => {
         const node = s.nodeLookup.get(source);
-        if (!node) return undefined;
+        if (!node) {
+            return undefined;
+        }
         const innerData = node.data as { node?: { status?: HealthStatus } };
         return innerData?.node?.status;
     });
     const targetStatus = useStore((s) => {
         const node = s.nodeLookup.get(target);
-        if (!node) return undefined;
+        if (!node) {
+            return undefined;
+        }
         const innerData = node.data as { node?: { status?: HealthStatus } };
         return innerData?.node?.status;
     });
@@ -559,7 +582,9 @@ export const AnimatedEdge: React.FC<EdgeProps> = ({
         endpoint: EdgeEndpoint,
         event: React.PointerEvent<Element>
     ): void => {
-        if (!d.onEndpointDrag || event.button !== 0) return;
+        if (!d.onEndpointDrag || event.button !== 0) {
+            return;
+        }
         event.preventDefault();
         event.stopPropagation();
         const toFlowPoint = (evt: PointerEvent): XYPosition =>
@@ -605,7 +630,9 @@ export const AnimatedEdge: React.FC<EdgeProps> = ({
     const handleBendPointerDown = (
         event: React.PointerEvent<Element>
     ): void => {
-        if (!d.onBendDrag || event.button !== 0) return;
+        if (!d.onBendDrag || event.button !== 0) {
+            return;
+        }
         event.preventDefault();
         event.stopPropagation();
         const toFlowPoint = (evt: PointerEvent): XYPosition =>
@@ -650,12 +677,14 @@ export const AnimatedEdge: React.FC<EdgeProps> = ({
     // operator can confirm they grabbed the right edge — but we
     // don't change colour, so the kind-based palette stays
     // recognisable.
-    const baseStrokeWidth =
-        typeof style?.strokeWidth === 'number'
-            ? (style.strokeWidth as number) + (selected ? 0.75 : 0)
-            : selected
-              ? 2.25
-              : 1.5;
+    let baseStrokeWidth;
+    if (typeof style?.strokeWidth === 'number') {
+        baseStrokeWidth = (style.strokeWidth as number) + (selected ? 0.75 : 0);
+    } else if (selected) {
+        baseStrokeWidth = 2.25;
+    } else {
+        baseStrokeWidth = 1.5;
+    }
     // Live-status edges read better with a slightly bolder stroke
     // because the dashes break up the line. Bump from 1.5 → 2 so
     // the marching-ants pattern stays legible at default zoom.
@@ -669,7 +698,9 @@ export const AnimatedEdge: React.FC<EdgeProps> = ({
         key: string
     ): React.ReactNode => {
         const length = Math.hypot(tip.x - tail.x, tip.y - tail.y);
-        if (length < 0.5) return null;
+        if (length < 0.5) {
+            return null;
+        }
         const transform = `translate(${tip.x}, ${tip.y}) rotate(${angleBetween(
             tail,
             tip

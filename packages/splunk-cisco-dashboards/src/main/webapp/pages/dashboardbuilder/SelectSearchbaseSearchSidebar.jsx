@@ -1,19 +1,17 @@
+import PropTypes from 'prop-types';
 import { useDashboardApi } from '@splunk/dashboard-context';
 import Button from '@splunk/react-ui/Button';
-import { _ } from '@splunk/ui-utils/i18n';
-import { getSearches } from '../../common/lib/searchbase';
+
 import React, { useState, useCallback, useEffect } from 'react';
 import Menu from '@splunk/react-ui/Menu';
 import WaitSpinner from '@splunk/react-ui/WaitSpinner';
 import Text from '@splunk/react-ui/Text';
+import { getSearches } from '../../common/lib/searchbase';
 import { getDashboardTimeQueryParameters } from './dashboardTimeUtils';
 
-const cancelButtonStyle = {
-    margin: '10px 15px',
-};
+
 
 const SelectSearchbaseSearchSidebar = ({ dataSourceTemplate, from, dataSourceBindingType }) => {
-    const [selectedSearchbaseSearch, setSelectedSearchbaseSearch] = useState(undefined);
     const [searches, setSearches] = useState([]);
     const [selectedSearch, setSelectedSearch] = useState();
     const [searchValue, setSearchValue] = useState('');
@@ -21,13 +19,11 @@ const SelectSearchbaseSearchSidebar = ({ dataSourceTemplate, from, dataSourceBin
     const dashboardApi = useDashboardApi();
 
     useEffect(() => {
-        if (searches.length == 0) {
-            const getSearchesList = async () => {
-                const data = await getSearches();
-                setSearches(data.entry);
-            };
-            getSearchesList();
-        }
+        const getSearchesList = async () => {
+            const data = await getSearches();
+            setSearches(data.entry);
+        };
+        getSearchesList();
     }, []);
 
     const openNewDataSourcePanel = useCallback(
@@ -58,7 +54,7 @@ const SelectSearchbaseSearchSidebar = ({ dataSourceTemplate, from, dataSourceBin
                 },
                 name: newSBSearch.name,
             };
-            //setSelectedSearchbaseSearch(newSBSearch);
+            // setSelectedSearchbaseSearch(newSBSearch);
             openNewDataSourcePanel(newDs, newSBSearch.metaData);
         },
         [dashboardApi, openNewDataSourcePanel, dataSourceTemplate]
@@ -71,8 +67,8 @@ const SelectSearchbaseSearchSidebar = ({ dataSourceTemplate, from, dataSourceBin
 
     return (
         <div>
-            {!searches || searches.length == 0 ? (
-                <WaitSpinner size="large" style={{ margin: 15 }}></WaitSpinner>
+            {!searches || searches.length === 0 ? (
+                <WaitSpinner size="large" style={{ margin: 15 }} />
             ) : (
                 <>
                     <Text
@@ -89,17 +85,17 @@ const SelectSearchbaseSearchSidebar = ({ dataSourceTemplate, from, dataSourceBin
                         }}
                     >
                         {searches
-                            .filter((s) => s.content.search_type == 'display')
+                            .filter((s) => s.content.search_type === 'display')
                             .filter(
                                 (s) =>
-                                    searchValue == '' ||
+                                    searchValue === '' ||
                                     s.name.includes(searchValue) ||
                                     s.content.search_name?.includes(searchValue)
                             )
                             .map((search) => (
                                 <Menu.Item
                                     selectable
-                                    selected={search.name == selectedSearch?.name}
+                                    selected={search.name === selectedSearch?.name}
                                     onClick={() =>
                                         setSelectedSearch({
                                             name: search.name,
@@ -107,7 +103,7 @@ const SelectSearchbaseSearchSidebar = ({ dataSourceTemplate, from, dataSourceBin
                                     }
                                     description={search.name}
                                     style={
-                                        search.name == selectedSearch?.name
+                                        search.name === selectedSearch?.name
                                             ? {
                                                   background: '#e7f2fc',
                                               }
@@ -134,3 +130,9 @@ const SelectSearchbaseSearchSidebar = ({ dataSourceTemplate, from, dataSourceBin
 };
 
 export default SelectSearchbaseSearchSidebar;
+
+SelectSearchbaseSearchSidebar.propTypes = {
+    dataSourceTemplate: PropTypes.shape({ type: PropTypes.string, options: PropTypes.shape({}) }),
+    from: PropTypes.shape({ activePanel: PropTypes.string }),
+    dataSourceBindingType: PropTypes.string,
+};
