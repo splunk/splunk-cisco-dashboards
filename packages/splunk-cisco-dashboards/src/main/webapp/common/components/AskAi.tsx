@@ -275,12 +275,31 @@ export default function AskAi({
     const [result, setResult] = useState<Result | null>(null);
     const [phase, setPhase] = useState<'catalogue' | 'configuration' | 'model' | null>(null);
     const loading = phase !== null;
+    const [classifications, setClassifications] = useState<Map<string, Set<string>>>(new Map());
+
     const [destinationId, setDestinationId] = useState('');
     const [adding, setAdding] = useState(false);
     const [feedback, setFeedback] = useState<{ text: string; error?: boolean; savedId?: string } | null>(null);
 
     const [settings, setSettings] = useState<AskAiSettings>();
     const [conversation, setConversation] = useState<ChatTurn[]>([]);
+    const reviewingClassification = open && conversation.some((turn) => turn.draftReview?.addingToSearchbase);
+    useEffect(() => {
+        if (!reviewingClassification) return;
+        let active = true;
+        getSearchbaseCatalogue({ allApps: true, includeHidden: true }).then((records) => {
+            const choices = new Map<string, Set<string>>();
+            for (const record of records) {
+                const category = record.category.trim();
+                if (!category) continue;
+                const options = choices.get(category) ?? new Set<string>();
+                if (record.subCategory.trim()) options.add(record.subCategory.trim());
+                choices.set(category, options);
+            }
+            if (active) setClassifications(choices);
+        }).catch(() => { /* The draft's existing classification remains available. */ });
+        return () => { active = false; };
+    }, [reviewingClassification]);
     const currentTurn = conversation[conversation.length - 1];
     const answer = currentTurn?.answer;
     const modelFailed = currentTurn?.modelFailed;
@@ -818,6 +837,8 @@ export default function AskAi({
         const explainLabel = draftReview?.saved ? 'Explain this search' : 'Explain this draft';
 
         const metadata = draftMetadata(turn);
+        const categories = [...new Set([turn.draftReference?.category.trim() || 'Custom', metadata.category, ...classifications.keys()])].sort();
+        const subCategories = [...new Set([metadata.subCategory, ...(classifications.get(metadata.category) ?? [])])].sort();
         const draftFields = (
             <Content>
                 <ControlGroup label="Search name">
@@ -914,12 +935,22 @@ export default function AskAi({
                                 <CollapsiblePanel appearance="subtle" inset={false} title="Classification">
                                     <Content>
                                         <ControlGroup label="Category">
-                                            <Text value={metadata.category} disabled={editsLocked}
-                                                onChange={(_, { value }) => updateDraftReview(turn.id, { category: value })} />
+                                            <Select value={metadata.category} disabled={editsLocked}
+                                                onChange={(_, { value }) => {
+                                                    const category = String(value);
+                                                    const options = classifications.get(category);
+                                                    const subCategory = options?.has(metadata.subCategory)
+                                                        ? metadata.subCategory : [...(options ?? [])].sort()[0] ?? 'Search';
+                                                    updateDraftReview(turn.id, { category, subCategory });
+                                                }}>
+                                                {categories.map((option) => <Select.Option key={option} value={option} label={option} />)}
+                                            </Select>
                                         </ControlGroup>
                                         <ControlGroup label="Sub-category">
-                                            <Text value={metadata.subCategory} disabled={editsLocked}
-                                                onChange={(_, { value }) => updateDraftReview(turn.id, { subCategory: value })} />
+                                            <Select value={metadata.subCategory} disabled={editsLocked}
+                                                onChange={(_, { value }) => updateDraftReview(turn.id, { subCategory: String(value) })}>
+                                                {subCategories.map((option) => <Select.Option key={option} value={option} label={option} />)}
+                                            </Select>
                                         </ControlGroup>
                                         <ControlGroup label="Tags" help="Separate tags with commas.">
                                             <Text value={metadata.tags} disabled={editsLocked}
