@@ -520,7 +520,9 @@ export default function AskAi({
             title: (turn.draftReview?.title ?? reply.search.title).trim(),
             spl: turn.draftReview?.validatedSpl ?? turn.draftReview?.editedSpl ?? reply.search.spl,
         };
+        if (save) setFeedback(null);
         if (!draft.title || !draft.spl.trim()) {
+            if (save) setFeedback({ text: 'Enter a search name and SPL before saving.', error: true });
             updateDraftReview(turn.id, { error: 'Enter a search name and SPL before continuing.' });
             return;
         }
@@ -543,6 +545,9 @@ export default function AskAi({
                     else if (!turn.draftReview?.id) updateDraftReview(turn.id, { id: undefined });
                 });
                 review = { saved };
+                if (requestDrawerRevision === drawerRevision.current) {
+                    setFeedback({ text: `Saved “${saved.searchName}” to Searchbase.` });
+                }
                 setResult((current) => {
                     if (!current) return { question: turn.question, ambiguousIds: new Set(), records: [saved], visibleCount: 1 };
                     if (current.records.some(({ id: recordId, ownerApp }) => recordId === saved.id && ownerApp === saved.ownerApp)) return current;
@@ -565,7 +570,11 @@ export default function AskAi({
             }
             updateDraftReview(turn.id, review);
         } catch (error) {
-            updateDraftReview(turn.id, { error: error instanceof Error ? error.message : 'The draft could not be checked.' });
+            const reason = error instanceof Error ? error.message : 'The draft could not be checked.';
+            updateDraftReview(turn.id, { error: reason });
+            if (save && requestDrawerRevision === drawerRevision.current) {
+                setFeedback({ text: `Save unconfirmed for “${draft.title}”. ${reason}`, error: true });
+            }
         } finally {
             setDraftOperation(null);
         }
@@ -853,7 +862,7 @@ export default function AskAi({
                             )}
                             {!draftReview?.saved && settings?.writable && !draftReview?.addingToSearchbase && (
                                 <Button appearance="secondary" label="Add to Searchbase" disabled={actionsDisabled}
-                                    onClick={() => updateDraftReview(turn.id, { addingToSearchbase: true })} />
+                                    onClick={() => { setFeedback(null); updateDraftReview(turn.id, { addingToSearchbase: true }); }} />
                             )}
                             <Button appearance="secondary" label={explainLabel} aria-label={`${explainLabel} for ${draftTitle}`}
                                 disabled={actionsDisabled}
@@ -879,6 +888,7 @@ export default function AskAi({
                         {!draftReview?.saved && (draftReview?.addingToSearchbase ? (
                             <Content>
                                 <Heading level={4} variant="title4">Review before adding to Searchbase</Heading>
+                                <p>Your draft is ready. Select Save to Searchbase to create the search.</p>
                                 {draftFields}
                                 <ActionRow>
                                     <Button label="Save to Searchbase" disabled={actionsDisabled}
@@ -972,6 +982,7 @@ export default function AskAi({
                             <span>{activity}</span>
                         </>}
                     </ActivityStatus>
+                    {feedbackMessage}
                     {questionForm}
                     <ComposerActions>
                         {answer && <Button appearance="subtle" label="Read latest reply" onClick={() => latestReplyHeading.current?.focus()} />}
@@ -1034,7 +1045,6 @@ export default function AskAi({
                                             : 'Ask AI couldn’t answer, and Searchbase found no close matches. Try a shorter question or a product name.'}
                                     </Message>
                                 )}
-                                {feedbackMessage}
                             </Transcript>}
                         </>
                     ) : <>
