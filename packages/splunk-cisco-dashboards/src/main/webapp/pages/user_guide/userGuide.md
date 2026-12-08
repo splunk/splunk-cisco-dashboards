@@ -2,7 +2,7 @@
 exportTitle: Splunk Secure Networking Essentials User Guide
 contentOwner: splunk-cisco-dashboards
 version: 1.1.0
-lastUpdated: November 2026
+lastUpdated: December 2026
 ---
 <!-- Single source of truth for the in-product User Guide and release history. -->
 
@@ -35,7 +35,7 @@ Use the app to:
 
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
-::: release Release Notes | November 2026 - Version 1.1.0
+::: release Release Notes | December 2026 - Version 1.1.0
 
 - **Find searches and Ask AI (Preview):** Find existing Searchbase searches and add them to a workspace section. When an administrator enables an AI Toolkit model connection, authorized users can also explain, draft, and refine SPL from the same button. Open **Setup > Review packages > Set up Ask AI** to test and enable a connection.
 - **Review Ask AI drafts in Search:** Review the draft SPL, then select **Open in Search** to run it with the workspace time range.
@@ -755,6 +755,14 @@ The picker opens in **Suggested** scope with searches from `splunk-cisco-dashboa
 Workspace managers can publish a tile style from **Configure tile > Chart style > Save as workspace default for all users**. Personal choices take precedence; choose **Default** on a tile to inherit the shared style. Publishing affects only the selected workspace and does not change the search definition.
 
 **SGT assignment coverage:** The Secure Networking workspace includes `secure_networking_sgt_assignment_coverage_trend` in Scalable Network Segmentation, replacing SGACL Enforcement Activity Trend. Select **View coverage by site/device** to open `secure_networking_sgt_assignment_coverage_by_site_device`. Coverage is the percentage of successful ISE authentication events with one usable, non-default SGT. Missing, default, and conflicting tag values remain in the denominator; the selected-window percentage is weighted by event count. Repeated authentications count repeatedly, so this measures reported authentication coverage rather than distinct endpoints or SGACL enforcement. An empty window reports no observations, with no coverage percentage. The detail retains missing or ambiguous site/device context and returns at most 1,000 groups; `TotalGroups` and `DetailRowsTruncated` indicate additional groups. Existing shared or personal layout overrides retain their saved tiles; a workspace manager can replace the old tile and publish the layout to adopt this change.
+
+### Find, draft, and save a search with Ask AI (Preview)
+
+Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. To enable model-backed conversations, an administrator opens **Setup > Review packages > Set up Ask AI**, enters the AI Toolkit connection name, and selects **Test and enable**. Users need access to that connection and the `apply_ai_commander_command` capability. Questions, recent replies, and selected search definitions go to the configured model. Searchbase matches remain available if the model is unavailable.
+
+Ask a question, then send a follow-up to refine the draft. Expand **View draft SPL** to check the data source, fields, and calculation. **Validate SPL** checks syntax. For example, a host-wide memory metric includes other processes on the host. To measure Splunk itself, verify that the query selects Splunk process telemetry.
+
+Select **Open in Search** to run the displayed SPL with the workspace time range. With write access, use **Save to Searchbase** for a draft that passes validation. **Open in Searchbase** opens the saved record at **Basic Information**. For a draft requiring manual review, use **Edit draft** to revise it before saving. To place a saved match, choose a workspace section and select **Add for me** for this browser or **Add for everyone** for the shared layout if you manage that workspace.
 
 ### Configure the Signal Rail
 
