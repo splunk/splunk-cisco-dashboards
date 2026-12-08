@@ -3,6 +3,19 @@ import { createPortal } from 'react-dom';
 import Button from '@splunk/react-ui/Button';
 import { motion } from 'motion/react';
 import {
+    Area,
+    AreaChart,
+    Bar,
+    BarChart,
+    CartesianGrid,
+    Line,
+    LineChart,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+} from 'recharts';
+import {
     Activity,
     ArrowDownRight,
     ArrowUpRight,
@@ -22,28 +35,9 @@ import {
     X,
     Zap,
 } from '@/common/icons/SuiIcon';
-import {
-    Area,
-    AreaChart,
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Line,
-    LineChart,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
 import { cn } from '@/common/lib/utils';
 import { C3_VISUALIZATION_COLORS } from '@/common/theme/c3VisualizationPalette';
-import type {
-    KPIChartType,
-    KPIIconName,
-    KPIInstance,
-    KPIThresholdDirection,
-    KPIThresholds,
-} from '@/data/kpi-templates';
+import type { KPIIconName, KPIInstance, KPIThresholds } from '@/data/kpi-templates';
 
 export type KPIStatus = 'healthy' | 'warning' | 'critical';
 
@@ -112,12 +106,20 @@ export const computeKPIStatus = (
     thresholds: KPIThresholds
 ): KPIStatus => {
     if (thresholds.direction === 'higher-is-better') {
-        if (value >= thresholds.healthy) return 'healthy';
-        if (value >= thresholds.warning) return 'warning';
+        if (value >= thresholds.healthy) {
+            return 'healthy';
+        }
+        if (value >= thresholds.warning) {
+            return 'warning';
+        }
         return 'critical';
     }
-    if (value <= thresholds.healthy) return 'healthy';
-    if (value <= thresholds.warning) return 'warning';
+    if (value <= thresholds.healthy) {
+        return 'healthy';
+    }
+    if (value <= thresholds.warning) {
+        return 'warning';
+    }
     return 'critical';
 };
 
@@ -161,8 +163,8 @@ const statusTone: Record<
 
 const compactNumber = (value: number): string => {
     const abs = Math.abs(value);
-    if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, '')}m`;
-    if (abs >= 1_000) return `${(value / 1_000).toFixed(1).replace(/\.0$/, '')}k`;
+    if (abs >= 1_000_000) {return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, '')}m`;}
+    if (abs >= 1_000) {return `${(value / 1_000).toFixed(1).replace(/\.0$/, '')}k`;}
     return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, '');
 };
 
@@ -173,13 +175,13 @@ const formatThreshold = (
 ): string => {
     const suffix = unit ?? '';
     if (thresholds.direction === 'higher-is-better') {
-        if (label === 'Healthy') return `>= ${thresholds.healthy}${suffix}`;
+        if (label === 'Healthy') {return `>= ${thresholds.healthy}${suffix}`;}
         if (label === 'Warning') {
             return `${thresholds.warning}${suffix}-${thresholds.healthy}${suffix}`;
         }
         return `< ${thresholds.warning}${suffix}`;
     }
-    if (label === 'Healthy') return `<= ${thresholds.healthy}${suffix}`;
+    if (label === 'Healthy') {return `<= ${thresholds.healthy}${suffix}`;}
     if (label === 'Warning') {
         return `${thresholds.healthy}${suffix}-${thresholds.warning}${suffix}`;
     }
@@ -187,8 +189,12 @@ const formatThreshold = (
 };
 
 const chartColor = (kpi: KPIInstance, status: KPIStatus): string => {
-    if (status === 'critical') return C3_VISUALIZATION_COLORS.critical;
-    if (status === 'warning') return C3_VISUALIZATION_COLORS.caution;
+    if (status === 'critical') {
+        return C3_VISUALIZATION_COLORS.critical;
+    }
+    if (status === 'warning') {
+        return C3_VISUALIZATION_COLORS.caution;
+    }
     return kpi.color;
 };
 
@@ -306,7 +312,9 @@ const HelpTooltip: React.FC<HelpTooltipProps> = ({ kpi }) => {
     const status = computeKPIStatus(getStatusBasis(kpi), kpi.thresholds);
 
     useLayoutEffect(() => {
-        if (!open || !triggerRef.current) return;
+        if (!open || !triggerRef.current) {
+            return;
+        }
         const rect = triggerRef.current.getBoundingClientRect();
         const width = 320;
         const height = tooltipRef.current?.getBoundingClientRect().height ?? 0;
@@ -319,9 +327,13 @@ const HelpTooltip: React.FC<HelpTooltipProps> = ({ kpi }) => {
     }, [open, kpi.description, kpi.thresholds]);
 
     useLayoutEffect(() => {
-        if (!open) return undefined;
+        if (!open) {
+            return undefined;
+        }
         const reposition = () => {
-            if (!triggerRef.current) return;
+            if (!triggerRef.current) {
+                return;
+            }
             const rect = triggerRef.current.getBoundingClientRect();
             const width = 320;
             setCoords({

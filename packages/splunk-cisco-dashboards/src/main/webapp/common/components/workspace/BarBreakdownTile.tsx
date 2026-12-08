@@ -40,6 +40,7 @@ import { TileActionMenu, TileDrilldownButton } from "./TileActionMenu";
 import { cn } from "@/common/lib/utils";
 import { formatCompactMetricNumber } from "@/common/lib/metricValueFormat";
 import type { DataSource, NoDataReason } from "@/common/hooks/useMetric";
+import { tileSourceStatus } from './tileSourceStatus';
 
 interface BarBreakdownTileProps {
   label: string;
@@ -121,21 +122,31 @@ const SEVERITY_COLOR_MAP: Array<{ match: RegExp; color: string }> = [
 const FALLBACK_COLOR = "var(--sui-content-info, #649ef5)";
 
 const colorForLabel = (label: string): string => {
-  if (typeof label !== "string" || label.length === 0) return FALLBACK_COLOR;
-  if (/^(unknown|unavailable|unreported|not reported|n\/a)$/i.test(label.trim())) return "var(--sui-content-muted)";
+  if (typeof label !== "string" || label.length === 0) {
+    return FALLBACK_COLOR;
+  }
+  if (/^(unknown|unavailable|unreported|not reported|n\/a)$/i.test(label.trim())) {
+    return "var(--sui-content-muted)";
+  }
   for (const entry of SEVERITY_COLOR_MAP) {
-    if (entry.match.test(label)) return entry.color;
+    if (entry.match.test(label)) {
+        return entry.color;
+    }
   }
   return FALLBACK_COLOR;
 };
 
 const dimensionPriority = (label: string): number => {
-  if (typeof label !== "string") return 99;
+  if (typeof label !== "string") {
+    return 99;
+  }
   return SEVERITY_PRIORITY[label.trim().toLowerCase()] ?? 99;
 };
 
 const coerceNumber = (raw: unknown): number => {
-  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return raw;
+  }
   if (typeof raw === "string") {
     const n = Number(raw.trim());
     return Number.isFinite(n) ? n : 0;
@@ -224,13 +235,17 @@ export const BarBreakdownTile: React.FC<BarBreakdownTileProps> = ({
     for (const r of rows) {
       const dimRaw = r[dimensionCol];
       const valRaw = r[valueCol];
-      const key =
-        typeof dimRaw === "string"
-          ? dimRaw.trim()
-          : dimRaw === null || dimRaw === undefined
-            ? ""
-            : String(dimRaw);
-      if (key === "") continue;
+      let key;
+      if (typeof dimRaw === "string") {
+        key = dimRaw.trim();
+      } else if (dimRaw === null || dimRaw === undefined) {
+        key = "";
+      } else {
+        key = String(dimRaw);
+      }
+      if (key === "") {
+        continue;
+      }
       buckets.set(key, (buckets.get(key) ?? 0) + coerceNumber(valRaw));
     }
     const entries = Array.from(buckets.entries()).map(([key, value]) => ({
@@ -242,7 +257,9 @@ export const BarBreakdownTile: React.FC<BarBreakdownTileProps> = ({
     entries.sort((a, b) => {
       const pa = dimensionPriority(a.key);
       const pb = dimensionPriority(b.key);
-      if (pa !== pb) return pa - pb;
+      if (pa !== pb) {
+        return pa - pb;
+      }
       return b.value - a.value;
     });
     const total = entries.reduce((acc, e) => acc + e.value, 0);
@@ -253,13 +270,21 @@ export const BarBreakdownTile: React.FC<BarBreakdownTileProps> = ({
   const visibleEntries = aggregated.entries.slice(0, visibleRowCap);
   const fixedScale = typeof maximum === "number" && Number.isFinite(maximum) && maximum > 0;
   const scaleMaximum = fixedScale ? maximum : aggregated.max;
-  const formatMeasurement = (value: number) => `${formatCount(value)}${unit === "%" ? "%" : unit ? ` ${unit}` : ""}`;
+  const formatMeasurement = (value: number) => `${formatCount(value)}${unit && unit !== "%" ? ` ${unit}` : (unit ?? "")}`;
   const valueColumnCharacters = aggregated.entries.reduce(
     (longest, entry) => Math.max(longest, formatMeasurement(entry.value).length + 2), 4,
   );
-  const barWidth = (value: number) => scaleMaximum > 0
-    ? fixedScale ? Math.min(100, Math.max(0, value / scaleMaximum * 100))
-      : Math.max(2, value / scaleMaximum * 100) : 0;
+  const barWidth = (value: number) => {
+    if (scaleMaximum > 0) {
+      if (fixedScale) {
+        return Math.min(100, Math.max(0, value / scaleMaximum * 100));
+      }
+        return Math.max(2, value / scaleMaximum * 100);
+
+    }
+      return 0;
+
+  };
   const overflowCount = Math.max(
     0,
     aggregated.entries.length - visibleEntries.length,
@@ -282,18 +307,10 @@ export const BarBreakdownTile: React.FC<BarBreakdownTileProps> = ({
         <span
           className={cn(
             "absolute top-1 right-2 w-1.5 h-1.5 rounded-full",
-            source === "live"
-              ? "sui-bg-positive"
-              : source === "loading"
-                ? "sui-bg-warning animate-pulse"
-                : "sui-bg-floating",
+            tileSourceStatus[source].className,
           )}
           title={
-            source === "live"
-              ? "Wired to saved search (live)"
-              : source === "loading"
-                ? "Loading saved search…"
-                : "No saved search assigned"
+            tileSourceStatus[source].title
           }
         />
       )}

@@ -69,20 +69,26 @@ export const KPIConfigModal: React.FC<KPIConfigModalProps> = ({
     }, [kpi]);
 
     useEffect(() => {
-        if (!kpi) return undefined;
+        if (!kpi) {
+            return undefined;
+        }
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape' && !confirmReset) onClose();
+            if (event.key === 'Escape' && !confirmReset) {onClose();}
         };
         document.addEventListener('keydown', onKeyDown);
         return () => document.removeEventListener('keydown', onKeyDown);
     }, [confirmReset, kpi, onClose]);
 
     const IconPreview = useMemo(() => {
-        if (!draft) return Gauge;
+        if (!draft) {
+            return Gauge;
+        }
         return iconRegistry[draft.icon] ?? Gauge;
     }, [draft]);
 
-    if (!kpi || !draft || typeof document === 'undefined') return null;
+    if (!kpi || !draft || typeof document === 'undefined') {
+        return null;
+    }
 
     const portalTarget = document.getElementById('scan-root') ?? document.body;
 
@@ -109,10 +115,10 @@ export const KPIConfigModal: React.FC<KPIConfigModalProps> = ({
     };
 
     const editor = (
-        <div
+        <div // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- Backdrop dismissal supplements the keyboard-accessible Close control.
             className="fixed inset-0 z-[9997] flex items-center justify-center overflow-hidden sui-bg-page p-3 backdrop-blur-sm sm:p-5"
             onMouseDown={(event) => {
-                if (event.target === event.currentTarget) onClose();
+                if (event.target === event.currentTarget) {onClose();}
             }}
             role="dialog"
             aria-modal="true"

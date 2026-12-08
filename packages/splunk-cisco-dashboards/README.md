@@ -14,6 +14,7 @@ networking pillars and workplace scenarios.
 - **Save a draft to Searchbase:** Users with write access can select **Add to Searchbase**, review the prefilled draft, save it and reopen their records at **Basic Information**. Syntax validation does not verify that a draft measures the requested metric.
 - **Workspace drilldowns:** Open a tile’s drilldown to view full-height results. Switch between named views when there are related searches, or open **Search guidance** for the active view. Returning to results restores your table sort and scroll position.
 - **Workspace resets:** Reset your personal workspace to its published defaults, or restore a built-in workspace’s published settings and shared tile defaults as an administrator. Redundant Searchbase tile overrides are removed so future packaged defaults can take effect.
+- **Workspace feedback:** If a shared workspace change or reset fails, the workspace shows a dismissible error with the reason. Fixed a startup error that could prevent a workspace from opening when Splunk loaded its page scripts twice.
 
 ### 1.0.90
 - **New dashboards:** DC Networking Operations, Catalyst Operations (Preview), and Security Operations Overview (Preview).

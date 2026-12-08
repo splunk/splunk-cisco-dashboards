@@ -1124,12 +1124,12 @@ assert.match(
 );
 assert.match(
   read("src/main/webapp/common/components/workspace/SignalTickerRail.tsx"),
-  /const DEFAULT_APP = 'splunk-cisco-dashboards'[\s\S]*?useState\(DEFAULT_APP\)[\s\S]*?if \(!open \|\| catalogueLoading\) return;[\s\S]*?setSelectedApp\(DEFAULT_APP\)[\s\S]*?setSelectedApp\(apps\.includes\(DEFAULT_APP\) \? DEFAULT_APP : ALL_APPS\)/,
+  /const DEFAULT_APP = 'splunk-cisco-dashboards'[\s\S]*?useState\(DEFAULT_APP\)[\s\S]*?if \(!open \|\| catalogueLoading\)\s*\{\s*return;\s*\}[\s\S]*?setSelectedApp\(DEFAULT_APP\)[\s\S]*?setSelectedApp\(apps\.includes\(DEFAULT_APP\) \? DEFAULT_APP : ALL_APPS\)/,
   "Signal Rail search filters must default and reset to this app when available",
 );
 assert.match(
   topology,
-  /\{canManageTopology && \([\s\S]*?: "Edit topology"/,
+  /editTopologyLabel = "Edit topology";[\s\S]*?\{canManageTopology && \([\s\S]*?label=\{\s*editTopologyLabel\s*\}[\s\S]*?onClick=\{openEditor\}/,
 );
 assert.match(
   picker,

@@ -15,6 +15,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { keySearchResults } from '@/common/lib/searchResultKeys';
 import { ArrowDown, ArrowUp, ArrowUpDown } from '@/common/icons/SuiIcon';
 import {
     InfoTooltip,
@@ -33,6 +34,7 @@ import {
     sortTableRows,
     type TableSortDirection,
 } from './tableSort';
+import { tileSourceStatus } from './tileSourceStatus';
 
 interface TableTileProps {
     label: string;
@@ -87,15 +89,23 @@ const ROW_HEIGHT_PX = 22;
 const HEADER_HEIGHT_PX = 22;
 
 const formatCellValue = (raw: unknown): string => {
-    if (raw === null || raw === undefined) return '—';
+    if (raw === null || raw === undefined) {
+        return '—';
+    }
     if (typeof raw === 'number') {
-        if (!Number.isFinite(raw)) return '—';
+        if (!Number.isFinite(raw)) {
+            return '—';
+        }
         // Tabular numbers + locale formatting matches the rest of the
         // dashboard's number conventions (1,234 instead of 1234).
         return raw.toLocaleString(undefined, { maximumFractionDigits: 2 });
     }
-    if (typeof raw === 'string') return raw;
-    if (typeof raw === 'boolean') return raw ? 'true' : 'false';
+    if (typeof raw === 'string') {
+        return raw;
+    }
+    if (typeof raw === 'boolean') {
+        return raw ? 'true' : 'false';
+    }
     try {
         return JSON.stringify(raw);
     } catch {
@@ -104,10 +114,14 @@ const formatCellValue = (raw: unknown): string => {
 };
 
 const looksNumeric = (raw: unknown): boolean => {
-    if (typeof raw === 'number') return Number.isFinite(raw);
+    if (typeof raw === 'number') {
+        return Number.isFinite(raw);
+    }
     if (typeof raw === 'string') {
         const t = raw.trim();
-        if (t === '') return false;
+        if (t === '') {
+            return false;
+        }
         return Number.isFinite(Number(t));
     }
     return false;
@@ -123,8 +137,12 @@ const isNumericColumn = (
     let saw = false;
     for (const r of rows) {
         const v = r[column];
-        if (v === null || v === undefined || v === '') continue;
-        if (!looksNumeric(v)) return false;
+        if (v === null || v === undefined || v === '') {
+            continue;
+        }
+        if (!looksNumeric(v)) {
+            return false;
+        }
         saw = true;
     }
     return saw;
@@ -230,14 +248,20 @@ export const TableTile: React.FC<TableTileProps> = ({
     );
 
     const sortKind = useMemo(() => {
-        if (!sortState.column || !sortState.direction || sparklineColumns.has(sortState.column)) return null;
+        if (!sortState.column || !sortState.direction || sparklineColumns.has(sortState.column)) {
+            return null;
+        }
         return detectColumnSortKind(sortState.column, rows);
     }, [rows, sortState.column, sortState.direction, sparklineColumns]);
 
     const displayRows = useMemo(() => {
         const { column, direction } = sortState;
-        if (!column || !direction || !sortKind) return rows;
-        if (!columns.includes(column)) return rows;
+        if (!column || !direction || !sortKind) {
+            return rows;
+        }
+        if (!columns.includes(column)) {
+            return rows;
+        }
         return sortTableRows(rows, column, direction, sortKind);
     }, [columns, rows, sortKind, sortState]);
 
@@ -262,18 +286,10 @@ export const TableTile: React.FC<TableTileProps> = ({
                 <span
                     className={cn(
                         'absolute top-1 right-2 w-1.5 h-1.5 rounded-full',
-                        source === 'live'
-                            ? 'sui-bg-positive'
-                            : source === 'loading'
-                            ? 'sui-bg-warning animate-pulse'
-                            : 'sui-bg-floating'
+                        tileSourceStatus[source].className
                     )}
                     title={
-                        source === 'live'
-                            ? 'Wired to saved search (live)'
-                            : source === 'loading'
-                            ? 'Loading saved search…'
-                            : 'No saved search assigned'
+                        tileSourceStatus[source].title
                     }
                 />
             )}
@@ -355,20 +371,23 @@ export const TableTile: React.FC<TableTileProps> = ({
                                         const direction = !isSparkline && sortState.column === col
                                             ? sortState.direction
                                             : null;
-                                        const SortIcon = direction
-                                            ? direction === 'asc'
-                                                ? ArrowUp
-                                                : ArrowDown
-                                            : ArrowUpDown;
+                                        let SortIcon;
+                                        if (direction) {
+                                            if (direction === 'asc') {
+                                                SortIcon = ArrowUp;
+                                            } else {
+                                                SortIcon = ArrowDown;
+                                            }
+                                        } else {
+                                            SortIcon = ArrowUpDown;
+                                        }
                                         const alignRight = numericColumnFlags[idx];
                                         return (
                                             <th
                                                 key={col}
                                                 scope="col"
                                                 aria-sort={
-                                                    direction
-                                                        ? direction === 'asc' ? 'ascending' : 'descending'
-                                                        : undefined
+                                                    direction ? ({ asc: "ascending", desc: "descending" } as const)[direction] : undefined
                                                 }
                                                 className={cn(
                                                     'p-0 font-semibold text-xs uppercase tracking-wide  sui-color-default whitespace-nowrap border-b  sui-border-default',
@@ -409,9 +428,9 @@ export const TableTile: React.FC<TableTileProps> = ({
                                 </tr>
                             </thead>
                             <tbody>
-                                {displayRows.map((row, rowIdx) => (
+                                {keySearchResults(displayRows).map(({ key, row }) => (
                                     <tr
-                                        key={rowIdx}
+                                        key={key}
                                         className="border-t sui-border-weak"
                                     >
                                         {columns.map((col, colIdx) => {

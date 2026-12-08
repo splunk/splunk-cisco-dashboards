@@ -13,7 +13,17 @@ function load(relative, mocks = {}) {
     } }).outputText;
     const module = { exports: {} };
     new Function('require', 'exports', 'module', js)(
-        (id) => Object.hasOwn(mocks, id) ? mocks[id] : require(id), module.exports, module,
+        (id) => {
+            if (Object.hasOwn(mocks, id)) return mocks[id];
+            if (id.startsWith('@/')) return load('src/main/webapp/' + id.slice(2) + '.ts', mocks);
+            if (id.startsWith('./')) {
+                const dependency = path.join(path.dirname(relative), id);
+                for (const suffix of ['.ts', '.tsx']) {
+                    if (fs.existsSync(path.join(root, dependency + suffix))) return load(dependency + suffix, mocks);
+                }
+            }
+            return require(id);
+        }, module.exports, module,
     );
     return module.exports;
 }
@@ -24,6 +34,16 @@ const stanzas = new Map([...conf.matchAll(/^\[(dc_workspace_[^\]]+)\]\n([\s\S]*?
     .map((m) => [m[1], m[2]]));
 const spl = (id) => stanzas.get(id).match(/^search = ([\s\S]*)/m)[1].trim().replace(/\\\n/g, '\n').replace(/\n# END DC NETWORKING WORKSPACE$/, '');
 const definition = JSON.parse(fs.readFileSync(path.join(root, 'src/main/resources/splunk/default/data/ui/views/dc_networking_operations.xml'), 'utf8').match(/<!\[CDATA\[([\s\S]*?)\]\]>/)[1]);
+
+test('search result keys survive sorting and distinguish duplicate rows', () => {
+    const { keySearchResults } = load('src/main/webapp/common/lib/searchResultKeys.ts');
+    const a = { name: 'switch', count: 3 };
+    const b = { name: 'switch', count: 4 };
+    const keys = rows => keySearchResults(rows).map(item => item.key);
+    const [first, second, repeated] = keys([a, b, a]);
+    assert.equal(new Set([first, second, repeated]).size, 3);
+    assert.deepEqual(keys([b, a, a]), [second, first, repeated]);
+});
 
 test('DC scope is exact, bounded, injected before aggregation, and rejects SPL/macros/tokens', () => {
     const query = spl('dc_workspace_nd_anomalies');

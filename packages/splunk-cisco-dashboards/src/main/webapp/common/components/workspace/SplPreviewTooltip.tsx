@@ -152,7 +152,9 @@ export const SplPreviewTooltip: React.FC<SplPreviewTooltipProps> = ({
     };
 
     useEffect(() => {
-        if (!isOpen) return undefined;
+        if (!isOpen) {
+            return undefined;
+        }
 
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key === 'Escape') {
@@ -165,8 +167,12 @@ export const SplPreviewTooltip: React.FC<SplPreviewTooltipProps> = ({
     }, [isOpen]);
 
     useLayoutEffect(() => {
-        if (!isOpen || !triggerRef.current) return;
-        if (manualCoords) return;
+        if (!isOpen || !triggerRef.current) {
+            return;
+        }
+        if (manualCoords) {
+            return;
+        }
         const triggerRect = triggerRef.current.getBoundingClientRect();
         const popoverHeight = popoverRef.current
             ? popoverRef.current.getBoundingClientRect().height
@@ -175,13 +181,19 @@ export const SplPreviewTooltip: React.FC<SplPreviewTooltipProps> = ({
     }, [anchor, fontScale, isOpen, manualCoords, maxWidth, spl, title, footnote]);
 
     useEffect(() => {
-        if (!isOpen) return undefined;
+        if (!isOpen) {
+            return undefined;
+        }
 
         const clampToViewport = () => {
-            if (!popoverRef.current) return;
+            if (!popoverRef.current) {
+                return;
+            }
             const rect = popoverRef.current.getBoundingClientRect();
             setManualCoords((currentManualCoords) => {
-                if (!currentManualCoords) return currentManualCoords;
+                if (!currentManualCoords) {
+                    return currentManualCoords;
+                }
                 return clampPopoverPosition(
                     currentManualCoords.left,
                     currentManualCoords.top,
@@ -190,7 +202,9 @@ export const SplPreviewTooltip: React.FC<SplPreviewTooltipProps> = ({
                 );
             });
             setCoords((currentCoords) => {
-                if (!currentCoords || manualCoords) return currentCoords;
+                if (!currentCoords || manualCoords) {
+                    return currentCoords;
+                }
                 return {
                     ...currentCoords,
                     ...clampPopoverPosition(
@@ -212,7 +226,9 @@ export const SplPreviewTooltip: React.FC<SplPreviewTooltipProps> = ({
     useEffect(() => {
         const onPointerMove = (event: PointerEvent) => {
             const drag = dragRef.current;
-            if (!drag || !popoverRef.current || !coords) return;
+            if (!drag || !popoverRef.current || !coords) {
+                return;
+            }
 
             const rect = popoverRef.current.getBoundingClientRect();
             const nextLeft = drag.startLeft + event.clientX - drag.startX;
@@ -223,7 +239,9 @@ export const SplPreviewTooltip: React.FC<SplPreviewTooltipProps> = ({
         };
 
         const onPointerUp = () => {
-            if (!dragRef.current) return;
+            if (!dragRef.current) {
+                return;
+            }
             dragRef.current = null;
             document.body.style.cursor = '';
             document.body.style.userSelect = '';
@@ -242,7 +260,9 @@ export const SplPreviewTooltip: React.FC<SplPreviewTooltipProps> = ({
     }, [coords]);
 
     const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-        if (!coords) return;
+        if (!coords) {
+            return;
+        }
         event.preventDefault();
         event.stopPropagation();
         const startLeft = manualCoords?.left ?? coords.left;

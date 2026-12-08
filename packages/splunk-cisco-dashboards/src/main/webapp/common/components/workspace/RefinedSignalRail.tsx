@@ -179,14 +179,23 @@ export default function RefinedSignalRail({ kpis, variant, fontSize, density, ro
     const viewport = useRef<HTMLDivElement>(null);
     const [width, setWidth] = useState(0);
     const [reducedMotion, setReducedMotion] = useState(false);
-    const minimum = fontSize === 'large' ? 240 : fontSize === 'small' ? 196 : 208;
+    let minimum;
+    if (fontSize === 'large') {
+        minimum = 240;
+    } else if (fontSize === 'small') {
+        minimum = 196;
+    } else {
+        minimum = 208;
+    }
     const layout = refinedSignalRailLayout(kpis.length, width, minimum, rows);
     const motionAvailable = kpis.length > 0 && !reducedMotion;
     const moving = durationSeconds > 0 && motionAvailable;
     const gridWidth = Math.max(width, layout.columns * minimum + (layout.columns - 1) * 8);
     useEffect(() => {
         const node = viewport.current;
-        if (!node) return;
+        if (!node) {
+            return undefined;
+        }
         const measure = () => setWidth(node.clientWidth);
         measure();
         const observer = new ResizeObserver(measure);
@@ -201,7 +210,9 @@ export default function RefinedSignalRail({ kpis, variant, fontSize, density, ro
     }, []);
     useEffect(() => onMotionAvailabilityChange(motionAvailable), [motionAvailable, onMotionAvailabilityChange]);
     const ordered = useMemo(() => {
-        if (variant !== 'prism-pulse') return kpis;
+        if (variant !== 'prism-pulse') {
+            return kpis;
+        }
         const firstCritical = kpis.findIndex(kpi => kpi.status === 'critical');
         return firstCritical > 0 ? [kpis[firstCritical], ...kpis.slice(0, firstCritical), ...kpis.slice(firstCritical + 1)] : kpis;
     }, [kpis, variant]);
@@ -216,9 +227,17 @@ export default function RefinedSignalRail({ kpis, variant, fontSize, density, ro
             {variant === 'prism-pulse' && <div className="refined-trend"><SignalRailTrend kpi={kpi} compact themeAware stroke="currentColor" /></div>}
         </article>)}
     </div>;
-    return <Rail data-refined-style={variant} style={{ '--refined-label': fontSize === 'large' ? '16px' : '14px', '--refined-value': fontSize === 'large' ? '32px' : fontSize === 'small' ? '24px' : '28px', '--refined-padding': density === 'compact' ? '7px 8px' : '9px 10px' } as React.CSSProperties}>
+    let valueFontSize;
+    if (fontSize === 'large') {
+        valueFontSize = '32px';
+    } else if (fontSize === 'small') {
+        valueFontSize = '24px';
+    } else {
+        valueFontSize = '28px';
+    }
+    return <Rail data-refined-style={variant} style={{ '--refined-label': fontSize === 'large' ? '16px' : '14px', '--refined-value': valueFontSize, '--refined-padding': density === 'compact' ? '7px 8px' : '9px 10px' } as React.CSSProperties}>
         <div className="refined-signals" ref={viewport} data-moving={moving} tabIndex={layout.overflow && !moving ? 0 : undefined} role="region" aria-label="Signal cards">
-            {groups.map((group, i) => <div className="refined-row" key={i}><div className={moving ? 'scd-signal-rail-marquee-track flex' : undefined} data-paused={paused} style={{ animationDuration: `${durationSeconds}s` }}>{renderGrid(group, false)}{moving && renderGrid(group, true)}</div></div>)}
+            {groups.map(group => <div className="refined-row" key={group[0].id}><div className={moving ? 'scd-signal-rail-marquee-track flex' : undefined} data-paused={paused} style={{ animationDuration: `${durationSeconds}s` }}>{renderGrid(group, false)}{moving && renderGrid(group, true)}</div></div>)}
         </div>
         <div className="refined-controls">{controls}</div>
     </Rail>;

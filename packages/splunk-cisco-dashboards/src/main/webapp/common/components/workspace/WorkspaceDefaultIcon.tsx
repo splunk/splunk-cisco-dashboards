@@ -9,12 +9,24 @@ import RobotFaceSparkle from '@splunk/react-icons/RobotFaceSparkle';
 import type { InsightsWorkspace } from '@/common/config/insightsWorkspaces';
 
 export const workspaceIconName = (workspace: Pick<InsightsWorkspace, 'id' | 'sourceWorkspace'>) => {
-    if (workspace.sourceWorkspace === 'dc_networking') return 'network';
-    if (workspace.id.includes('zero_trust')) return 'access';
-    if (workspace.id.includes('resilience')) return 'pulse';
-    if (workspace.sourceWorkspace === 'agentic_soc') return 'soc';
-    if (workspace.id.includes('security_operations')) return 'security';
-    if (workspace.sourceWorkspace === 'secure_networking') return 'secure';
+    if (workspace.sourceWorkspace === 'dc_networking') {
+        return 'network';
+    }
+    if (workspace.id.includes('zero_trust')) {
+        return 'access';
+    }
+    if (workspace.id.includes('resilience')) {
+        return 'pulse';
+    }
+    if (workspace.sourceWorkspace === 'agentic_soc') {
+        return 'soc';
+    }
+    if (workspace.id.includes('security_operations')) {
+        return 'security';
+    }
+    if (workspace.sourceWorkspace === 'secure_networking') {
+        return 'secure';
+    }
     return 'executive';
 };
 

@@ -57,10 +57,14 @@ export interface ColorBand {
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{3,8}$/i;
 
 const coerceFinite = (raw: unknown, fallback: number): number => {
-    if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+    if (typeof raw === 'number' && Number.isFinite(raw)) {
+        return raw;
+    }
     if (typeof raw === 'string') {
         const parsed = Number(raw.trim());
-        if (Number.isFinite(parsed)) return parsed;
+        if (Number.isFinite(parsed)) {
+            return parsed;
+        }
     }
     return fallback;
 };
@@ -68,7 +72,9 @@ const coerceFinite = (raw: unknown, fallback: number): number => {
 const readRangeObject = (
     raw: unknown
 ): { min?: unknown; max?: unknown } | undefined => {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        return undefined;
+    }
     const obj = raw as Record<string, unknown>;
     return { min: obj.min ?? obj.gaugeMin ?? obj.minValue, max: obj.max ?? obj.gaugeMax ?? obj.maxValue };
 };
@@ -83,7 +89,7 @@ export const resolveGaugeRange = (
     if (fromRange) {
         const min = coerceFinite(fromRange.min, DEFAULT_GAUGE_RANGE.min);
         const max = coerceFinite(fromRange.max, DEFAULT_GAUGE_RANGE.max);
-        if (max > min) return { min, max };
+        if (max > min) {return { min, max };}
     }
     const min = coerceFinite(
         // Honor flat `min` / `max` aliases used by the radial-specific
@@ -95,7 +101,7 @@ export const resolveGaugeRange = (
         options?.max ?? options?.gaugeMax ?? options?.maxValue,
         DEFAULT_GAUGE_RANGE.max
     );
-    if (max > min) return { min, max };
+    if (max > min) {return { min, max };}
     return DEFAULT_GAUGE_RANGE;
 };
 
@@ -111,8 +117,12 @@ export const resolveArcDegrees = (
 ): number => {
     const raw = options?.arcDegrees;
     const candidate = coerceFinite(raw, Number.NaN);
-    if (!Number.isFinite(candidate)) return DEFAULT_RADIAL_ARC_DEGREES;
-    if (candidate <= 0 || candidate > 360) return DEFAULT_RADIAL_ARC_DEGREES;
+    if (!Number.isFinite(candidate)) {
+        return DEFAULT_RADIAL_ARC_DEGREES;
+    }
+    if (candidate <= 0 || candidate > 360) {
+        return DEFAULT_RADIAL_ARC_DEGREES;
+    }
     return candidate;
 };
 
@@ -120,7 +130,9 @@ export const resolveShowDelta = (
     options: Record<string, unknown> | undefined
 ): boolean => {
     const raw = options?.showDelta;
-    if (raw === false) return false;
+    if (raw === false) {
+        return false;
+    }
     if (typeof raw === 'string' && /^(false|0|no|off)$/i.test(raw.trim())) {
         return false;
     }
@@ -146,9 +158,13 @@ const resolveFieldNameOption = (
     key: string
 ): string | null => {
     const raw = options?.[key];
-    if (typeof raw !== 'string') return null;
+    if (typeof raw !== 'string') {
+        return null;
+    }
     const trimmed = raw.trim();
-    if (trimmed.length === 0) return null;
+    if (trimmed.length === 0) {
+        return null;
+    }
     return SAFE_FIELD_NAME_PATTERN.test(trimmed) ? trimmed : null;
 };
 
@@ -179,9 +195,13 @@ export const resolveOverlayLabel = (
     options: Record<string, unknown> | undefined
 ): string | null => {
     const raw = options?.overlayLabel;
-    if (typeof raw !== 'string') return null;
+    if (typeof raw !== 'string') {
+        return null;
+    }
     const trimmed = raw.trim();
-    if (!trimmed || trimmed.length > 32) return null;
+    if (!trimmed || trimmed.length > 32) {
+        return null;
+    }
     return trimmed;
 };
 
@@ -190,7 +210,9 @@ export const resolveDecimals = (
 ): number => {
     const raw = options?.decimals;
     const n = coerceFinite(raw, 2);
-    if (!Number.isFinite(n)) return 2;
+    if (!Number.isFinite(n)) {
+        return 2;
+    }
     const clamped = Math.max(0, Math.min(4, Math.floor(n)));
     return clamped;
 };
@@ -199,15 +221,23 @@ export const resolveValueSuffix = (
     options: Record<string, unknown> | undefined
 ): string => {
     const raw = options?.valueSuffix;
-    if (typeof raw !== 'string') return '';
-    if (raw.length > 16) return '';
+    if (typeof raw !== 'string') {
+        return '';
+    }
+    if (raw.length > 16) {
+        return '';
+    }
     return raw;
 };
 
 const resolveHexColor = (raw: unknown): string | null => {
-    if (typeof raw !== 'string') return null;
+    if (typeof raw !== 'string') {
+        return null;
+    }
     const trimmed = raw.trim();
-    if (trimmed.length === 0 || trimmed.length > 9) return null;
+    if (trimmed.length === 0 || trimmed.length > 9) {
+        return null;
+    }
     return HEX_COLOR_PATTERN.test(trimmed) ? trimmed : null;
 };
 
@@ -220,10 +250,14 @@ export const resolveFillColorOverride = (
 ): string | null => resolveHexColor(options?.fillColor);
 
 const normalizeBandList = (raw: unknown): ColorBand[] => {
-    if (!Array.isArray(raw)) return [];
+    if (!Array.isArray(raw)) {
+        return [];
+    }
     const bands: ColorBand[] = [];
     for (const entry of raw) {
-        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+            continue;
+        }
         const band = entry as Record<string, unknown>;
         const color = band.value ?? band.color;
         if (typeof color !== 'string' || !/^#[0-9a-f]{3,8}$/i.test(color.trim())) {
@@ -254,7 +288,9 @@ export const resolveColorBands = (
     ];
     for (const raw of candidates) {
         const bands = normalizeBandList(raw);
-        if (bands.length > 0) return bands;
+        if (bands.length > 0) {
+            return bands;
+        }
     }
     return [];
 };
@@ -264,15 +300,23 @@ export const colorForValueInBands = (
     bands: ColorBand[],
     fallback: string
 ): string => {
-    if (!Number.isFinite(value) || bands.length === 0) return fallback;
+    if (!Number.isFinite(value) || bands.length === 0) {
+        return fallback;
+    }
     for (const band of bands) {
         const from = band.from ?? Number.NEGATIVE_INFINITY;
         const to = band.to ?? Number.POSITIVE_INFINITY;
-        if (value >= from && value < to) return band.value;
-        if (band.to === undefined && value >= from) return band.value;
+        if (value >= from && value < to) {
+            return band.value;
+        }
+        if (band.to === undefined && value >= from) {
+            return band.value;
+        }
     }
     const last = bands[bands.length - 1];
-    if (last && last.from !== undefined && value >= last.from) return last.value;
+    if (last && last.from !== undefined && value >= last.from) {
+        return last.value;
+    }
     return fallback;
 };
 
@@ -281,6 +325,8 @@ export const clampToRange = (value: number, range: GaugeRange): number =>
 
 export const percentInRange = (value: number, range: GaugeRange): number => {
     const span = range.max - range.min;
-    if (!Number.isFinite(span) || span <= 0) return 0;
+    if (!Number.isFinite(span) || span <= 0) {
+        return 0;
+    }
     return ((clampToRange(value, range) - range.min) / span) * 100;
 };

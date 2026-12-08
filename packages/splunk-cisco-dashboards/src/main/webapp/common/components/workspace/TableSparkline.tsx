@@ -17,7 +17,9 @@ export const isTableSparkline = (value: unknown): boolean =>
 const readSamples = (value: unknown): Array<number | null> => {
     let data = value;
     if (typeof data === 'string') {
-        if (data.length > MAX_SERIALIZED_LENGTH) return [];
+        if (data.length > MAX_SERIALIZED_LENGTH) {
+            return [];
+        }
         try {
             data = JSON.parse(data);
         } catch {
@@ -61,7 +63,9 @@ export const TableSparkline = ({ value }: { value: unknown }): JSX.Element => {
         `Low ${format(minimum)}. High ${format(maximum)}.`,
     ].join(' ');
     const points = samples.map((sample, index) => {
-        if (sample === null) return null;
+        if (sample === null) {
+            return null;
+        }
         const x = samples.length === 1 ? WIDTH / 2 :
             INSET + (index * (WIDTH - 2 * INSET)) / (samples.length - 1);
         const y = span === 0 ? HEIGHT / 2 :
@@ -69,7 +73,9 @@ export const TableSparkline = ({ value }: { value: unknown }): JSX.Element => {
         return { x, y };
     });
     const path = points.map((point, index) => {
-        if (!point) return '';
+        if (!point) {
+            return '';
+        }
         const command = points[index - 1] ? 'L' : 'M';
         return `${command}${point.x.toFixed(2)} ${point.y.toFixed(2)}`;
     }).join(' ');
@@ -86,7 +92,7 @@ export const TableSparkline = ({ value }: { value: unknown }): JSX.Element => {
             <title>{label}</title>
             <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             {points.map((point, index) => point && !points[index - 1] && !points[index + 1] ? (
-                <circle key={index} cx={point.x} cy={point.y} r="1.5" fill="currentColor" />
+                <circle key={point.x} cx={point.x} cy={point.y} r="1.5" fill="currentColor" />
             ) : null)}
         </svg>
     );

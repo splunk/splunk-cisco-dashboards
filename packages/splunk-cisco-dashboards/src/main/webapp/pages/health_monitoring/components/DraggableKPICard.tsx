@@ -44,21 +44,32 @@ export const DraggableKPICard: React.FC<DraggableKPICardProps> = ({
     const [, drop] = useDrop<DragItem>({
         accept: DND_TYPE,
         hover: (item, monitor) => {
-            if (!ref.current || item.sectionId !== sectionId) return;
+            if (!ref.current || item.sectionId !== sectionId) {
+                return;
+            }
             const dragIndex = item.index;
             const hoverIndex = index;
-            if (dragIndex === hoverIndex) return;
+            if (dragIndex === hoverIndex) {
+                return;
+            }
 
             const hoverBoundingRect = ref.current.getBoundingClientRect();
             const hoverMiddleX =
                 (hoverBoundingRect.right - hoverBoundingRect.left) / 2;
             const clientOffset = monitor.getClientOffset();
-            if (!clientOffset) return;
+            if (!clientOffset) {
+                return;
+            }
             const hoverClientX = clientOffset.x - hoverBoundingRect.left;
-            if (dragIndex < hoverIndex && hoverClientX < hoverMiddleX) return;
-            if (dragIndex > hoverIndex && hoverClientX > hoverMiddleX) return;
+            if (dragIndex < hoverIndex && hoverClientX < hoverMiddleX) {
+                return;
+            }
+            if (dragIndex > hoverIndex && hoverClientX > hoverMiddleX) {
+                return;
+            }
 
             onMove(sectionId, dragIndex, hoverIndex);
+            // eslint-disable-next-line no-param-reassign -- React DnD shares this drag item between hover callbacks; advance its active position after each move.
             item.index = hoverIndex;
         },
     });

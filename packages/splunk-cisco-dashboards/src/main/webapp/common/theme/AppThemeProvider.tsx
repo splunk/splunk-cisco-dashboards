@@ -8,7 +8,7 @@ import React, {
 } from 'react';
 import {
     SplunkThemeProvider,
-    unstable_splunk1cdThemeCustomizer,
+    unstable_splunk1cdThemeCustomizer as customizeSplunkTheme,
 } from '@splunk/themes';
 import {
     readUserScopedStorageItem,
@@ -40,7 +40,9 @@ const AppThemeControlsContext = createContext<AppThemeControls>({
 });
 
 const readStoredColorScheme = (storageKey: string): AppColorScheme => {
-    if (typeof window === 'undefined') return 'dark';
+    if (typeof window === 'undefined') {
+        return 'dark';
+    }
     try {
         return readUserScopedStorageItem(storageKey) === 'light' ? 'light' : 'dark';
     } catch {
@@ -71,7 +73,9 @@ export default function AppThemeProvider({
     );
 
     useEffect(() => {
-        if (!allowColorSchemeChoice || typeof window === 'undefined') return undefined;
+        if (!allowColorSchemeChoice || typeof window === 'undefined') {
+            return undefined;
+        }
         const handleStorage = (event: StorageEvent) => {
             if (event.key === scopedColorSchemeStorageKey) {
                 setColorSchemeState(readStoredColorScheme(scopedColorSchemeStorageKey));
@@ -83,7 +87,9 @@ export default function AppThemeProvider({
 
     const setColorScheme = useCallback(
         (next: AppColorScheme) => {
-            if (!allowColorSchemeChoice) return;
+            if (!allowColorSchemeChoice) {
+                return;
+            }
             setColorSchemeState(next);
             try {
                 window.localStorage.setItem(scopedColorSchemeStorageKey, next);
@@ -104,9 +110,13 @@ export default function AppThemeProvider({
     );
 
     useEffect(() => {
-        if (typeof document === 'undefined') return undefined;
+        if (typeof document === 'undefined') {
+            return undefined;
+        }
         const mountRoot = document.getElementById('scan-root');
-        if (!mountRoot) return undefined;
+        if (!mountRoot) {
+            return undefined;
+        }
 
         mountRoot.dataset.appColorScheme = colorScheme;
         mountRoot.style.colorScheme = colorScheme;
@@ -127,7 +137,7 @@ export default function AppThemeProvider({
                 family="prisma"
                 colorScheme={colorScheme}
                 density="comfortable"
-                customizeTheme={unstable_splunk1cdThemeCustomizer}
+                customizeTheme={customizeSplunkTheme}
             >
                 <SemanticThemeStyles />
                 {children}

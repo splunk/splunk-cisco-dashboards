@@ -690,7 +690,7 @@ assert.match(
 );
 assert.match(
   setupTuner,
-  /setupRoot\?\.dataset\.scdSetupDiscoveryState !== "ready"\) return null;[\s\S]*?setupRoot\.dataset\.scdSetupDetectedCapabilities/,
+  /setupRoot\?\.dataset\.scdSetupDiscoveryState !== "ready"\)\s*\{\s*return null;\s*\}[\s\S]*?setupRoot\.dataset\.scdSetupDetectedCapabilities/,
   "React must distinguish completed empty evidence from missing or failed discovery",
 );
 assert.match(
@@ -725,7 +725,7 @@ assert.match(
 );
 assert.match(
   setupTuner,
-  /scanState !== "ready"\) return;[\s\S]*?current\.message === SETUP_ROUTE_GUARD_MESSAGE[\s\S]*?\{ state: "idle" \}/,
+  /scanState !== "ready"\)\s*\{\s*return;\s*\}[\s\S]*?current\.message === SETUP_ROUTE_GUARD_MESSAGE[\s\S]*?\{ state: "idle" \}/,
   "A successful routing scan must clear only stale route-guard feedback",
 );
 assert.match(

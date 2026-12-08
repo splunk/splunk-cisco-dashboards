@@ -107,28 +107,49 @@ const colors = {
 };
 
 const pattern =
-    /(```[\s\S]*?```|`[^`]*`|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\|[^\S\r\n]*[A-Za-z_][A-Za-z0-9_]*|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_.:{}-]*\b|!=|>=|<=|=|>|<|[+*\/-])/g;
+    /(```[\s\S]*?```|`[^`]*`|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\|[^\S\r\n]*[A-Za-z_][A-Za-z0-9_]*|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_.:{}-]*\b|!=|>=|<=|=|>|<|[+*/-])/g;
 
 function tokenKind(part: string): keyof typeof colors | undefined {
-    if (part.startsWith('```') && part.endsWith('```')) return 'comment';
-    if (part.startsWith('`') && part.endsWith('`')) return 'macro';
+    if (part.startsWith('```') && part.endsWith('```')) {
+        return 'comment';
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+        return 'macro';
+    }
     if ((part.startsWith('"') && part.endsWith('"')) ||
-        (part.startsWith("'") && part.endsWith("'"))) return 'string';
-    if (part.startsWith('|')) return 'command';
-    if (/^\d+(?:\.\d+)?$/.test(part)) return 'number';
-    if (/^(?:!=|>=|<=|=|>|<|[+*\/-])$/.test(part)) return 'operator';
+        (part.startsWith("'") && part.endsWith("'"))) {return 'string';}
+    if (part.startsWith('|')) {
+        return 'command';
+    }
+    if (/^\d+(?:\.\d+)?$/.test(part)) {
+        return 'number';
+    }
+    if (/^(?:!=|>=|<=|=|>|<|[+*/-])$/.test(part)) {
+        return 'operator';
+    }
     const normalized = part.toLowerCase();
-    if (SPL_OPERATOR_KEYWORDS.has(normalized)) return 'keyword';
-    if (SPL_COMMANDS.has(normalized)) return 'command';
-    if (SPL_KEYWORDS.has(normalized)) return 'function';
+    if (SPL_OPERATOR_KEYWORDS.has(normalized)) {
+        return 'keyword';
+    }
+    if (SPL_COMMANDS.has(normalized)) {
+        return 'command';
+    }
+    if (SPL_KEYWORDS.has(normalized)) {
+        return 'function';
+    }
     return undefined;
 }
 
 /** Highlights a read-only SPL snippet while preserving the original copyable text. */
-export const SplSyntax = React.memo(function SplSyntax({ spl }: { spl: string }) {
-    return <>{spl.split(pattern).map((part, index) => {
-        if (!part) return null;
+export const SplSyntax = React.memo(({ spl }: { spl: string }) => {
+    let offset = 0;
+    return <>{spl.split(pattern).map((part) => {
+        if (!part) {
+            return null;
+        }
+        const tokenStart = offset;
+        offset += part.length;
         const kind = tokenKind(part);
-        return kind ? <Token key={index} $kind={kind} data-spl-token={kind}>{part}</Token> : part;
+        return kind ? <Token key={tokenStart} $kind={kind} data-spl-token={kind}>{part}</Token> : part;
     })}</>;
 });

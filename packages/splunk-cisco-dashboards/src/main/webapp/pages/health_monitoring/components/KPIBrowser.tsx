@@ -53,7 +53,9 @@ export const KPIBrowser: React.FC<KPIBrowserProps> = ({
     const queryInputRef = useRef<HTMLInputElement | null>(null);
 
     useEffect(() => {
-        if (!open) return;
+        if (!open) {
+            return;
+        }
         setQuery(initialQuery);
     }, [open, initialQuery]);
 
@@ -79,8 +81,8 @@ export const KPIBrowser: React.FC<KPIBrowserProps> = ({
     }, [app, category, templates]);
 
     useEffect(() => {
-        if (!categories.includes(category)) setCategory(ALL_CATEGORIES);
-        if (!subCategories.includes(subCategory)) setSubCategory(ALL_SUBCATEGORIES);
+        if (!categories.includes(category)) {setCategory(ALL_CATEGORIES);}
+        if (!subCategories.includes(subCategory)) {setSubCategory(ALL_SUBCATEGORIES);}
     }, [categories, category, subCategories, subCategory]);
 
     const filteredTemplates = useMemo(() => {
@@ -91,8 +93,12 @@ export const KPIBrowser: React.FC<KPIBrowserProps> = ({
                 (category === ALL_CATEGORIES || template.category === category) &&
                 (subCategory === ALL_SUBCATEGORIES ||
                     template.subCategory === subCategory);
-            if (!facetMatch) return false;
-            if (!q) return true;
+            if (!facetMatch) {
+                return false;
+            }
+            if (!q) {
+                return true;
+            }
             return [
                 template.title,
                 template.description,
@@ -107,16 +113,18 @@ export const KPIBrowser: React.FC<KPIBrowserProps> = ({
         });
     }, [app, category, query, subCategory, templates]);
 
-    if (!open || typeof document === 'undefined') return null;
+    if (!open || typeof document === 'undefined') {
+        return null;
+    }
 
     const portalTarget = document.getElementById('scan-root') ?? document.body;
 
     return createPortal(
-        <div
+        <div // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- Backdrop dismissal supplements the keyboard-accessible Close control.
             ref={dialogRef}
             className="fixed inset-0 z-[9996] flex items-start justify-center overflow-y-auto sui-bg-page px-4 py-8 backdrop-blur-sm"
             onMouseDown={(event) => {
-                if (event.target === event.currentTarget) onClose();
+                if (event.target === event.currentTarget) {onClose();}
             }}
             role="dialog"
             aria-modal="true"

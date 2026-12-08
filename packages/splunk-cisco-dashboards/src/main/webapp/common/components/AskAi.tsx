@@ -172,7 +172,9 @@ const FIND_SEARCHES_DELAY_MS = 350;
 const CHAT_TURN_LIMIT = 12;
 
 function readQuestion(): string {
-    if (!getCurrentSplunkUsername()) return '';
+    if (!getCurrentSplunkUsername()) {
+        return '';
+    }
     try {
         return window.sessionStorage.getItem(userScopedStorageKey(QUESTION_STORAGE_KEY))?.slice(0, ASK_SEARCHBASE_QUESTION_LIMIT) ?? '';
     } catch {
@@ -181,11 +183,13 @@ function readQuestion(): string {
 }
 
 function rememberQuestion(question: string): void {
-    if (!getCurrentSplunkUsername()) return;
+    if (!getCurrentSplunkUsername()) {
+        return;
+    }
     try {
         const key = userScopedStorageKey(QUESTION_STORAGE_KEY);
-        if (question) window.sessionStorage.setItem(key, question);
-        else window.sessionStorage.removeItem(key);
+        if (question) {window.sessionStorage.setItem(key, question);}
+        else {window.sessionStorage.removeItem(key);}
     } catch {
         // Search remains available when the browser blocks session storage.
     }
@@ -211,6 +215,17 @@ interface Result {
     records: SearchbaseRecord[];
     ambiguousIds: Set<string>;
     visibleCount: number;
+}
+
+function describeMatches(result: Result, canAskAi: boolean): string {
+    const count = result.records.length;
+    if (count === 0) {
+        return `No close matches for “${result.question}”. Try a product name, metric, or data source.`;
+    }
+    if (canAskAi) {
+        return `Showing ${result.visibleCount} of ${count} matches.`;
+    }
+    return `Showing ${result.visibleCount} of ${count} ${count === 1 ? 'match' : 'matches'} for “${result.question}”.`;
 }
 
 interface DraftReview {
@@ -288,24 +303,37 @@ export default function AskAi({
     const [conversation, setConversation] = useState<ChatTurn[]>([]);
     const reviewingClassification = open && conversation.some((turn) => turn.draftReview?.addingToSearchbase);
     useEffect(() => {
-        if (!reviewingClassification) return;
+        if (!reviewingClassification) {
+            return undefined;
+        }
         let active = true;
         getSearchbaseCatalogue({ allApps: true, includeHidden: true }).then((records) => {
             const choices = new Map<string, Set<string>>();
             for (const record of records) {
                 const category = record.category.trim();
-                if (!category) continue;
+                if (!category) {
+                    continue;
+                }
                 const options = choices.get(category) ?? new Set<string>();
-                if (record.subCategory.trim()) options.add(record.subCategory.trim());
+                if (record.subCategory.trim()) {options.add(record.subCategory.trim());}
                 choices.set(category, options);
             }
-            if (active) setClassifications(choices);
+            if (active) {setClassifications(choices);}
         }).catch(() => { /* The draft's existing classification remains available. */ });
         return () => { active = false; };
     }, [reviewingClassification]);
     const currentTurn = conversation[conversation.length - 1];
     const answer = currentTurn?.answer;
     const modelFailed = currentTurn?.modelFailed;
+    let modelFailureMessage;
+    if (currentTurn?.explanationSpl !== undefined) {
+        modelFailureMessage = 'Ask AI couldn’t explain this SPL. Try Ask AI again.';
+    } else if (result?.records.length) {
+        modelFailureMessage = 'Ask AI couldn’t answer. Use the Searchbase matches below or try Ask AI again.';
+    } else {
+        modelFailureMessage = 'Ask AI couldn’t answer, and Searchbase found no close matches. Try a shorter question or a product name.';
+    }
+
     const [showCatalogMatches, setShowCatalogMatches] = useState(false);
     const [draftOperation, setDraftOperation] = useState<'validate' | 'save' | null>(null);
     const draftBusy = draftOperation !== null;
@@ -329,22 +357,26 @@ export default function AskAi({
     }, [open, canAskAi, currentTurn?.id]);
 
     useEffect(() => {
-        if (!open || !canAskAi || drawerContent.current?.contains(document.activeElement)) return;
+        if (!open || !canAskAi || drawerContent.current?.contains(document.activeElement)) {
+            return;
+        }
         const viewport = drawerContent.current?.parentElement?.getBoundingClientRect();
         const questionBounds = latestChatQuestion.current?.getBoundingClientRect();
-        if (!viewport || !questionBounds || questionBounds.bottom < viewport.top || questionBounds.top > viewport.bottom) return;
+        if (!viewport || !questionBounds || questionBounds.bottom < viewport.top || questionBounds.top > viewport.bottom) {
+            return;
+        }
         if (answer) {
             const heading = latestReplyHeading.current;
             const replyBottom = heading?.parentElement?.getBoundingClientRect().bottom;
-            if (replyBottom && replyBottom > viewport.bottom) heading?.scrollIntoView({ block: 'start' });
+            if (replyBottom && replyBottom > viewport.bottom) {heading?.scrollIntoView({ block: 'start' });}
             return;
         }
-        if (modelFailed) modelWarning.current?.scrollIntoView({ block: 'nearest' });
+        if (modelFailed) {modelWarning.current?.scrollIntoView({ block: 'nearest' });}
     }, [open, canAskAi, answer, modelFailed]);
 
     useEffect(() => {
         let active = true;
-        void getAskAiSettings().then((current) => { if (active) setSettings(current); }).catch(() => {});
+        void getAskAiSettings().then((current) => { if (active) {setSettings(current);} }).catch(() => {});
         return () => {
             active = false;
             pending.current = null;
@@ -353,10 +385,12 @@ export default function AskAi({
     }, []);
 
     useEffect(() => {
-        if (!open) return;
+        if (!open) {
+            return undefined;
+        }
         let active = true;
         void isSearchBaseInstalled().then((installed) => {
-            if (active) setSearchbaseInstalled(installed);
+            if (active) {setSearchbaseInstalled(installed);}
         });
         return () => { active = false; };
     }, [open]);
@@ -368,17 +402,26 @@ export default function AskAi({
 
     async function findMatches(query: string, useModel = false, selectedSpl?: string) {
         const submitted = query.trim();
-        if (!submitted || pending.current || adding || draftBusy || composing.current) return;
+        if (!submitted || pending.current || adding || draftBusy || composing.current) {
+            return;
+        }
         cancelFinderTimer();
         const request = {};
         pending.current = request;
         nextResultToFocus.current = null;
         const modelMode = useModel && canAskAi && settings;
-        const turnId = modelMode ? ++conversationSequence.current : undefined;
+        if (modelMode) {
+            conversationSequence.current += 1;
+        }
+        const turnId = modelMode ? conversationSequence.current : undefined;
         const retrying = currentTurn?.modelFailed && submitted === currentTurn.question;
         const explanationSpl = selectedSpl ?? (retrying ? currentTurn.explanationSpl : undefined);
         const countNexusAccounts = Boolean(modelMode && explanationSpl === undefined && isNexusAccountCountQuestion(submitted));
-        setPhase(countNexusAccounts ? 'configuration' : explanationSpl === undefined ? 'catalogue' : 'model');
+        if (countNexusAccounts) {
+            setPhase('configuration');
+        } else {
+            setPhase(explanationSpl === undefined ? 'catalogue' : 'model');
+        }
         if (explanationSpl === undefined) {
             setResult(null);
             setShowCatalogMatches(false);
@@ -389,7 +432,7 @@ export default function AskAi({
                 ...(retrying ? turns.slice(0, -1) : turns),
                 { id: turnId, question: submitted, explanationSpl },
             ].slice(-CHAT_TURN_LIMIT));
-            if (selectedSpl === undefined) setQuestion('');
+            if (selectedSpl === undefined) {setQuestion('');}
             chatInput.current?.focus({ preventScroll: selectedSpl === undefined });
         } else {
             rememberQuestion(submitted);
@@ -416,8 +459,8 @@ export default function AskAi({
                 const ambiguousIds = new Set<string>();
                 for (const { id, ownerApp } of catalogue) {
                     const firstOwner = ownerById.get(id);
-                    if (firstOwner === undefined) ownerById.set(id, ownerApp);
-                    else if (firstOwner !== ownerApp) ambiguousIds.add(id);
+                    if (firstOwner === undefined) {ownerById.set(id, ownerApp);}
+                    else if (firstOwner !== ownerApp) {ambiguousIds.add(id);}
                 }
                 if (explanationSpl === undefined) {
                     setResult({ question: submitted, records, ambiguousIds, visibleCount: Math.min(RESULT_BATCH_SIZE, records.length) });
@@ -430,8 +473,10 @@ export default function AskAi({
                         // Reserve context for the previous answer when refining a search.
                         const related = [...(result?.records.slice(0, 2) ?? []), ...records, ...assistantMatches.examples];
                         for (const record of related) {
-                            if (examples.length === 5) break;
-                            if (!examples.includes(record)) examples.push(record);
+                            if (examples.length === 5) {
+                                break;
+                            }
+                            if (!examples.includes(record)) {examples.push(record);}
                         }
                         setPhase('model');
                         const response = await askModel(
@@ -439,15 +484,21 @@ export default function AskAi({
                             AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
                             explanationSpl,
                         );
-                        if (pending.current !== request) return;
+                        if (pending.current !== request) {
+                            return;
+                        }
                         const recommendation = examples.find((record) =>
                             record.id === response.source?.id && record.ownerApp === response.source?.ownerApp);
                         if (recommendation) {
                             setResult((current) => {
-                                if (!current) return current;
+                                if (!current) {
+                                    return current;
+                                }
                                 const isRecommendation = ({ id, ownerApp }: SearchbaseRecord) =>
                                     id === recommendation.id && ownerApp === recommendation.ownerApp;
-                                if (current.records.some(isRecommendation)) return current;
+                                if (current.records.some(isRecommendation)) {
+                                    return current;
+                                }
                                 return {
                                     ...current,
                                     records: [
@@ -468,21 +519,20 @@ export default function AskAi({
                             setConversation((turns) => turns.map((turn) => turn.id === turnId
                                 ? { ...turn, modelFailed: true }
                                 : turn));
-                            if (explanationSpl === undefined) setShowCatalogMatches(records.length > 0);
+                            if (explanationSpl === undefined) {setShowCatalogMatches(records.length > 0);}
                         }
                     }
                 }
             }
         } catch (error) {
             if (pending.current === request) {
-                if (turnId !== undefined) setQuestion((typed) => typed || submitted);
-                setFeedback({
-                    text: countNexusAccounts
-                        ? (error instanceof Error && error.name !== 'TimeoutError'
-                            ? error.message : 'The Nexus Dashboard account list did not respond. Try again.')
-                        : 'Searchbase could not be loaded. Try again.',
-                    error: true,
-                });
+                if (turnId !== undefined) {setQuestion((typed) => typed || submitted);}
+                let text = 'Searchbase could not be loaded. Try again.';
+                if (countNexusAccounts) {
+                    text = error instanceof Error && error.name !== 'TimeoutError'
+                        ? error.message : 'The Nexus Dashboard account list did not respond. Try again.';
+                }
+                setFeedback({ text, error: true });
             }
         } finally {
             if (pending.current === request) {
@@ -495,7 +545,9 @@ export default function AskAi({
 
     const destination = destinations?.find(({ id }) => id === destinationId);
     async function add(record: SearchbaseRecord, scope: WorkspaceAddScope) {
-        if (!destination || adding || (scope === 'workspace' && !canManageWorkspace)) return;
+        if (!destination || adding || (scope === 'workspace' && !canManageWorkspace)) {
+            return;
+        }
         const targetContext = contextId;
         setAdding(true);
         setFeedback(null);
@@ -536,7 +588,9 @@ export default function AskAi({
                 button.parentElement?.appendChild(field);
                 try {
                     field.select();
-                    if (!document.execCommand('copy')) throw new Error('Copy failed');
+                    if (!document.execCommand('copy')) {
+                        throw new Error('Copy failed');
+                    }
                 } finally {
                     field.remove();
                     if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
@@ -552,14 +606,16 @@ export default function AskAi({
 
     async function reviewDraft(turn: ChatTurn, save: boolean, button: HTMLElement) {
         const reply = turn.answer;
-        if (!reply?.search || draftBusy || loading || adding) return;
+        if (!reply?.search || draftBusy || loading || adding) {
+            return;
+        }
         const draft = {
             title: (turn.draftReview?.title ?? reply.search.title).trim(),
             spl: turn.draftReview?.validatedSpl ?? turn.draftReview?.editedSpl ?? reply.search.spl,
         };
-        if (save) setFeedback(null);
+        if (save) {setFeedback(null);}
         if (!draft.title || !draft.spl.trim()) {
-            if (save) setFeedback({ text: 'Enter a search name and SPL before saving.', error: true });
+            if (save) {setFeedback({ text: 'Enter a search name and SPL before saving.', error: true });}
             updateDraftReview(turn.id, { error: 'Enter a search name and SPL before continuing.' });
             return;
         }
@@ -577,13 +633,15 @@ export default function AskAi({
                     ...draftMetadata(turn),
                     manuallyReviewed: turn.draftReview?.addingToSearchbase,
                 }, signal, (spl) => {
-                    if (spl !== undefined) updateDraftReview(turn.id, { id, validatedSpl: spl });
-                    else if (!turn.draftReview?.id) updateDraftReview(turn.id, { id: undefined });
+                    if (spl !== undefined) {updateDraftReview(turn.id, { id, validatedSpl: spl });}
+                    else if (!turn.draftReview?.id) {updateDraftReview(turn.id, { id: undefined });}
                 });
                 review = { saved };
                 setResult((current) => {
-                    if (!current) return { question: turn.question, ambiguousIds: new Set(), records: [saved], visibleCount: 1 };
-                    if (current.records.some(({ id: recordId, ownerApp }) => recordId === saved.id && ownerApp === saved.ownerApp)) return current;
+                    if (!current) {return { question: turn.question, ambiguousIds: new Set(), records: [saved], visibleCount: 1 };}
+                    if (current.records.some(({ id: recordId, ownerApp }) => recordId === saved.id && ownerApp === saved.ownerApp)) {
+                        return current;
+                    }
                     return {
                         ...current,
                         records: [
@@ -613,7 +671,7 @@ export default function AskAi({
         }
     }
 
-    function clear() {
+    const clear = () => {
         cancelFinderTimer();
         pending.current = null;
         setPhase(null);
@@ -624,20 +682,24 @@ export default function AskAi({
         setShowCatalogMatches(false);
         setResult(null);
         setFeedback(null);
-        if (!canAskAi) rememberQuestion('');
+        if (!canAskAi) {rememberQuestion('');}
         chatInput.current?.focus({ preventScroll: true });
-    }
+    };
 
     function updateQuestion(value: string) {
         setQuestion(value);
-        if (canAskAi || composing.current) return;
+        if (canAskAi || composing.current) {
+            return;
+        }
         cancelFinderTimer();
         const submitted = value.trim();
         if (!submitted) {
             clear();
             return;
         }
-        if (result?.question === submitted) return;
+        if (result?.question === submitted) {
+            return;
+        }
         // The catalogue request can be shared with other views. Ignore its old
         // result instead of aborting a fetch another view may still need.
         pending.current = null;
@@ -649,24 +711,28 @@ export default function AskAi({
         }, FIND_SEARCHES_DELAY_MS);
     }
 
-    function showMoreResults() {
-        if (!result || result.visibleCount >= result.records.length) return;
+    const showMoreResults = () => {
+        if (!result || result.visibleCount >= result.records.length) {
+            return;
+        }
         nextResultToFocus.current = result.visibleCount;
         setResult({ ...result, visibleCount: Math.min(result.visibleCount + RESULT_BATCH_SIZE, result.records.length) });
-    }
+    };
 
-    function openDrawer() {
+    const openDrawer = () => {
         setOpen(true);
-        if (canAskAi) return;
+        if (canAskAi) {
+            return;
+        }
         const finderQuestion = question || resumedQuestion.current;
         resumedQuestion.current = '';
         if (finderQuestion.trim() && result?.question !== finderQuestion.trim()) {
             setQuestion(finderQuestion);
             void findMatches(finderQuestion);
         }
-    }
+    };
 
-    function closeDrawer() {
+    const closeDrawer = () => {
         drawerRevision.current += 1;
         returnFocusToAction.current = null;
         cancelFinderTimer();
@@ -677,13 +743,13 @@ export default function AskAi({
             setPhase(null);
         }
         setOpen(false);
-    }
+    };
 
     const questionForm = (
-        <form
+        <form // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- The form handles composition and Enter from either input.
             onSubmit={(event) => {
                 event.preventDefault();
-                if (!compositionEnter.current) void findMatches(question, canAskAi);
+                if (!compositionEnter.current) {void findMatches(question, canAskAi);}
             }}
             onKeyDown={(event) => {
                 // WebKit can end composition before the keydown that confirms it.
@@ -735,11 +801,7 @@ export default function AskAi({
     const catalogResults = result && <>
         {!canAskAi && <Heading level={2} variant="title3">Searchbase matches</Heading>}
         <p>
-            {result.records.length
-                ? (canAskAi
-                    ? `Showing ${result.visibleCount} of ${result.records.length} matches.`
-                    : `Showing ${result.visibleCount} of ${result.records.length} ${result.records.length === 1 ? 'match' : 'matches'} for “${result.question}”.`)
-                : `No close matches for “${result.question}”. Try a product name, metric, or data source.`}
+            {describeMatches(result, canAskAi)}
         </p>
         {result.records.length > 0 && <p>Searches open with the time range <strong>{range?.label ?? 'Last 24 hours'}</strong>.</p>}
         {Boolean(result.records.length && destinations?.length) && (
@@ -824,7 +886,9 @@ export default function AskAi({
 
     function renderReply(turn: ChatTurn, latest: boolean) {
         const reply = turn.answer;
-        if (!reply) return null;
+        if (!reply) {
+            return null;
+        }
         const { search: draft } = reply;
         const { recommendation, draftReview } = turn;
         const actionsDisabled = loading || adding || draftBusy;
@@ -841,12 +905,12 @@ export default function AskAi({
         const subCategories = [...new Set([metadata.subCategory, ...(classifications.get(metadata.category) ?? [])])].sort();
         const savedLink = draftReview?.saved && searchbaseInstalled === true
             ? splunkSearchbaseUrl(draftReview.saved.id, 'edit') : undefined;
-        function focusAfterReview(link: HTMLAnchorElement | HTMLButtonElement | null) {
+        const focusAfterReview = (link: HTMLAnchorElement | HTMLButtonElement | null) => {
             if (link && returnFocusToAction.current === turn.id) {
                 returnFocusToAction.current = null;
                 link.focus();
             }
-        }
+        };
         const draftFields = (
             <Content>
                 <ControlGroup label="Search name">
@@ -869,6 +933,16 @@ export default function AskAi({
             </Content>
         );
 
+        let draftStatus;
+        if (draftReview?.saved) {
+            draftStatus = `Saved “${draftTitle}” to Searchbase.`;
+        } else if (draftReview?.validatedSpl) {
+            draftStatus = 'SPL syntax validated';
+        } else if (canValidate) {
+            draftStatus = 'Draft SPL';
+        } else {
+            draftStatus = 'Draft SPL requires manual review';
+        }
         return (
             <ChatReply aria-label={latest ? 'Latest Ask AI reply' : 'Earlier Ask AI reply'}
                 data-ask-ai-draft-card={draft ? '' : undefined}>
@@ -880,8 +954,7 @@ export default function AskAi({
                     <>
                         <Heading level={3} variant="title4">{draftTitle || 'Draft search'}</Heading>
                         <p role="status">
-                            {draftReview?.saved ? `Saved “${draftTitle}” to Searchbase.` : draftReview?.validatedSpl
-                                ? 'SPL syntax validated' : canValidate ? 'Draft SPL' : 'Draft SPL requires manual review'}
+                            {draftStatus}
                         </p>
                         <ActionRow>
                             {savedLink && (
@@ -1004,16 +1077,18 @@ export default function AskAi({
     }
 
     let activity = '';
-    if (draftOperation === 'validate') activity = 'Checking SPL syntax…';
-    if (draftOperation === 'save') activity = 'Saving the search to Searchbase…';
-    if (phase === 'catalogue') activity = 'Looking for Searchbase matches…';
-    if (phase === 'configuration') activity = 'Checking configured Nexus Dashboard accounts…';
+    if (draftOperation === 'validate') {activity = 'Checking SPL syntax…';}
+    if (draftOperation === 'save') {activity = 'Saving the search to Searchbase…';}
+    if (phase === 'catalogue') {activity = 'Looking for Searchbase matches…';}
+    if (phase === 'configuration') {activity = 'Checking configured Nexus Dashboard accounts…';}
     if (phase === 'model') {
-        activity = currentTurn?.explanationSpl !== undefined
-            ? 'Explaining the selected SPL…'
-            : result?.records.length
+        if (currentTurn?.explanationSpl !== undefined) {
+            activity = 'Explaining the selected SPL…';
+        } else {
+            activity = result?.records.length
                 ? 'Searchbase matches are ready. Waiting for the model’s answer…'
                 : 'Waiting for the model’s answer…';
+        }
     }
     const feedbackMessage = feedback && (
         <Message type={feedback.error ? 'error' : 'success'} role={feedback.error ? 'alert' : 'status'}>
@@ -1110,11 +1185,7 @@ export default function AskAi({
                                 ))}
                                 {modelFailed && (
                                     <Message type="warning" role="alert" elementRef={modelWarning}>
-                                        {currentTurn.explanationSpl !== undefined
-                                            ? 'Ask AI couldn’t explain this SPL. Try Ask AI again.'
-                                            : result?.records.length
-                                            ? 'Ask AI couldn’t answer. Use the Searchbase matches below or try Ask AI again.'
-                                            : 'Ask AI couldn’t answer, and Searchbase found no close matches. Try a shorter question or a product name.'}
+                                        {modelFailureMessage}
                                     </Message>
                                 )}
                             </Transcript>}

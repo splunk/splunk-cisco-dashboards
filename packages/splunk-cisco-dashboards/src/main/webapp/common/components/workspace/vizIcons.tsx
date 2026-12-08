@@ -86,9 +86,13 @@ const FALLBACK: VizMapping = {
  * non-string input so we don't have to gate every call site.
  */
 const normalizeVizKey = (raw: unknown): string => {
-    if (typeof raw !== 'string') return '';
+    if (typeof raw !== 'string') {
+        return '';
+    }
     const trimmed = raw.trim().toLowerCase();
-    if (trimmed.startsWith('splunk.')) return trimmed.slice('splunk.'.length);
+    if (trimmed.startsWith('splunk.')) {
+        return trimmed.slice('splunk.'.length);
+    }
     return trimmed;
 };
 
@@ -120,7 +124,9 @@ const VIZ_MAPPINGS: Readonly<Record<string, VizMapping>> = Object.freeze({
 
 export const resolveVizMapping = (splunkViz?: string | null): VizMapping => {
     const key = normalizeVizKey(splunkViz);
-    if (!key) return FALLBACK;
+    if (!key) {
+        return FALLBACK;
+    }
     return VIZ_MAPPINGS[key] ?? FALLBACK;
 };
 

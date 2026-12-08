@@ -1,8 +1,5 @@
 import { addLeadingSearchCommand } from "@splunk/splunk-utils/search";
 import type { DashboardCoreApi } from "@splunk/dashboard-types";
-import { resolveWorkspaceVisualization } from "@/common/config/workspaceVisualizations";
-import WorkspaceDefaultIcon from "@/common/components/workspace/WorkspaceDefaultIcon";
-import { dcScopeDashboardUrl } from "@/common/lib/dcNetworkingScope";
 import React, {
   useCallback,
   useEffect,
@@ -19,15 +16,6 @@ import EnterpriseViewOnlyPreset from "@splunk/dashboard-presets/EnterpriseViewOn
 import DotsThreeVertical from "@splunk/react-icons/DotsThreeVertical";
 import TimeRangeDropdown from "@splunk/react-time-range/Dropdown";
 import Badge from "@splunk/react-ui/Badge";
-import {
-  AiCanvasDialog,
-  useAiCanvasEligibility,
-} from "../../common/components/AiCanvasDialog";
-import {
-  CANVAS_PREVIEW_ROWS,
-  canvasIntegration,
-  prepareWorkspaceTable,
-} from "../dashboardbuilder/aiCanvasIntegration";
 import Button from "@splunk/react-ui/Button";
 import Card from "@splunk/react-ui/Card";
 import CardLayout from "@splunk/react-ui/CardLayout";
@@ -37,8 +25,6 @@ import CollapsiblePanel from "@splunk/react-ui/CollapsiblePanel";
 import ControlGroup from "@splunk/react-ui/ControlGroup";
 import Drawer from "@splunk/react-ui/Drawer";
 import Tooltip from "@splunk/react-ui/Tooltip";
-import AskAi from "@/common/components/AskAi";
-import { WORKSPACE_ADD_HELP } from "@/common/components/workspace/workspaceAddHelp";
 import Dropdown from "@splunk/react-ui/Dropdown";
 import Heading from "@splunk/react-ui/Heading";
 import Layout from "@splunk/react-ui/Layout";
@@ -57,51 +43,37 @@ import WaitSpinner from "@splunk/react-ui/WaitSpinner";
 import { variables } from "@splunk/themes";
 import useSplunkTheme from "@splunk/themes/useSplunkTheme";
 import {
-  Activity,
-  RefreshCw,
-  Download,
-  Keyboard,
-  RotateCcw,
-  Settings2,
-  Edit3,
-  Upload,
-  X,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  AlertCircle,
-  ClipboardCheck,
-  ArrowRight,
-  ArrowUp,
-  ArrowDown,
-  ArrowUpDown,
-  Search,
-  Shield,
-  ShieldKeyhole,
-  Plus,
-  Eye,
-  EyeOff,
-  Trash2,
-  PanelBottom,
-  PanelRight,
-  PanelRightClose,
-  PanelTop,
-  Sparkles,
-  Globe,
-  FingerprintNodes,
-  ServerBrackets,
-  GlobeDivision,
-  ColumnArrowsLeftRight,
-  RobotFaceSparkle,
-  Servers,
-  NodeModel,
-  WallBricks,
-  RobotFaceWrench,
-  Building2,
-  Maximize2,
-  Minimize2,
-  type SuiIcon,
-} from "@/common/icons/SuiIcon";
+  DndContext,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  closestCenter,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  arrayMove,
+  horizontalListSortingStrategy,
+  rectSortingStrategy,
+} from "@dnd-kit/sortable";
+import { keySearchResults } from '@/common/lib/searchResultKeys';
+import { resolveWorkspaceVisualization } from "@/common/config/workspaceVisualizations";
+import WorkspaceDefaultIcon from "@/common/components/workspace/WorkspaceDefaultIcon";
+import { dcScopeDashboardUrl } from "@/common/lib/dcNetworkingScope";
+import {
+  AiCanvasDialog,
+  useAiCanvasEligibility,
+} from "../../common/components/AiCanvasDialog";
+import {
+  CANVAS_PREVIEW_ROWS,
+  canvasIntegration,
+  prepareWorkspaceTable,
+} from "../dashboardbuilder/aiCanvasIntegration";
+import AskAi from "@/common/components/AskAi";
+import { WORKSPACE_ADD_HELP } from "@/common/components/workspace/workspaceAddHelp";
+import { Activity, RefreshCw, Download, Keyboard, RotateCcw, Settings2, Edit3, Upload, X, CheckCircle2, ChevronDown, AlertCircle, ClipboardCheck, ArrowRight, ArrowUp, ArrowDown, ArrowUpDown, Search, Shield, ShieldKeyhole, Plus, Eye, EyeOff, Trash2, PanelBottom, PanelRight, PanelRightClose, PanelTop, Sparkles, Globe, FingerprintNodes, ServerBrackets, GlobeDivision, ColumnArrowsLeftRight, RobotFaceSparkle, Servers, NodeModel, WallBricks, RobotFaceWrench, Building2, Maximize2, Minimize2, type SuiIcon } from "@/common/icons/SuiIcon";
 import { useAppThemeControls } from "@/common/theme/AppThemeProvider";
 import AppearanceMenuItems from "@/common/components/AppearanceMenuItems";
 import { secureNetworkingEssentialsCatalogUrl } from "@/common/lib/appCatalogUrl";
@@ -150,7 +122,7 @@ import {
   type SignalTickerMetricDefaults,
 } from "@/common/components/workspace/SignalTickerRail";
 import { HelpOverlay } from "@/common/components/workspace/HelpOverlay";
-import { InfoTooltip } from "@/common/components/workspace/InfoTooltip";
+
 import {
   KpiPickerPanel,
   type KpiPickerContext,
@@ -226,22 +198,6 @@ import { APP_VERSION_LABEL } from "@/common/lib/buildInfo";
 import { SortableMetricCard } from "@/common/components/workspace/SortableMetricCard";
 import { WorkspaceManager } from "@/common/components/workspace/WorkspaceManager";
 import {
-  DndContext,
-  PointerSensor,
-  KeyboardSensor,
-  useSensor,
-  useSensors,
-  closestCenter,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  arrayMove,
-  horizontalListSortingStrategy,
-  rectSortingStrategy,
-} from "@dnd-kit/sortable";
-import {
   INTERACTIVE_DRILLDOWN_PRIORITY,
   runSearch,
   subscribeSearchCapacityFailures,
@@ -270,6 +226,8 @@ import { cn } from "@/common/lib/utils";
 // =============================================================================
 // Branding
 // =============================================================================
+
+const concurrencyDescriptions = new Map([[1, "Lowest stack pressure"], [4, "Fastest on high-capacity stacks"]]);
 
 const APP_NAME = "splunk-cisco-dashboards";
 const WORKSPACE_MENU_WIDTH_PX = 280;
@@ -306,7 +264,9 @@ const meaningfulTilePageCount = (
   pageSize: number,
   minimumPageSize: number,
 ): number => {
-  if (pageSize <= 0 || total <= pageSize) return 1;
+  if (pageSize <= 0 || total <= pageSize) {
+    return 1;
+  }
   const fullPages = Math.floor(total / pageSize);
   const remainder = total % pageSize;
   return Math.max(1, fullPages + (remainder >= minimumPageSize ? 1 : 0));
@@ -316,7 +276,9 @@ const useAvailableDashboardHeight = (): number | null => {
   const [height, setHeight] = useState<number | null>(null);
 
   useLayoutEffect(() => {
-    if (typeof window === "undefined") return undefined;
+    if (typeof window === "undefined") {
+        return undefined;
+    }
 
     let animationFrame = 0;
     let cancelled = false;
@@ -324,7 +286,9 @@ const useAvailableDashboardHeight = (): number | null => {
     const measure = () => {
       window.cancelAnimationFrame(animationFrame);
       animationFrame = window.requestAnimationFrame(() => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         const mount = document.getElementById("scan-root");
         const top = mount?.getBoundingClientRect().top ?? 0;
         const next = Math.max(
@@ -527,7 +491,9 @@ const relativeRangeSpanSeconds = (
   const match = earliest.trim().match(
   /^-(\d+(?:\.\d+)?)(s|m|h|d|w|mon|qtr|y)(?:@[A-Za-z0-9]+)?$/i,
   );
-  if (!match) return fallback;
+  if (!match) {
+    return fallback;
+  }
   const unitSeconds: Record<string, number> = {
     s: 1,
     m: 60,
@@ -563,7 +529,9 @@ const timeRangeFromChange = (
   const preset = TIME_RANGE_OPTIONS.find(
     (option) => option.earliest === earliest && option.latest === latest,
   );
-  if (preset) return preset;
+  if (preset) {
+    return preset;
+  }
   const nativePreset = TIME_RANGE_PRESETS.find(
     (option) => option.earliest === earliest && option.latest === latest,
   );
@@ -653,7 +621,9 @@ const readOverviewString = (
   maxLength = 512,
 ): string | undefined => {
   const raw = source[key];
-  if (typeof raw !== "string") return undefined;
+  if (typeof raw !== "string") {
+    return undefined;
+  }
   const trimmed = raw.trim();
   return trimmed.length > 0 && trimmed.length <= maxLength
     ? trimmed
@@ -665,8 +635,12 @@ const readOverviewNumber = (
   key: string,
 ): number | undefined => {
   const raw = source[key];
-  if (typeof raw === "number") return Number.isFinite(raw) ? raw : undefined;
-  if (typeof raw !== "string") return undefined;
+  if (typeof raw === "number") {
+    return Number.isFinite(raw) ? raw : undefined;
+  }
+  if (typeof raw !== "string") {
+    return undefined;
+  }
   const parsed = Number(raw.trim());
   return Number.isFinite(parsed) ? parsed : undefined;
 };
@@ -676,10 +650,18 @@ const readOverviewBoolean = (
   key: string,
 ): boolean | undefined => {
   const raw = source[key];
-  if (typeof raw === "boolean") return raw;
-  if (typeof raw !== "string") return undefined;
-  if (/^(1|true|yes)$/i.test(raw.trim())) return true;
-  if (/^(0|false|no)$/i.test(raw.trim())) return false;
+  if (typeof raw === "boolean") {
+    return raw;
+  }
+  if (typeof raw !== "string") {
+    return undefined;
+  }
+  if (/^(1|true|yes)$/i.test(raw.trim())) {
+    return true;
+  }
+  if (/^(0|false|no)$/i.test(raw.trim())) {
+    return false;
+  }
   return undefined;
 };
 
@@ -687,7 +669,9 @@ const readFirstSeriesColor = (
   options: Record<string, unknown> | undefined,
 ): string | undefined => {
   const seriesColors = options?.seriesColors;
-  if (!Array.isArray(seriesColors)) return undefined;
+  if (!Array.isArray(seriesColors)) {
+    return undefined;
+  }
   const first = seriesColors.find(
     (value): value is string =>
       typeof value === "string" && /^#[0-9a-f]{3,8}$/i.test(value.trim()),
@@ -696,7 +680,9 @@ const readFirstSeriesColor = (
 };
 
 const parseWorkspaceSource = (raw: unknown): WorkspaceSourceId => {
-  if (typeof raw !== "string") return EXECUTIVE_WORKSPACE_SOURCE_ID;
+  if (typeof raw !== "string") {
+    return EXECUTIVE_WORKSPACE_SOURCE_ID;
+  }
   const trimmed = raw.trim();
   if (!trimmed || trimmed === "overview" || trimmed === "default") {
     return EXECUTIVE_WORKSPACE_SOURCE_ID;
@@ -708,7 +694,9 @@ const parseOverviewSection = (
   raw: unknown,
   profile: InsightsWorkspace,
 ): SectionId | undefined => {
-  if (typeof raw !== "string") return undefined;
+  if (typeof raw !== "string") {
+    return undefined;
+  }
   const candidate = raw.trim() as SectionId;
   return sectionIdsForWorkspace(profile).includes(candidate)
     ? candidate
@@ -720,7 +708,9 @@ const overviewDefinitionMatchesWorkspace = (
   profile: InsightsWorkspace,
 ): boolean => {
   const section = parseOverviewSection(definition.section, profile);
-  if (!section) return false;
+  if (!section) {
+    return false;
+  }
   return (
     parseWorkspaceSource(definition.workspace ?? definition.profile) ===
     getWorkspaceSectionSource(section)
@@ -731,7 +721,9 @@ const parseOverviewThresholds = (
   raw: unknown,
   fallback?: MetricThresholds,
 ): MetricThresholds | undefined => {
-  if (!isRecord(raw)) return fallback;
+  if (!isRecord(raw)) {
+    return fallback;
+  }
   const enabled = readOverviewBoolean(raw, "enabled");
   const warning = readOverviewNumber(raw, "warning");
   const critical = readOverviewNumber(raw, "critical");
@@ -746,7 +738,7 @@ const parseOverviewThresholds = (
     critical === undefined &&
     !direction
   )
-    return fallback;
+    {return fallback;}
   return {
     enabled: enabled ?? fallback?.enabled,
     warning: warning ?? fallback?.warning,
@@ -759,7 +751,9 @@ const parseOverviewMock = (
   raw: unknown,
   fallback?: MetricConfig["mock"],
 ): MetricConfig["mock"] => {
-  if (!isRecord(raw)) return fallback ?? DEFAULT_OVERVIEW_MOCK;
+  if (!isRecord(raw)) {
+    return fallback ?? DEFAULT_OVERVIEW_MOCK;
+  }
   return {
     seed:
       readOverviewNumber(raw, "seed") ??
@@ -788,7 +782,9 @@ const overviewDefinitionsFromRecord = (
   record: SearchbaseRecord,
 ): Record<string, unknown>[] => {
   const raw = record.vizOptions?.overview;
-  if (Array.isArray(raw)) return raw.filter(isRecord);
+  if (Array.isArray(raw)) {
+    return raw.filter(isRecord);
+  }
   return isRecord(raw) ? [raw] : [];
 };
 
@@ -804,7 +800,9 @@ const discoverProfileDefinitionFromRecord = (
   profile: InsightsWorkspace,
 ): Record<string, unknown> | null => {
   const auto = profile.autoDiscovery;
-  if (!auto) return null;
+  if (!auto) {
+    return null;
+  }
   if (auto.stanzaPrefix && !record.id.startsWith(auto.stanzaPrefix)) {
     return null;
   }
@@ -819,7 +817,9 @@ const discoverProfileDefinitionFromRecord = (
   const section = record.subCategory
     ? auto.subCategoryToSection[record.subCategory]
     : undefined;
-  if (!section) return null;
+  if (!section) {
+    return null;
+  }
   return {
     workspace: profile.sourceWorkspace,
     tileId: slugifyOverviewId(record.id),
@@ -878,7 +878,9 @@ const buildOverviewMetricFromDefinition = (
   const id = options.tileId ?? readOverviewString(definition, "tileId", 128);
   const section =
     options.section ?? parseOverviewSection(definition.section, profile);
-  if (!id || !section) return null;
+  if (!id || !section) {
+    return null;
+  }
 
   const description = buildOverviewDescription(record, definition);
   const color =
@@ -920,12 +922,16 @@ const buildOverviewMetricConfig = (
   records: SearchbaseRecord[] | null,
   profile: InsightsWorkspace,
 ): MetricConfig[] => {
-  if (records === null) return [];
+  if (records === null) {
+    return [];
+  }
 
   const discovered = new Map<string, MetricConfig>();
 
   for (const record of records) {
-    if (!record.searchName || !record.search) continue;
+    if (!record.searchName || !record.search) {
+        continue;
+    }
     const definitions = overviewDefinitionsFromRecord(record).filter(
       (definition) => overviewDefinitionMatchesWorkspace(definition, profile),
     );
@@ -948,7 +954,9 @@ const buildOverviewMetricConfig = (
           suppressMockOnEmpty: true,
         },
       );
-      if (!metric || discovered.has(metric.id)) continue;
+      if (!metric || discovered.has(metric.id)) {
+        continue;
+      }
       discovered.set(metric.id, metric);
     }
   }
@@ -959,6 +967,7 @@ const buildOverviewMetricConfig = (
 const shortStableHash = (raw: string): string => {
   let hash = 5381;
   for (let i = 0; i < raw.length; i += 1) {
+    // eslint-disable-next-line no-bitwise -- The calculation requires unsigned 32-bit arithmetic.
     hash = ((hash * 33) ^ raw.charCodeAt(i)) >>> 0;
   }
   return hash.toString(36).slice(0, 7);
@@ -1016,7 +1025,9 @@ const buildAddedOverviewMetricConfig = (
   profile: InsightsWorkspace,
   existingMetrics: MetricConfig[],
 ): MetricConfig[] => {
-  if (currentAppRecords === null || catalogueRecords === null) return [];
+  if (currentAppRecords === null || catalogueRecords === null) {
+    return [];
+  }
 
   const currentAppRecordsById = new Map(
     currentAppRecords.map((record) => [record.id, record]),
@@ -1048,13 +1059,17 @@ const buildAddedOverviewMetricConfig = (
       const record =
         recordsByReference.get(searchbaseReference) ??
         currentAppRecordsById.get(searchbaseReference);
-      if (!record?.searchName || !record.search) continue;
+      if (!record?.searchName || !record.search) {
+        continue;
+      }
       const canonicalReference = searchbaseRecordReference(record);
       if (existingSearchesBySection.has(`${section}:${canonicalReference}`)) {
         continue;
       }
       const tileId = overviewAdditionTileId(section, searchbaseReference);
-      if (existingIds.has(tileId)) continue;
+      if (existingIds.has(tileId)) {
+        continue;
+      }
 
       const definitions = overviewDefinitionsFromRecord(record).filter(
         (definition) => overviewDefinitionMatchesWorkspace(definition, profile),
@@ -1075,7 +1090,9 @@ const buildAddedOverviewMetricConfig = (
           suppressMockOnEmpty: true,
         },
       );
-      if (!metric) continue;
+      if (!metric) {
+        continue;
+      }
       out.push(metric);
       existingIds.add(tileId);
       existingSearchesBySection.add(`${section}:${canonicalReference}`);
@@ -1107,18 +1124,28 @@ const isMapFooterSlot = (value: unknown): value is MapFooterSlot =>
 const buildOverviewMapFooterConfig = (
   records: SearchbaseRecord[] | null,
 ): MapFooterKpiConfig[] => {
-  if (records === null) return [];
+  if (records === null) {
+    return [];
+  }
 
   const discovered = new Map<MapFooterSlot, MapFooterKpiConfig>();
 
   for (const record of records) {
-    if (!record.searchName || !record.search) continue;
+    if (!record.searchName || !record.search) {
+        continue;
+    }
     const raw = record.vizOptions?.mapFooter;
-    if (!isRecord(raw)) continue;
+    if (!isRecord(raw)) {
+        continue;
+    }
     const rawSlot = typeof raw.slot === "string" ? raw.slot.trim() : "";
-    if (!isMapFooterSlot(rawSlot)) continue;
+    if (!isMapFooterSlot(rawSlot)) {
+        continue;
+    }
     const slot = rawSlot;
-    if (discovered.has(slot)) continue;
+    if (discovered.has(slot)) {
+        continue;
+    }
 
     const id = readOverviewString(raw, "id", 128) ?? `map_${slot}`;
     discovered.set(slot, {
@@ -1294,7 +1321,9 @@ const readPriorityDrilldownView = (): string => {
     const raw = readUserScopedStorageItem(
       userScopedStorageKey(PRIORITY_DRILLDOWN_STORAGE_KEY),
     );
-    if (!raw) return DEFAULT_PRIORITY_DRILLDOWN_VIEW;
+    if (!raw) {
+        return DEFAULT_PRIORITY_DRILLDOWN_VIEW;
+    }
     const parsed = JSON.parse(raw) as { viewName?: unknown };
     const viewName = typeof parsed.viewName === "string" ? parsed.viewName : "";
     return getPriorityDrilldown(viewName).viewName;
@@ -1304,7 +1333,9 @@ const readPriorityDrilldownView = (): string => {
 };
 
 const writePriorityDrilldownView = (viewName: string): void => {
-  if (typeof window === "undefined" || !window.localStorage) return;
+  if (typeof window === "undefined" || !window.localStorage) {
+    return;
+  }
   try {
     window.localStorage.setItem(
       userScopedStorageKey(PRIORITY_DRILLDOWN_STORAGE_KEY),
@@ -1337,7 +1368,7 @@ const splunkViewAppUrl = (
     isManagedStudioView ? "dashboard_manager" : viewName
   }`;
   const routeHash = isManagedStudioView ? `#/${viewName}` : "";
-  if (!range || !timeToken) return `${baseUrl}${routeHash}`;
+  if (!range || !timeToken) {return `${baseUrl}${routeHash}`;}
 
   const params = new URLSearchParams();
   params.set(`form.${timeToken}.earliest`, range.earliest);
@@ -1418,22 +1449,30 @@ const readDetailStringOption = (
   key: string,
 ): string | undefined => {
   const raw = options?.[key];
-  if (typeof raw !== "string") return undefined;
+  if (typeof raw !== "string") {
+    return undefined;
+  }
   const trimmed = raw.trim();
   return trimmed.length > 0 && trimmed.length <= 256 ? trimmed : undefined;
 };
 
 const parseDetailTableColumns = (raw: unknown): MetricDetailTableColumn[] => {
-  if (!Array.isArray(raw)) return [];
+  if (!Array.isArray(raw)) {
+    return [];
+  }
   const columns: MetricDetailTableColumn[] = [];
   raw.forEach((item) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) return;
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return;
+    }
     const candidate = item as Record<string, unknown>;
     const field =
       typeof candidate.field === "string" ? candidate.field.trim() : "";
     const label =
       typeof candidate.label === "string" ? candidate.label.trim() : field;
-    if (!field || !label || field.length > 96 || label.length > 96) return;
+    if (!field || !label || field.length > 96 || label.length > 96) {
+        return;
+    }
     const align =
       candidate.align === "right" || candidate.align === "left"
         ? candidate.align
@@ -1478,8 +1517,12 @@ const humanizeDetailFieldLabel = (field: string): string =>
     .replace(/\b\w/g, (char) => char.toUpperCase());
 
 const isNumericLike = (value: unknown): boolean => {
-  if (typeof value === "number") return Number.isFinite(value);
-  if (typeof value !== "string") return false;
+  if (typeof value === "number") {
+    return Number.isFinite(value);
+  }
+  if (typeof value !== "string") {
+    return false;
+  }
   return /^-?\d+(?:\.\d+)?%?$/.test(value.trim());
 };
 
@@ -1490,14 +1533,24 @@ const inferDetailTableColumns = (
   const seen = new Set<string>();
   for (const row of rows) {
     for (const field of Object.keys(row)) {
-      if (seen.has(field)) continue;
-      if (INFERRED_DETAIL_TABLE_SKIP_FIELDS.has(field)) continue;
-      if (field.startsWith("_") && field !== "_time") continue;
+      if (seen.has(field)) {
+        continue;
+      }
+      if (INFERRED_DETAIL_TABLE_SKIP_FIELDS.has(field)) {
+        continue;
+      }
+      if (field.startsWith("_") && field !== "_time") {
+        continue;
+      }
       seen.add(field);
       fields.push(field);
-      if (fields.length >= 12) break;
+      if (fields.length >= 12) {
+        break;
+      }
     }
-    if (fields.length >= 12) break;
+    if (fields.length >= 12) {
+        break;
+    }
   }
   return fields.map((field) => {
     const sample = rows.find((row) => row[field] !== undefined)?.[field];
@@ -1537,21 +1590,25 @@ const buildMetricDetailTableConfig = (
     )
       ? searchbaseDrilldowns[source.searchName]
       : undefined;
-  const drilldownNames =
-    userDrilldown === null
-      ? []
-      : userDrilldown !== undefined
-        ? [userDrilldown.trim()].filter(Boolean)
-        : source?.drilldownSearchNames?.length
-          ? source.drilldownSearchNames
-          : [source?.drilldownSearchName?.trim() ?? ""].filter(Boolean);
-  if (!source || drilldownNames.length === 0) return null;
+  let drilldownNames: string[];
+  if (userDrilldown === null) {
+    drilldownNames = [];
+  } else if (userDrilldown !== undefined) {
+    drilldownNames = [userDrilldown.trim()].filter(Boolean);
+  } else if (source?.drilldownSearchNames?.length) {
+    drilldownNames = source.drilldownSearchNames;
+  } else {
+    drilldownNames = [source?.drilldownSearchName?.trim() ?? ""].filter(Boolean);
+  }
+  if (!source || drilldownNames.length === 0) {
+    return null;
+  }
   // Stanza ids are canonical; friendly names remain a compatibility alias
   // for existing local/searchbase.conf and browser-persisted overrides.
   const seen = new Set<string>();
   const details = drilldownNames
     .map((drilldownName) => {
-      const ownerApp = source.ownerApp;
+      const {ownerApp} = source;
       return (
         searchbaseById?.get(
           searchbaseRecordReferenceFromParts(ownerApp, drilldownName),
@@ -1564,11 +1621,15 @@ const buildMetricDetailTableConfig = (
       );
     })
     .filter((detail): detail is SearchbaseRecord => {
-      if (!detail?.search || seen.has(detail.id)) return false;
+      if (!detail?.search || seen.has(detail.id)) {
+        return false;
+      }
       seen.add(detail.id);
       return true;
     });
-  if (details.length === 0) return null;
+  if (details.length === 0) {
+    return null;
+  }
   const primaryOptions = details[0].vizOptions;
   const viewTitles = details.map((detail) => detail.searchName);
   const prefix = viewTitles[0].match(/^.+?\s[–—-]\s/)?.[0];
@@ -1641,7 +1702,9 @@ const resolveSearchbaseRecordForConfig = (
 ): SearchbaseRecord | null => {
   if (cfg.searchbaseId && searchbaseById) {
     const byId = searchbaseById.get(cfg.searchbaseId);
-    if (byId) return byId;
+    if (byId) {
+        return byId;
+    }
   }
   if (cfg.savedSearch && searchbaseByName) {
     return searchbaseByName.get(cfg.savedSearch) ?? null;
@@ -1713,7 +1776,9 @@ const applyOverride = (
   cfg: MetricConfig,
   override?: MetricOverride,
 ): MetricConfig => {
-  if (!override) return cfg;
+  if (!override) {
+    return cfg;
+  }
   return cfg;
 };
 
@@ -1756,7 +1821,9 @@ const firstSeriesColorFromVizOptions = (
   fallback = "#0ea5e9",
 ): string => {
   const seriesColors = options?.seriesColors;
-  if (!Array.isArray(seriesColors)) return fallback;
+  if (!Array.isArray(seriesColors)) {
+    return fallback;
+  }
   const first = seriesColors.find((value) => typeof value === "string");
   return typeof first === "string" && /^#[0-9a-f]{3,8}$/i.test(first.trim())
     ? first.trim()
@@ -1767,7 +1834,9 @@ const seriesColorsFromVizOptions = (
   options: Record<string, unknown> | undefined,
 ): string[] | undefined => {
   const seriesColors = options?.seriesColors;
-  if (!Array.isArray(seriesColors)) return undefined;
+  if (!Array.isArray(seriesColors)) {
+    return undefined;
+  }
   const valid = seriesColors.filter(
     (value): value is string =>
       typeof value === "string" && /^#[0-9a-f]{3,8}$/i.test(value.trim()),
@@ -1817,7 +1886,9 @@ const MetricCard: React.FC<MetricCardProps> = ({
   // render as demo/empty state until the binding is corrected.
   const dispatchedConfig = useMemo<typeof effective>(() => {
     const prioritized = { ...effective, dispatchPriority };
-    if (!effective.savedSearch && !effective.searchbaseId) return prioritized;
+    if (!effective.savedSearch && !effective.searchbaseId) {
+        return prioritized;
+    }
     if (
       searchbaseByName === null ||
       searchbaseByName === undefined ||
@@ -1847,7 +1918,9 @@ const MetricCard: React.FC<MetricCardProps> = ({
   // on which entry is in play — we use the same id/name resolution
   // the dispatch logic above already does.
   const sbRecord = useMemo(() => {
-    if (!effective.savedSearch && !effective.searchbaseId) return null;
+    if (!effective.savedSearch && !effective.searchbaseId) {
+        return null;
+    }
     return resolveSearchbaseRecordForConfig(
       effective,
       searchbaseById,
@@ -1955,6 +2028,14 @@ const MetricCard: React.FC<MetricCardProps> = ({
     );
   }
   if (showSingleValueRadial || showFillerGauge || showMarkerGauge) {
+    let gaugeType: "singlevalueradial" | "fillergauge" | "markergauge";
+    if (showSingleValueRadial) {
+      gaugeType = "singlevalueradial";
+    } else if (showFillerGauge) {
+      gaugeType = "fillergauge";
+    } else {
+      gaugeType = "markergauge";
+    }
     return (
       <ScalarGaugeCardLeaf
         effective={effective}
@@ -1962,11 +2043,7 @@ const MetricCard: React.FC<MetricCardProps> = ({
         sbRecord={sbRecord}
         searchbaseId={sbRecord?.id}
         variant={
-          showSingleValueRadial
-            ? "singlevalueradial"
-            : showFillerGauge
-              ? "fillergauge"
-              : "markergauge"
+          gaugeType
         }
         range={range}
         refreshToken={refreshToken}
@@ -2145,7 +2222,9 @@ const MetricCardLeaf: React.FC<MetricCardLeafProps> = ({
   // empty, mocked, or still loading.
   const drilldownSpl = dispatchedConfig.spl ?? result.spl;
   const drilldownHref = useMemo(() => {
-    if (!drilldownSpl) return undefined;
+    if (!drilldownSpl) {
+        return undefined;
+    }
     return splunkSearchAppUrl(
       drilldownSpl,
       range,
@@ -2267,7 +2346,9 @@ const TableCardLeaf: React.FC<CommonLeafProps> = ({
 
   const drilldownSpl = dispatchedConfig.spl ?? result.spl;
   const drilldownHref = useMemo(() => {
-    if (!drilldownSpl) return undefined;
+    if (!drilldownSpl) {
+        return undefined;
+    }
     return splunkSearchAppUrl(
       drilldownSpl,
       range,
@@ -2336,7 +2417,9 @@ const BarBreakdownCardLeaf: React.FC<CommonLeafProps> = ({
 
   const drilldownSpl = dispatchedConfig.spl ?? result.spl;
   const drilldownHref = useMemo(() => {
-    if (!drilldownSpl) return undefined;
+    if (!drilldownSpl) {
+        return undefined;
+    }
     return splunkSearchAppUrl(
       drilldownSpl,
       range,
@@ -2402,14 +2485,16 @@ const PieCardLeaf: React.FC<PieCardLeafProps> = ({
 
   const drilldownSpl = dispatchedConfig.spl ?? result.spl;
   const handleClick = useCallback(() => {
-    if (!drilldownSpl) return;
+    if (!drilldownSpl) {
+        return;
+    }
     const url = splunkSearchAppUrl(
       drilldownSpl,
       range,
       dispatchedConfig.dispatchContext,
     );
     if (typeof window !== "undefined")
-      window.open(url, "_blank", "noopener,noreferrer");
+      {window.open(url, "_blank", "noopener,noreferrer");}
   }, [dispatchedConfig.dispatchContext, drilldownSpl, range]);
 
   return (
@@ -2472,14 +2557,16 @@ const ScalarGaugeCardLeaf: React.FC<ScalarGaugeCardLeafProps> = ({
 
   const drilldownSpl = dispatchedConfig.spl ?? result.spl;
   const handleClick = useCallback(() => {
-    if (!drilldownSpl) return;
+    if (!drilldownSpl) {
+        return;
+    }
     const url = splunkSearchAppUrl(
       drilldownSpl,
       range,
       dispatchedConfig.dispatchContext,
     );
     if (typeof window !== "undefined")
-      window.open(url, "_blank", "noopener,noreferrer");
+      {window.open(url, "_blank", "noopener,noreferrer");}
   }, [dispatchedConfig.dispatchContext, drilldownSpl, range]);
 
   const tileColor = useMemo(
@@ -2575,6 +2662,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     };
   }, []);
   const [presentationMode, setPresentationMode] = useState(false);
+  const [workspaceError, setWorkspaceError] = useState<string>();
   const togglePresentationMode = useCallback(() => {
     if (presentationMode) {
       setPresentationMode(false);
@@ -2590,7 +2678,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
 
     setPresentationMode(true);
     const root = document.getElementById("scan-root");
-    if (!root) return;
+    if (!root) {
+        return;
+    }
     const requestFullscreen =
       root.requestFullscreen ??
       (
@@ -2598,7 +2688,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
           webkitRequestFullscreen?: () => Promise<void>;
         }
       ).webkitRequestFullscreen;
-    if (!requestFullscreen) return;
+    if (!requestFullscreen) {
+        return;
+    }
     try {
       const request = requestFullscreen.call(root);
       request?.catch(() => {
@@ -2616,7 +2708,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     );
     document.body.classList.toggle("scd-presentation-mode", presentationMode);
     const onFullscreenChange = () => {
-      if (!document.fullscreenElement) setPresentationMode(false);
+      if (!document.fullscreenElement) {setPresentationMode(false);}
     };
     document.addEventListener("fullscreenchange", onFullscreenChange);
     return () => {
@@ -2632,11 +2724,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   const dashboardShellStyle = useMemo<React.CSSProperties>(
     () => ({
       colorScheme,
-      height: presentationMode
-        ? "100vh"
-        : availableDashboardHeight !== null
-          ? `${availableDashboardHeight}px`
-          : "100vh",
+      height: !presentationMode && availableDashboardHeight !== null ? `${availableDashboardHeight}px` : "100vh",
     }),
     [availableDashboardHeight, colorScheme, presentationMode],
   );
@@ -2671,7 +2759,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     async (
       patch: Parameters<typeof toWorkspaceDefinitionInput>[1],
     ): Promise<InsightsWorkspace | null> => {
-      if (!canManageWorkspaceConfig) return null;
+      if (!canManageWorkspaceConfig) {
+        return null;
+      }
       try {
         const saved = await saveInsightsWorkspace(
           toWorkspaceDefinitionInput(insightsWorkspace, patch),
@@ -2683,7 +2773,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
       } catch (error) {
         console.error("[insights] failed to save shared workspace", error);
         if (typeof window !== "undefined") {
-          window.alert(
+          setWorkspaceError(
             error instanceof Error
               ? error.message
               : "Could not save this shared workspace.",
@@ -2774,9 +2864,13 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     writePriorityDrilldownView(next.viewName);
   }, []);
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
+    if (typeof window === "undefined") {
+        return undefined;
+    }
     const onStorage = (e: StorageEvent) => {
-      if (e.key !== PRIORITY_DRILLDOWN_STORAGE_KEY) return;
+      if (e.key !== PRIORITY_DRILLDOWN_STORAGE_KEY) {
+        return;
+      }
       setSelectedPriorityDrilldownView(readPriorityDrilldownView());
     };
     window.addEventListener("storage", onStorage);
@@ -2852,19 +2946,23 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     let cancelled = false;
     getSearchbaseCatalogue({ includeHidden: true })
       .then((list) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         const byName = new Map<string, SearchbaseRecord>();
         const byId = new Map<string, SearchbaseRecord>();
         for (const entry of list) {
-          if (entry.searchName) byName.set(entry.searchName, entry);
-          if (entry.id) byId.set(entry.id, entry);
+          if (entry.searchName) {byName.set(entry.searchName, entry);}
+          if (entry.id) {byId.set(entry.id, entry);}
         }
         setSearchbaseRecords(list);
         setSearchbaseByName(byName);
         setSearchbaseById(byId);
       })
       .catch(() => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         setSearchbaseRecords([]);
         setSearchbaseByName(new Map());
         setSearchbaseById(new Map());
@@ -2882,10 +2980,10 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     let cancelled = false;
     getSearchbaseCatalogue({ allApps: true, includeHidden: true })
       .then((list) => {
-        if (!cancelled) setAllSearchbaseRecords(list);
+        if (!cancelled) {setAllSearchbaseRecords(list);}
       })
       .catch(() => {
-        if (!cancelled) setAllSearchbaseRecords([]);
+        if (!cancelled) {setAllSearchbaseRecords([]);}
       });
     return () => {
       cancelled = true;
@@ -2896,7 +2994,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     searchbaseRecords?.find((record) => record.ownerApp)?.ownerApp ?? APP_NAME;
 
   const runtimeSearchbaseById = useMemo(() => {
-    if (searchbaseById === null || allSearchbaseRecords === null) return null;
+    if (searchbaseById === null || allSearchbaseRecords === null) {
+        return null;
+    }
     const map = new Map(searchbaseById);
     for (const record of allSearchbaseRecords) {
       map.set(searchbaseRecordReference(record), record);
@@ -2905,7 +3005,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   }, [allSearchbaseRecords, searchbaseById]);
 
   const runtimeSearchbaseByName = useMemo(() => {
-    if (searchbaseByName === null || allSearchbaseRecords === null) return null;
+    if (searchbaseByName === null || allSearchbaseRecords === null) {
+        return null;
+    }
     const map = new Map(searchbaseByName);
     for (const record of allSearchbaseRecords) {
       map.set(
@@ -2947,7 +3049,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     const additions: SectionTileAdditionMap = {};
     for (const section of availableSections) {
       const ids = workspaceLayout[section]?.searchbaseAdditions ?? [];
-      if (ids.length > 0) additions[section] = ids;
+      if (ids.length > 0) {additions[section] = ids;}
     }
     return additions;
   }, [availableSections, workspaceLayout]);
@@ -2958,7 +3060,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         ...(sharedSectionTileAdditions[section] ?? []),
         ...(sectionTileAdditions[section] ?? []),
       ];
-      if (ids.length > 0) additions[section] = Array.from(new Set(ids));
+      if (ids.length > 0) {additions[section] = Array.from(new Set(ids));}
     }
     return additions;
   }, [availableSections, sectionTileAdditions, sharedSectionTileAdditions]);
@@ -3020,18 +3122,24 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     (section: SectionId, sectionMetrics: MetricConfig[]): string[] => {
       const canonicalIds = sectionMetrics.map((metric) => metric.id);
       const configuredIds = workspaceLayout[section]?.tiles ?? [];
-      if (configuredIds.length === 0) return canonicalIds;
+      if (configuredIds.length === 0) {
+        return canonicalIds;
+      }
 
       const canonicalSet = new Set(canonicalIds);
       const seen = new Set<string>();
       const ordered: string[] = [];
       for (const id of configuredIds) {
-        if (!canonicalSet.has(id) || seen.has(id)) continue;
+        if (!canonicalSet.has(id) || seen.has(id)) {
+            continue;
+        }
         seen.add(id);
         ordered.push(id);
       }
       for (const id of canonicalIds) {
-        if (seen.has(id)) continue;
+        if (seen.has(id)) {
+            continue;
+        }
         ordered.push(id);
       }
       return ordered;
@@ -3248,7 +3356,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         sectionTileCounts[section],
         sectionMaxAvailable,
       );
-      if (visibleCount <= 0) continue;
+      if (visibleCount <= 0) {
+        continue;
+      }
       const pageCount = meaningfulTilePageCount(
         sectionMaxAvailable,
         visibleCount,
@@ -3260,19 +3370,10 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
       const visible = showingAll
         ? catalogueIds
         : catalogueIds.slice(start, start + visibleCount);
-      for (const id of visible) out.add(id);
+      for (const id of visible) {out.add(id);}
     }
     return out;
-  }, [
-    visibleSections,
-    sectionTileCounts,
-    sectionTileBounds.maxCount,
-    sectionTilePages,
-    showAllTileSections,
-    renderMetricConfig,
-    getFactoryTileOrder,
-    getSectionTileOrder,
-  ]);
+  }, [visibleSections, renderMetricConfig, getFactoryTileOrder, getSectionTileOrder, sectionTileBounds.maxCount, sectionTileBounds.minCount, sectionTileCounts, sectionTilePages, showAllTileSections]);
 
   const statusList = useMemo(
     () =>
@@ -3283,13 +3384,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   );
 
   const headerHealthSummary = useMemo(() => {
-    const counts = statusList.reduce(
-      (summary, status) => {
-        summary[status] += 1;
-        return summary;
-      },
-      { critical: 0, warning: 0, healthy: 0, unknown: 0 },
-    );
+    const counts = { critical: 0, warning: 0, healthy: 0, unknown: 0 };
+    statusList.forEach(status => { counts[status] += 1; });
     if (counts.critical || counts.warning) {
       return [
         counts.critical ? `${counts.critical} critical` : "",
@@ -3298,7 +3394,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         .filter(Boolean)
         .join(" · ");
     }
-    if (counts.healthy) return "All systems operational";
+    if (counts.healthy) {
+        return "All systems operational";
+    }
     return "Awaiting metrics";
   }, [statusList]);
 
@@ -3346,11 +3444,13 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         : { allApps: true },
     )
       .then((list) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         setVisibleSearchbaseCatalogue(list);
       })
       .catch(() => {
-        if (!cancelled) setVisibleSearchbaseCatalogue([]);
+        if (!cancelled) {setVisibleSearchbaseCatalogue([]);}
       });
     return () => {
       cancelled = true;
@@ -3360,18 +3460,20 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     let cancelled = false;
     getSearchbaseCatalogue({ allApps: true, includeHidden: true })
       .then((list) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         const drilldownNames = new Set<string>();
         for (const entry of list) {
           for (const rawName of entry.drilldownSearchNames ?? []) {
             const name = rawName.trim();
-            if (name) drilldownNames.add(name);
+            if (name) {drilldownNames.add(name);}
           }
         }
         setSignalTickerDrilldownSearchNames(drilldownNames);
       })
       .catch(() => {
-        if (!cancelled) setSignalTickerDrilldownSearchNames(new Set());
+        if (!cancelled) {setSignalTickerDrilldownSearchNames(new Set());}
       });
     return () => {
       cancelled = true;
@@ -3408,12 +3510,14 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   );
   const [signalTickerEditorOpen, setSignalTickerEditorOpen] = useState(false);
   const searchbaseCatalogue = useMemo(() => {
-    if (!visibleSearchbaseCatalogue) return [];
+    if (!visibleSearchbaseCatalogue) {
+        return [];
+    }
     const fallbackDrilldownNames = new Set<string>();
     for (const entry of visibleSearchbaseCatalogue) {
       for (const rawName of entry.drilldownSearchNames ?? []) {
         const name = rawName.trim();
-        if (name) fallbackDrilldownNames.add(name);
+        if (name) {fallbackDrilldownNames.add(name);}
       }
     }
     const drilldownNames =
@@ -3490,7 +3594,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   );
   const MAP_HEIGHT_DEFAULT: MapHeightMode = "match-workspace";
   const [mapHeightMode, setMapHeightMode] = useState<MapHeightMode>(() => {
-    if (typeof window === "undefined") return MAP_HEIGHT_DEFAULT;
+    if (typeof window === "undefined") {
+        return MAP_HEIGHT_DEFAULT;
+    }
     try {
       const saved = readUserScopedStorageItem(MAP_HEIGHT_KEY);
       return saved === "match-workspace" || saved === "compact"
@@ -3502,7 +3608,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   });
   const mapHeightStorageKeyRef = useRef(MAP_HEIGHT_KEY);
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined") {
+        return;
+    }
     try {
       if (mapHeightStorageKeyRef.current !== MAP_HEIGHT_KEY) {
         mapHeightStorageKeyRef.current = MAP_HEIGHT_KEY;
@@ -3595,7 +3703,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   const SPLIT_MIN = 35;
   const SPLIT_MAX = 80;
   const [leftPct, setLeftPct] = useState<number>(() => {
-    if (typeof window === "undefined") return SPLIT_DEFAULT;
+    if (typeof window === "undefined") {
+        return SPLIT_DEFAULT;
+    }
     try {
       const saved = readUserScopedStorageItem(SPLIT_KEY) ??
         readUserScopedStorageItem(userScopedStorageKey("scd_overview_split_pct"));
@@ -3608,7 +3718,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     }
   });
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined") {
+        return;
+    }
     try {
       window.localStorage.setItem(SPLIT_KEY, String(leftPct));
     } catch {
@@ -3629,17 +3741,25 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     setDragging(true);
   }, []);
   useEffect(() => {
-    if (!dragging) return undefined;
+    if (!dragging) {
+        return undefined;
+    }
     const onMove = (ev: MouseEvent) => {
       const el = splitContainerRef.current;
-      if (!el) return;
+      if (!el) {
+        return;
+      }
       const rect = el.getBoundingClientRect();
       let pct: number;
       if (mapPosition === "right") {
-        if (rect.width <= 0) return;
+        if (rect.width <= 0) {
+            return;
+        }
         pct = ((ev.clientX - rect.left) / rect.width) * 100;
       } else {
-        if (rect.height <= 0) return;
+        if (rect.height <= 0) {
+            return;
+        }
         // Raw pct is the splitter's vertical position as a
         // fraction of container height (0 = top edge, 100 =
         // bottom edge). In `below` mode the tiles occupy the
@@ -3749,7 +3869,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   );
   const firstVisibleSectionMinHeight = useMemo(() => {
     const section = visibleSections[0];
-    if (!section) return verticalMetricsMinHeight;
+    if (!section) {
+        return verticalMetricsMinHeight;
+    }
     const sectionMetricCount = renderMetricConfig.filter(
       (metric) => metric.section === section,
     ).length;
@@ -3779,11 +3901,14 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     const heightLevel =
       sectionHeights[section] ?? sectionHeightBounds.defaultLevel;
     const isCompactHeight = heightLevel === sectionHeightBounds.minLevel;
-    const baseMinHeight = isCompactHeight
-      ? SECTION_HEIGHT_H1_BASE_PX
-      : compactDensity
-        ? SECTION_HEIGHT_COMPACT_BASE_PX
-        : SECTION_HEIGHT_BASE_PX;
+    let baseMinHeight;
+    if (isCompactHeight) {
+      baseMinHeight = SECTION_HEIGHT_H1_BASE_PX;
+    } else if (compactDensity) {
+      baseMinHeight = SECTION_HEIGHT_COMPACT_BASE_PX;
+    } else {
+      baseMinHeight = SECTION_HEIGHT_BASE_PX;
+    }
     const wrappedRowStep = isCompactHeight
       ? SECTION_WRAPPED_H1_TILE_ROW_STEP_PX
       : SECTION_WRAPPED_TILE_ROW_STEP_PX;
@@ -3794,19 +3919,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         (estimatedTileRows - 1) * wrappedRowStep +
         (isShowingAllTiles || pageCount > 1 ? tilePagerHeight : 0),
     );
-  }, [
-    compactDensity,
-    sectionHeightBounds.defaultLevel,
-    sectionHeightBounds.minLevel,
-    sectionHeights,
-    sectionTileBounds.maxCount,
-    sectionTileCounts,
-    showAllTileSections,
-    tilePagerHeight,
-    renderMetricConfig,
-    verticalMetricsMinHeight,
-    visibleSections,
-  ]);
+  }, [visibleSections, renderMetricConfig, sectionTileBounds.maxCount, sectionTileBounds.minCount, sectionTileCounts, showAllTileSections, sectionHeights, sectionHeightBounds.defaultLevel, sectionHeightBounds.minLevel, compactDensity, verticalMetricsMinHeight, tilePagerHeight]);
   const splitStyle = useMemo(
     () =>
       ({
@@ -3837,7 +3950,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
 
   // ------------------------------ Auto-refresh timer ------------------------------
   useEffect(() => {
-    if (autoRefreshSeconds <= 0) return undefined;
+    if (autoRefreshSeconds <= 0) {
+        return undefined;
+    }
     const id = window.setInterval(() => {
       refreshNow();
     }, autoRefreshSeconds * 1000);
@@ -3878,7 +3993,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     // the effective value — no override to layer on top.
     const map = new Map<string, SignalTickerMetricDefaults>();
     for (const cfg of metricConfig) {
-      if (cfg.savedSearch) map.set(cfg.savedSearch, toDefault(cfg));
+      if (cfg.savedSearch) {map.set(cfg.savedSearch, toDefault(cfg));}
     }
     return map;
   }, [metricConfig]);
@@ -3929,7 +4044,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
       record: SearchbaseRecord,
       destination: "personal" | "workspace",
     ) => {
-      if (!record.id) return;
+      if (!record.id) {
+        return undefined;
+      }
       if (record.searchInternal) {
         throw new Error("This internal search cannot be added to a workspace section.");
       }
@@ -4009,7 +4126,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
       };
       if (destination === "personal") {
         applyPersonalViewState();
-        if (!existingMetric) addSectionTile(section, recordReference);
+        if (!existingMetric) {addSectionTile(section, recordReference);}
         return "added" as const;
       }
 
@@ -4078,7 +4195,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
 
   const removeAddedSearchbaseIdFromSection = useCallback(
     (section: SectionId, searchbaseId: string) => {
-      if (!searchbaseId) return;
+      if (!searchbaseId) {
+        return;
+      }
       const tileId = overviewAdditionTileId(section, searchbaseId);
       const sectionMetrics = metricConfig.filter((m) => m.section === section);
       const canonicalIds = getFactoryTileOrder(section, sectionMetrics);
@@ -4092,7 +4211,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         orderedIds.filter((id) => id !== tileId),
       );
       setStatuses((prev) => {
-        if (!(tileId in prev)) return prev;
+        if (!(tileId in prev)) {
+            return prev;
+        }
         const next = { ...prev };
         delete next[tileId];
         return next;
@@ -4138,7 +4259,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         );
       }
       const currentSectionLayout = workspaceLayout[section];
-      if (!currentSectionLayout) return;
+      if (!currentSectionLayout) {
+        return;
+      }
       const currentAdditions = currentSectionLayout.searchbaseAdditions ?? [];
       const persistedReference = currentAdditions.find((reference) =>
         searchbaseReferenceMatchesRecord(
@@ -4147,7 +4270,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
           currentSearchbaseOwnerApp,
         ),
       );
-      if (!persistedReference) return;
+      if (!persistedReference) {
+        return;
+      }
       const nextAdditions = currentAdditions.filter(
         (reference) => reference !== persistedReference,
       );
@@ -4196,7 +4321,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     (cfg: MetricConfig) => {
       hideSectionTile(cfg.section, cfg.id);
       setStatuses((prev) => {
-        if (!(cfg.id in prev)) return prev;
+        if (!(cfg.id in prev)) {
+            return prev;
+        }
         const next = { ...prev };
         delete next[cfg.id];
         return next;
@@ -4207,7 +4334,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
 
   const handleShowSearchInSection = useCallback(
     (section: SectionId, record: SearchbaseRecord) => {
-      if (!record.id) return;
+      if (!record.id) {
+        return;
+      }
       const sectionMetrics = metricConfig.filter((m) => m.section === section);
       const target = sectionMetrics.find(
         (metric) =>
@@ -4217,7 +4346,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             currentSearchbaseOwnerApp,
           ) && isSectionTileHidden(section, metric.id),
       );
-      if (!target) return;
+      if (!target) {
+        return;
+      }
 
       const visibleSectionMetrics = renderMetricConfig.filter(
         (metric) => metric.section === section,
@@ -4346,7 +4477,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
 
   const addTilePickerState = useMemo(() => {
     const pickerSection = addTileSection ?? lastAddTileSection;
-    if (!pickerSection) return null;
+    if (!pickerSection) {
+        return null;
+    }
     const sectionMetrics = metricConfig.filter(
       (m) => m.section === pickerSection,
     );
@@ -4416,10 +4549,10 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   const usedSavedSearches = useMemo(() => {
     const used = new Set<string>();
     for (const m of metricConfig) {
-      if (m.savedSearch) used.add(m.savedSearch);
+      if (m.savedSearch) {used.add(m.savedSearch);}
     }
     for (const k of mapFooterKpiConfig) {
-      if (k.savedSearch) used.add(k.savedSearch);
+      if (k.savedSearch) {used.add(k.savedSearch);}
     }
     return used;
   }, [mapFooterKpiConfig, metricConfig]);
@@ -4503,15 +4636,17 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   useEffect(() => setSharedVisualizationStatus("idle"), [pickerContext?.tileId]);
   const handleSaveSharedVisualization = async (viz: MetricOverride["vizOverride"] | null): Promise<void> => {
     const section = insightsWorkspace.sections.find(item => item.id === pickerContext?.sectionId)?.id;
-    if (!canManageWorkspaceConfig || !section || !pickerContext) return;
-    const tileId = pickerContext.tileId;
+    if (!canManageWorkspaceConfig || !section || !pickerContext) {
+        return;
+    }
+    const {tileId} = pickerContext;
     const existing = workspaceLayout[section] ?? {
       tiles: getFactoryTileOrder(section, baseMetricConfig.filter(metric => metric.section === section)),
       visibleCount: sectionTileCounts[section],
     };
     const vizOverrides = {...existing.vizOverrides};
-    if (viz) vizOverrides[tileId] = viz;
-    else delete vizOverrides[tileId];
+    if (viz) {vizOverrides[tileId] = viz;}
+    else {delete vizOverrides[tileId];}
     const next = {...existing, vizOverrides};
     setSharedVisualizationStatus("saving");
     try {
@@ -4542,7 +4677,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   // searchbase.conf writes to `admin_all_objects`. See
   // `useCanManageFactoryTileConfig` and `searchbaseTileConfigService`.
   const [workspaceManagerOpen, setWorkspaceManagerOpen] = useState(false);
-  const [factoryTileConfigStatus, setFactoryTileConfigStatus] = useState<
+  const [, setFactoryTileConfigStatus] = useState<
     "idle" | "saving" | "saved" | "error"
   >("idle");
   const [factoryResetStatus, setFactoryResetStatus] = useState<
@@ -4606,7 +4741,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         console.error("[overview] failed to save factory tile config", error);
         setFactoryTileConfigStatus("error");
         if (typeof window !== "undefined") {
-          window.alert(
+          setWorkspaceError(
             error instanceof Error
               ? error.message
               : "Could not save this tile setting.",
@@ -4752,14 +4887,16 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   const resetInProgressRef = useRef(false);
   const [resettingPersonalWorkspace, setResettingPersonalWorkspace] = useState(false);
   const handleResetPersonalWorkspace = useCallback(async () => {
-    if (resetInProgressRef.current) return;
+    if (resetInProgressRef.current) {
+        return;
+    }
     resetInProgressRef.current = true;
     setResettingPersonalWorkspace(true);
     try {
       await resetSignalTickerConfig();
       handleResetAllCustomizations();
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Could not reset personal workspace settings.");
+      setWorkspaceError(error instanceof Error ? error.message : "Could not reset personal workspace settings.");
     } finally {
       resetInProgressRef.current = false;
       setResettingPersonalWorkspace(false);
@@ -4768,7 +4905,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
 
   const handleResetSignalTicker = useCallback(() => {
     void resetSignalTickerConfig().catch((error) => {
-      window.alert(error instanceof Error ? error.message : "Could not reset Signal Rail settings.");
+      setWorkspaceError(error instanceof Error ? error.message : "Could not reset Signal Rail settings.");
     });
   }, [resetSignalTickerConfig]);
 
@@ -4824,7 +4961,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
       const sectionMetrics = baseMetricConfig.filter(
         (m) => m.section === section,
       );
-      if (sectionMetrics.length === 0) continue;
+      if (sectionMetrics.length === 0) {
+        continue;
+      }
       const factoryOrder = getFactoryTileOrder(section, sectionMetrics);
       const effectiveOrder = getSectionTileOrder(section, factoryOrder);
       const visibleCount = Math.min(
@@ -4856,7 +4995,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
       console.error("[insights] failed to publish workspace layout", error);
       setWorkspaceLayoutStatus("error");
       if (typeof window !== "undefined") {
-        window.alert(
+        setWorkspaceError(
           error instanceof Error
             ? error.message
             : "Could not publish this workspace layout.",
@@ -4884,7 +5023,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   // are admin-controlled (searchbase.conf `viz_options.mapFooter`)
   // now, same as the main tile grid — `base` is already the
   // effective value, no per-user override to layer on top.
-  const buildEffectiveMapFooterKpiCfg = (
+  const buildEffectiveMapFooterKpiCfg = useCallback((
     base: MapFooterKpiConfig,
   ): MapFooterKpiConfig => {
     if (searchbaseByName === null || searchbaseById === null) {
@@ -4905,7 +5044,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
       };
     }
     return { ...base, savedSearch: undefined, spl: undefined };
-  };
+  }, [searchbaseById, searchbaseByName]);
 
   const mapPrimaryBaseCfg = isDcNetworking ? undefined : mapFooterKpiConfig[0];
   const mapSecondaryBaseCfg = isDcNetworking ? undefined : mapFooterKpiConfig[1];
@@ -4914,14 +5053,14 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
       mapPrimaryBaseCfg
         ? buildEffectiveMapFooterKpiCfg(mapPrimaryBaseCfg)
         : DISABLED_MAP_FOOTER_KPI_CONFIG,
-    [mapPrimaryBaseCfg, searchbaseById, searchbaseByName],
+    [buildEffectiveMapFooterKpiCfg, mapPrimaryBaseCfg],
   );
   const effectiveMapSecondaryCfg = useMemo<MapFooterKpiConfig>(
     () =>
       mapSecondaryBaseCfg
         ? buildEffectiveMapFooterKpiCfg(mapSecondaryBaseCfg)
         : DISABLED_MAP_FOOTER_KPI_CONFIG,
-    [mapSecondaryBaseCfg, searchbaseById, searchbaseByName],
+    [buildEffectiveMapFooterKpiCfg, mapSecondaryBaseCfg],
   );
   const mapPrimary = useKpi(effectiveMapPrimaryCfg, timeRange, refreshToken);
   const mapSecondary = useKpi(
@@ -4935,7 +5074,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   // overview as a persistent "command center" view alongside the
   // detail dashboard.
   const openDrilldown = useCallback((view: string) => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined") {
+        return;
+    }
     window.open(view, "_blank", "noopener,noreferrer");
   }, []);
   const cycleTimeRange = useCallback(() => {
@@ -4983,7 +5124,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
       .map((section, idx) => {
         const meta = effectiveSectionMeta[section];
         const href = meta?.href;
-        if (!meta || !href) return null;
+        if (!meta || !href) {
+            return null;
+        }
         return {
           keys: `g ${idx + 1}`,
           description: `${meta.linkText} (new tab)`,
@@ -5040,13 +5183,25 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   useKeyboardShortcuts(SHORTCUTS, true, exportRef);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && helpOpen) closeHelp();
+      if (e.key === "Escape" && helpOpen) {closeHelp();}
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [closeHelp, helpOpen]);
 
   // ------------------------------ Render ------------------------------
+  let mapLayoutClass;
+  if (mapVisible) {
+    if (mapPosition === "right") {
+      mapLayoutClass = "flex-col xl:flex-row";
+    } else if (mapPosition === "above") {
+      mapLayoutClass = "flex-col-reverse";
+    } else {
+      mapLayoutClass = "flex-col";
+    }
+  } else {
+    mapLayoutClass = "flex-col";
+  }
   return (
     <div
       ref={exportRef}
@@ -5060,6 +5215,11 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
       )}
       data-color-scheme={colorScheme}
     >
+      {workspaceError && (
+        <Message type="error" role="alert" onRequestRemove={() => setWorkspaceError(undefined)}>
+          {workspaceError}
+        </Message>
+      )}
       <div role="status" aria-live="polite" aria-atomic="true">
         <ScreenReaderContent>
           {searchCapacityExceeded
@@ -5198,7 +5358,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
               title,
               add: async (record, scope) => {
                 const outcome = await handleAddSearchToSection(id, record, scope);
-                if (!outcome) throw new Error("Could not add the search.");
+                if (!outcome) {
+                    throw new Error("Could not add the search.");
+                }
                 return outcome;
               },
             }))}
@@ -5377,11 +5539,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 <Menu.Item
                   key={concurrency}
                   description={
-                    concurrency === 1
-                      ? "Lowest stack pressure"
-                      : concurrency === 4
-                        ? "Fastest on high-capacity stacks"
-                        : undefined
+                    concurrencyDescriptions.get(concurrency)
                   }
                   onClick={() => {
                     setSearchConcurrency(concurrency);
@@ -5404,6 +5562,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                     closeHeaderActions();
                     if (
                       typeof window === "undefined" ||
+                      // eslint-disable-next-line no-alert -- A synchronous response is required before discarding, deleting, or naming this item.
                       window.confirm(
                         `Reset ${overrideCount} customised tile${
                           overrideCount === 1 ? "" : "s"
@@ -5553,7 +5712,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 gutter on each side (just enough to keep the section
                 cards from touching the chrome border) and the splitter
                 drives column widths from there.
-                
+
                 Below ~1120px the layout collapses to a single stacked
                 column so the splitter never strands the map or tiles in
                 a slim phone-sized strip. The exact breakpoint lives in
@@ -5592,13 +5751,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
               // Fill the viewport when content is short, but allow the split
               // row to grow to the map and KPI cards' natural height.
               "scd-overview-split flex gap-2 min-h-full relative",
-              mapVisible
-                ? mapPosition === "right"
-                  ? "flex-col xl:flex-row"
-                  : mapPosition === "above"
-                    ? "flex-col-reverse"
-                    : "flex-col"
-                : "flex-col",
+              mapLayoutClass,
             )}
             style={splitStyle}
           >
@@ -5679,11 +5832,14 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 const isCompactHeight =
                   heightLevel === sectionHeightBounds.minLevel;
                 const renderCompactHeight = isCompactHeight && !isSectionFocused;
-                const baseMinHeight = renderCompactHeight
-                  ? SECTION_HEIGHT_H1_BASE_PX
-                  : compactDensity
-                    ? SECTION_HEIGHT_COMPACT_BASE_PX
-                    : SECTION_HEIGHT_BASE_PX;
+                let baseMinHeight;
+                if (renderCompactHeight) {
+                  baseMinHeight = SECTION_HEIGHT_H1_BASE_PX;
+                } else if (compactDensity) {
+                  baseMinHeight = SECTION_HEIGHT_COMPACT_BASE_PX;
+                } else {
+                  baseMinHeight = SECTION_HEIGHT_BASE_PX;
+                }
                 const wrappedRowStep = renderCompactHeight
                   ? SECTION_WRAPPED_H1_TILE_ROW_STEP_PX
                   : SECTION_WRAPPED_TILE_ROW_STEP_PX;
@@ -5729,7 +5885,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 const tilePageEnd = tilePageStart + visibleIds.length;
                 const byId = new Map(allSectionMetrics.map((m) => [m.id, m]));
                 let sectionFlexGrow = heightLevel;
-                if (isSectionCollapsed) sectionFlexGrow = 0;
+                if (isSectionCollapsed) {sectionFlexGrow = 0;}
                 if (isSectionFocused) {
                   sectionFlexGrow = sectionHeightBounds.maxLevel;
                 }
@@ -5743,10 +5899,14 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 // sortable context is a no-op (`over === null`).
                 const handleDragEnd = (event: DragEndEvent) => {
                   const { active, over } = event;
-                  if (!over || active.id === over.id) return;
+                  if (!over || active.id === over.id) {
+                    return;
+                  }
                   const fromIdx = orderedIds.indexOf(String(active.id));
                   const toIdx = orderedIds.indexOf(String(over.id));
-                  if (fromIdx < 0 || toIdx < 0) return;
+                  if (fromIdx < 0 || toIdx < 0) {
+                    return;
+                  }
                   const next = arrayMove(orderedIds, fromIdx, toIdx);
                   setSectionTileOrder(section, next);
                 };
@@ -5847,7 +6007,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                           )}
                           {visibleIds.map((id, idx) => {
                             const cfg = byId.get(id);
-                            if (!cfg) return null;
+                            if (!cfg) {
+                                return null;
+                            }
                             const isLocalAddition = cfg.searchbaseId
                               ? locallyAddedSearchbaseIds.has(cfg.searchbaseId) &&
                                 cfg.id ===
@@ -6176,8 +6338,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
           </div>
         </div>
         {activeDetailTable && (
-          <section
-            aria-label={activeDetailTable.title}
+          <section aria-label={activeDetailTable.title} // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- Escape returns focus from a drilldown control to the workspace.
             className="grid min-h-0 min-w-0 grid-cols-1 grid-rows-1 overflow-hidden px-3 py-2"
             onKeyDown={(event) => {
               if (
@@ -6271,7 +6432,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             try {
               await handleAddSearchToSection(addTilePickerState.section, record, destination);
             } catch (error) {
-              window.alert(error instanceof Error ? error.message : "Could not add this search to the shared workspace.");
+              setWorkspaceError(error instanceof Error ? error.message : "Could not add this search to the shared workspace.");
             }
           }}
           onRemove={(record) =>
@@ -6297,7 +6458,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         initialFocus="container"
         open={factoryResetOpen}
         onRequestClose={() => {
-          if (factoryResetStatus !== "resetting") setFactoryResetOpen(false);
+          if (factoryResetStatus !== "resetting") {setFactoryResetOpen(false);}
         }}
         returnFocus={headerActionsToggleRef}
       >
@@ -6331,7 +6492,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             appearance="destructive"
             label={factoryResetError ? "Retry factory reset" : "Reset workspace"}
             disabled={factoryResetStatus === "resetting"}
-            onClick={() => void handleResetWorkspaceToFactory()}
+            onClick={() => { void handleResetWorkspaceToFactory(); }}
           />
         </Modal.Footer>
       </Modal>
@@ -6359,13 +6520,15 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
           // new tab so the picker stays open for further
           // browsing. URLSearchParams handles encoding of
           // backticks, quotes, pipes, and embedded newlines.
-          if (!spl) return;
+          if (!spl) {
+            return;
+          }
           const url = splunkSearchAppUrl(spl, timeRange, appContext);
           if (typeof window !== "undefined") {
             window.open(url, "_blank", "noopener,noreferrer");
           }
         }}
-        onResetAllCustomizations={() => void handleResetPersonalWorkspace()}
+        onResetAllCustomizations={() => { void handleResetPersonalWorkspace(); }}
         resettingPersonalWorkspace={resettingPersonalWorkspace}
         onPublishWorkspaceLayout={
           canManageWorkspaceConfig ? handlePublishWorkspaceLayout : undefined
@@ -6375,7 +6538,6 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         workspaceLayoutStatus={workspaceLayoutStatus}
         canManageFactoryConfig={canManageFactoryConfig}
         onSaveFactoryTileConfig={handleSaveFactoryTileConfig}
-        factoryTileConfigStatus={factoryTileConfigStatus}
       />
 
       <SignalTickerEditor
@@ -6421,7 +6583,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         logoFallbackSrc=""
         defaultIcon={<WorkspaceDefaultIcon workspace={insightsWorkspace} />}
         onSave={async (next) => {
-          if (!canManageWorkspaceConfig) return false;
+          if (!canManageWorkspaceConfig) {
+            return false;
+          }
           const saved = await persistWorkspacePatch({
             headerTitle: next.title,
             headerSubtitle: next.subtitle,
@@ -6431,7 +6595,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
               ? false
               : insightsWorkspace.hideDefaultLogo,
           });
-          if (!saved) return false;
+          if (!saved) {
+            return false;
+          }
           resetBrandingOverride();
           return true;
         }}
@@ -6446,7 +6612,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             hideDefaultLogo:
               packaged?.hideDefaultLogo ?? insightsWorkspace.hideDefaultLogo,
           });
-          if (!saved) return false;
+          if (!saved) {
+            return false;
+          }
           resetBrandingOverride();
           return true;
         }}
@@ -6512,7 +6680,9 @@ const recordMatchesProfileScope = (
   record: SearchbaseRecord,
   profile: InsightsWorkspace,
 ): boolean => {
-  if (!record.search?.trim()) return false;
+  if (!record.search?.trim()) {
+    return false;
+  }
   if (
     overviewDefinitionsFromRecord(record).some((definition) =>
       overviewDefinitionMatchesWorkspace(definition, profile),
@@ -6534,10 +6704,14 @@ const recordMatchesProfileSection = (
       overviewDefinitionMatchesWorkspace(definition, profile) &&
       parseOverviewSection(definition.section, profile) === section,
   );
-  if (explicitOverviewMatch) return true;
+  if (explicitOverviewMatch) {
+    return true;
+  }
 
   const auto = profile.autoDiscovery;
-  if (!auto) return true;
+  if (!auto) {
+    return true;
+  }
   return record.subCategory
     ? auto.subCategoryToSection[record.subCategory] === section
     : false;
@@ -6576,7 +6750,9 @@ const recordMatchesAddTileQuery = (
   query: string,
 ): boolean => {
   const q = query.trim().toLowerCase();
-  if (!q) return true;
+  if (!q) {
+    return true;
+  }
   const description =
     plainTextFromHtml(record.explanation) ??
     plainTextFromHtml(record.description) ??
@@ -6681,7 +6857,9 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
   const sharedRemovalReturnFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+        return undefined;
+    }
     setQuery("");
     setSelectedCategory(ALL_ADD_TILE_CATEGORIES);
     setSelectedSubCategory(ALL_ADD_TILE_SUB_CATEGORIES);
@@ -6699,7 +6877,9 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
     setSharedRemovalAnnouncement("");
     setShowEntireCatalogue(false);
     setIncludeAddedSearches(false);
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined") {
+        return undefined;
+    }
     const id = window.setTimeout(() => searchInputRef.current?.focus(), 30);
     return () => window.clearTimeout(id);
   }, [canManageWorkspace, currentAppOwner, open, profile.id, section]);
@@ -6714,7 +6894,9 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
   };
 
   const handleConfirmSharedRemoval = async () => {
-    if (!sharedRemovalRecord || sharedRemovalSaving) return;
+    if (!sharedRemovalRecord || sharedRemovalSaving) {
+        return;
+    }
     const recordName = sharedRemovalRecord.searchName;
     setSharedRemovalSaving(true);
     setSharedRemovalError(null);
@@ -6762,7 +6944,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
     for (const record of addableRecords) {
       for (const rawName of record.drilldownSearchNames ?? []) {
         const name = rawName.trim();
-        if (name) names.add(name.toLowerCase());
+        if (name) {names.add(name.toLowerCase());}
       }
     }
     return names;
@@ -6857,7 +7039,9 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
   );
 
   const browseVisibleRecords = useMemo(() => {
-    if (includeAddedSearches) return browseEligibleRecords;
+    if (includeAddedSearches) {
+        return browseEligibleRecords;
+    }
     return browseEligibleRecords.filter(
       (record) => !isAddedSearchbaseRecord(record),
     );
@@ -6874,7 +7058,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
   const apps = useMemo(() => {
     const set = new Set<string>();
     for (const record of appFacetRecords) {
-      if (record.catalogueApp) set.add(record.catalogueApp);
+      if (record.catalogueApp) {set.add(record.catalogueApp);}
     }
     return Array.from(set).sort((a, b) =>
       a.localeCompare(b, undefined, { sensitivity: "base" }),
@@ -6895,7 +7079,9 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
     setSelectedApps((current) => {
       // Catalogue options can be temporarily empty while records are loading.
       // Do not erase the explicit app default during that transition.
-      if (current.size === 0 || apps.length === 0) return current;
+      if (current.size === 0 || apps.length === 0) {
+        return current;
+      }
       const next = new Set([...current].filter((app) => apps.includes(app)));
       return next.size === current.size ? current : next;
     });
@@ -6904,7 +7090,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
   const categories = useMemo(() => {
     const set = new Set<string>();
     for (const record of browseVisibleRecords) {
-      if (record.category) set.add(record.category);
+      if (record.category) {set.add(record.category);}
     }
     return Array.from(set).sort((a, b) =>
       a.localeCompare(b, undefined, { sensitivity: "base" }),
@@ -6912,11 +7098,15 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
   }, [browseVisibleRecords]);
 
   const subCategories = useMemo(() => {
-    if (selectedCategory === ALL_ADD_TILE_CATEGORIES) return [];
+    if (selectedCategory === ALL_ADD_TILE_CATEGORIES) {
+        return [];
+    }
     const set = new Set<string>();
     for (const record of browseVisibleRecords) {
-      if (record.category !== selectedCategory) continue;
-      if (record.subCategory) set.add(record.subCategory);
+      if (record.category !== selectedCategory) {
+        continue;
+      }
+      if (record.subCategory) {set.add(record.subCategory);}
     }
     return Array.from(set).sort((a, b) =>
       a.localeCompare(b, undefined, { sensitivity: "base" }),
@@ -6968,7 +7158,9 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
       }
       if (activeTags.size > 0) {
         for (const tag of activeTags) {
-          if (!record.tags.includes(tag)) return false;
+          if (!record.tags.includes(tag)) {
+            return false;
+          }
         }
       }
       return recordMatchesAddTileQuery(record, query);
@@ -6984,7 +7176,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
   const allTagsWithCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const record of tagFacetRecords) {
-      for (const tag of record.tags) map.set(tag, (map.get(tag) ?? 0) + 1);
+      for (const tag of record.tags) {map.set(tag, (map.get(tag) ?? 0) + 1);}
     }
     return Array.from(map.entries()).sort(
       (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
@@ -7007,7 +7199,9 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
       }
       if (activeTags.size > 0) {
         for (const tag of activeTags) {
-          if (!record.tags.includes(tag)) return false;
+          if (!record.tags.includes(tag)) {
+            return false;
+          }
         }
       }
       return recordMatchesAddTileQuery(record, query);
@@ -7023,7 +7217,9 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
   const matchingAddedCount = useMemo(() => {
     if (!includeAddedSearches) {
       return browseEligibleRecords.filter((record) => {
-        if (!isAddedSearchbaseRecord(record)) return false;
+        if (!isAddedSearchbaseRecord(record)) {
+            return false;
+        }
         if (
           selectedCategory !== ALL_ADD_TILE_CATEGORIES &&
           record.category !== selectedCategory
@@ -7038,7 +7234,9 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
         }
         if (activeTags.size > 0) {
           for (const tag of activeTags) {
-            if (!record.tags.includes(tag)) return false;
+            if (!record.tags.includes(tag)) {
+                return false;
+            }
           }
         }
         return recordMatchesAddTileQuery(record, query);
@@ -7398,24 +7596,25 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
                   } else if (!alreadyAdded) {
                     addActionLabel = isAdding ? "Adding for me" : "Add for me";
                   }
-                  const action = hiddenInSection ? (
-                    <Button
+                  let action;
+                  if (hiddenInSection) {
+                    action = <Button
                       aria-label={`Show ${record.searchName} in ${sectionTitle}`}
                       appearance="secondary"
                       icon={<Eye aria-hidden="true" />}
                       label="Show"
                       onClick={() => onUnhide(record)}
-                    />
-                  ) : locallyAdded ? (
-                    <Button
+                    />;
+                  } else if (locallyAdded) {
+                    action = <Button
                       aria-label={`Remove ${record.searchName} from ${sectionTitle}`}
                       appearance="destructiveSecondary"
                       icon={<Trash2 aria-hidden="true" />}
                       label="Remove"
                       onClick={() => onRemove(record)}
-                    />
-                  ) : workspaceAdded && canManageWorkspace ? (
-                    <Button
+                    />;
+                  } else if (workspaceAdded && canManageWorkspace) {
+                    action = <Button
                       aria-label={`Remove default: ${record.searchName} from ${sectionTitle}`}
                       appearance="destructiveSecondary"
                       icon={<Trash2 aria-hidden="true" />}
@@ -7426,9 +7625,9 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
                         setSharedRemovalError(null);
                         setSharedRemovalRecord(record);
                       }}
-                    />
-                  ) : (
-                    <Button
+                    />;
+                  } else {
+                    action = <Button
                       aria-label={
                         alreadyAdded
                           ? `Added: ${record.searchName} in ${sectionTitle}`
@@ -7445,9 +7644,9 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
                         )
                       }
                       label={addActionLabel}
-                      onClick={() => void handleAdd(record)}
-                    />
-                  );
+                      onClick={() => { void handleAdd(record); }}
+                    />;
+                  }
                   return (
                     <Card key={searchbaseRecordReference(record)} tag="article">
                       <Card.Header
@@ -7526,13 +7725,13 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
       </div>
       <Modal
         onRequestClose={() => {
-          if (!sharedRemovalSaving) setSharedRemovalRecord(null);
+          if (!sharedRemovalSaving) {setSharedRemovalRecord(null);}
         }}
         open={sharedRemovalRecord !== null}
         returnFocus={() => {
           const previousAction = sharedRemovalReturnFocusRef.current;
-          if (previousAction?.isConnected) previousAction.focus();
-          else searchInputRef.current?.focus();
+          if (previousAction?.isConnected) {previousAction.focus();}
+          else {searchInputRef.current?.focus();}
         }}
         style={{ maxWidth: "calc(100vw - 32px)", width: "440px" }}
       >
@@ -7566,7 +7765,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
               )
             }
             label={sharedRemovalSaving ? "Removing" : "Remove tile"}
-            onClick={() => void handleConfirmSharedRemoval()}
+            onClick={() => { void handleConfirmSharedRemoval(); }}
           />
         </Modal.Footer>
       </Modal>
@@ -7654,10 +7853,12 @@ interface KpiCardProps {
 
 const formatMapKpiValue = (value: string): string => {
   const match = value.trim().match(/^(-?\d[\d,]*)(?:\.(\d+))?(\s*[^\d\s].*)?$/);
-  if (!match) return value;
+  if (!match) {
+    return value;
+  }
 
   const [, whole, fraction, suffix = ""] = match;
-  if (!fraction) return `${whole}${suffix}`;
+  if (!fraction) {return `${whole}${suffix}`;}
 
   const numericValue = Number(`${whole.replace(/,/g, "")}.${fraction}`);
   const roundedValue = Math.round((numericValue + Number.EPSILON) * 10) / 10;
@@ -7772,8 +7973,14 @@ const MetricDetailTableStateRow: React.FC<MetricDetailTableStateRowProps> = ({
   message,
   title,
 }) => {
-  const Icon =
-    kind === "loading" ? RefreshCw : kind === "error" ? AlertCircle : Search;
+  let Icon;
+  if (kind === "loading") {
+    Icon = RefreshCw;
+  } else if (kind === "error") {
+    Icon = AlertCircle;
+  } else {
+    Icon = Search;
+  }
   const iconClasses =
     kind === "error"
       ? "sui-border-negative sui-bg-notification-negative sui-color-active"
@@ -7814,10 +8021,16 @@ const readRowString = (
   fallback = "",
 ): string => {
   const raw = row[field];
-  if (raw === null || raw === undefined) return fallback;
-  if (Array.isArray(raw)) return raw.map(String).join(", ");
+  if (raw === null || raw === undefined) {
+    return fallback;
+  }
+  if (Array.isArray(raw)) {
+    return raw.map(String).join(", ");
+  }
   const text = String(raw).trim();
-  if (text.toLowerCase() === "null") return fallback;
+  if (text.toLowerCase() === "null") {
+    return fallback;
+  }
   return text || fallback;
 };
 
@@ -7861,7 +8074,9 @@ const isEmptySortValue = (value: string): boolean =>
 
 const parseSortableDetailNumber = (value: string): number | null => {
   const normalized = value.trim().toLowerCase().replace(/,/g, "");
-  if (!normalized || isEmptySortValue(normalized)) return null;
+  if (!normalized || isEmptySortValue(normalized)) {
+    return null;
+  }
 
   if (/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)\s*%?$/.test(normalized)) {
     return Number.parseFloat(normalized);
@@ -7888,9 +8103,15 @@ const compareDetailCellValues = (
 ): number => {
   const aEmpty = isEmptySortValue(a);
   const bEmpty = isEmptySortValue(b);
-  if (aEmpty && bEmpty) return 0;
-  if (aEmpty) return 1;
-  if (bEmpty) return -1;
+  if (aEmpty && bEmpty) {
+    return 0;
+  }
+  if (aEmpty) {
+    return 1;
+  }
+  if (bEmpty) {
+    return -1;
+  }
 
   const aNumber = parseSortableDetailNumber(a);
   const bNumber = parseSortableDetailNumber(b);
@@ -7971,11 +8192,11 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
   }, [targetKey]);
 
   useEffect(() => {
-    if (activeIndex >= config.targets.length) setActiveIndex(0);
+    if (activeIndex >= config.targets.length) {setActiveIndex(0);}
   }, [activeIndex, config.targets.length]);
 
   useLayoutEffect(() => {
-    if (!showGuidance) resultsRef.current?.scrollTo(resultsScroll.current);
+    if (!showGuidance) {resultsRef.current?.scrollTo(resultsScroll.current);}
   }, [showGuidance, activeIndex]);
 
   useEffect(() => {
@@ -8007,7 +8228,9 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
       signal: controller.signal,
     })
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         const rawRows = (res?.results ?? []) as Array<Record<string, unknown>>;
         const columns =
           activeConfig.columns.length > 0
@@ -8042,7 +8265,7 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
         }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {setLoading(false);}
       });
 
     return () => {
@@ -8053,7 +8276,7 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
 
   const availableStatus = activeConfig.availableStatus ?? "Available";
   const unavailableStatus = activeConfig.unavailableStatus ?? "Unavailable";
-  const statusField = activeConfig.statusField;
+  const {statusField} = activeConfig;
   const displayColumns =
     tableColumns.length > 0 ? tableColumns : activeConfig.columns;
   const tableReady = completedRequest === resultRequest && rows.length > 0;
@@ -8080,11 +8303,15 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
   };
   const columnCount = Math.max(displayColumns.length, 1);
   const sortedRows = useMemo(() => {
-    if (!sortState) return rows;
+    if (!sortState) {
+        return rows;
+    }
     const columnExists = displayColumns.some(
       (column) => column.field === sortState.field,
     );
-    if (!columnExists) return rows;
+    if (!columnExists) {
+        return rows;
+    }
     return rows
       .map((row, index) => ({ row, index }))
       .sort((a, b) => {
@@ -8147,7 +8374,9 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
       Math.min(config.targets.length - 1, nextIndex),
     );
     const nextConfig = config.targets[boundedIndex];
-    if (!nextConfig || boundedIndex === activeIndex) return;
+    if (!nextConfig || boundedIndex === activeIndex) {
+        return;
+    }
     // Clear the current result in the same render as the navigation change so
     // rows from the previous search never flash under the next target's title.
     setRows([]);
@@ -8160,6 +8389,93 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
     setActiveIndex(boundedIndex);
   };
 
+  const renderDetailRows = () => {
+    if (loading) {
+      return (
+                    <MetricDetailTableStateRow
+                      columnCount={columnCount}
+                      kind="loading"
+                      title="Loading details"
+                      message={`Running ${activeConfig.metadata.title.toLowerCase()} for the selected time range.`}
+                    />
+                  );
+    }
+    if (errorMessage) {
+      return (
+                    <MetricDetailTableStateRow
+                      columnCount={columnCount}
+                      kind="error"
+                      title="Details unavailable"
+                      message={`${errorMessage} Open the query in Search to inspect the failure.`}
+                    />
+                  );
+    }
+    if (rows.length === 0) {
+      return (
+                    <MetricDetailTableStateRow
+                      columnCount={columnCount}
+                      kind="empty"
+                      title="No results in this time range"
+                      message={`${activeConfig.emptyMessage} Try a wider range or open the query in Search.`}
+                    />
+                  );
+    }
+    return (
+                    keySearchResults(sortedRows, row => (activeConfig.rowKeyField && row[activeConfig.rowKeyField]) || row).map(({ key, row }) => {
+                      const rowStatus = statusField ? row[statusField] : "";
+                      const rowIsAvailable = rowStatus === availableStatus;
+                      return (
+                        <tr
+                          key={key}
+                            >
+                          {displayColumns.map((column, index) => {
+                            const value = row[column.field];
+                            const isStatusColumn = column.kind === "status";
+                            const statusIsAvailable = value === availableStatus;
+                            const statusIsUnavailable = value === unavailableStatus;
+                            return (
+                              <td
+                                key={column.field}
+                                className={cn(
+                                  index === 0
+                                    ? "pl-4 pr-2 font-medium sui-color-default"
+                                    : "px-2 sui-color-default",
+                                  "py-2",
+                                  column.align === "right" &&
+                                    "text-right tabular-nums",
+                                  column.truncate && "max-w-xs truncate",
+                                  column.kind === "metric" &&
+                                    statusField &&
+                                    (rowIsAvailable
+                                      ? "font-medium  sui-color-positive"
+                                      : "font-medium  sui-color-negative"),
+                                )}
+                              >
+                                {isStatusColumn ? (
+                                  <span
+                                    className={cn(
+                                      "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold",
+                                      {"sui-bg-notification-positive": statusIsAvailable, "sui-bg-notification-negative": !statusIsAvailable && statusIsUnavailable, "sui-bg-popup": !statusIsAvailable && !statusIsUnavailable}, "sui-color-active",
+                                    )}
+                                  >
+                                    {statusIsAvailable ? (
+                                      <CheckCircle2 className="w-3 h-3" />
+                                    ) : (
+                                      <AlertCircle className="w-3 h-3" />
+                                    )}
+                                    {value}
+                                  </span>
+                                ) : (
+                                  value
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })
+                  );
+  };
   return (
     <>
       <header className="shrink-0 border-b sui-border-weak px-4 py-3">
@@ -8216,7 +8532,7 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
                   const nextIndex = config.targets.findIndex(
                     (target) => target.searchbaseId === selectedTabId,
                   );
-                  if (nextIndex >= 0) showTarget(nextIndex);
+                  if (nextIndex >= 0) {showTarget(nextIndex);}
                 }}
               >
                 {config.targets.map((target, index) => (
@@ -8257,21 +8573,22 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
                   <tr className="text-left text-xs font-bold sui-color-default">
                     {displayColumns.map((column, index) => {
                       const isSorted = sortState?.field === column.field;
-                      const SortIcon = isSorted
-                        ? sortState.direction === "asc"
-                          ? ArrowUp
-                          : ArrowDown
-                        : ArrowUpDown;
+                      let SortIcon;
+                      if (isSorted) {
+                        if (sortState.direction === "asc") {
+                          SortIcon = ArrowUp;
+                        } else {
+                          SortIcon = ArrowDown;
+                        }
+                      } else {
+                        SortIcon = ArrowUpDown;
+                      }
                       return (
                         <th
                           key={column.field}
                           scope="col"
                           aria-sort={
-                            isSorted
-                              ? sortState.direction === "asc"
-                                ? "ascending"
-                                : "descending"
-                              : "none"
+                            isSorted ? ({ asc: "ascending", desc: "descending" } as const)[sortState.direction] : "none"
                           }
                           className={cn(
                             index === 0 ? "pl-4 pr-2" : "px-2",
@@ -8308,93 +8625,7 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y sui-divide-weak">
-                  {loading ? (
-                    <MetricDetailTableStateRow
-                      columnCount={columnCount}
-                      kind="loading"
-                      title="Loading details"
-                      message={`Running ${activeConfig.metadata.title.toLowerCase()} for the selected time range.`}
-                    />
-                  ) : errorMessage ? (
-                    <MetricDetailTableStateRow
-                      columnCount={columnCount}
-                      kind="error"
-                      title="Details unavailable"
-                      message={`${errorMessage} Open the query in Search to inspect the failure.`}
-                    />
-                  ) : rows.length === 0 ? (
-                    <MetricDetailTableStateRow
-                      columnCount={columnCount}
-                      kind="empty"
-                      title="No results in this time range"
-                      message={`${activeConfig.emptyMessage} Try a wider range or open the query in Search.`}
-                    />
-                  ) : (
-                    sortedRows.map((row, rowIndex) => {
-                      const rowStatus = statusField ? row[statusField] : "";
-                      const rowIsAvailable = rowStatus === availableStatus;
-                      const rowKey =
-                        (activeConfig.rowKeyField &&
-                          row[activeConfig.rowKeyField]) ||
-                        displayColumns
-                          .map((column) => row[column.field])
-                          .join("|") ||
-                        "detail-row";
-                      return (
-                        <tr
-                          key={`${rowKey}-${rowIndex}`}
-                            >
-                          {displayColumns.map((column, index) => {
-                            const value = row[column.field];
-                            const isStatusColumn = column.kind === "status";
-                            const statusIsAvailable = value === availableStatus;
-                            const statusIsUnavailable = value === unavailableStatus;
-                            return (
-                              <td
-                                key={column.field}
-                                className={cn(
-                                  index === 0
-                                    ? "pl-4 pr-2 font-medium sui-color-default"
-                                    : "px-2 sui-color-default",
-                                  "py-2",
-                                  column.align === "right" &&
-                                    "text-right tabular-nums",
-                                  column.truncate && "max-w-xs truncate",
-                                  column.kind === "metric" &&
-                                    statusField &&
-                                    (rowIsAvailable
-                                      ? "font-medium  sui-color-positive"
-                                      : "font-medium  sui-color-negative"),
-                                )}
-                              >
-                                {isStatusColumn ? (
-                                  <span
-                                    className={cn(
-                                      "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold",
-                                      statusIsAvailable
-                                        ? "sui-bg-notification-positive sui-color-active"
-                                        : statusIsUnavailable
-                                          ? "sui-bg-notification-negative sui-color-active"
-                                          : "sui-bg-popup sui-color-active",
-                                    )}
-                                  >
-                                    {statusIsAvailable ? (
-                                      <CheckCircle2 className="w-3 h-3" />
-                                    ) : (
-                                      <AlertCircle className="w-3 h-3" />
-                                    )}
-                                    {value}
-                                  </span>
-                                ) : (
-                                  value
-                                )}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      );
-                    })
-                  )}
+                  {renderDetailRows()}
                 </tbody>
               </table>
             ) : (
@@ -8523,7 +8754,9 @@ const SectionTitlesEditorModal: React.FC<SectionTitlesEditorModalProps> = ({
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+        return;
+    }
     setDraft(values);
     setLayoutDraft(visibleSections);
     setErrorMessage("");
@@ -8531,15 +8764,19 @@ const SectionTitlesEditorModal: React.FC<SectionTitlesEditorModalProps> = ({
   }, [isOpen, values, visibleSections]);
 
   useEffect(() => {
-    if (!isOpen) return undefined;
+    if (!isOpen) {
+        return undefined;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isSaving) onClose();
+      if (e.key === "Escape" && !isSaving) {onClose();}
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen, isSaving, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    return null;
+  }
 
   const setTitle = (key: SectionId, value: string) => {
     setDraft((current) => ({
@@ -8560,12 +8797,16 @@ const SectionTitlesEditorModal: React.FC<SectionTitlesEditorModalProps> = ({
     layoutDraft.length < maxSections && hiddenSections.length > 0;
 
   const addSection = () => {
-    if (!canAddSection) return;
+    if (!canAddSection) {
+        return;
+    }
     setLayoutDraft((current) => {
       const next = availableSections.find(
         (section) => !current.includes(section),
       );
-      if (!next) return current;
+      if (!next) {
+        return current;
+      }
       return [...current, next].slice(0, maxSections);
     });
   };
@@ -8573,14 +8814,16 @@ const SectionTitlesEditorModal: React.FC<SectionTitlesEditorModalProps> = ({
   const showSection = (section: SectionId) => {
     setLayoutDraft((current) => {
       if (current.includes(section) || current.length >= maxSections)
-        return current;
+        {return current;}
       return [...current, section];
     });
   };
 
   const hideSection = (section: SectionId) => {
     setLayoutDraft((current) => {
-      if (!current.includes(section) || current.length <= 1) return current;
+      if (!current.includes(section) || current.length <= 1) {
+        return current;
+      }
       return current.filter((candidate) => candidate !== section);
     });
   };
@@ -8619,7 +8862,7 @@ const SectionTitlesEditorModal: React.FC<SectionTitlesEditorModalProps> = ({
     "sui-color-active sui-placeholder-muted " +
     "focus:outline-none focus:ring-1 sui-focus-ring";
   const labelClass =
-    "block text-xs font-bold  sui-color-default " + " tracking-wider mb-1";
+    "block text-xs font-bold  sui-color-default  tracking-wider mb-1";
 
   return (
     <WorkspaceModalShell
@@ -8864,7 +9107,9 @@ const BrandingEditorModal: React.FC<BrandingEditorModalProps> = ({
   // override mutations from another tab while the modal was closed,
   // and discards prior unsaved typing if the user re-opens.
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+        return;
+    }
     setTitleField(override.title ?? "");
     setSubtitleField(override.subtitle ?? "");
     setLogoDataUri(override.logoDataUri);
@@ -8874,20 +9119,26 @@ const BrandingEditorModal: React.FC<BrandingEditorModalProps> = ({
   // Esc-to-close. Listen on the window because focus moves around as
   // the user tabs through the form fields.
   useEffect(() => {
-    if (!isOpen || isUpdating) return undefined;
+    if (!isOpen || isUpdating) {
+        return undefined;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {onClose();}
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen, isUpdating, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    return null;
+  }
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setErrorMessage("");
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file) {
+        return;
+    }
     try {
       const dataUri = await readImageAsDataUri(file);
       if (dataUri.length > BRANDING_LOGO_DATA_URI_MAX_BYTES) {
@@ -8897,7 +9148,7 @@ const BrandingEditorModal: React.FC<BrandingEditorModalProps> = ({
             dataUri.length / 1024,
           )} KB). Maximum allowed is ${kb} KB. Please upload a smaller image.`,
         );
-        if (fileInputRef.current) fileInputRef.current.value = "";
+        if (fileInputRef.current) {fileInputRef.current.value = "";}
         return;
       }
       setLogoDataUri(dataUri);
@@ -8907,18 +9158,20 @@ const BrandingEditorModal: React.FC<BrandingEditorModalProps> = ({
           ? err.message
           : "Failed to read image. Please pick a different file.",
       );
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      if (fileInputRef.current) {fileInputRef.current.value = "";}
     }
   };
 
   const handleClearLogo = () => {
     setLogoDataUri(undefined);
     setErrorMessage("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (fileInputRef.current) {fileInputRef.current.value = "";}
   };
 
   const handleSave = async () => {
-    if (isUpdating) return;
+    if (isUpdating) {
+        return;
+    }
     const next: BrandingOverride = {
       title: titleField.trim() || undefined,
       subtitle: subtitleField.trim() || undefined,
@@ -8940,6 +9193,7 @@ const BrandingEditorModal: React.FC<BrandingEditorModalProps> = ({
   };
 
   const handleResetToDefaults = async () => {
+    // eslint-disable-next-line no-alert -- A synchronous response is required before discarding, deleting, or naming this item.
     if (isUpdating || !window.confirm("Restore the default title, subtitle, and logo for every viewer of this workspace?")) {
       return;
     }
@@ -8968,7 +9222,7 @@ const BrandingEditorModal: React.FC<BrandingEditorModalProps> = ({
       title="Edit branding"
       subtitle="Customize this workspace header"
       onClose={() => {
-        if (!isUpdating) onClose();
+        if (!isUpdating) {onClose();}
       }}
       closeOnBackdrop={false}
       renderInDocumentBody
@@ -9033,7 +9287,7 @@ const BrandingEditorModal: React.FC<BrandingEditorModalProps> = ({
                   className="w-full h-full object-contain"
                 />
               ) : (
-                <>{defaultIcon}</>
+                defaultIcon
               )}
             </div>
             <div className="flex flex-col gap-1.5">
@@ -9083,7 +9337,7 @@ const BrandingEditorModal: React.FC<BrandingEditorModalProps> = ({
       <div className="sticky bottom-0 flex items-center justify-between gap-2 border-t sui-border-weak sui-bg-section px-5 py-4">
         <button
           type="button"
-          onClick={() => void handleResetToDefaults()}
+          onClick={() => { void handleResetToDefaults(); }}
           disabled={isUpdating}
           className="text-sm font-bold sui-color-default underline sui-hover-color-negative disabled:cursor-wait disabled:opacity-60"
         >
@@ -9220,7 +9474,7 @@ const InsightsWorkspacePage: React.FC = () => {
     let cancelled = false;
     loadInsightsWorkspaces()
       .then((loaded) => {
-        if (!cancelled) setBundle(loaded);
+        if (!cancelled) {setBundle(loaded);}
       })
       .catch((error) => {
         console.warn(
@@ -9248,9 +9502,11 @@ const InsightsWorkspacePage: React.FC = () => {
   const workspace = bundle ? getWorkspaceFromLocation(bundle.workspaces) : null;
 
   useEffect(() => {
-    if (!bundle || !workspace) return;
+    if (!bundle || !workspace) {
+        return;
+    }
     rememberLastWorkspace(workspace.id, bundle.workspaces);
-  }, [bundle, workspace?.id]);
+  }, [bundle, workspace]);
 
   if (!bundle || !workspace) {
     return (

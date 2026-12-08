@@ -10,6 +10,32 @@ import Modal from '@splunk/react-ui/Modal';
 import Select from '@splunk/react-ui/Select';
 import Text from '@splunk/react-ui/Text';
 import {
+    MapContainer,
+    Marker,
+    TileLayer,
+    Tooltip as MapTooltip,
+    ZoomControl,
+    useMap,
+} from 'react-leaflet';
+import L from 'leaflet';
+import {
+    Area,
+    AreaChart,
+    Bar,
+    BarChart,
+    CartesianGrid,
+    Cell,
+    Line,
+    LineChart,
+    Pie,
+    PieChart,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+} from 'recharts';
+import { keySearchResults } from '@/common/lib/searchResultKeys';
+import {
     Activity,
     AlertTriangle,
     Bell,
@@ -38,31 +64,6 @@ import {
     X,
     type SuiIcon,
 } from '@/common/icons/SuiIcon';
-import {
-    MapContainer,
-    Marker,
-    TileLayer,
-    Tooltip as MapTooltip,
-    ZoomControl,
-    useMap,
-} from 'react-leaflet';
-import L from 'leaflet';
-import {
-    Area,
-    AreaChart,
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Cell,
-    Line,
-    LineChart,
-    Pie,
-    PieChart,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
 
 import { runManagedSearch } from '@/common/services/splunkSearchService';
 import { metricInvestigationTargets, startMetricInvestigation, type MetricInvestigation } from './metricInvestigation';
@@ -203,13 +204,17 @@ const FILTER_OPTIONS: Record<FilterKey, string[]> = {
 const CHART_COLORS = C3_SERIES_PALETTE;
 
 const titleFromPath = (): string => {
-    if (typeof window === 'undefined') return VIEW_NAME;
+    if (typeof window === 'undefined') {
+        return VIEW_NAME;
+    }
     return window.location.pathname.split('/').pop() || VIEW_NAME;
 };
 
 const compactLabel = (value: unknown): string => {
     const text = String(value ?? 'Unknown');
-    if (text.length <= 22) return text;
+    if (text.length <= 22) {
+        return text;
+    }
     return `${text.slice(0, 20)}…`;
 };
 
@@ -217,15 +222,19 @@ const getColumns = (rows: SearchRow[]): string[] => {
     const keys = new Set<string>();
     rows.slice(0, 12).forEach((row) => {
         Object.keys(row).forEach((key) => {
-            if (!key.startsWith('_') || key === '_time') keys.add(key);
+            if (!key.startsWith('_') || key === '_time') {keys.add(key);}
         });
     });
     return [...keys].slice(0, 7);
 };
 
 const displayCell = (value: unknown): string => {
-    if (Array.isArray(value)) return value.join(', ');
-    if (value === null || value === undefined || value === '') return '—';
+    if (Array.isArray(value)) {
+        return value.join(', ');
+    }
+    if (value === null || value === undefined || value === '') {
+        return '—';
+    }
     return String(value);
 };
 
@@ -249,7 +258,9 @@ const MACHINE_LABEL_ACRONYMS = new Set([
 
 const humanizeMachineLabel = (value: string): string => {
     const trimmed = value.trim();
-    if (!trimmed || trimmed === '—') return trimmed;
+    if (!trimmed || trimmed === '—') {
+        return trimmed;
+    }
     if (
         /^(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?$/.test(trimmed) ||
         /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ||
@@ -262,15 +273,21 @@ const humanizeMachineLabel = (value: string): string => {
         !/\s/.test(trimmed) &&
         (separatorCount >= 2 ||
             (trimmed.length > 34 && /^[a-z0-9_.:-]+$/i.test(trimmed)));
-    if (!looksMachineGenerated) return trimmed;
+    if (!looksMachineGenerated) {
+        return trimmed;
+    }
 
     return trimmed
         .split(/[_-]+/)
         .filter(Boolean)
         .map((word) => {
             const upper = word.toUpperCase();
-            if (upper === 'SDWAN') return 'SD-WAN';
-            if (MACHINE_LABEL_ACRONYMS.has(upper)) return upper;
+            if (upper === 'SDWAN') {
+                return 'SD-WAN';
+            }
+            if (MACHINE_LABEL_ACRONYMS.has(upper)) {
+                return upper;
+            }
             return `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()}`;
         })
         .join(' ');
@@ -284,11 +301,15 @@ const humanizeColumnLabel = (value: string): string =>
         .filter(Boolean)
         .map((word) => {
             const upper = word.toUpperCase();
-            return MACHINE_LABEL_ACRONYMS.has(upper)
-                ? upper === 'SDWAN'
-                    ? 'SD-WAN'
-                    : upper
-                : `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
+            if (MACHINE_LABEL_ACRONYMS.has(upper)) {
+                if (upper === 'SDWAN') {
+                    return 'SD-WAN';
+                }
+                    return upper;
+
+            }
+                return `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
+
         })
         .join(' ');
 
@@ -311,8 +332,12 @@ const statusToneForValue = (value: unknown): StatusTone => {
     ) {
         return 'good';
     }
-    if (/unknown|unavailable|unreported/.test(normalized)) return 'neutral';
-    if (/info|informational|notable/.test(normalized)) return 'info';
+    if (/unknown|unavailable|unreported/.test(normalized)) {
+        return 'neutral';
+    }
+    if (/info|informational|notable/.test(normalized)) {
+        return 'info';
+    }
     return 'neutral';
 };
 
@@ -371,28 +396,46 @@ const TableCellContent = ({
 const metricTrendForRow = (
     row: SearchRow | undefined
 ): { direction: TrendDirection; label: string } | null => {
-    if (!row) return null;
+    if (!row) {
+        return null;
+    }
     const entry = Object.entries(row).find(([key]) =>
         /^(trend|delta|change|change_pct|pct_change|percent_change)$/i.test(key)
     );
-    if (!entry) return null;
+    if (!entry) {
+        return null;
+    }
     const [key, value] = entry;
     const numeric = asNumber(value);
     if (numeric !== null) {
         const suffix = /pct|percent/i.test(key) ? '%' : '';
+        let numericDirection : "up" | "down" | "flat";
+        if (numeric > 0) {
+            numericDirection = 'up';
+        } else if (numeric < 0) {
+            numericDirection = 'down';
+        } else {
+            numericDirection = 'flat';
+        }
         return {
-            direction: numeric > 0 ? 'up' : numeric < 0 ? 'down' : 'flat',
+            direction: numericDirection,
             label: `${numeric > 0 ? '+' : ''}${numeric}${suffix}`,
         };
     }
     const text = displayCell(value);
-    if (!text || text === '—') return null;
+    if (!text || text === '—') {
+        return null;
+    }
+    let trendDirection : "up" | "down" | "flat";
+    if (/up|increase|higher|positive/i.test(text)) {
+        trendDirection = 'up';
+    } else if (/down|decrease|lower|negative/i.test(text)) {
+        trendDirection = 'down';
+    } else {
+        trendDirection = 'flat';
+    }
     return {
-        direction: /up|increase|higher|positive/i.test(text)
-            ? 'up'
-            : /down|decrease|lower|negative/i.test(text)
-              ? 'down'
-              : 'flat',
+        direction: trendDirection,
         label: text,
     };
 };
@@ -431,7 +474,9 @@ const SearchActions = ({
     transformSearch?: (spl: string) => string;
 }): JSX.Element | null => {
     const record = context.catalogue?.get(searchId);
-    if (!record) return null;
+    if (!record) {
+        return null;
+    }
     const spl = transformSearch ? transformSearch(record.search) : record.search;
     const searchUrl = splunkSearchAppUrl(
         spl,
@@ -465,7 +510,7 @@ const SearchActions = ({
 // on a Modal open=false transition that does not occur on this path.
 const useDialogFocusReturn = (target: React.MutableRefObject<HTMLElement | null>): void => {
     useEffect(() => () => {
-        if (target.current?.isConnected) target.current.focus({preventScroll: true});
+        if (target.current?.isConnected) {target.current.focus({preventScroll: true});}
     }, [target]);
 };
 
@@ -491,9 +536,22 @@ const MetricInvestigationDialog = ({context, request, onClose, returnFocus}: {
     }, [record, context.earliest, context.refreshToken, transform]);
     const rows = result.rows.slice(0, 200);
     const columns = [...new Set(rows.flatMap(row => Object.keys(row)))].filter(k => !k.startsWith('_') || k === '_time');
+    const renderInvestigation = () => {
+        if (result.loading) {
+            return <p role="status">Loading investigation…</p>;
+        }
+        if (result.error) {
+            return <p role="alert">Search unavailable or timed out. Partial results are not shown. Use Open in Search to investigate.</p>;
+        }
+        if (rows.length === 0) {
+            return <p role="status">No observations returned for this time range. Missing measurements are unknown.</p>;
+        }
+        return <div className="scd-glass-metric-detail-table"><table><thead><tr>{columns.map(column => <th key={column}>{humanizeColumnLabel(column)}</th>)}</tr></thead>
+                    <tbody>{keySearchResults(rows).map(({ key, row }) => <tr key={key}>{columns.map(column => <td key={column}>{displayCell(row[column])}</td>)}</tr>)}</tbody></table></div>;
+    };
     return <Modal open closeOnClickAway divider="both" onRequestClose={onClose} returnFocus={returnFocus}
         style={{width: 'min(1100px, calc(100vw - 32px))'}}>
-        <Modal.Header title={request.label + ' — investigation'} subtitle={source.searchName}/>
+        <Modal.Header title={`${request.label  } — investigation`} subtitle={source.searchName}/>
         <Modal.Body className="scd-glass-info-body">
             <p>Time range: {context.earliest} to now. Headline searches keep their reported scope; sidebar filters do not narrow these totals. Supporting investigations retain their own search conditions and may describe a subset of the headline.</p>
             <label>Investigation <Select value={record.id} onChange={(_event, {value}) => setSelected(String(value))}>
@@ -501,11 +559,7 @@ const MetricInvestigationDialog = ({context, request, onClose, returnFocus}: {
             </Select></label>
             <p>{plainTextFromHtml(record.explanation || record.description)}</p>
             <SearchActions context={context} searchId={record.id} transformSearch={transform}/>
-            {result.loading ? <p role="status">Loading investigation…</p> : result.error ?
-                <p role="alert">Search unavailable or timed out. Partial results are not shown. Use Open in Search to investigate.</p> : rows.length === 0 ?
-                <p role="status">No observations returned for this time range. Missing measurements are unknown.</p> :
-                <div className="scd-glass-metric-detail-table"><table><thead><tr>{columns.map(column => <th key={column}>{humanizeColumnLabel(column)}</th>)}</tr></thead>
-                    <tbody>{rows.map((row, index) => <tr key={index}>{columns.map(column => <td key={column}>{displayCell(row[column])}</td>)}</tr>)}</tbody></table></div>}
+            {renderInvestigation()}
             {result.rows.length > 200 && <p role="status">Showing the first 200 rows. Open in Search for the complete result.</p>}
         </Modal.Body>
         <Modal.Footer><Button label="Close" onClick={onClose}/></Modal.Footer>
@@ -581,17 +635,19 @@ const EmptyState = ({
     message?: string;
 }): JSX.Element => (
     <div className="scd-glass-empty">
-        {loading ? (
+        {loading && (
             <>
                 <RefreshCw size={22} className="scd-glass-spin" />
                 <span>Running Splunk search…</span>
             </>
-        ) : error ? (
+        )}
+        {!loading && error && (
             <>
                 <AlertTriangle size={22} />
                 <span>{error}</span>
             </>
-        ) : (
+        )}
+        {!loading && !error && (
             <>
                 <CircleDot size={22} />
                 <span>{message}</span>
@@ -659,12 +715,14 @@ const SearchMetric = ({
     const telemetryMessage = getTelemetryMessage(state.rows);
     const value = getScalarValue(state.rows, preferredFields);
     const trend = metricTrendForRow(state.rows[0]);
-    const TrendIcon =
-        trend?.direction === 'up'
-            ? TrendingUp
-            : trend?.direction === 'down'
-              ? TrendingDown
-              : Minus;
+    let TrendIcon;
+    if (trend?.direction === 'up') {
+        TrendIcon = TrendingUp;
+    } else if (trend?.direction === 'down') {
+        TrendIcon = TrendingDown;
+    } else {
+        TrendIcon = Minus;
+    }
 
     return (
         <article
@@ -753,9 +811,9 @@ const SearchChartPanel = ({
         }
 
         if (chartKind === 'pie') {
-            if (state.rows.length > 200) return <p role="status">Distribution exceeds the display limit. Open in Search for complete values; partial percentages are not displayed.</p>;
+            if (state.rows.length > 200) {return <p role="status">Distribution exceeds the display limit. Open in Search for complete values; partial percentages are not displayed.</p>;}
             const data = chartPieValues(filteredRows, labelKey, numericKeys[0]);
-            if (!data.length) return <EmptyState loading={state.loading} error={state.error} message="No positive measured values in this time range."/>;
+            if (!data.length) {return <EmptyState loading={state.loading} error={state.error} message="No positive measured values in this time range."/>;}
             return <>
                 <div className="scd-glass-pie-plot">
                     <ResponsiveContainer width="100%" height="100%">
@@ -769,7 +827,7 @@ const SearchChartPanel = ({
                         </PieChart>
                     </ResponsiveContainer>
                 </div>
-                <dl className="scd-glass-pie-values" aria-label={title + ' values'}>
+                <dl className="scd-glass-pie-values" aria-label={`${title  } values`}>
                     {data.map((entry,index) => <div key={entry.name}>
                         <dt><span className="scd-glass-pie-swatch" style={{background:colors[index % colors.length]}} aria-hidden/>{entry.name || '(empty category)'}</dt>
                         <dd><strong>{entry.value.toLocaleString(undefined,{maximumFractionDigits:2})}</strong> <span>({entry.percent.toFixed(1)}%)</span></dd>
@@ -965,8 +1023,8 @@ const SearchTablePanel = ({
                             </tr>
                         </thead>
                         <tbody>
-                            {rows.slice(0, maxRows).map((row, rowIndex) => (
-                                <tr key={`${searchId}-${rowIndex}`}>
+                            {keySearchResults(rows.slice(0, maxRows)).map(({ key, row }) => (
+                                <tr key={key}>
                                     {columns.map((column) => (
                                         <td key={column}>
                                             <TableCellContent
@@ -994,22 +1052,21 @@ const CloudFirewallVerdictExplorer = ({context}: {context: PageContext}): JSX.El
     const select = (action: string): void => setSelected(current => toggleCloudVerdict(current, action));
     const transform = useMemo(() => (spl: string) => cloudFirewallDetailSearch(spl, selected), [selected]);
     const label = selected === null ? 'All verdicts' : selected || '(empty action)';
-    return <>
-        <div className="scd-glass-verdict-filter">
-            <p role="status">Cloud firewall event filter: <strong>{label}</strong></p>
-            <Button label="Clear verdict filter" disabled={selected === null} onClick={() => setSelected(null)}/>
-        </div>
-        <div className="scd-glass-grid-two">
-            <Panel title="Cloud Firewall Verdicts" subtitle="Cisco SSE enforcement distribution — select a slice or value to filter event details" linked
-                action={<SearchActions context={context} searchId="secure_networking_sse_cloud_firewall_verdict_split"/>}>
-                {state.loading || state.error || verdicts.length === 0 ? <EmptyState loading={state.loading} error={state.error}/> : state.rows.length > 200 ? <p role="status">Verdict results reached the display limit. Open in Search for the complete distribution; partial percentages are not displayed.</p> : <>
+    const renderVerdicts = () => {
+        if (state.loading || state.error || verdicts.length === 0) {
+            return <EmptyState loading={state.loading} error={state.error}/>;
+        }
+        if (state.rows.length > 200) {
+            return <p role="status">Verdict results reached the display limit. Open in Search for the complete distribution; partial percentages are not displayed.</p>;
+        }
+        return <>
                     <p>Total cloud firewall events: <strong>{verdicts.reduce((sum, entry) => sum + entry.value, 0).toLocaleString()}</strong></p>
                     <div className="scd-glass-verdict-chart">
                         <ResponsiveContainer width="100%" height="100%"><PieChart>
                             <Pie data={verdicts} dataKey="value" nameKey="name" innerRadius="50%" outerRadius="76%" paddingAngle={2}
                                 isAnimationActive={false} labelLine={false}
                                 label={({percent, value}) => Number(percent) >= 0.06 ? Number(value).toLocaleString() : ''}
-                                onClick={entry => {const action = entry.payload?.action ?? entry.action; if (typeof action === 'string') select(action);}}>
+                                onClick={entry => {const action = entry.payload?.action ?? entry.action; if (typeof action === 'string') {select(action);}}}>
                                 {verdicts.map((entry,index) => <Cell key={entry.action} fill={CHART_COLORS[index % CHART_COLORS.length]}
                                     fillOpacity={selected === null || selected === entry.action ? 1 : 0.3}
                                     stroke={selected === entry.action ? 'var(--glass-text)' : undefined} strokeWidth={selected === entry.action ? 3 : 1}
@@ -1018,7 +1075,7 @@ const CloudFirewallVerdictExplorer = ({context}: {context: PageContext}): JSX.El
                                     onKeyDown={event => {if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); select(entry.action);}}}/>)}
                             </Pie>
                             <Tooltip itemStyle={{color: 'var(--glass-text, #ecf0f5)'}} labelStyle={{color: 'var(--glass-text, #ecf0f5)'}} contentStyle={{backgroundColor: 'var(--glass-panel-subtle, #131a23)', border: '1px solid var(--glass-border-strong, #66717c)', color: 'var(--glass-text, #ecf0f5)'}}
-                                formatter={(value: number) => [Number(value).toLocaleString() + ' events', 'Count']}/>
+                                formatter={(value: number) => [`${Number(value).toLocaleString()  } events`, 'Count']}/>
                         </PieChart></ResponsiveContainer>
                     </div>
                     <div className="scd-glass-verdict-values" aria-label="Cloud firewall verdict values">
@@ -1028,7 +1085,17 @@ const CloudFirewallVerdictExplorer = ({context}: {context: PageContext}): JSX.El
                             <span>{entry.name}</span><strong>{entry.value.toLocaleString()}</strong><span>{entry.percent.toFixed(1)}%</span>
                         </button>)}
                     </div>
-                </>}
+                </>;
+    };
+    return <>
+        <div className="scd-glass-verdict-filter">
+            <p role="status">Cloud firewall event filter: <strong>{label}</strong></p>
+            <Button label="Clear verdict filter" disabled={selected === null} onClick={() => setSelected(null)}/>
+        </div>
+        <div className="scd-glass-grid-two">
+            <Panel title="Cloud Firewall Verdicts" subtitle="Cisco SSE enforcement distribution — select a slice or value to filter event details" linked
+                action={<SearchActions context={context} searchId="secure_networking_sse_cloud_firewall_verdict_split"/>}>
+                {renderVerdicts()}
             </Panel>
             <SearchTablePanel key={JSON.stringify([selected,context.earliest,context.refreshToken])} context={context}
                 searchId="secure_networking_sse_security_event_detail" title="Cloud Firewall Event Details"
@@ -1243,7 +1310,9 @@ const PolicyDrilldown = ({
 
     const transformRules = useMemo(() => {
         const safePolicy = sanitizeSearchValue(selectedPolicy);
-        if (!safePolicy) return undefined;
+        if (!safePolicy) {
+            return undefined;
+        }
         return (spl: string): string =>
             spl.replace(
                 ' FirewallRule!=""',
@@ -1349,8 +1418,8 @@ const PolicyDrilldown = ({
                                 </tr>
                             </thead>
                             <tbody>
-                                {rules.rows.slice(0, 12).map((row, rowIndex) => (
-                                    <tr key={`${selectedPolicy}-${rowIndex}`}>
+                                {keySearchResults(rules.rows.slice(0, 12)).map(({ key, row }) => (
+                                    <tr key={key}>
                                         {ruleColumns.map((column) => (
                                             <td key={column}>
                                                 <TableCellContent
@@ -1527,7 +1596,9 @@ const escapeMapText = (value: string): string =>
 
 const siteShortCode = (name: string): string => {
     const numericSuffix = name.match(/(\d{1,3})$/)?.[1];
-    if (numericSuffix) return numericSuffix;
+    if (numericSuffix) {
+        return numericSuffix;
+    }
     const words = name
         .split(/[\s_-]+/)
         .map((word) => word.trim())
@@ -1543,8 +1614,12 @@ const siteShortCode = (name: string): string => {
 };
 
 const siteHealthTone = (status: string): 'good' | 'bad' | 'unknown' => {
-    if (/poor|critical|offline|down|failed/i.test(status)) return 'bad';
-    if (/good|healthy|online|normal|fair/i.test(status)) return 'good';
+    if (/poor|critical|offline|down|failed/i.test(status)) {
+        return 'bad';
+    }
+    if (/good|healthy|online|normal|fair/i.test(status)) {
+        return 'good';
+    }
     return 'unknown';
 };
 
@@ -1646,7 +1721,9 @@ const SiteHealthPanel = ({
     ).length;
     const mappableSites = visibleSites.flatMap((row, index) => {
         const coordinate = siteCoordinateForRow(row);
-        if (!coordinate) return [];
+        if (!coordinate) {
+            return [];
+        }
         const status = siteStatusForRow(row);
         return [
             {
@@ -1671,6 +1748,108 @@ const SiteHealthPanel = ({
         setFilter('location', 'All Regions');
     };
 
+    const renderSiteDetails = () => {
+        if (visibleSites.length === 0) {
+            return (
+                        <EmptyState loading={sites.loading} error={sites.error} />
+                    );
+        }
+        if (selectedRow) {
+            return (
+                        <>
+                            <button
+                                type="button"
+                                className="scd-glass-back"
+                                onClick={clearSite}
+                            >
+                                <ChevronLeft size={15} />
+                                Back to all sites
+                            </button>
+                            <div className="scd-glass-site-heading">
+                                <div>
+                                    <span>Selected Site</span>
+                                    <h2>{selectedSite}</h2>
+                                </div>
+                                <strong>
+                                    {displayCell(
+                                        selectedRow['Devices Score'] ??
+                                            selectedRow['Apps Score'] ??
+                                            '—'
+                                    )}
+                                </strong>
+                            </div>
+                            <div className="scd-glass-site-kpis">
+                                {([
+                                    ['Status', selectedRow['Site Health']],
+                                    ['Devices', selectedRow['Devices Health']],
+                                    ['Tunnels', selectedRow['Tunnels Health']],
+                                    ['Applications', selectedRow['Apps Health']],
+                                    ['Tunnel Score', selectedRow['Tunnels Score']],
+                                    ['Last Seen', selectedRow['Last Seen']],
+                                ] as Array<[string, unknown]>).map(([label, value]) => (
+                                    <div key={String(label)}>
+                                        <span>{label}</span>
+                                        {/^(Status|Devices|Tunnels|Applications)$/.test(
+                                            label
+                                        ) ? (
+                                            <StatusBadge value={value} compact />
+                                        ) : (
+                                            <strong>{displayCell(value)}</strong>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </>
+                    );
+        }
+        return (
+                        <>
+                            <div className="scd-glass-site-summary">
+                                <div>
+                                    <span>Total Sites</span>
+                                    <strong>{visibleSites.length}</strong>
+                                </div>
+                                <div className="is-good">
+                                    <span>Healthy</span>
+                                    <strong>{onlineCount}</strong>
+                                </div>
+                                <div className="is-bad">
+                                    <span>Attention</span>
+                                    <strong>{offlineCount}</strong>
+                                </div>
+                            </div>
+                            <div className="scd-glass-site-list">
+                                {visibleSites.map((row, index) => {
+                                    const name = siteNameForRow(row, index);
+                                    const status = siteStatusForRow(row);
+                                    const isBad =
+                                        /poor|critical|offline|down|failed/i.test(
+                                            status
+                                        );
+                                    return (
+                                        <button
+                                            type="button"
+                                            key={name}
+                                            onClick={() => chooseSite(name)}
+                                        >
+                                            <strong>{name}</strong>
+                                            <StatusBadge
+                                                value={status}
+                                                label={
+                                                    isBad
+                                                        ? 'Attention'
+                                                        : status
+                                                }
+                                                compact
+                                            />
+                                            <ChevronRight size={14} />
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </>
+                    );
+    };
     return (
         <>
             <SectionBand
@@ -1792,100 +1971,7 @@ const SiteHealthPanel = ({
                     </div>
                 </div>
                 <div className="scd-glass-site-detail">
-                    {visibleSites.length === 0 ? (
-                        <EmptyState loading={sites.loading} error={sites.error} />
-                    ) : selectedRow ? (
-                        <>
-                            <button
-                                type="button"
-                                className="scd-glass-back"
-                                onClick={clearSite}
-                            >
-                                <ChevronLeft size={15} />
-                                Back to all sites
-                            </button>
-                            <div className="scd-glass-site-heading">
-                                <div>
-                                    <span>Selected Site</span>
-                                    <h2>{selectedSite}</h2>
-                                </div>
-                                <strong>
-                                    {displayCell(
-                                        selectedRow['Devices Score'] ??
-                                            selectedRow['Apps Score'] ??
-                                            '—'
-                                    )}
-                                </strong>
-                            </div>
-                            <div className="scd-glass-site-kpis">
-                                {([
-                                    ['Status', selectedRow['Site Health']],
-                                    ['Devices', selectedRow['Devices Health']],
-                                    ['Tunnels', selectedRow['Tunnels Health']],
-                                    ['Applications', selectedRow['Apps Health']],
-                                    ['Tunnel Score', selectedRow['Tunnels Score']],
-                                    ['Last Seen', selectedRow['Last Seen']],
-                                ] as Array<[string, unknown]>).map(([label, value]) => (
-                                    <div key={String(label)}>
-                                        <span>{label}</span>
-                                        {/^(Status|Devices|Tunnels|Applications)$/.test(
-                                            label
-                                        ) ? (
-                                            <StatusBadge value={value} compact />
-                                        ) : (
-                                            <strong>{displayCell(value)}</strong>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
-                        </>
-                    ) : (
-                        <>
-                            <div className="scd-glass-site-summary">
-                                <div>
-                                    <span>Total Sites</span>
-                                    <strong>{visibleSites.length}</strong>
-                                </div>
-                                <div className="is-good">
-                                    <span>Healthy</span>
-                                    <strong>{onlineCount}</strong>
-                                </div>
-                                <div className="is-bad">
-                                    <span>Attention</span>
-                                    <strong>{offlineCount}</strong>
-                                </div>
-                            </div>
-                            <div className="scd-glass-site-list">
-                                {visibleSites.map((row, index) => {
-                                    const name = siteNameForRow(row, index);
-                                    const status = siteStatusForRow(row);
-                                    const isBad =
-                                        /poor|critical|offline|down|failed/i.test(
-                                            status
-                                        );
-                                    return (
-                                        <button
-                                            type="button"
-                                            key={name}
-                                            onClick={() => chooseSite(name)}
-                                        >
-                                            <strong>{name}</strong>
-                                            <StatusBadge
-                                                value={status}
-                                                label={
-                                                    isBad
-                                                        ? 'Attention'
-                                                        : status
-                                                }
-                                                compact
-                                            />
-                                            <ChevronRight size={14} />
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </>
-                    )}
+                    {renderSiteDetails()}
                 </div>
             </section>
         </>
@@ -2066,7 +2152,9 @@ const UserInvestigationTab = ({
     const [appliedUser, setAppliedUser] = useState('');
     const safeUser = sanitizeWildcardSearchValue(appliedUser);
     const transformSearch = useMemo(() => {
-        if (!safeUser) return undefined;
+        if (!safeUser) {
+            return undefined;
+        }
         return (spl: string): string => identityActivitySearch(spl, safeUser);
     }, [safeUser]);
     const activity = useSearchbaseRows({
@@ -2141,7 +2229,7 @@ const UserInvestigationTab = ({
                             <strong>{safeUser ? displayCell(value) : '—'}</strong><Search size={15} aria-hidden />
                         </button>
                         <span className="scd-glass-metric-status">
-                            {safeUser ? safeUser : 'Waiting for a username'}
+                            {safeUser || 'Waiting for a username'}
                         </span>
                     </div>
                 ))}
@@ -2221,8 +2309,8 @@ const UserInvestigationTab = ({
                                 </tr>
                             </thead>
                             <tbody>
-                                {activity.rows.map((activityRow, index) => (
-                                    <tr key={`${safeUser}-${index}`}>
+                                {keySearchResults(activity.rows).map(({ key, row: activityRow }) => (
+                                    <tr key={key}>
                                         {columns.map((column) => (
                                             <td key={column}>
                                                 <TableCellContent
@@ -2245,7 +2333,9 @@ const UserInvestigationTab = ({
 const formatEventTime = (value: unknown): string => {
     const raw = displayCell(value);
     const timestamp = raw.match(/T(\d{2}:\d{2}:\d{2})/);
-    if (timestamp) return timestamp[1];
+    if (timestamp) {
+        return timestamp[1];
+    }
     const clock = raw.match(/\b(\d{2}:\d{2}(?::\d{2})?)\b/);
     return clock?.[1] ?? compactLabel(raw);
 };
@@ -2263,7 +2353,7 @@ const eventSeverityForRow = (
             row.status ??
             'info'
     );
-    if (/critical|crit|high/i.test(raw)) return { raw, label: 'CRIT' };
+    if (/critical|crit|high/i.test(raw)) {return { raw, label: 'CRIT' };}
     if (/block|deny|fail|drop|reset/i.test(raw)) {
         return { raw, label: 'BLOCK' };
     }
@@ -2291,7 +2381,7 @@ const EventLog = ({ context }: { context: PageContext }): JSX.Element => {
             {filtered.length === 0 ? (
                 <EmptyState loading={events.loading} error={events.error} />
             ) : (
-                filtered.slice(0, 18).map((row, index) => {
+                keySearchResults(filtered.slice(0, 18)).map(({ key: eventKey, row }) => {
                     const time =
                         row._time ?? row['Last Seen'] ?? row['Last Event'] ?? '';
                     const severity = eventSeverityForRow(row);
@@ -2303,7 +2393,7 @@ const EventLog = ({ context }: { context: PageContext }): JSX.Element => {
                             )
                     );
                     return (
-                        <div key={`event-${index}`}>
+                        <div key={eventKey}>
                             <time>{formatEventTime(time)}</time>
                             <StatusBadge
                                 value={severity.raw}
@@ -2528,7 +2618,7 @@ const SecureOperationsGlassPage = (): JSX.Element => {
                 className="scd-glass-tabs"
                 aria-label="Dashboard sections"
                 onBlur={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusedTab(activeTab);
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {setFocusedTab(activeTab);}
                 }}
                 role="tablist"
             >
@@ -2545,10 +2635,21 @@ const SecureOperationsGlassPage = (): JSX.Element => {
                             onFocus={() => setFocusedTab(tab.id)}
                             onKeyDown={(event) => {
                                 const index = TABS.findIndex(item => item.id === tab.id);
-                                const next = event.key === 'ArrowRight' ? (index + 1) % TABS.length
-                                    : event.key === 'ArrowLeft' ? (index + TABS.length - 1) % TABS.length
-                                    : event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : -1;
-                                if (next < 0) return;
+                                let next;
+                                if (event.key === 'ArrowRight') {
+                                    next = (index + 1) % TABS.length;
+                                } else if (event.key === 'ArrowLeft') {
+                                    next = (index + TABS.length - 1) % TABS.length;
+                                } else if (event.key === 'Home') {
+                                    next = 0;
+                                } else if (event.key === 'End') {
+                                    next = TABS.length - 1;
+                                } else {
+                                    next = -1;
+                                }
+                                if (next < 0) {
+                                    return;
+                                }
                                 event.preventDefault();
                                 setFocusedTab(TABS[next].id);
                                 document.getElementById(`scd-glass-tab-${TABS[next].id}`)?.focus();

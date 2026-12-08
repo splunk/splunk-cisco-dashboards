@@ -6220,6 +6220,8 @@ body.dashboard-builder-modal-portal-dark
 }
 
 .manager-preview-modal-overlay {
+    border: 0;
+    padding: 0;
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.35);

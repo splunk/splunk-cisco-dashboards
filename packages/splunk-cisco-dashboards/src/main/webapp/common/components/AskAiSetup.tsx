@@ -23,11 +23,13 @@ export default function AskAiSetup() {
     useEffect(() => {
         let mounted = true;
         getAskAiSettings().then((current) => {
-            if (!mounted) return;
+            if (!mounted) {
+                return;
+            }
             setSettings(current);
             setConnection(current.connection);
         }).catch(() => {
-            if (mounted) setError('Ask AI settings could not be loaded. Refresh this page to retry.');
+            if (mounted) {setError('Ask AI settings could not be loaded. Refresh this page to retry.');}
         });
         return () => { mounted = false; };
     }, []);
@@ -35,20 +37,20 @@ export default function AskAiSetup() {
     async function update(enable: boolean) {
         const name = connection.trim();
         if (updating.current || !settings?.writable ||
-            (enable && (!settings.canUseModel || !isValidAiConnection(name)))) return;
+            (enable && (!settings.canUseModel || !isValidAiConnection(name)))) {return;}
         const disablingFromButton = !enable && document.activeElement === disableButton.current;
         updating.current = true;
         setBusy(true);
         setError('');
         setNotice('');
         try {
-            if (enable) await testAskAiConnection(name);
+            if (enable) {await testAskAiConnection(name);}
             await saveAskAiSettings(enable ? name : settings?.connection || '', enable);
             setSettings((current) => current && ({ ...current, enabled: enable, connection: enable ? name : current.connection }));
             setNotice(enable ? 'Connection verified. Ask AI is enabled.' : 'Ask AI is disabled. Find searches remains available.');
             if (disablingFromButton) {
                 requestAnimationFrame(() => {
-                    if (document.activeElement === document.body) connectionInput.current?.focus();
+                    if (document.activeElement === document.body) {connectionInput.current?.focus();}
                 });
             }
         } catch {

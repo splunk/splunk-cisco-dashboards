@@ -18,6 +18,7 @@ import Select from '@splunk/react-ui/Select';
 import SpotLight from '@splunk/react-ui/SpotLight';
 import TabLayout from '@splunk/react-ui/TabLayout';
 import { variables } from '@splunk/themes';
+import { keySearchResults } from '@/common/lib/searchResultKeys';
 
 import AppearanceMenuItems from '@/common/components/AppearanceMenuItems';
 import {
@@ -68,15 +69,7 @@ import {
     type PillarId,
     type PillarTimeRange,
 } from './config';
-import {
-    lastFiniteValue,
-    lastTwoFiniteValues,
-    toFiniteNumber,
-    usePillarCatalogue,
-    usePillarSearch,
-    visibleColumns,
-    type PillarSearchRow,
-} from './search';
+import { lastFiniteValue, lastTwoFiniteValues, toFiniteNumber, usePillarCatalogue, usePillarSearch, visibleColumns } from './search';
 
 type CardDialogKind = 'about' | 'investigate';
 
@@ -198,14 +191,18 @@ const useAvailableDashboardHeight = (): number | null => {
     const [height, setHeight] = useState<number | null>(null);
 
     useLayoutEffect(() => {
-        if (typeof window === 'undefined') return undefined;
+        if (typeof window === 'undefined') {
+            return undefined;
+        }
         let animationFrame = 0;
         let cancelled = false;
 
         const measure = (): void => {
             window.cancelAnimationFrame(animationFrame);
             animationFrame = window.requestAnimationFrame(() => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 const mount = document.getElementById('scan-root');
                 const top = mount?.getBoundingClientRect().top ?? 0;
                 const next = Math.max(
@@ -238,7 +235,9 @@ const useAvailableDashboardHeight = (): number | null => {
 };
 
 const localePrefix = (): string => {
-    if (typeof window === 'undefined') return '/en-US';
+    if (typeof window === 'undefined') {
+        return '/en-US';
+    }
     const match = window.location.pathname.match(/^\/([a-z]{2}-[A-Z]{2})(?:\/|$)/);
     return `/${match?.[1] ?? 'en-US'}`;
 };
@@ -247,7 +246,9 @@ const studioDashboardUrl = (viewName: string): string =>
     `${localePrefix()}/app/${APP_NAME}/dashboard_manager#/${encodeURIComponent(viewName)}`;
 
 const readPillarFromLocation = (): PillarId => {
-    if (typeof window === 'undefined') return PILLARS[0].id;
+    if (typeof window === 'undefined') {
+        return PILLARS[0].id;
+    }
     const requested = new URLSearchParams(window.location.search).get('pillar');
     return isPillarId(requested) ? requested : PILLARS[0].id;
 };
@@ -264,18 +265,24 @@ const metadataFromRecord = (record: SearchbaseRecord): SearchbaseDrilldownMetada
 });
 
 const formatHeadline = (value: number | null, unit: string): string => {
-    if (value === null) return '—';
+    if (value === null) {
+        return '—';
+    }
     const fractionDigits = unit === '%' ? 1 : 2;
     return formatPillarValue(value, fractionDigits);
 };
 
 const formatDetailCell = (value: unknown): string => {
-    if (value === null || value === undefined || value === '') return '—';
+    if (value === null || value === undefined || value === '') {
+        return '—';
+    }
     const numeric = toFiniteNumber(value);
     if (numeric !== null && !String(value).includes('-')) {
         return formatPillarValue(numeric, 2);
     }
-    if (Array.isArray(value)) return value.join(', ');
+    if (Array.isArray(value)) {
+        return value.join(', ');
+    }
     if (typeof value === 'object') {
         try {
             return JSON.stringify(value);
@@ -289,7 +296,9 @@ const formatDetailCell = (value: unknown): string => {
 const compareDetailValues = (left: unknown, right: unknown): number => {
     const leftNumber = toFiniteNumber(left);
     const rightNumber = toFiniteNumber(right);
-    if (leftNumber !== null && rightNumber !== null) return leftNumber - rightNumber;
+    if (leftNumber !== null && rightNumber !== null) {
+        return leftNumber - rightNumber;
+    }
     return String(left ?? '').localeCompare(String(right ?? ''), undefined, {
         numeric: true,
         sensitivity: 'base',
@@ -300,15 +309,27 @@ const resolveHealthTone = (
     card: PillarCardDefinition,
     value: number | null
 ): HealthTone => {
-    if (value === null) return 'unknown';
-    if (!card.thresholds) return 'informational';
+    if (value === null) {
+        return 'unknown';
+    }
+    if (!card.thresholds) {
+        return 'informational';
+    }
     if (card.thresholds.direction === 'lower-is-better') {
-        if (value <= card.thresholds.healthyMax) return 'healthy';
-        if (value <= card.thresholds.warningMax) return 'warning';
+        if (value <= card.thresholds.healthyMax) {
+            return 'healthy';
+        }
+        if (value <= card.thresholds.warningMax) {
+            return 'warning';
+        }
         return 'critical';
     }
-    if (value >= card.thresholds.healthyMin) return 'healthy';
-    if (value >= card.thresholds.warningMin) return 'warning';
+    if (value >= card.thresholds.healthyMin) {
+        return 'healthy';
+    }
+    if (value >= card.thresholds.warningMin) {
+        return 'warning';
+    }
     return 'critical';
 };
 
@@ -351,9 +372,67 @@ const PillarCard = ({
         : null;
     const delta = deltaPair ? deltaPair[0] - deltaPair[1] : null;
     const tone = error ? 'unknown' : resolveHealthTone(card, headline);
-    const DeltaIcon = delta === 0 ? ArrowUpDown : delta !== null && delta < 0 ? ArrowDown : ArrowUp;
-    const dataStatus = loading ? 'loading' : error ? 'error' : rows.length ? 'live' : 'empty';
+    let DeltaIcon;
+    if (delta === 0) {
+        DeltaIcon = ArrowUpDown;
+    } else if (delta !== null && delta < 0) {
+        DeltaIcon = ArrowDown;
+    } else {
+        DeltaIcon = ArrowUp;
+    }
+    let dataStatus;
+    if (loading) {
+        dataStatus = 'loading';
+    } else if (error) {
+        dataStatus = 'error';
+    } else if (rows.length) {
+        dataStatus = 'live';
+    } else {
+        dataStatus = 'empty';
+    }
 
+    let dataStatusLabel;
+    if (dataStatus === 'live') {
+        dataStatusLabel = 'Live Searchbase data';
+    } else if (dataStatus === 'loading') {
+        dataStatusLabel = 'Refreshing';
+    } else if (dataStatus === 'error') {
+        dataStatusLabel = 'Search unavailable';
+    } else {
+        dataStatusLabel = 'No matching telemetry';
+    }
+    const renderPillarContent = () => {
+        if (loading) {
+            return (
+                        <div className="scd-pillar-card-state">
+                            <span className="scd-pillar-loading-mark" aria-hidden="true" />
+                            <span>Loading live signal…</span>
+                        </div>
+                    );
+        }
+        if (error) {
+            return (
+                        <div className="scd-pillar-card-state is-error">
+                            <AlertTriangle aria-hidden="true" />
+                            <span>{error}</span>
+                        </div>
+                    );
+        }
+        if (rows.length === 0) {
+            return (
+                        <div className="scd-pillar-card-state">
+                            <span>No evidence in {range.label.toLowerCase()}.</span>
+                        </div>
+                    );
+        }
+        return (
+                        <PillarVisualization
+                            card={card}
+                            rows={rows}
+                            colorScheme={colorScheme}
+                        />
+                    );
+    };
     return (
         <Card
             className={cn('scd-pillar-card', card.featured && 'scd-pillar-card-featured')}
@@ -395,11 +474,9 @@ const PillarCard = ({
                     {card.title}:{' '}
                     {loading
                         ? 'Loading live signal.'
-                        : error
-                          ? error
-                          : rows.length
+                        : error || (rows.length
                             ? `${rows.length.toLocaleString()} results loaded.`
-                            : `No evidence in ${range.label.toLowerCase()}.`}
+                            : `No evidence in ${range.label.toLowerCase()}.`)}
                 </ScreenReaderContent>
 
                 <div className="scd-pillar-card-value-row">
@@ -431,27 +508,7 @@ const PillarCard = ({
                 </div>
 
                 <div className="scd-pillar-card-visual" aria-busy={loading}>
-                    {loading ? (
-                        <div className="scd-pillar-card-state">
-                            <span className="scd-pillar-loading-mark" aria-hidden="true" />
-                            <span>Loading live signal…</span>
-                        </div>
-                    ) : error ? (
-                        <div className="scd-pillar-card-state is-error">
-                            <AlertTriangle aria-hidden="true" />
-                            <span>{error}</span>
-                        </div>
-                    ) : rows.length === 0 ? (
-                        <div className="scd-pillar-card-state">
-                            <span>No evidence in {range.label.toLowerCase()}.</span>
-                        </div>
-                    ) : (
-                        <PillarVisualization
-                            card={card}
-                            rows={rows}
-                            colorScheme={colorScheme}
-                        />
-                    )}
+                    {renderPillarContent()}
                 </div>
                 <div className="scd-pillar-card-footer">
                     <span className="scd-pillar-live-label">
@@ -463,13 +520,7 @@ const PillarCard = ({
                             )}
                             aria-hidden="true"
                         />
-                        {dataStatus === 'live'
-                            ? 'Live Searchbase data'
-                            : dataStatus === 'loading'
-                              ? 'Refreshing'
-                              : dataStatus === 'error'
-                                ? 'Search unavailable'
-                                : 'No matching telemetry'}
+                        {dataStatusLabel}
                     </span>
                     <span>{range.shortLabel}</span>
                 </div>
@@ -558,7 +609,9 @@ const InvestigationDialog = ({
         return configuredTargetIds
             .map((identity) => catalogue?.get(identity) ?? null)
             .filter((record): record is SearchbaseRecord => {
-                if (!record || seen.has(record.id)) return false;
+                if (!record || seen.has(record.id)) {
+                    return false;
+                }
                 seen.add(record.id);
                 return true;
             });
@@ -589,7 +642,9 @@ const InvestigationDialog = ({
         return [...(hasTime ? ['_time'] : []), ...discovered];
     }, [searchState.rows]);
     const sortedRows = useMemo(() => {
-        if (!sort) return searchState.rows;
+        if (!sort) {
+            return searchState.rows;
+        }
         return [...searchState.rows].sort((left, right) => {
             const comparison = compareDetailValues(left[sort.field], right[sort.field]);
             return sort.direction === 'ascending' ? comparison : -comparison;
@@ -607,24 +662,137 @@ const InvestigationDialog = ({
     const searchUrl = activeRecord
         ? splunkSearchAppUrl(activeRecord.search, range, activeRecord.dispatchContext)
         : undefined;
-    const detailStatusMessage =
-        targets.length === 0
-            ? 'The configured drilldown searches are not available.'
-            : searchState.loading
-              ? `Running ${activeRecord?.searchName ?? 'investigation search'}.`
-              : searchState.error
-                ? searchState.error
-                : `${searchState.rows.length.toLocaleString()} investigation results loaded.`;
+    let detailStatusMessage;
+    if (targets.length === 0) {
+        detailStatusMessage = 'The configured drilldown searches are not available.';
+    } else if (searchState.loading) {
+        detailStatusMessage = `Running ${activeRecord?.searchName ?? 'investigation search'}.`;
+    } else if (searchState.error) {
+        detailStatusMessage = searchState.error;
+    } else {
+        detailStatusMessage = `${searchState.rows.length.toLocaleString()} investigation results loaded.`;
+    }
 
     const cycleSort = (field: string): void => {
         setPage(0);
         setSort((current) => {
-            if (current?.field !== field) return { field, direction: 'ascending' };
-            if (current.direction === 'ascending') return { field, direction: 'descending' };
+            if (current?.field !== field) {return { field, direction: 'ascending' };}
+            if (current.direction === 'ascending') {return { field, direction: 'descending' };}
             return null;
         });
     };
 
+    const renderDrilldownContent = () => {
+        if (targets.length === 0) {
+            return (
+                    <div className="scd-pillar-modal-state">
+                        <AlertTriangle aria-hidden="true" />
+                        <p>The configured drilldown searches are not available.</p>
+                    </div>
+                );
+        }
+        if (searchState.loading) {
+            return (
+                    <div className="scd-pillar-modal-state">
+                        <span className="scd-pillar-loading-mark" aria-hidden="true" />
+                        <p>Running {activeRecord?.searchName.toLowerCase()}…</p>
+                    </div>
+                );
+        }
+        if (searchState.error) {
+            return (
+                    <div className="scd-pillar-modal-state is-error">
+                        <AlertTriangle aria-hidden="true" />
+                        <p>{searchState.error} Open the query in Search for diagnostics.</p>
+                    </div>
+                );
+        }
+        if (displayedRows.length === 0) {
+            return (
+                    <div className="scd-pillar-modal-state">
+                        <CheckCircle2 aria-hidden="true" />
+                        <p>No matching evidence in {range.label.toLowerCase()}.</p>
+                    </div>
+                );
+        }
+        return (
+                    <div className="scd-pillar-detail-table-wrap">
+                        <table className="scd-pillar-detail-table">
+                            <caption>
+                                <ScreenReaderContent>
+                                    {activeRecord?.searchName} results
+                                </ScreenReaderContent>
+                            </caption>
+                            <thead>
+                                <tr>
+                                    {columns.map((column) => {
+                                        const activeSort = sort?.field === column ? sort : null;
+                                        let SortIcon;
+                                        if (!activeSort) {
+                                            SortIcon = ArrowUpDown;
+                                        } else if (activeSort.direction === 'ascending') {
+                                            SortIcon = ArrowUp;
+                                        } else {
+                                            SortIcon = ArrowDown;
+                                        }
+                                        return (
+                                            <th
+                                                key={column}
+                                                scope="col"
+                                                aria-sort={activeSort?.direction ?? 'none'}
+                                            >
+                                                <button
+                                                    type="button"
+                                                    onClick={() => cycleSort(column)}
+                                                >
+                                                    <span>{column === '_time' ? 'Time' : column}</span>
+                                                    <SortIcon aria-hidden="true" />
+                                                </button>
+                                            </th>
+                                        );
+                                    })}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {keySearchResults(displayedRows).map(({ key, row }) => (
+                                    <tr key={key}>
+                                        {columns.map((column) => (
+                                            <td key={column}>{formatDetailCell(row[column])}</td>
+                                        ))}
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                        {sortedRows.length > DETAIL_PAGE_SIZE ? (
+                            <div className="scd-pillar-detail-pager">
+                                <span>
+                                    Showing{' '}
+                                    {(page * DETAIL_PAGE_SIZE + 1).toLocaleString()}–
+                                    {Math.min(
+                                        (page + 1) * DETAIL_PAGE_SIZE,
+                                        sortedRows.length
+                                    ).toLocaleString()}{' '}
+                                    of {sortedRows.length.toLocaleString()}
+                                </span>
+                                <div>
+                                    <Button
+                                        appearance="subtle"
+                                        disabled={page === 0}
+                                        label="Previous page"
+                                        onClick={() => setPage((current) => current - 1)}
+                                    />
+                                    <Button
+                                        appearance="subtle"
+                                        disabled={page >= pageCount - 1}
+                                        label="Next page"
+                                        onClick={() => setPage((current) => current + 1)}
+                                    />
+                                </div>
+                            </div>
+                        ) : null}
+                    </div>
+                );
+    };
     return (
         <WorkspaceModalShell
             variant="detail"
@@ -694,100 +862,7 @@ const InvestigationDialog = ({
                     ) : null}
                 </div>
 
-                {targets.length === 0 ? (
-                    <div className="scd-pillar-modal-state">
-                        <AlertTriangle aria-hidden="true" />
-                        <p>The configured drilldown searches are not available.</p>
-                    </div>
-                ) : searchState.loading ? (
-                    <div className="scd-pillar-modal-state">
-                        <span className="scd-pillar-loading-mark" aria-hidden="true" />
-                        <p>Running {activeRecord?.searchName.toLowerCase()}…</p>
-                    </div>
-                ) : searchState.error ? (
-                    <div className="scd-pillar-modal-state is-error">
-                        <AlertTriangle aria-hidden="true" />
-                        <p>{searchState.error} Open the query in Search for diagnostics.</p>
-                    </div>
-                ) : displayedRows.length === 0 ? (
-                    <div className="scd-pillar-modal-state">
-                        <CheckCircle2 aria-hidden="true" />
-                        <p>No matching evidence in {range.label.toLowerCase()}.</p>
-                    </div>
-                ) : (
-                    <div className="scd-pillar-detail-table-wrap">
-                        <table className="scd-pillar-detail-table">
-                            <caption>
-                                <ScreenReaderContent>
-                                    {activeRecord?.searchName} results
-                                </ScreenReaderContent>
-                            </caption>
-                            <thead>
-                                <tr>
-                                    {columns.map((column) => {
-                                        const activeSort = sort?.field === column ? sort : null;
-                                        const SortIcon = !activeSort
-                                            ? ArrowUpDown
-                                            : activeSort.direction === 'ascending'
-                                              ? ArrowUp
-                                              : ArrowDown;
-                                        return (
-                                            <th
-                                                key={column}
-                                                scope="col"
-                                                aria-sort={activeSort?.direction ?? 'none'}
-                                            >
-                                                <button
-                                                    type="button"
-                                                    onClick={() => cycleSort(column)}
-                                                >
-                                                    <span>{column === '_time' ? 'Time' : column}</span>
-                                                    <SortIcon aria-hidden="true" />
-                                                </button>
-                                            </th>
-                                        );
-                                    })}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {displayedRows.map((row, rowIndex) => (
-                                    <tr key={`detail-row-${rowIndex}`}>
-                                        {columns.map((column) => (
-                                            <td key={column}>{formatDetailCell(row[column])}</td>
-                                        ))}
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                        {sortedRows.length > DETAIL_PAGE_SIZE ? (
-                            <div className="scd-pillar-detail-pager">
-                                <span>
-                                    Showing{' '}
-                                    {(page * DETAIL_PAGE_SIZE + 1).toLocaleString()}–
-                                    {Math.min(
-                                        (page + 1) * DETAIL_PAGE_SIZE,
-                                        sortedRows.length
-                                    ).toLocaleString()}{' '}
-                                    of {sortedRows.length.toLocaleString()}
-                                </span>
-                                <div>
-                                    <Button
-                                        appearance="subtle"
-                                        disabled={page === 0}
-                                        label="Previous page"
-                                        onClick={() => setPage((current) => current - 1)}
-                                    />
-                                    <Button
-                                        appearance="subtle"
-                                        disabled={page >= pageCount - 1}
-                                        label="Next page"
-                                        onClick={() => setPage((current) => current + 1)}
-                                    />
-                                </div>
-                            </div>
-                        ) : null}
-                    </div>
-                )}
+                {renderDrilldownContent()}
             </section>
 
             {activeRecord ? (
@@ -928,7 +1003,9 @@ const SecureNetworkingPillarsPage = (): JSX.Element => {
 
     const changePillar = useCallback((next: PillarId): void => {
         setActivePillar(next);
-        if (typeof window === 'undefined') return;
+        if (typeof window === 'undefined') {
+            return;
+        }
         const url = new URL(window.location.href);
         url.searchParams.set('pillar', next);
         window.history.pushState({ pillar: next }, '', url);
@@ -1047,7 +1124,7 @@ const SecureNetworkingPillarsPage = (): JSX.Element => {
                     labelText="Pillar dashboard"
                     value={activePillar}
                     onChange={(_event, { value }) => {
-                        if (isPillarId(value)) changePillar(value);
+                        if (isPillarId(value)) {changePillar(value);}
                     }}
                 >
                     {PILLARS.map((pillar) => (
@@ -1063,7 +1140,7 @@ const SecureNetworkingPillarsPage = (): JSX.Element => {
                     className="scd-pillar-tabs"
                     maxTabWidth={260}
                     onChange={(_event, { activePanelId }) => {
-                        if (isPillarId(activePanelId)) changePillar(activePanelId);
+                        if (isPillarId(activePanelId)) {changePillar(activePanelId);}
                     }}
                 >
                     {PILLARS.map((pillar) => {

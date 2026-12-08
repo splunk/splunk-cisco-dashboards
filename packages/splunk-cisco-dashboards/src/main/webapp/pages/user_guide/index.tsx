@@ -435,8 +435,8 @@ export default function UserGuidePage(): JSX.Element {
     showSearchMatch(currentSearchIndexRef.current + 1);
   }, [runSearch, searchQuery, showSearchMatch]);
 
-  const goToSection = useCallback((id: string) => {
-    id = resolveGuideFragment(id);
+  const goToSection = useCallback((fragment: string) => {
+    const id = resolveGuideFragment(fragment);
     const section = document.getElementById(id);
     if (!section) {
       return;
@@ -449,8 +449,8 @@ export default function UserGuidePage(): JSX.Element {
     window.history.replaceState(null, "", `#${id}`);
   }, []);
 
-  const goToHeading = useCallback((id: string) => {
-    id = resolveGuideFragment(id);
+  const goToHeading = useCallback((fragment: string) => {
+    const id = resolveGuideFragment(fragment);
     const target = document.getElementById(id);
     if (!target) {
       return;
@@ -467,7 +467,7 @@ export default function UserGuidePage(): JSX.Element {
     const focusTarget = target.matches("details")
       ? target.querySelector<HTMLElement>("summary") || target
       : target;
-    if (!focusTarget.matches("summary")) focusTarget.tabIndex = -1;
+    if (!focusTarget.matches("summary")) {focusTarget.tabIndex = -1;}
     focusTarget.focus({ preventScroll: true });
     window.history.replaceState(null, "", `#${id}`);
   }, []);
@@ -605,11 +605,11 @@ export default function UserGuidePage(): JSX.Element {
       let id: string;
       try {
         id = resolveGuideFragment(decodeURIComponent(window.location.hash.slice(1)));
-      } catch (_error) {
+      } catch {
         return;
       }
       const target = document.getElementById(id);
-      if (target && guideContentRef.current?.contains(target)) goToHeading(id);
+      if (target && guideContentRef.current?.contains(target)) {goToHeading(id);}
     };
     followFragment();
     window.addEventListener("hashchange", followFragment);
@@ -761,6 +761,7 @@ export default function UserGuidePage(): JSX.Element {
           <div
             ref={guideContentRef}
             className="scd-guide-content scd-guide-markdown"
+            // eslint-disable-next-line react/no-danger -- The packaged Markdown renderer escapes source text before producing markup.
             dangerouslySetInnerHTML={{ __html: PARSED_GUIDE.html }}
           />
         </article>

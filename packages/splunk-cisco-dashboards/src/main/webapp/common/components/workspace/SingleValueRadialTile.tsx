@@ -69,8 +69,12 @@ export interface SingleValueRadialTileProps {
 }
 
 const toFiniteNumber = (value: string | number): number | null => {
-    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-    if (typeof value !== 'string') return null;
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? value : null;
+    }
+    if (typeof value !== 'string') {
+        return null;
+    }
     const parsed = Number(value.trim());
     return Number.isFinite(parsed) ? parsed : null;
 };
@@ -252,12 +256,14 @@ const formatDelta = (
     format: DeltaFormat,
     decimals: number
 ): string | null => {
-    if (typeof change !== 'number' || !Number.isFinite(change)) return null;
+    if (typeof change !== 'number' || !Number.isFinite(change)) {
+        return null;
+    }
     const magnitude = Math.abs(change);
     const body = magnitude.toFixed(decimals);
     let prefix = '';
-    if (change > 0) prefix = ARROW_UP;
-    else if (change < 0) prefix = ARROW_DOWN;
+    if (change > 0) {prefix = ARROW_UP;}
+    else if (change < 0) {prefix = ARROW_DOWN;}
     return format === 'percent' ? `${prefix}${body}%` : `${prefix}${body}`;
 };
 
@@ -355,7 +361,7 @@ export const SingleValueRadialTile: React.FC<SingleValueRadialTileProps> = ({
         valueText = '0';
     }
     const valueSuffix = suffix || unit;
-    if (valueSuffix) valueText = `${valueText}${valueSuffix}`;
+    if (valueSuffix) {valueText = `${valueText}${valueSuffix}`;}
 
     const deltaText = showDelta
         ? formatDelta(change, deltaFormat, decimals === 0 ? 0 : Math.min(decimals, 2))

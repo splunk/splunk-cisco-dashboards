@@ -1,4 +1,3 @@
-import { SplSyntax } from '@/common/components/SplSyntax';
 /**
  * CustomerTopologyMap
  *
@@ -8,7 +7,6 @@ import { SplSyntax } from '@/common/components/SplSyntax';
  * and telemetry bindings live in one config object.
  */
 
-import { isolatedFabricLayout } from "@/common/lib/topologyCommandLayout";
 import React, {
   useCallback,
   useEffect,
@@ -30,19 +28,11 @@ import RadioList from "@splunk/react-ui/RadioList";
 import ScreenReaderContent from "@splunk/react-ui/ScreenReaderContent";
 import Select from "@splunk/react-ui/Select";
 import Slider from "@splunk/react-ui/Slider";
-import {
-  Circle,
-  MapContainer,
-  Marker,
-  Pane,
-  Polyline,
-  TileLayer,
-  ZoomControl,
-  useMap,
-  useMapEvents,
-} from "react-leaflet";
+import { Circle, MapContainer, Marker, Polyline, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
+import { isolatedFabricLayout } from "@/common/lib/topologyCommandLayout";
+import { SplSyntax } from '@/common/components/SplSyntax';
 import {
   Activity,
   Check,
@@ -530,11 +520,17 @@ const ROLE_LABEL: Record<KnownTopologyRole, string> = {
 
 const topologyRoleLabel = (role: TopologyRole | undefined): string => {
   const value = typeof role === "string" ? role.trim() : "";
-  if (!value) return "Role";
-  if (isKnownTopologyRole(value)) return ROLE_LABEL[value];
+  if (!value) {
+    return "Role";
+  }
+  if (isKnownTopologyRole(value)) {
+    return ROLE_LABEL[value];
+  }
 
   const spaced = value.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
-  if (!spaced) return "Role";
+  if (!spaced) {
+    return "Role";
+  }
   if (spaced === spaced.toLowerCase()) {
     return spaced.replace(/\b[a-z0-9]/g, (match) => match.toUpperCase());
   }
@@ -545,9 +541,13 @@ const normalizeTopologyRoleInput = (
   value: unknown,
   fallback: TopologyRole = "branch",
 ): TopologyRole => {
-  if (typeof value !== "string") return fallback;
+  if (typeof value !== "string") {
+    return fallback;
+  }
   const trimmed = value.trim();
-  if (!trimmed) return fallback;
+  if (!trimmed) {
+    return fallback;
+  }
   const lower = trimmed.toLowerCase();
   const compact = lower.replace(/[\s_-]+/g, "");
   for (const role of TOPOLOGY_ROLES) {
@@ -559,7 +559,9 @@ const normalizeTopologyRoleInput = (
       return role;
     }
   }
-  if (compact === "hq" || compact === "headquarters") return "state_hq";
+  if (compact === "hq" || compact === "headquarters") {
+    return "state_hq";
+  }
   if (compact === "datacenter" || compact === "datacentre") {
     return "datacenter";
   }
@@ -740,9 +742,12 @@ const customRoleSwatchIndex = (role: TopologyRole): number => {
   const value = String(role ?? "")
     .trim()
     .toLowerCase();
-  if (!value) return 0;
+  if (!value) {
+    return 0;
+  }
   let hash = 0;
   for (let index = 0; index < value.length; index += 1) {
+    // eslint-disable-next-line no-bitwise -- The calculation requires unsigned 32-bit arithmetic.
     hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
   }
   return hash % CUSTOM_ROLE_SWATCHES.length;
@@ -1526,8 +1531,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const searchbaseTopologyMapRole = (record: SearchbaseRecord): string => {
   const raw = record.vizOptions?.topologyMap;
-  if (!isRecord(raw)) return "";
-  const role = raw.role;
+  if (!isRecord(raw)) {
+    return "";
+  }
+  const {role} = raw;
   return typeof role === "string" ? role.trim() : "";
 };
 
@@ -1568,7 +1575,9 @@ const findTeA2AInventorySearchbase = (
   null;
 
 const textValue = (value: unknown, fallback = ""): string => {
-  if (value === null || value === undefined) return fallback;
+  if (value === null || value === undefined) {
+    return fallback;
+  }
   const text = String(value).trim();
   return text.length > 0 ? text : fallback;
 };
@@ -1623,21 +1632,30 @@ const normalizeSearchBinding = (
 };
 
 const optionalTextArray = (value: unknown): string[] => {
-  const rawItems = Array.isArray(value)
-    ? value
-    : typeof value === "string"
-      ? value.split(",")
-      : [];
+  let rawItems;
+  if (Array.isArray(value)) {
+    rawItems = value;
+  } else if (typeof value === "string") {
+    rawItems = value.split(",");
+  } else {
+    rawItems = [];
+  }
   const seen = new Set<string>();
   const out: string[] = [];
   for (const raw of rawItems) {
     const text = optionalText(raw);
-    if (!text) continue;
+    if (!text) {
+        continue;
+    }
     const key = text.toLowerCase();
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+        continue;
+    }
     seen.add(key);
     out.push(text.slice(0, 80));
-    if (out.length >= MAX_CUSTOMER_TOPOLOGY_SITE_ALIASES) break;
+    if (out.length >= MAX_CUSTOMER_TOPOLOGY_SITE_ALIASES) {
+        break;
+    }
   }
   return out;
 };
@@ -1661,7 +1679,7 @@ const sanitizeThousandEyesA2ABinding = (
   const normalized: ThousandEyesA2ABinding = {};
   for (const key of TE_A2A_BINDING_KEYS) {
     const text = optionalText(source[key]) ?? optionalText(fallback?.[key]);
-    if (text) normalized[key] = text.slice(0, 256);
+    if (text) {normalized[key] = text.slice(0, 256);}
   }
   return Object.keys(normalized).length > 0 ? normalized : undefined;
 };
@@ -1683,7 +1701,9 @@ const escapeMatchRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const containsMatchPhrase = (haystack: string, needle: string): boolean => {
-  if (!haystack || !needle) return false;
+  if (!haystack || !needle) {
+    return false;
+  }
   return new RegExp(`(^|\\s)${escapeMatchRegex(needle)}($|\\s)`).test(haystack);
 };
 
@@ -1699,10 +1719,14 @@ const topologySiteAliasesForTeMatch = (site: TopologySite): TeSiteAlias[] => {
   const seen = new Set<string>();
   const add = (raw: unknown, strong = false) => {
     const label = optionalText(raw);
-    if (!label) return;
+    if (!label) {
+        return;
+    }
     const phrase = normalizeA2AMatchText(label);
     const compact = compactA2AMatchText(label);
-    if (!phrase || !compact || seen.has(compact)) return;
+    if (!phrase || !compact || seen.has(compact)) {
+        return;
+    }
     seen.add(compact);
     aliases.push({ label, phrase, compact, strong });
   };
@@ -1710,11 +1734,13 @@ const topologySiteAliasesForTeMatch = (site: TopologySite): TeSiteAlias[] => {
   add(site.shortName, true);
   add(site.id, true);
   add(site.name, true);
-  for (const alias of site.aliases ?? []) add(alias, true);
+  for (const alias of site.aliases ?? []) {add(alias, true);}
 
   for (const raw of [site.name, ...(site.aliases ?? [])]) {
     for (const token of normalizeA2AMatchText(raw).split(" ")) {
-      if (token.length < 3 || TE_A2A_STOP_WORDS.has(token)) continue;
+      if (token.length < 3 || TE_A2A_STOP_WORDS.has(token)) {
+        continue;
+      }
       add(token, false);
     }
   }
@@ -1803,13 +1829,19 @@ const teBindingMatchesCandidate = (
   binding: ThousandEyesA2ABinding | undefined,
   candidate: ThousandEyesA2ACandidate,
 ): boolean => {
-  if (!binding) return false;
-  if (sameTeText(binding.candidateId, candidate.candidateId)) return true;
+  if (!binding) {
+    return false;
+  }
+  if (sameTeText(binding.candidateId, candidate.candidateId)) {
+    return true;
+  }
   if (
     sameTeText(binding.teAccountId, candidate.teAccountId) &&
     sameTeText(binding.teTestId, candidate.teTestId)
   ) {
-    if (!binding.sourceAgent || !binding.targetAgent) return true;
+    if (!binding.sourceAgent || !binding.targetAgent) {
+        return true;
+    }
     const forward =
       sameTeText(binding.sourceAgent, candidate.sourceAgent) &&
       sameTeText(binding.targetAgent, candidate.targetAgent);
@@ -1818,7 +1850,9 @@ const teBindingMatchesCandidate = (
       sameTeText(binding.targetAgent, candidate.sourceAgent);
     return forward || reverse;
   }
-  if (!sameTeText(binding.teTestId, candidate.teTestId)) return false;
+  if (!sameTeText(binding.teTestId, candidate.teTestId)) {
+    return false;
+  }
   const forward =
     sameTeText(binding.sourceAgent, candidate.sourceAgent) &&
     sameTeText(binding.targetAgent, candidate.targetAgent);
@@ -1887,8 +1921,12 @@ const rankTeCandidatesForLink = (
       scoreTeCandidateForLink(link, sourceSite, targetSite, candidate),
     )
     .sort((a, b) => {
-      if (a.exact !== b.exact) return a.exact ? -1 : 1;
-      if (a.confidence !== b.confidence) return b.confidence - a.confidence;
+      if (a.exact !== b.exact) {
+        return a.exact ? -1 : 1;
+      }
+      if (a.confidence !== b.confidence) {
+        return b.confidence - a.confidence;
+      }
       return formatTeCandidateLabel(a.candidate).localeCompare(
         formatTeCandidateLabel(b.candidate),
         undefined,
@@ -1896,7 +1934,9 @@ const rankTeCandidatesForLink = (
       );
     });
 
-  if (sorted.length < 2 || sorted[0].exact) return sorted;
+  if (sorted.length < 2 || sorted[0].exact) {
+    return sorted;
+  }
   const [best, second] = sorted;
   if (
     best.confidence >= TE_A2A_MATCH_THRESHOLD &&
@@ -1919,9 +1959,15 @@ const selectAutoTeMatch = (
     targetSite,
     candidates,
   );
-  if (!best) return null;
-  if (best.exact) return best;
-  if (best.ambiguous || best.confidence < TE_A2A_MATCH_THRESHOLD) return null;
+  if (!best) {
+    return null;
+  }
+  if (best.exact) {
+    return best;
+  }
+  if (best.ambiguous || best.confidence < TE_A2A_MATCH_THRESHOLD) {
+    return null;
+  }
   return best;
 };
 
@@ -1974,7 +2020,9 @@ const thousandEyesA2AEndpointOptions = (
   const options = new Map<string, ThousandEyesA2AEndpointOption>();
   for (const candidate of candidates) {
     const key = thousandEyesA2AEndpointKey(candidate, side);
-    if (!key || options.has(key)) continue;
+    if (!key || options.has(key)) {
+        continue;
+    }
     options.set(key, {
       key,
       label: thousandEyesA2AEndpointLabel(candidate, side),
@@ -2013,8 +2061,12 @@ const formatTeBindingSummary = (
   binding?: ThousandEyesA2ABinding,
   candidate?: ThousandEyesA2ACandidate,
 ): string => {
-  if (candidate) return formatTeCandidateLabel(candidate);
-  if (!binding) return "No ThousandEyes A2A binding";
+  if (candidate) {
+    return formatTeCandidateLabel(candidate);
+  }
+  if (!binding) {
+    return "No ThousandEyes A2A binding";
+  }
   const source = binding.sourceAgent ?? binding.sourceLocation ?? "source";
   const target = binding.targetAgent ?? binding.targetLocation ?? "target";
   const test = binding.teTestName ? ` (${binding.teTestName})` : "";
@@ -2058,12 +2110,14 @@ const sanitizeTopology = (
     );
     const aliases = optionalTextArray(site.aliases);
     const fallbackAliases = optionalTextArray(fallbackSite?.aliases);
-    const resolvedAliases =
-      aliases.length > 0
-        ? aliases
-        : fallbackAliases.length > 0
-          ? fallbackAliases
-          : [];
+    let resolvedAliases: string[];
+    if (aliases.length > 0) {
+      resolvedAliases = aliases;
+    } else if (fallbackAliases.length > 0) {
+      resolvedAliases = fallbackAliases;
+    } else {
+      resolvedAliases = [];
+    }
     const hasConfiguredSiteMetric = Object.values(site.metrics ?? {}).some(
       (value) => finiteOptionalNumber(value) !== undefined,
     );
@@ -2172,7 +2226,7 @@ const sanitizeTopology = (
           "Awaiting topology link telemetry",
       };
       const capacityMbps = finiteOptionalNumber(link.capacityMbps);
-      if (capacityMbps !== undefined) normalized.capacityMbps = capacityMbps;
+      if (capacityMbps !== undefined) {normalized.capacityMbps = capacityMbps;}
       const throughputMbps = finiteOptionalNumber(link.throughputMbps);
       if (throughputMbps !== undefined) {
         normalized.throughputMbps = throughputMbps;
@@ -2190,13 +2244,13 @@ const sanitizeTopology = (
         normalized.peakUtilizationPct = peakUtilizationPct;
       }
       const latencyMs = finiteOptionalNumber(link.latencyMs);
-      if (latencyMs !== undefined) normalized.latencyMs = latencyMs;
+      if (latencyMs !== undefined) {normalized.latencyMs = latencyMs;}
       const lossPct = finiteOptionalNumber(link.lossPct);
-      if (lossPct !== undefined) normalized.lossPct = lossPct;
+      if (lossPct !== undefined) {normalized.lossPct = lossPct;}
       const jitterMs =
         finiteOptionalNumber(link.jitterMs) ??
         (isLegacyFactoryLink ? fallbackLinkById?.jitterMs : undefined);
-      if (jitterMs !== undefined) normalized.jitterMs = jitterMs;
+      if (jitterMs !== undefined) {normalized.jitterMs = jitterMs;}
       const endpointHealthPct = finiteOptionalNumber(link.endpointHealthPct);
       if (endpointHealthPct !== undefined) {
         normalized.endpointHealthPct = endpointHealthPct;
@@ -2208,14 +2262,14 @@ const sanitizeTopology = (
       const teLink =
         normalizeThousandEyesLink(optionalText(link.teLink)) ??
         (isLegacyFactoryLink ? fallbackLinkById?.teLink : undefined);
-      if (teLink) normalized.teLink = teLink;
+      if (teLink) {normalized.teLink = teLink;}
       const lastUpdated = optionalText(link.lastUpdated);
-      if (lastUpdated) normalized.lastUpdated = lastUpdated;
+      if (lastUpdated) {normalized.lastUpdated = lastUpdated;}
       const dataError = optionalText(link.dataError);
-      if (dataError) normalized.dataError = dataError;
-      if (searchName) normalized.searchName = searchName;
-      if (searchName === "") normalized.searchName = "";
-      if (thousandEyesA2A) normalized.thousandEyesA2A = thousandEyesA2A;
+      if (dataError) {normalized.dataError = dataError;}
+      if (searchName) {normalized.searchName = searchName;}
+      if (searchName === "") {normalized.searchName = "";}
+      if (thousandEyesA2A) {normalized.thousandEyesA2A = thousandEyesA2A;}
       return normalized;
     })
     .filter((link): link is TopologyLink => Boolean(link));
@@ -2279,7 +2333,9 @@ const sanitizeTopology = (
 };
 
 const finiteOptionalNumber = (value: unknown): number | undefined => {
-  if (value === null || value === undefined || value === "") return undefined;
+  if (value === null || value === undefined || value === "") {
+    return undefined;
+  }
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
 };
@@ -2323,19 +2379,7 @@ const escapeRegex = (value: string): string =>
 const includesPlacementPhrase = (query: string, alias: string): boolean =>
   new RegExp(`(^|\\s)${escapeRegex(alias)}($|\\s)`).test(query);
 
-const placementShortName = (name: string): string => {
-  const words = normalizePlacementQuery(name)
-    .replace(/,/g, " ")
-    .split(/\s+/)
-    .filter((word) => word && !/^\d+$/.test(word));
-  if (words.length === 0) return "SITE";
-  if (words.length === 1) return words[0].slice(0, 4).toUpperCase();
-  return words
-    .slice(0, 4)
-    .map((word) => word[0])
-    .join("")
-    .toUpperCase();
-};
+
 
 const sitePlacementFromPreset = (
   preset: (typeof SITE_PLACEMENT_PRESETS)[number],
@@ -2349,7 +2393,9 @@ const sitePlacementFromPreset = (
 const resolveSitePlacement = (value: string): SitePlacement | null => {
   const rawQuery = value.trim();
   const query = normalizePlacementQuery(rawQuery);
-  if (!query) return null;
+  if (!query) {
+    return null;
+  }
   const coordinateMatch = rawQuery.match(
     /^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/,
   );
@@ -2438,7 +2484,7 @@ const topologySiteSpread = (
   sites: TopologySite[],
 ): { latSpan: number; lngSpan: number } => {
   const usable = validTopologySites(sites);
-  if (usable.length < 2) return { latSpan: 0, lngSpan: 0 };
+  if (usable.length < 2) {return { latSpan: 0, lngSpan: 0 };}
   const lats = usable.map((site) => site.lat);
   const lngs = usable.map((site) => site.lng);
   return {
@@ -2452,8 +2498,12 @@ const minZoomForTopologySites = (
   configuredMinZoom: number,
 ): number => {
   const { latSpan, lngSpan } = topologySiteSpread(sites);
-  if (latSpan > 75 || lngSpan > 210) return Math.min(configuredMinZoom, 0);
-  if (latSpan > 45 || lngSpan > 120) return Math.min(configuredMinZoom, 2);
+  if (latSpan > 75 || lngSpan > 210) {
+    return Math.min(configuredMinZoom, 0);
+  }
+  if (latSpan > 45 || lngSpan > 120) {
+    return Math.min(configuredMinZoom, 2);
+  }
   return configuredMinZoom;
 };
 
@@ -2462,7 +2512,9 @@ const boundsForTopologySites = (
   sites: TopologySite[],
 ): CustomerTopology["map"]["bounds"] => {
   const usable = validTopologySites(sites);
-  if (usable.length === 0) return mapBounds;
+  if (usable.length === 0) {
+    return mapBounds;
+  }
 
   const lats = [
     ...usable.map((site) => site.lat),
@@ -2511,18 +2563,22 @@ const expandMapForPlacement = (
     latSpan: maxLat - minLat,
     lngSpan: maxLng - minLng,
   };
-  const minZoom =
-    spread.latSpan > 75 || spread.lngSpan > 210
-      ? Math.min(map.minZoom, 0)
-      : spread.latSpan > 45 || spread.lngSpan > 120
-        ? Math.min(map.minZoom, 2)
-        : Math.min(map.minZoom, 3);
-  const zoom =
-    spread.latSpan > 75 || spread.lngSpan > 210
-      ? 2
-      : spread.latSpan > 45 || spread.lngSpan > 120
-        ? 3
-        : 8;
+  let minZoom;
+  if (spread.latSpan > 75 || spread.lngSpan > 210) {
+    minZoom = Math.min(map.minZoom, 0);
+  } else if (spread.latSpan > 45 || spread.lngSpan > 120) {
+    minZoom = Math.min(map.minZoom, 2);
+  } else {
+    minZoom = Math.min(map.minZoom, 3);
+  }
+  let zoom;
+  if (spread.latSpan > 75 || spread.lngSpan > 210) {
+    zoom = 2;
+  } else if (spread.latSpan > 45 || spread.lngSpan > 120) {
+    zoom = 3;
+  } else {
+    zoom = 8;
+  }
 
   return {
     ...map,
@@ -2542,12 +2598,16 @@ const expandMapForPlacement = (
 const readLegacyPersistedTopology = (
   fallback: CustomerTopology,
 ): CustomerTopology | null => {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined") {
+    return null;
+  }
   try {
     const raw = readUserScopedStorageItem(
       userScopedStorageKey(LEGACY_TOPOLOGY_STORAGE_KEY),
     );
-    if (!raw) return null;
+    if (!raw) {
+        return null;
+    }
     const parsed = JSON.parse(raw) as Partial<PersistedTopologyPayload>;
     return sanitizeTopology(parsed.topology ?? parsed, fallback);
   } catch {
@@ -2556,7 +2616,9 @@ const readLegacyPersistedTopology = (
 };
 
 const clearLegacyPersistedTopology = (): void => {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") {
+    return;
+  }
   try {
     window.localStorage.removeItem(userScopedStorageKey(LEGACY_TOPOLOGY_STORAGE_KEY));
     window.localStorage.removeItem(LEGACY_TOPOLOGY_STORAGE_KEY);
@@ -2566,7 +2628,9 @@ const clearLegacyPersistedTopology = (): void => {
 };
 
 const emitTopologyConfigChanged = (): void => {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") {
+    return;
+  }
   window.dispatchEvent(new CustomEvent(TOPOLOGY_CONFIG_EVENT));
 };
 
@@ -2706,7 +2770,9 @@ export const usePersistedTopology = (
   }, [reload]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
+    if (typeof window === "undefined") {
+        return undefined;
+    }
     const onConfigChanged = () => {
       void reload();
     };
@@ -2815,7 +2881,9 @@ const TOPOLOGY_CONNECTOR_SPEED_STEP = 0.25;
 
 const sanitizeTopologyConnectorSpeed = (value: unknown): number => {
   const numeric = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(numeric)) return DEFAULT_TOPOLOGY_CONNECTOR_SPEED;
+  if (!Number.isFinite(numeric)) {
+    return DEFAULT_TOPOLOGY_CONNECTOR_SPEED;
+  }
   const clamped = Math.min(
     MAX_TOPOLOGY_CONNECTOR_SPEED,
     Math.max(MIN_TOPOLOGY_CONNECTOR_SPEED, numeric),
@@ -2827,12 +2895,16 @@ const sanitizeTopologyConnectorSpeed = (value: unknown): number => {
 };
 
 const readStoredConnectorSpeed = (): number => {
-  if (typeof window === "undefined") return DEFAULT_TOPOLOGY_CONNECTOR_SPEED;
+  if (typeof window === "undefined") {
+    return DEFAULT_TOPOLOGY_CONNECTOR_SPEED;
+  }
   try {
     const stored = readUserScopedStorageItem(
       userScopedStorageKey(TOPOLOGY_CONNECTOR_SPEED_KEY),
     );
-    if (stored !== null) return sanitizeTopologyConnectorSpeed(stored);
+    if (stored !== null) {
+        return sanitizeTopologyConnectorSpeed(stored);
+    }
   } catch {
     /* localStorage may be unavailable (private mode etc.) */
   }
@@ -2840,9 +2912,11 @@ const readStoredConnectorSpeed = (): number => {
 };
 
 const subscribeStoredConnectorSpeed = (onChange: () => void): (() => void) => {
-  if (typeof window === "undefined") return () => undefined;
+  if (typeof window === "undefined") {
+    return () => undefined;
+  }
   const handler = (event: StorageEvent) => {
-    if (event.key === TOPOLOGY_CONNECTOR_SPEED_KEY) onChange();
+    if (event.key === TOPOLOGY_CONNECTOR_SPEED_KEY) {onChange();}
   };
   window.addEventListener("storage", handler);
   return () => window.removeEventListener("storage", handler);
@@ -2864,7 +2938,15 @@ const subscribeReducedMotion = (onChange: () => void): (() => void) => {
 
 const topologyAnimationLevelForSpeed = (
   speed: number,
-): TopologyAnimationLevel => (speed <= 0 ? "off" : speed < 1 ? "subtle" : "on");
+): TopologyAnimationLevel => {
+  if (speed <= 0) {
+    return "off";
+  } if (speed < 1) {
+    return "subtle";
+  }
+    return "on";
+
+};
 
 const topologyConnectorSpeedLabel = (speed: number): string =>
   speed <= 0
@@ -2885,13 +2967,17 @@ const useTopologyConnectorSpeed = (): {
   const reducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
     () => {
-      if (typeof window === "undefined" || !window.matchMedia) return false;
+      if (typeof window === "undefined" || !window.matchMedia) {
+        return false;
+      }
       return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     },
     () => false,
   );
   const setSpeed = useCallback((next: number) => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined") {
+        return;
+    }
     const sanitized = sanitizeTopologyConnectorSpeed(next);
     try {
       window.localStorage.setItem(
@@ -2924,12 +3010,16 @@ type TopologyRoleLegendMode = "compact" | "expanded";
 const TOPOLOGY_ROLE_LEGEND_KEY = "workspace-topology-role-legend.v1";
 
 const readStoredRoleLegendMode = (): TopologyRoleLegendMode => {
-  if (typeof window === "undefined") return "compact";
+  if (typeof window === "undefined") {
+    return "compact";
+  }
   try {
     const stored = readUserScopedStorageItem(
       userScopedStorageKey(TOPOLOGY_ROLE_LEGEND_KEY),
     );
-    if (stored === "compact" || stored === "expanded") return stored;
+    if (stored === "compact" || stored === "expanded") {
+        return stored;
+    }
   } catch {
     /* localStorage may be unavailable (private mode etc.) */
   }
@@ -2937,7 +3027,9 @@ const readStoredRoleLegendMode = (): TopologyRoleLegendMode => {
 };
 
 const writeStoredRoleLegendMode = (mode: TopologyRoleLegendMode): void => {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") {
+    return;
+  }
   try {
     window.localStorage.setItem(
       userScopedStorageKey(TOPOLOGY_ROLE_LEGEND_KEY),
@@ -3143,35 +3235,61 @@ const escapeHtml = (value: string): string =>
 // operator see "search in flight" vs "search returned no value"
 // without having to read the dataState debug field.
 const formatNumber = (value?: number, loading?: boolean): string =>
-  value === undefined
-    ? loading
-      ? "Loading…"
-      : "Awaiting"
-    : value.toLocaleString();
+  {
+  if (value === undefined) {
+    if (loading) {
+      return "Loading…";
+    }
+      return "Awaiting";
+
+  }
+    return value.toLocaleString();
+
+};
 
 const formatPercent = (value?: number, loading?: boolean): string =>
-  value === undefined
-    ? loading
-      ? "Loading…"
-      : "Awaiting"
-    : `${value.toLocaleString()}%`;
+  {
+  if (value === undefined) {
+    if (loading) {
+      return "Loading…";
+    }
+      return "Awaiting";
+
+  }
+    return `${value.toLocaleString()}%`;
+
+};
 
 const formatLatency = (value?: number, loading?: boolean): string =>
-  value === undefined
-    ? loading
-      ? "Loading…"
-      : "Awaiting"
-    : `${value.toLocaleString()} ms`;
+  {
+  if (value === undefined) {
+    if (loading) {
+      return "Loading…";
+    }
+      return "Awaiting";
+
+  }
+    return `${value.toLocaleString()} ms`;
+
+};
 
 const formatMbps = (value?: number, loading?: boolean): string =>
-  value === undefined
-    ? loading
-      ? "Loading…"
-      : "Awaiting"
-    : `${value.toLocaleString()} Mbps`;
+  {
+  if (value === undefined) {
+    if (loading) {
+      return "Loading…";
+    }
+      return "Awaiting";
+
+  }
+    return `${value.toLocaleString()} Mbps`;
+
+};
 
 const normalizeStatus = (raw: unknown): TopologyStatus | null => {
-  if (raw === null || raw === undefined) return null;
+  if (raw === null || raw === undefined) {
+    return null;
+  }
   const value = String(raw).trim().toLowerCase();
   if (value === "critical" || value === "down" || value === "failed") {
     return "critical";
@@ -3182,7 +3300,9 @@ const normalizeStatus = (raw: unknown): TopologyStatus | null => {
   if (value === "stable" || value === "healthy" || value === "up") {
     return "stable";
   }
-  if (value === "unknown" || value === "awaiting") return "unknown";
+  if (value === "unknown" || value === "awaiting") {
+    return "unknown";
+  }
   return null;
 };
 
@@ -3192,9 +3312,13 @@ const finiteNumberFromRow = (
 ): number | undefined => {
   for (const name of names) {
     const raw = row[name];
-    if (raw === null || raw === undefined || raw === "") continue;
+    if (raw === null || raw === undefined || raw === "") {
+        continue;
+    }
     const value = Number(raw);
-    if (Number.isFinite(value)) return value;
+    if (Number.isFinite(value)) {
+        return value;
+    }
   }
   return undefined;
 };
@@ -3205,9 +3329,13 @@ const textFromRow = (
 ): string | undefined => {
   for (const name of names) {
     const raw = row[name];
-    if (raw === null || raw === undefined) continue;
+    if (raw === null || raw === undefined) {
+        continue;
+    }
     const value = String(raw).trim();
-    if (value.length > 0) return value;
+    if (value.length > 0) {
+        return value;
+    }
   }
   return undefined;
 };
@@ -3217,7 +3345,9 @@ const deriveStatus = (
   fallback: TopologyStatus,
 ): TopologyStatus => {
   const explicit = normalizeStatus(textFromRow(row, ["status", "linkStatus"]));
-  if (explicit) return explicit;
+  if (explicit) {
+    return explicit;
+  }
 
   const lossPct = finiteNumberFromRow(row, [
     "lossPct",
@@ -3416,7 +3546,9 @@ const parseTeA2ACandidateRow = (
     .join("|");
   const candidateId =
     textFromRow(row, ["candidateId", "id"]) || fallbackId || undefined;
-  if (!candidateId) return null;
+  if (!candidateId) {
+    return null;
+  }
 
   const status =
     normalizeStatus(textFromRow(row, ["status", "linkStatus"])) ?? "unknown";
@@ -3513,7 +3645,9 @@ const deriveSiteStatus = (
   fallback: TopologyStatus,
 ): TopologyStatus => {
   const explicit = normalizeStatus(textFromRow(row, ["status", "siteStatus"]));
-  if (explicit) return explicit;
+  if (explicit) {
+    return explicit;
+  }
 
   const healthPct = finiteNumberFromRow(row, [
     "healthPct",
@@ -3619,19 +3753,27 @@ const normalizedLinkId = (
 
 const inferRoleFromName = (name: string): TopologyRole => {
   const n = name.toLowerCase();
-  if (/\bhq\b|headquart|state[-_ ]?eoc/.test(n)) return "state_hq";
-  if (/\bhub\b|\breg(ion(al)?)?\d?\b/.test(n)) return "regional_hub";
+  if (/\bhq\b|headquart|state[-_ ]?eoc/.test(n)) {
+    return "state_hq";
+  }
+  if (/\bhub\b|\breg(ion(al)?)?\d?\b/.test(n)) {
+    return "regional_hub";
+  }
   if (/\blog(istics)?\b|warehouse|distribution|depot/.test(n))
-    return "logistics";
-  if (/\bdc\d?\b|datacenter|data[-_ ]center|colo/.test(n)) return "datacenter";
+    {return "logistics";}
+  if (/\bdc\d?\b|datacenter|data[-_ ]center|colo/.test(n)) {
+    return "datacenter";
+  }
   if (/\bcgw\b|\baws\b|\bazure\b|\bgcp\b|\bcloud\b/.test(n))
-    return "internet_edge";
+    {return "internet_edge";}
   return "branch";
 };
 
 const buildShortName = (name: string): string => {
   const trimmed = name.trim();
-  if (!trimmed) return "?";
+  if (!trimmed) {
+    return "?";
+  }
   const parts = trimmed.split(/[^A-Za-z0-9]+/).filter(Boolean);
   if (parts.length >= 2) {
     return (parts[0]![0]! + parts[1]![0]!).toUpperCase();
@@ -3653,8 +3795,12 @@ const parseSiteRowAsDiscovered = (
   );
   const lat = finiteNumberFromRow(row, ["lat", "latitude"]);
   const lng = finiteNumberFromRow(row, ["lng", "lon", "long", "longitude"]);
-  if (!siteId) return null;
-  if (!allowUnlocated && (lat === undefined || lng === undefined || (lat === 0 && lng === 0))) return null;
+  if (!siteId) {
+    return null;
+  }
+  if (!allowUnlocated && (lat === undefined || lng === undefined || (lat === 0 && lng === 0))) {
+    return null;
+  }
 
   const name =
     textFromRow(row, ["siteName", "site_name", "name", "displayName"]) ??
@@ -3706,14 +3852,16 @@ const parseLinkRowAsDiscovered = (
     "",
   );
   if (!sourceSiteId || !targetSiteId || sourceSiteId === targetSiteId)
-    return null;
+    {return null;}
 
   const explicitId = normalizeId(
     textFromRow(row, ["linkId", "link_id", "id"]),
     "",
   );
   const id = explicitId || normalizedLinkId(sourceSiteId, targetSiteId);
-  if (!id) return null;
+  if (!id) {
+    return null;
+  }
 
   const name =
     textFromRow(row, ["name", "linkName", "link_name"]) ??
@@ -3751,7 +3899,9 @@ const parseSummaryRow = (
       "id",
     ]),
   );
-  if (!id) return null;
+  if (!id) {
+    return null;
+  }
 
   const value =
     textFromRow(row, [
@@ -3763,7 +3913,9 @@ const parseSummaryRow = (
       "site",
       "Site",
     ]) ?? "";
-  if (!value) return null;
+  if (!value) {
+    return null;
+  }
 
   return {
     id,
@@ -3960,11 +4112,14 @@ const createSiteIcon = (
   const safeName = escapeHtml(site.name);
   const safeShortName = escapeHtml(site.shortName);
   const roleChrome = topologyRoleBeaconChrome(site.role);
-  const selectionScale = isSelected
-    ? "scale-110"
-    : isSpotlight
-      ? "scale-105"
-      : "";
+  let selectionScale;
+  if (isSelected) {
+    selectionScale = "scale-110";
+  } else if (isSpotlight) {
+    selectionScale = "scale-105";
+  } else {
+    selectionScale = "";
+  }
   const labelChrome = isDark
     ? "sui-bg-section backdrop-blur-sm sui-border-default sui-color-active"
     : "sui-bg-section backdrop-blur-sm sui-border-weak sui-color-active";
@@ -4061,18 +4216,7 @@ const TopologySiteMarker: React.FC<TopologySiteMarkerProps> = React.memo(
           index * 90,
           markerTheme,
         ),
-      [
-        animateEntrance,
-        index,
-        isDark,
-        isSelected,
-        isSpotlight,
-        markerTheme,
-        site.id,
-        site.name,
-        site.role,
-        site.shortName,
-      ],
+      [animateEntrance, index, isDark, isSelected, isSpotlight, markerTheme, site],
     );
     const position = useMemo<[number, number]>(
       () => [site.lat, site.lng],
@@ -4136,18 +4280,26 @@ const TopologyLinkPath: React.FC<TopologyLinkPathProps> = ({
 
   useEffect(() => {
     const hitbox = hitboxRef.current;
-    if (!hitbox) return undefined;
+    if (!hitbox) {
+        return undefined;
+    }
     let attachedElement: Element | undefined;
     const activate = (event: Event) => {
-      if (!(event instanceof KeyboardEvent)) return;
-      if (event.key !== "Enter" && event.key !== " ") return;
+      if (!(event instanceof KeyboardEvent)) {
+        return;
+      }
+      if (event.key !== "Enter" && event.key !== " ") {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       onSelect(link);
     };
     const apply = () => {
       const element = hitbox.getElement();
-      if (!element) return;
+      if (!element) {
+        return;
+      }
       attachedElement?.removeEventListener("keydown", activate);
       attachedElement = element;
       element.setAttribute("tabindex", "0");
@@ -4166,20 +4318,26 @@ const TopologyLinkPath: React.FC<TopologyLinkPathProps> = ({
   // Subtle level: slow the marching dashes and breathing roughly 70% to keep
   // the line readable as "alive" without the eye-grabbing cadence of full.
   // Off level: skip SMIL injection entirely so the path is fully static.
-  const flowSeconds =
-    connectorSpeed <= 0
-      ? null
-      : profile.flowSeconds === null
-        ? null
-        : profile.flowSeconds / connectorSpeed;
+  let flowSeconds;
+  if (connectorSpeed <= 0) {
+    flowSeconds = null;
+  } else if (profile.flowSeconds === null) {
+    flowSeconds = null;
+  } else {
+    flowSeconds = profile.flowSeconds / connectorSpeed;
+  }
   const enableBreathe = connectorSpeed > 0 && profile.breathe;
 
   useEffect(() => {
     const polyline = polylineRef.current;
-    if (!polyline) return undefined;
+    if (!polyline) {
+        return undefined;
+    }
     const apply = () => {
       const element = polyline.getElement() as SVGPathElement | null;
-      if (!element) return;
+      if (!element) {
+        return;
+      }
       element
         .querySelectorAll("animate[data-customer-topology-flow]")
         .forEach((node) => node.remove());
@@ -4326,7 +4484,9 @@ const packetProfile = (
   status: TopologyStatus,
   level: TopologyAnimationLevel,
 ): PacketProfile | null => {
-  if (level === "off") return null;
+  if (level === "off") {
+    return null;
+  }
   const subtle = level === "subtle";
   if (status === "unknown") {
     // 2026-05-13: previously returned null so unknown links
@@ -4402,7 +4562,9 @@ const linkPacketPathD = (
     [source.lat, source.lng],
     [target.lat, target.lng],
   );
-  if (points.length < 2) return null;
+  if (points.length < 2) {
+    return null;
+  }
   const layerPoints = points.map(([lat, lng]) =>
     map.latLngToLayerPoint([lat, lng]),
   );
@@ -4475,14 +4637,15 @@ const LinkPacketLayer: React.FC<LinkPacketLayerProps> = ({
   // SVG creation by an animation frame — so we retry on rAF until the
   // element appears.
   useEffect(() => {
-    const SVG_NS = "http://www.w3.org/2000/svg";
     let cancelled = false;
     let group: SVGGElement | null = null;
     let rafId: number | null = null;
 
     const attach = () => {
-      if (cancelled) return;
-      const overlayPane = map.getPanes().overlayPane;
+      if (cancelled) {
+        return;
+      }
+      const {overlayPane} = map.getPanes();
       const svg = overlayPane?.querySelector("svg");
       if (!svg) {
         rafId = requestAnimationFrame(attach);
@@ -4499,7 +4662,7 @@ const LinkPacketLayer: React.FC<LinkPacketLayerProps> = ({
 
     return () => {
       cancelled = true;
-      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (rafId !== null) {cancelAnimationFrame(rafId);}
       if (group && group.parentNode) {
         group.parentNode.removeChild(group);
       }
@@ -4516,7 +4679,9 @@ const LinkPacketLayer: React.FC<LinkPacketLayerProps> = ({
     const updateGeometry = () => {
       animationFrame = 0;
       const group = groupRef.current;
-      if (!group || connectorSpeed <= 0) return;
+      if (!group || connectorSpeed <= 0) {
+        return;
+      }
       const paths = new Map(
         Array.from(
           group.querySelectorAll<SVGPathElement>(
@@ -4529,13 +4694,17 @@ const LinkPacketLayer: React.FC<LinkPacketLayerProps> = ({
       );
       for (const { link, source, target } of linkSegments) {
         const path = paths.get(link.id);
-        if (!path) continue;
+        if (!path) {
+            continue;
+        }
         const nextD = linkPacketPathD(map, source, target);
-        if (nextD) path.setAttribute("d", nextD);
+        if (nextD) {path.setAttribute("d", nextD);}
       }
     };
     const scheduleGeometryUpdate = () => {
-      if (animationFrame) return;
+      if (animationFrame) {
+        return;
+      }
       animationFrame = window.requestAnimationFrame(updateGeometry);
     };
 
@@ -4544,7 +4713,7 @@ const LinkPacketLayer: React.FC<LinkPacketLayerProps> = ({
     map.on("viewreset", scheduleGeometryUpdate);
     map.on("resize", scheduleGeometryUpdate);
     return () => {
-      if (animationFrame) window.cancelAnimationFrame(animationFrame);
+      if (animationFrame) {window.cancelAnimationFrame(animationFrame);}
       map.off("moveend", scheduleGeometryUpdate);
       map.off("zoomend", scheduleGeometryUpdate);
       map.off("viewreset", scheduleGeometryUpdate);
@@ -4557,24 +4726,31 @@ const LinkPacketLayer: React.FC<LinkPacketLayerProps> = ({
   // elements are cheap and there's no benefit to diff-style updates.
   useEffect(() => {
     const group = groupRef.current;
-    if (!group) return;
-    const SVG_NS = "http://www.w3.org/2000/svg";
+    if (!group) {
+        return;
+    }
     const XLINK_NS = "http://www.w3.org/1999/xlink";
 
     // Clear previous render
     while (group.firstChild) {
       group.removeChild(group.firstChild);
     }
-    if (connectorSpeed <= 0) return;
+    if (connectorSpeed <= 0) {
+        return;
+    }
 
     const defs = document.createElementNS(SVG_NS, "defs");
     group.appendChild(defs);
 
     for (const { link, source, target } of linkSegments) {
       const profile = packetProfile(link.status, animationLevel);
-      if (!profile) continue;
+      if (!profile) {
+        continue;
+      }
       const d = linkPacketPathD(map, source, target);
-      if (!d) continue;
+      if (!d) {
+        continue;
+      }
 
       const pathId = `customer-topology-packet-path-${link.id}`;
       const path = document.createElementNS(SVG_NS, "path");
@@ -4589,7 +4765,7 @@ const LinkPacketLayer: React.FC<LinkPacketLayerProps> = ({
       // reviewed while making the bidirectional circuit intent obvious.
       const roundTripSeconds = (profile.durationSeconds * 2) / connectorSpeed;
 
-      for (let i = 0; i < profile.count; i++) {
+      for (let i = 0; i < profile.count; i += 1) {
         // Stagger packet starts so they appear evenly distributed
         // along the path rather than clumping at the origin.
         const beginOffset = (i / profile.count) * roundTripSeconds;
@@ -4604,14 +4780,14 @@ const LinkPacketLayer: React.FC<LinkPacketLayerProps> = ({
           `customer-topology-packet ${profile.statusClass}`,
         );
 
-        const motion = document.createElementNS(SVG_NS, "animateMotion");
-        motion.setAttribute("dur", `${roundTripSeconds}s`);
-        motion.setAttribute("repeatCount", "indefinite");
-        motion.setAttribute("rotate", "auto");
-        motion.setAttribute("keyPoints", "0;1;0");
-        motion.setAttribute("keyTimes", "0;0.5;1");
-        motion.setAttribute("calcMode", "linear");
-        motion.setAttribute("begin", `-${beginOffset}s`);
+        const motionElement = document.createElementNS(SVG_NS, "animateMotion");
+        motionElement.setAttribute("dur", `${roundTripSeconds}s`);
+        motionElement.setAttribute("repeatCount", "indefinite");
+        motionElement.setAttribute("rotate", "auto");
+        motionElement.setAttribute("keyPoints", "0;1;0");
+        motionElement.setAttribute("keyTimes", "0;0.5;1");
+        motionElement.setAttribute("calcMode", "linear");
+        motionElement.setAttribute("begin", `-${beginOffset}s`);
 
         const mpath = document.createElementNS(SVG_NS, "mpath");
         // Belt + braces — set both modern and legacy refs since
@@ -4620,8 +4796,8 @@ const LinkPacketLayer: React.FC<LinkPacketLayerProps> = ({
         mpath.setAttributeNS(XLINK_NS, "xlink:href", `#${pathId}`);
         mpath.setAttribute("href", `#${pathId}`);
 
-        motion.appendChild(mpath);
-        circle.appendChild(motion);
+        motionElement.appendChild(mpath);
+        circle.appendChild(motionElement);
         group.appendChild(circle);
       }
     }
@@ -4666,7 +4842,7 @@ const topologyMapViewsMatch = (
 const MapFrame: React.FC<MapFrameProps> = ({ topology, autoFitSites }) => {
   const map = useMap();
   const [centerLat, centerLng] = topology.map.center;
-  const zoom = topology.map.zoom;
+  const {zoom} = topology.map;
   const effectiveBounds = boundsForTopologySites(
     topology.map.bounds,
     topology.sites,
@@ -4724,7 +4900,9 @@ const MapFrame: React.FC<MapFrameProps> = ({ topology, autoFitSites }) => {
       const rect = container.getBoundingClientRect();
       const width = Math.round(rect.width);
       const height = Math.round(rect.height);
-      if (width === lastWidth && height === lastHeight) return;
+      if (width === lastWidth && height === lastHeight) {
+        return;
+      }
       lastWidth = width;
       lastHeight = height;
       map.invalidateSize({
@@ -4735,7 +4913,9 @@ const MapFrame: React.FC<MapFrameProps> = ({ topology, autoFitSites }) => {
     };
 
     const scheduleInvalidate = () => {
-      if (animationFrame) return;
+      if (animationFrame) {
+        return;
+      }
       animationFrame = window.requestAnimationFrame(invalidate);
     };
 
@@ -4743,7 +4923,7 @@ const MapFrame: React.FC<MapFrameProps> = ({ topology, autoFitSites }) => {
     const observer = new ResizeObserver(scheduleInvalidate);
     observer.observe(container);
     return () => {
-      if (animationFrame) window.cancelAnimationFrame(animationFrame);
+      if (animationFrame) {window.cancelAnimationFrame(animationFrame);}
       observer.disconnect();
     };
   }, [map]);
@@ -4763,20 +4943,28 @@ const MapFrame: React.FC<MapFrameProps> = ({ topology, autoFitSites }) => {
   }, [map, minLat, minLng, maxLat, maxLng]);
 
   useEffect(() => {
-    if (!autoFitSites || autoFitSites.length === 0) return;
+    if (!autoFitSites || autoFitSites.length === 0) {
+        return;
+    }
     const usable = validTopologySites(autoFitSites);
-    if (usable.length === 0) return;
+    if (usable.length === 0) {
+        return;
+    }
     // Fit once per coordinate set so asynchronously arriving sites are included
     // without refitting on ordinary renders or fighting subsequent user navigation.
     const sitesKey = usable
       .map((site) => `${site.id}:${site.lat}:${site.lng}`)
       .sort()
       .join("|");
-    if (lastAutoFitSitesKeyRef.current === sitesKey) return;
+    if (lastAutoFitSitesKeyRef.current === sitesKey) {
+        return;
+    }
     const bounds = L.latLngBounds(
       usable.map((site) => [site.lat, site.lng] as [number, number]),
     );
-    if (!bounds.isValid()) return;
+    if (!bounds.isValid()) {
+        return;
+    }
     map.fitBounds(bounds, { padding: [48, 48], animate: false, maxZoom: 9 });
     lastAutoFitSitesKeyRef.current = sitesKey;
   }, [autoFitSites, map]);
@@ -4918,7 +5106,9 @@ const TopologyCommandView: React.FC<TopologyCommandViewProps> = ({
   const [wide, setWide] = useState(false);
   useEffect(() => {
     const svg = svgRef.current;
-    if (!svg || typeof ResizeObserver === "undefined") return undefined;
+    if (!svg || typeof ResizeObserver === "undefined") {
+        return undefined;
+    }
     const update = () => {
       const { width, height } = svg.getBoundingClientRect();
       setWide(width >= height);
@@ -5165,7 +5355,9 @@ const TopologyCommandView: React.FC<TopologyCommandViewProps> = ({
   );
 
   const points = useMemo(() => {
-    if (fabricLayout) return fabricLayout.points;
+    if (fabricLayout) {
+        return fabricLayout.points;
+    }
     const degree = new Map(topology.sites.map((site) => [site.id, 0]));
     for (const link of topology.links) {
       degree.set(link.sourceSiteId, (degree.get(link.sourceSiteId) ?? 0) + 1);
@@ -5178,7 +5370,9 @@ const TopologyCommandView: React.FC<TopologyCommandViewProps> = ({
         a.name.localeCompare(b.name),
     );
     const next = new Map<string, CommandPoint>();
-    if (ordered.length === 0) return next;
+    if (ordered.length === 0) {
+        return next;
+    }
     next.set(ordered[0].id, { x: 500, y: 310 });
     const satellites = ordered.slice(1);
     satellites.forEach((site, index) => {
@@ -5204,11 +5398,19 @@ const TopologyCommandView: React.FC<TopologyCommandViewProps> = ({
     topology.sites.filter((site) => site.status === "critical").length +
     topology.links.filter((link) => link.status === "critical").length;
 
+  let siteSummary;
+  if (fabricLayout) {
+    siteSummary = String(topology.sites.length);
+  } else if (topology.sites.some(site => site.status !== "unknown")) {
+    siteSummary = `${healthySites}/${topology.sites.length}`;
+  } else {
+    siteSummary = `${topology.sites.length} observed`;
+  }
   return (
     <div
       className={cn(
         "absolute inset-0 flex min-h-0 flex-col overflow-y-auto",
-        isDark ? "sui-bg-section" : "sui-bg-section",
+        "sui-bg-section",
       )}
       role="region"
       aria-label={`Live command topology with ${topology.sites.length} sites and ${topology.links.length} paths`}
@@ -5351,7 +5553,9 @@ const TopologyCommandView: React.FC<TopologyCommandViewProps> = ({
           {topology.links.map((link, index) => {
             const source = points.get(link.sourceSiteId);
             const target = points.get(link.targetSiteId);
-            if (!source || !target) return null;
+            if (!source || !target) {
+                return null;
+            }
             const dx = target.x - source.x;
             const dy = target.y - source.y;
             const curve =
@@ -5417,7 +5621,9 @@ const TopologyCommandView: React.FC<TopologyCommandViewProps> = ({
 
           {topology.sites.map((site) => {
             const point = points.get(site.id);
-            if (!point) return null;
+            if (!point) {
+                return null;
+            }
             const selectedSite =
               selected?.kind === "site" && selected.site.id === site.id;
             const spotlighted = spotlightSiteId === site.id;
@@ -5515,7 +5721,7 @@ const TopologyCommandView: React.FC<TopologyCommandViewProps> = ({
 
       <CommandSummary role="group" aria-label="Topology summary">
         {[
-          [fabricLayout ? "Fabrics" : "Sites", fabricLayout ? String(topology.sites.length) : topology.sites.some(site => site.status !== "unknown") ? `${healthySites}/${topology.sites.length}` : `${topology.sites.length} observed`],
+          [fabricLayout ? "Fabrics" : "Sites", siteSummary],
           ["Paths", topology.links.length ? `${healthyLinks}/${topology.links.length}` : "Unreported"],
           ["Critical", topology.sites.some(site => site.status !== "unknown") || topology.links.some(link => link.status !== "unknown") ? String(criticalCount) : "Unknown"],
         ].map(([label, value]) => (
@@ -5526,7 +5732,7 @@ const TopologyCommandView: React.FC<TopologyCommandViewProps> = ({
             <div
               className={cn(
                 "sui-color-default font-black uppercase tracking-[0.15em]",
-                isDark ? "sui-color-muted" : "sui-color-muted",
+                "sui-color-muted",
               )}
             >
               {label}
@@ -5536,9 +5742,7 @@ const TopologyCommandView: React.FC<TopologyCommandViewProps> = ({
                 "text-sm font-black tabular-nums",
                 label === "Critical" && criticalCount > 0
                   ? "sui-color-negative"
-                  : isDark
-                    ? "sui-color-info"
-                    : "sui-color-info",
+                  : "sui-color-info",
               )}
             >
               {value}
@@ -5581,7 +5785,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   const [selected, setSelected] = useState<SelectedTarget | null>(null);
   const [surfaceMode, setSurfaceMode] = useState<TopologySurfaceMode>(commandOnly ? "command" : "geo");
   const [spotlightSite, setSpotlightSite] = useState<TopologySite | null>(null);
-  const [paused, setPaused] = useState(false);
+  const paused = false;
   const {
     topology: storedTopology,
     isLoading: isTopologyLoading,
@@ -5622,7 +5826,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
 
   useEffect(() => {
     const previousIsDark = previousIsDarkRef.current;
-    if (previousIsDark === isDark) return;
+    if (previousIsDark === isDark) {
+        return;
+    }
 
     setTilePresetId((current) =>
       mapTileStyleIdAfterThemeChange(current, previousIsDark, isDark),
@@ -5690,7 +5896,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   );
 
   useEffect(() => {
-    if (!restoreRoleLegendFocusRef.current) return undefined;
+    if (!restoreRoleLegendFocusRef.current) {
+        return undefined;
+    }
     restoreRoleLegendFocusRef.current = false;
     const frame = window.requestAnimationFrame(() =>
       roleLegendToggleRef.current?.focus(),
@@ -5721,8 +5929,12 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   const animatedSitesRef = useRef<Set<string>>(new Set());
   const shouldAnimateMarkerEntrance = useCallback(
     (siteId: string, level: TopologyAnimationLevel) => {
-      if (level !== "on") return false;
-      if (animatedSitesRef.current.has(siteId)) return false;
+      if (level !== "on") {
+        return false;
+      }
+      if (animatedSitesRef.current.has(siteId)) {
+        return false;
+      }
       animatedSitesRef.current.add(siteId);
       return true;
     },
@@ -5742,15 +5954,19 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
     let cancelled = false;
     getSearchbaseCatalogue({ includeHidden: true })
       .then((list) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         const byName: Record<string, SearchbaseRecord> = {};
         for (const record of list) {
-          if (record.searchName) byName[record.searchName] = record;
+          if (record.searchName) {byName[record.searchName] = record;}
         }
         setCatalogueByName(byName);
       })
       .catch(() => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         setCatalogueByName({});
       });
     return () => {
@@ -5759,7 +5975,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   }, []);
 
   useEffect(() => {
-    if (catalogueByName === null) return undefined;
+    if (catalogueByName === null) {
+        return undefined;
+    }
     const record = findTeA2AInventorySearchbase(catalogueByName);
     if (!record?.search?.trim()) {
       setTeA2ACandidates([]);
@@ -5773,7 +5991,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
     setLiveLinkById((current) => {
       const next = { ...current };
       for (const link of storedTopology.links) {
-        if (!link.thousandEyesA2A) continue;
+        if (!link.thousandEyesA2A) {
+            continue;
+        }
         next[link.id] = {
           ...next[link.id],
           dataState: next[link.id]?.dataState === "live" ? "live" : "loading",
@@ -5794,7 +6014,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
       dispatchPriority: 1,
     })
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         const rows = (res?.results ?? []) as Array<Record<string, unknown>>;
         const candidates = rows
           .map(parseTeA2ACandidateRow)
@@ -5805,7 +6027,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
         setTeA2AInventoryError(null);
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         setTeA2ACandidates([]);
         setTeA2AInventoryError(
           err instanceof Error ? err.message : String(err),
@@ -5824,7 +6048,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   ]);
 
   useEffect(() => {
-    if (catalogueByName === null) return undefined;
+    if (catalogueByName === null) {
+        return undefined;
+    }
     if (!telemetrySearchName) {
       setDiscoveredSiteById({});
       setDiscoveredLinkById({});
@@ -5895,7 +6121,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
       appContext: record.dispatchContext,
     })
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         const rows = (res?.results ?? []) as Array<Record<string, unknown>>;
         const siteUpdates: Record<string, Partial<TopologySite>> = {};
         const linkUpdates: Record<string, Partial<TopologyLink>> = {};
@@ -5933,7 +6161,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
               siteUpdates[site.id] = parseSiteRow(site, row);
             } else if (itemType === "site" && siteId) {
               const discovered = parseSiteRowAsDiscovered(row, commandOnly);
-              if (discovered) discoveredSites[discovered.id] = discovered;
+              if (discovered) {discoveredSites[discovered.id] = discovered;}
             }
             continue;
           }
@@ -5961,7 +6189,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
             itemType === "insight"
           ) {
             const metric = parseSummaryRow(row);
-            if (metric) summaryUpdates[metric.id] = metric;
+            if (metric) {summaryUpdates[metric.id] = metric;}
           }
         }
 
@@ -5973,7 +6201,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
           ]);
           for (const row of discoveredLinkRows) {
             const link = parseLinkRowAsDiscovered(row);
-            if (!link) continue;
+            if (!link) {
+                continue;
+            }
             if (
               !knownEndpointIds.has(link.sourceSiteId) ||
               !knownEndpointIds.has(link.targetSiteId)
@@ -6035,12 +6265,16 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
         setSummaryMetricById(summaryUpdates);
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         const message = err instanceof Error ? err.message : String(err);
         setLiveSiteById((current) => {
           const next = { ...current };
           for (const site of storedTopology.sites) {
-            if (site.searchName) continue;
+            if (site.searchName) {
+                continue;
+            }
             next[site.id] = {
               status: "unknown",
               metrics: {},
@@ -6055,7 +6289,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
         setLiveLinkById((current) => {
           const next = { ...current };
           for (const link of storedTopology.links) {
-            if (link.searchName || link.thousandEyesA2A) continue;
+            if (link.searchName || link.thousandEyesA2A) {
+                continue;
+            }
             next[link.id] = {
               dataState: "error",
               dataError: message,
@@ -6083,14 +6319,20 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   ]);
 
   useEffect(() => {
-    if (catalogueByName === null) return undefined;
+    if (catalogueByName === null) {
+        return undefined;
+    }
     let cancelled = false;
     const searchableSites = storedTopology.sites.filter((site) => {
-      if (!site.searchName) return false;
+      if (!site.searchName) {
+        return false;
+      }
       const record = catalogueByName[site.searchName];
       return Boolean(record?.search?.trim());
     });
-    if (searchableSites.length === 0) return undefined;
+    if (searchableSites.length === 0) {
+        return undefined;
+    }
 
     setLiveSiteById((current) => {
       const next = { ...current };
@@ -6105,7 +6347,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
 
     searchableSites.forEach((site) => {
       const record = site.searchName ? catalogueByName[site.searchName] : null;
-      if (!record?.search) return;
+      if (!record?.search) {
+        return;
+      }
       runSearch({
         spl: record.search,
         earliestTime,
@@ -6114,7 +6358,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
         appContext: record.dispatchContext,
       })
         .then((res) => {
-          if (cancelled) return;
+          if (cancelled) {
+            return;
+          }
           const rows = (res?.results ?? []) as Array<Record<string, unknown>>;
           const row = [...rows]
             .reverse()
@@ -6137,7 +6383,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
           }));
         })
         .catch((err) => {
-          if (cancelled) return;
+          if (cancelled) {
+            return;
+          }
           setLiveSiteById((current) => ({
             ...current,
             [site.id]: {
@@ -6164,7 +6412,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   ]);
 
   useEffect(() => {
-    if (catalogueByName === null) return undefined;
+    if (catalogueByName === null) {
+        return undefined;
+    }
     const enrichmentSearchName =
       "Site Topology - Map Marker Enrichment (Buildings with GPS)";
     const record = catalogueByName[enrichmentSearchName];
@@ -6183,40 +6433,44 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
       appContext: record.dispatchContext,
     })
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         const rows = (res?.results ?? []) as Array<Record<string, unknown>>;
         const next: Record<string, SiteEnrichment> = {};
         for (const row of rows) {
-          const nameRaw = row["name"];
+          const nameRaw = row.name;
           if (typeof nameRaw !== "string" || nameRaw.length === 0) {
             continue;
           }
           const shortName = nameRaw.trim();
-          if (shortName.length === 0) continue;
-          const latNum = Number(row["lat"]);
-          const lonNum = Number(row["lon"]);
+          if (shortName.length === 0) {
+            continue;
+          }
+          const latNum = Number(row.lat);
+          const lonNum = Number(row.lon);
           next[shortName] = {
             address:
-              typeof row["address"] === "string"
-                ? (row["address"] as string)
+              typeof row.address === "string"
+                ? (row.address as string)
                 : undefined,
             country:
-              typeof row["country"] === "string"
-                ? (row["country"] as string)
+              typeof row.country === "string"
+                ? (row.country as string)
                 : undefined,
             lat: Number.isFinite(latNum) ? latNum : undefined,
             lon: Number.isFinite(lonNum) ? lonNum : undefined,
             nameHierarchy:
-              typeof row["nameHierarchy"] === "string"
-                ? (row["nameHierarchy"] as string)
+              typeof row.nameHierarchy === "string"
+                ? (row.nameHierarchy as string)
                 : undefined,
             siteLabel:
-              typeof row["Site"] === "string"
-                ? (row["Site"] as string)
+              typeof row.Site === "string"
+                ? (row.Site as string)
                 : undefined,
             lastUpdated:
-              typeof row["lastUpdated"] === "string"
-                ? (row["lastUpdated"] as string)
+              typeof row.lastUpdated === "string"
+                ? (row.lastUpdated as string)
                 : undefined,
           };
         }
@@ -6226,7 +6480,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
         // Lookup may be empty on first deploy (the populator search
         // hasn't run yet). Don't surface an error to the user — the
         // map degrades gracefully without enrichment.
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         setSiteEnrichmentByShortName({});
       });
     return () => {
@@ -6235,15 +6491,23 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   }, [catalogueByName, earliestTime, latestTime, refreshToken]);
 
   useEffect(() => {
-    if (catalogueByName === null) return undefined;
+    if (catalogueByName === null) {
+        return undefined;
+    }
     let cancelled = false;
     const searchableLinks = storedTopology.links.filter((link) => {
-      if (link.thousandEyesA2A) return false;
-      if (!link.searchName) return false;
+      if (link.thousandEyesA2A) {
+        return false;
+      }
+      if (!link.searchName) {
+        return false;
+      }
       const record = catalogueByName[link.searchName];
       return Boolean(record?.search?.trim());
     });
-    if (searchableLinks.length === 0) return undefined;
+    if (searchableLinks.length === 0) {
+        return undefined;
+    }
 
     setLiveLinkById((current) => {
       const next = { ...current };
@@ -6258,7 +6522,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
 
     searchableLinks.forEach((link) => {
       const record = link.searchName ? catalogueByName[link.searchName] : null;
-      if (!record?.search) return;
+      if (!record?.search) {
+        return;
+      }
       runSearch({
         spl: record.search,
         earliestTime,
@@ -6271,7 +6537,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
         dispatchPriority: 1,
       })
         .then((res) => {
-          if (cancelled) return;
+          if (cancelled) {
+            return;
+          }
           const rows = (res?.results ?? []) as Array<Record<string, unknown>>;
           const row = [...rows]
             .reverse()
@@ -6289,7 +6557,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
           }));
         })
         .catch((err) => {
-          if (cancelled) return;
+          if (cancelled) {
+            return;
+          }
           setLiveLinkById((current) => ({
             ...current,
             [link.id]: {
@@ -6312,7 +6582,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   ]);
 
   useEffect(() => {
-    if (teA2ACandidates === null) return undefined;
+    if (teA2ACandidates === null) {
+        return undefined;
+    }
     const siteMap = new Map(
       storedTopology.sites.map((site) => [site.id, site]),
     );
@@ -6341,7 +6613,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
           continue;
         }
 
-        if (link.searchName) continue;
+        if (link.searchName) {
+            continue;
+        }
 
         if (match) {
           next[link.id] = {
@@ -6408,12 +6682,16 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
     const sourceForItems = (
       items: Array<{ dataState?: TopologySite["dataState"] }>,
     ): TopologySummaryMetric["source"] => {
-      if (items.some((item) => item.dataState === "live")) return "live";
-      if (items.some((item) => item.dataState === "loading")) return "loading";
+      if (items.some((item) => item.dataState === "live")) {
+        return "live";
+      }
+      if (items.some((item) => item.dataState === "loading")) {
+        return "loading";
+      }
       return "mock";
     };
-    const sites = resolvedTopology.sites;
-    const links = resolvedTopology.links;
+    const {sites} = resolvedTopology;
+    const {links} = resolvedTopology;
     const sitesWithKnownHealth = sites.filter(
       (site) => site.status !== "unknown",
     );
@@ -6426,17 +6704,33 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
     const healthyLinks = links.filter(
       (link) => link.status === "stable",
     ).length;
+    let linkHealth;
+    if (links.length > 0) {
+      if (linksWithKnownHealth.length > 0) {
+        linkHealth = `${healthyLinks}/${links.length}`;
+      } else {
+        linkHealth = String(links.length);
+      }
+    } else {
+      linkHealth = "—";
+    }
+    let siteHealth;
+    if (sites.length > 0) {
+      if (sitesWithKnownHealth.length > 0) {
+        siteHealth = `${healthySites}/${sites.length}`;
+      } else {
+        siteHealth = String(sites.length);
+      }
+    } else {
+      siteHealth = "—";
+    }
     return {
       sites_healthy: {
         id: "sites_healthy",
         label:
           sitesWithKnownHealth.length > 0 ? "Sites healthy" : "Sites mapped",
         value:
-          sites.length > 0
-            ? sitesWithKnownHealth.length > 0
-              ? `${healthySites}/${sites.length}`
-              : String(sites.length)
-            : "—",
+          siteHealth,
         source: sourceForItems(sites),
       },
       wan_paths_healthy: {
@@ -6446,15 +6740,11 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
             ? "WAN paths healthy"
             : "WAN paths mapped",
         value:
-          links.length > 0
-            ? linksWithKnownHealth.length > 0
-              ? `${healthyLinks}/${links.length}`
-              : String(links.length)
-            : "—",
+          linkHealth,
         source: sourceForItems(links),
       },
     };
-  }, [resolvedTopology.links, resolvedTopology.sites]);
+  }, [resolvedTopology]);
 
   const parentSummaryMetricById = useMemo<TopologySummaryMetricMap>(
     () => ({
@@ -6470,7 +6760,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
 
   const siteById = useMemo(() => {
     const map: Record<string, TopologySite> = {};
-    for (const site of resolvedTopology.sites) map[site.id] = site;
+    for (const site of resolvedTopology.sites) {map[site.id] = site;}
     return map;
   }, [resolvedTopology.sites]);
 
@@ -6495,7 +6785,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   );
 
   const resolvedSelected = useMemo<SelectedTarget | null>(() => {
-    if (!selected) return null;
+    if (!selected) {
+        return null;
+    }
     if (selected.kind === "site") {
       return {
         kind: "site",
@@ -6512,12 +6804,14 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
     };
   }, [resolvedTopology.links, resolvedTopology.sites, selected]);
 
-  const selectedItemSearchName =
-    resolvedSelected?.kind === "site"
-      ? resolvedSelected.site.searchName
-      : resolvedSelected?.kind === "link"
-        ? resolvedSelected.link.searchName
-        : undefined;
+  let selectedItemSearchName;
+  if (resolvedSelected?.kind === "site") {
+    selectedItemSearchName = resolvedSelected.site.searchName;
+  } else if (resolvedSelected?.kind === "link") {
+    selectedItemSearchName = resolvedSelected.link.searchName;
+  } else {
+    selectedItemSearchName = undefined;
+  }
   const selectedSearchName = selectedItemSearchName?.trim() || (commandOnly ? telemetrySearchName : undefined);
   const selectedRecord =
     selectedSearchName && catalogueByName
@@ -6561,7 +6855,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
     let idx = 0;
     const tick = () => {
       const now = Date.now();
-      if (paused || pauseUntilRef.current > now || resolvedSelected) return;
+      if (paused || pauseUntilRef.current > now || resolvedSelected) {
+        return;
+      }
       const next = spotlightOrder[idx % spotlightOrder.length];
       idx += 1;
       setSpotlightSite(next);
@@ -6636,7 +6932,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   }, [mapCreditsAnchor]);
 
   useEffect(() => {
-    if (!mapCreditsOpen) return undefined;
+    if (!mapCreditsOpen) {
+        return undefined;
+    }
     const frame = window.requestAnimationFrame(() =>
       mapCreditsCloseButtonRef.current?.focus(),
     );
@@ -6690,7 +6988,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   );
 
   const openEditor = () => {
-    if (isTopologyLoading || topologyLoadError) return;
+    if (isTopologyLoading || topologyLoadError) {
+        return;
+    }
     // Opening the editor closes any open selection card; that's
     // a dismiss, so resume spotlight immediately rather than
     // pausing. The editor itself doesn't render the spotlight
@@ -6736,7 +7036,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   };
 
   const closeEditor = useCallback(() => {
-    if (isEditorSaving) return;
+    if (isEditorSaving) {
+        return;
+    }
     setPickSiteId(null);
     setEditorPersistenceError(null);
     setIsEditorOpen(false);
@@ -6751,7 +7053,9 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
   );
 
   const applyMapPick = (lat: number, lng: number) => {
-    if (!pickSiteId) return;
+    if (!pickSiteId) {
+        return;
+    }
     setDraftTopology((current) => ({
       ...current,
       sites: current.sites.map((site) =>
@@ -6766,6 +7070,22 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
     }));
   };
 
+  let motionDescription;
+  if (reducedMotion) {
+    motionDescription = "Motion is disabled while your operating system requests reduced motion.";
+  } else if (storedConnectorSpeed <= 0) {
+    motionDescription = "Static by default.";
+  } else {
+    motionDescription = `Connector trails are running at ${topologyConnectorSpeedLabel(storedConnectorSpeed)} speed.`;
+  }
+  let editTopologyLabel;
+  if (isTopologyLoading) {
+    editTopologyLabel = "Loading topology";
+  } else if (topologyLoadError) {
+    editTopologyLabel = "Topology editor unavailable";
+  } else {
+    editTopologyLabel = "Edit topology";
+  }
   const topRightActions = (
     <MapTopRightActions>
       {surfaceMode === "geo" && (
@@ -6786,11 +7106,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
           hideLabel
           icon={<Pencil className="w-4 h-4" />}
           label={
-            isTopologyLoading
-              ? "Loading topology"
-              : topologyLoadError
-                ? "Topology editor unavailable"
-                : "Edit topology"
+            editTopologyLabel
           }
           onClick={openEditor}
         />
@@ -6835,7 +7151,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
             tag="section"
             className={cn(
               "shadow-2xl",
-              isDark ? "sui-color-active" : "sui-color-active",
+              "sui-color-active",
             )}
             role="dialog"
             aria-labelledby="topology-connector-speed-label"
@@ -6879,11 +7195,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
               className="mt-3 text-xs leading-snug sui-color-default"
               aria-live="polite"
             >
-              {reducedMotion
-                ? "Motion is disabled while your operating system requests reduced motion."
-                : storedConnectorSpeed <= 0
-                  ? "Static by default."
-                  : `Connector trails are running at ${topologyConnectorSpeedLabel(storedConnectorSpeed)} speed.`}
+              {motionDescription}
             </p>
           </MotionSettingsCard>
         </Popover>
@@ -6891,6 +7203,14 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
     </MapTopRightActions>
   );
 
+  let motionIndicatorClass;
+  if (paused) {
+    motionIndicatorClass = "sui-bg-floating";
+  } else if (visualAnimationLevel === "on") {
+    motionIndicatorClass = "sui-bg-positive animate-pulse";
+  } else {
+    motionIndicatorClass = "sui-bg-positive";
+  }
   const topologyNotices = (
     <>
       {topologyLoadError && (
@@ -6919,11 +7239,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
               <span
                 className={cn(
                   "w-1.5 h-1.5 rounded-full",
-                  paused
-                    ? "sui-bg-floating"
-                    : visualAnimationLevel === "on"
-                      ? "sui-bg-positive animate-pulse"
-                      : "sui-bg-positive",
+                  motionIndicatorClass,
                 )}
               />
               {paused
@@ -6941,9 +7257,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
       className={cn(
         "relative flex w-full h-full flex-col overflow-hidden border rounded-xl shadow-inner group",
         `customer-topology-anim--${visualAnimationLevel}`,
-        isDark
-          ? "sui-bg-section sui-border-weak"
-          : "sui-bg-section sui-border-weak",
+        "sui-bg-section sui-border-weak",
       )}
     >
       <style>{topologyAnimationCss}</style>
@@ -6982,11 +7296,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
           <MapFrame
             topology={resolvedTopology}
             autoFitSites={
-              shouldAutoFitGlobalTopology
-                ? resolvedTopology.sites
-                : activeTopology.sites.length === 0
-                  ? resolvedTopology.sites
-                  : undefined
+              shouldAutoFitGlobalTopology || activeTopology.sites.length === 0 ? resolvedTopology.sites : undefined
             }
           />
           <MapViewCapture onViewChange={updateCurrentMapView} />
@@ -7116,7 +7426,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
             tag="aside"
             className={cn(
               "p-3 max-w-[190px] transition-all",
-              isDark ? "sui-color-active" : "sui-color-active",
+              "sui-color-active",
             )}
           >
             <div className="mb-3 flex items-center justify-between gap-3">
@@ -7319,6 +7629,7 @@ const TopologySearchBrowser: React.FC<TopologySearchBrowserProps> = ({
   // through 12 chips, they should type to narrow.
   const [tagFilter, setTagFilter] = useState("");
   const tagFilterInputRef = useRef<HTMLInputElement | null>(null);
+  const customSearchInputId = useId();
   const [customDraft, setCustomDraft] = useState(currentSearchName);
 
   useEffect(() => {
@@ -7345,17 +7656,21 @@ const TopologySearchBrowser: React.FC<TopologySearchBrowserProps> = ({
     return catalogue.filter((entry) => {
       if (queryLower) {
         const haystack =
-          entry.searchName.toLowerCase() +
-          "\n" +
-          entry.category.toLowerCase() +
-          "\n" +
-          entry.subCategory.toLowerCase() +
-          "\n" +
-          entry.tags.join(" ").toLowerCase();
-        if (!haystack.includes(queryLower)) return false;
+          `${entry.searchName.toLowerCase()
+          }\n${
+          entry.category.toLowerCase()
+          }\n${
+          entry.subCategory.toLowerCase()
+          }\n${
+          entry.tags.join(" ").toLowerCase()}`;
+        if (!haystack.includes(queryLower)) {
+            return false;
+        }
       }
       for (const tag of activeTags) {
-        if (!entry.tags.includes(tag)) return false;
+        if (!entry.tags.includes(tag)) {
+            return false;
+        }
       }
       return true;
     });
@@ -7363,8 +7678,12 @@ const TopologySearchBrowser: React.FC<TopologySearchBrowserProps> = ({
 
   const sorted = useMemo(() => {
     return [...filtered].sort((a, b) => {
-      if (a.searchName === currentSearchName) return -1;
-      if (b.searchName === currentSearchName) return 1;
+      if (a.searchName === currentSearchName) {
+        return -1;
+      }
+      if (b.searchName === currentSearchName) {
+        return 1;
+      }
       return a.searchName.localeCompare(b.searchName, undefined, {
         sensitivity: "base",
       });
@@ -7408,7 +7727,7 @@ const TopologySearchBrowser: React.FC<TopologySearchBrowserProps> = ({
         <span
           className={cn(
             "text-xs font-black uppercase tracking-widest",
-            isDark ? "sui-color-info" : "sui-color-info",
+            "sui-color-info",
           )}
         >
           Change search ({label})
@@ -7416,7 +7735,7 @@ const TopologySearchBrowser: React.FC<TopologySearchBrowserProps> = ({
         <span
           className={cn(
             "text-xs font-mono uppercase tracking-wider",
-            isDark ? "sui-color-info" : "sui-color-info",
+            "sui-color-info",
           )}
         >
           {sorted.length} of {catalogue.length}
@@ -7636,9 +7955,7 @@ const TopologySearchBrowser: React.FC<TopologySearchBrowserProps> = ({
                 onClick={() => setTagPickerOpen(false)}
                 className={cn(
                   "inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-xs transition-colors",
-                  isDark
-                    ? "sui-border-default sui-color-muted sui-hover-color-default"
-                    : "sui-border-default sui-color-muted sui-hover-color-default",
+                  "sui-border-default sui-color-muted sui-hover-color-default",
                 )}
                 title="Close tag picker"
               >
@@ -7696,7 +8013,7 @@ const TopologySearchBrowser: React.FC<TopologySearchBrowserProps> = ({
                     <Check
                       className={cn(
                         "w-3 h-3 mt-0.5 flex-shrink-0",
-                        isDark ? "sui-color-info" : "sui-color-info",
+                        "sui-color-info",
                       )}
                     />
                   ) : (
@@ -7707,9 +8024,9 @@ const TopologySearchBrowser: React.FC<TopologySearchBrowserProps> = ({
                       className={cn(
                         "text-xs font-semibold truncate",
                         isSelected &&
-                          (isDark ? "sui-color-info" : "sui-color-info"),
+                          ("sui-color-info"),
                         !isSelected &&
-                          (isDark ? "sui-color-active" : "sui-color-active"),
+                          ("sui-color-active"),
                       )}
                     >
                       {entry.searchName}
@@ -7719,7 +8036,7 @@ const TopologySearchBrowser: React.FC<TopologySearchBrowserProps> = ({
                         <span
                           className={cn(
                             "text-xs font-mono",
-                            isDark ? "sui-color-muted" : "sui-color-muted",
+                            "sui-color-muted",
                           )}
                         >
                           {entry.category}
@@ -7729,7 +8046,7 @@ const TopologySearchBrowser: React.FC<TopologySearchBrowserProps> = ({
                         <span
                           className={cn(
                             "text-xs",
-                            isDark ? "sui-color-default" : "sui-color-default",
+                            "sui-color-default",
                           )}
                         >
                           · {entry.subCategory}
@@ -7746,17 +8063,13 @@ const TopologySearchBrowser: React.FC<TopologySearchBrowserProps> = ({
 
       {showFreeFormInput && (
         <div className="space-y-1">
-          <label
-            className={cn(
-              "block text-xs font-black uppercase tracking-widest",
-              isDark ? "sui-color-muted" : "sui-color-muted",
-            )}
-          >
+          <label htmlFor={customSearchInputId} className="block text-xs font-black uppercase tracking-widest sui-color-muted">
             Or type a custom search name
           </label>
           <div className="flex items-stretch gap-1">
             <input
               type="text"
+              id={customSearchInputId}
               value={customDraft}
               onChange={(event) => setCustomDraft(event.target.value)}
               onKeyDown={(event) => {
@@ -7792,7 +8105,7 @@ const TopologySearchBrowser: React.FC<TopologySearchBrowserProps> = ({
       <p
         className={cn(
           "text-xs leading-relaxed",
-          isDark ? "sui-color-info" : "sui-color-info",
+          "sui-color-info",
         )}
       >
         Pick any search from the {catalogue.length}-entry searchbase catalogue
@@ -7851,13 +8164,20 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
   // basically the entire map column (the customer's narrow right-column
   // layout). With this ref we catch clicks anywhere on the page.
   const panelRef = useRef<HTMLDivElement>(null);
-  const selectedKey = selected
-    ? selected.kind === "site"
-      ? `site:${selected.site.id}`
-      : `link:${selected.link.id}`
-    : "";
+  let selectedKey;
+  if (selected) {
+    if (selected.kind === "site") {
+      selectedKey = `site:${selected.site.id}`;
+    } else {
+      selectedKey = `link:${selected.link.id}`;
+    }
+  } else {
+    selectedKey = "";
+  }
   const connectedLinks = useMemo(() => {
-    if (!selected || selected.kind !== "site") return [];
+    if (!selected || selected.kind !== "site") {
+        return [];
+    }
     return topology.links.filter(
       (link) =>
         link.sourceSiteId === selected.site.id ||
@@ -7876,12 +8196,18 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
   // inside leaflet popups / tooltips (used by the editor pick
   // mode).
   useEffect(() => {
-    if (!selected) return undefined;
+    if (!selected) {
+        return undefined;
+    }
     const onMouseDown = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
+      const {target} = event;
+      if (!(target instanceof Node)) {
+        return;
+      }
       const panel = panelRef.current;
-      if (panel && panel.contains(target)) return;
+      if (panel && panel.contains(target)) {
+        return;
+      }
       if (
         target instanceof Element &&
         target.closest(
@@ -7906,7 +8232,9 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
   // handler above — we never want a focused editor input or a
   // Leaflet keyboard handler to eat the Escape.
   useEffect(() => {
-    if (!selected) return undefined;
+    if (!selected) {
+        return undefined;
+    }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
@@ -7917,27 +8245,93 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
     return () => document.removeEventListener("keydown", onKey, true);
   }, [selected, onClose]);
 
-  const title =
-    selected?.kind === "site"
-      ? selected.site.name
-      : selected
-        ? selected.link.name
-        : "";
-  const subtitle =
-    selected?.kind === "site"
-      ? topologyRoleLabel(selected.site.role)
-      : selected
-        ? `${siteById[selected.link.sourceSiteId]?.shortName ?? "?"} to ${
+  let title;
+  if (selected?.kind === "site") {
+    title = selected.site.name;
+  } else if (selected) {
+    title = selected.link.name;
+  } else {
+    title = "";
+  }
+  let subtitle;
+  if (selected?.kind === "site") {
+    subtitle = topologyRoleLabel(selected.site.role);
+  } else if (selected) {
+    subtitle = `${siteById[selected.link.sourceSiteId]?.shortName ?? "?"} to ${
             siteById[selected.link.targetSiteId]?.shortName ?? "?"
-          }`
-        : "";
-  const status =
-    selected?.kind === "site"
-      ? selected.site.status
-      : selected
-        ? selected.link.status
-        : "unknown";
+          }`;
+  } else {
+    subtitle = "";
+  }
+  let status: TopologyStatus;
+  if (selected?.kind === "site") {
+    status = selected.site.status;
+  } else if (selected) {
+    status = selected.link.status;
+  } else {
+    status = "unknown";
+  }
 
+  let searchButtonClass;
+  if (onOpenInSearch && selectedSpl) {
+    searchButtonClass = "scd-action-secondary cursor-pointer";
+  } else if (isDark) {
+    searchButtonClass = "sui-color-muted sui-bg-floating cursor-not-allowed";
+  } else {
+    searchButtonClass = "sui-color-default sui-bg-section cursor-not-allowed";
+  }
+  const renderSearchPreview = () => {
+    if (!catalogueLoaded) {
+      return (
+                    <p className="text-xs sui-color-default italic leading-relaxed">
+                      Loading searchbase SPL...
+                    </p>
+                  );
+    }
+    if (selectedSpl && onOpenInSearch) {
+      return (
+                    <button
+                      type="button"
+                      onClick={onOpenInSearch}
+                      title="Click to run this SPL in Search"
+                      className={cn(
+                        "block w-full text-left rounded-md transition-colors focus:outline-none focus:ring-2 sui-focus-ring",
+                        "sui-hover-bg-section",
+                      )}
+                    >
+                      <pre
+                        className={cn(
+                          "m-0 max-h-[28rem] overflow-auto rounded-md px-3 py-3 sui-color-default leading-6 whitespace-pre-wrap break-words select-text ring-1",
+                          isDark
+                            ? "sui-bg-page sui-focus-ring"
+                            : "sui-bg-section sui-focus-ring",
+                        )}
+                      >
+                        <SplSyntax spl={selectedSpl} />
+                      </pre>
+                    </button>
+                  );
+    }
+    if (selectedSpl) {
+      return (
+                    <pre
+                      className={cn(
+                        "m-0 max-h-[28rem] overflow-auto rounded-md px-3 py-3 sui-color-default leading-6 whitespace-pre-wrap break-words select-text ring-1",
+                        isDark
+                          ? "sui-bg-page sui-focus-ring"
+                          : "sui-bg-section sui-focus-ring",
+                      )}
+                    >
+                      <SplSyntax spl={selectedSpl} />
+                    </pre>
+                  );
+    }
+    return (
+                    <p className="text-xs sui-color-default leading-relaxed">
+                      No searchbase binding for this topology item.
+                    </p>
+                  );
+  };
   return (
     <AnimatePresence>
       {selected && (
@@ -7974,7 +8368,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
                 <p
                   className={cn(
                     "text-xs font-mono font-bold tracking-tight uppercase truncate",
-                    isDark ? "sui-color-default" : "sui-color-default",
+                    "sui-color-default",
                   )}
                 >
                   {title}
@@ -8070,9 +8464,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
                     title="Open this query in Search"
                     className={cn(
                       "transition-colors rounded focus:outline-none focus:ring-1 sui-focus-ring",
-                      isDark
-                        ? "sui-color-default sui-hover-color-info"
-                        : "sui-color-default sui-hover-color-info",
+                      "sui-color-default sui-hover-color-info",
                     )}
                   >
                     <Activity className="w-3 h-3" />
@@ -8081,7 +8473,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
                   <Activity
                     className={cn(
                       "w-3 h-3",
-                      isDark ? "sui-color-default" : "sui-color-default",
+                      "sui-color-default",
                     )}
                   />
                 )}
@@ -8096,49 +8488,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
                       : "sui-border-weak sui-bg-page shadow-inner sui-shadow-overlay",
                   )}
                 >
-                  {!catalogueLoaded ? (
-                    <p className="text-xs sui-color-default italic leading-relaxed">
-                      Loading searchbase SPL...
-                    </p>
-                  ) : selectedSpl && onOpenInSearch ? (
-                    <button
-                      type="button"
-                      onClick={onOpenInSearch}
-                      title="Click to run this SPL in Search"
-                      className={cn(
-                        "block w-full text-left rounded-md transition-colors focus:outline-none focus:ring-2 sui-focus-ring",
-                        isDark
-                          ? "sui-hover-bg-section"
-                          : "sui-hover-bg-section",
-                      )}
-                    >
-                      <pre
-                        className={cn(
-                          "m-0 max-h-[28rem] overflow-auto rounded-md px-3 py-3 sui-color-default leading-6 whitespace-pre-wrap break-words select-text ring-1",
-                          isDark
-                            ? "sui-bg-page sui-focus-ring"
-                            : "sui-bg-section sui-focus-ring",
-                        )}
-                      >
-                        <SplSyntax spl={selectedSpl} />
-                      </pre>
-                    </button>
-                  ) : selectedSpl ? (
-                    <pre
-                      className={cn(
-                        "m-0 max-h-[28rem] overflow-auto rounded-md px-3 py-3 sui-color-default leading-6 whitespace-pre-wrap break-words select-text ring-1",
-                        isDark
-                          ? "sui-bg-page sui-focus-ring"
-                          : "sui-bg-section sui-focus-ring",
-                      )}
-                    >
-                      <SplSyntax spl={selectedSpl} />
-                    </pre>
-                  ) : (
-                    <p className="text-xs sui-color-default leading-relaxed">
-                      No searchbase binding for this topology item.
-                    </p>
-                  )}
+                  {renderSearchPreview()}
                 </div>
               )}
               {selectedSearchName && (
@@ -8157,11 +8507,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
               disabled={!onOpenInSearch || !selectedSpl}
               className={cn(
                 "inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-bold transition-colors focus:outline-none focus:ring-1 sui-focus-ring",
-                onOpenInSearch && selectedSpl
-                  ? "scd-action-secondary cursor-pointer"
-                  : isDark
-                    ? "sui-color-muted sui-bg-floating cursor-not-allowed"
-                    : "sui-color-default sui-bg-section cursor-not-allowed",
+                searchButtonClass,
               )}
             >
               <ExternalLink className="w-3 h-3" />
@@ -8326,7 +8672,7 @@ const editorBindingSummaryClass = (
   if (hasBinding) {
     return cn(
       "min-w-0 flex-1 truncate",
-      isDark ? "sui-color-default" : "sui-color-default",
+      "sui-color-default",
     );
   }
   return cn(
@@ -8386,7 +8732,9 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
   >(null);
 
   const requestClose = useCallback(() => {
-    if (isSaving) return;
+    if (isSaving) {
+        return;
+    }
     if (hasUnsavedChanges) {
       setConfirmation("discard");
       return;
@@ -8648,13 +8996,17 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
   );
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) {
+        return undefined;
+    }
     const frame = window.requestAnimationFrame(() => panelRef.current?.focus());
     return () => window.cancelAnimationFrame(frame);
   }, [open]);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) {
+        return undefined;
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.key !== "Escape" ||
@@ -8687,7 +9039,9 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
   // same operation.
   //
   const editorSearchOptions = useMemo(() => {
-    if (!catalogueByName) return [] as SearchbaseRecord[];
+    if (!catalogueByName) {
+        return [] as SearchbaseRecord[];
+    }
     return Object.values(catalogueByName).sort((a, b) =>
       a.searchName.localeCompare(b.searchName, undefined, {
         sensitivity: "base",
@@ -8705,7 +9059,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
 
   const editorSiteById = useMemo(() => {
     const map: Record<string, TopologySite> = {};
-    for (const site of topology.sites) map[site.id] = site;
+    for (const site of topology.sites) {map[site.id] = site;}
     return map;
   }, [topology.sites]);
 
@@ -8769,10 +9123,12 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
   // both surfaces behave identically.
   const handleOpenInSearch = useCallback(
     (searchName: string | undefined) => {
-      if (!searchName || !onOpenInSearch || !catalogueByName) return;
+      if (!searchName || !onOpenInSearch || !catalogueByName) {
+        return;
+      }
       const record = catalogueByName[searchName];
       const spl = record?.search?.trim();
-      if (spl) onOpenInSearch(spl, record?.dispatchContext);
+      if (spl) {onOpenInSearch(spl, record?.dispatchContext);}
     },
     [onOpenInSearch, catalogueByName],
   );
@@ -8830,7 +9186,9 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
       [siteId]: value,
     }));
     setSitePlacementErrors((current) => {
-      if (!current[siteId]) return current;
+      if (!current[siteId]) {
+        return current;
+      }
       const next = { ...current };
       delete next[siteId];
       return next;
@@ -8871,16 +9229,18 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
 
     onPickSite(null);
     onTopologyChange((current) => {
-      const nextSites = current.sites.map((site) => {
-        if (site.id !== siteId) return site;
+      const nextSites = current.sites.map((candidateSite) => {
+        if (candidateSite.id !== siteId) {
+            return candidateSite;
+        }
         return {
-          ...site,
-          name: looksLikeGeneratedSiteName(site.name)
+          ...candidateSite,
+          name: looksLikeGeneratedSiteName(candidateSite.name)
             ? placement.name
-            : site.name,
-          shortName: looksLikeGeneratedShortName(site.shortName)
+            : candidateSite.name,
+          shortName: looksLikeGeneratedShortName(candidateSite.shortName)
             ? placement.shortName
-            : site.shortName,
+            : candidateSite.shortName,
           lat: Number(placement.lat.toFixed(5)),
           lng: Number(placement.lng.toFixed(5)),
         };
@@ -8892,7 +9252,9 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
       };
     });
     setSitePlacementErrors((current) => {
-      if (!current[siteId]) return current;
+      if (!current[siteId]) {
+        return current;
+      }
       const next = { ...current };
       delete next[siteId];
       return next;
@@ -9044,7 +9406,9 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
 
     if (sourceSiteId === targetSiteId) {
       const alternate = topology.sites.find((site) => site.id !== sourceSiteId);
-      if (!alternate) return;
+      if (!alternate) {
+        return;
+      }
       if (patch.sourceSiteId) {
         targetSiteId = alternate.id;
       } else {
@@ -9062,7 +9426,9 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
   };
 
   const addLink = () => {
-    if (topology.sites.length < 2) return;
+    if (topology.sites.length < 2) {
+        return;
+    }
 
     const current = topology;
     const existingPairs = new Set(
@@ -9081,7 +9447,9 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
           !existingPairs.has(topologyLinkEndpointKey(source.id, site.id)),
       ) || current.sites.find((site) => site.id !== source.id);
 
-    if (!target) return;
+    if (!target) {
+        return;
+    }
 
     if (existingPairs.has(topologyLinkEndpointKey(source.id, target.id))) {
       for (const candidateSource of current.sites) {
@@ -9112,12 +9480,12 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
     };
 
     onTopologyChange((latest) => {
-      const existingPairs = new Set(
+      const configuredPairs = new Set(
         latest.links.map((link) =>
           topologyLinkEndpointKey(link.sourceSiteId, link.targetSiteId),
         ),
       );
-      if (existingPairs.has(topologyLinkEndpointKey(source.id, target.id))) {
+      if (configuredPairs.has(topologyLinkEndpointKey(source.id, target.id))) {
         return latest;
       }
       return {
@@ -9126,8 +9494,8 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
       };
     });
 
-    setExpandedCardKeys((current) => {
-      const next = new Set(current);
+    setExpandedCardKeys((expandedKeys) => {
+      const next = new Set(expandedKeys);
       next.add(`link:${id}`);
       return next;
     });
@@ -9247,7 +9615,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
           <div
             className={cn(
               "px-4 py-3 border-b flex items-center justify-between gap-3",
-              isDark ? "sui-border-weak" : "sui-border-weak",
+              "sui-border-weak",
             )}
           >
             <button
@@ -9498,6 +9866,14 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                   const shouldShowSearchPicker =
                     isSearchPickerOpen || !boundSearch;
                   const isPlacingSite = Boolean(placingSiteIds[site.id]);
+                  let siteButtonClass;
+                  if (pickSiteId === site.id) {
+                    siteButtonClass = "sui-border-info sui-bg-selected sui-color-active";
+                  } else if (isDark) {
+                    siteButtonClass = "sui-border-weak sui-bg-popup sui-color-default sui-hover-bg-floating";
+                  } else {
+                    siteButtonClass = "sui-border-weak sui-bg-section sui-color-muted sui-hover-bg-section";
+                  }
                   return (
                     <div
                       key={site.id}
@@ -9589,13 +9965,8 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                               }
                               className={cn(
                                 "p-1.5 rounded-md transition-colors focus:outline-none focus:ring-1 sui-focus-ring",
-                                !boundSearch
-                                  ? isDark
-                                    ? "sui-bg-popup sui-color-default cursor-not-allowed"
-                                    : "sui-bg-section sui-color-default cursor-not-allowed"
-                                  : isDark
-                                    ? "sui-bg-popup sui-color-info sui-hover-bg-info"
-                                    : "sui-bg-section sui-color-info sui-hover-bg-info",
+                                isDark ? "sui-bg-popup" : "sui-bg-section",
+                    boundSearch ? "sui-color-info sui-hover-bg-info" : "sui-color-default cursor-not-allowed",
                               )}
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
@@ -9621,11 +9992,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                             }
                             className={cn(
                               "rounded-md border p-1.5 transition-colors focus:outline-none focus:ring-1 sui-focus-ring",
-                              pickSiteId === site.id
-                                ? "sui-border-info sui-bg-selected sui-color-active"
-                                : isDark
-                                  ? "sui-border-weak sui-bg-popup sui-color-default sui-hover-bg-floating"
-                                  : "sui-border-weak sui-bg-section sui-color-muted sui-hover-bg-section",
+                              siteButtonClass,
                             )}
                           >
                             <MousePointer2 className="w-3.5 h-3.5" />
@@ -9649,7 +10016,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                         <div
                           className={cn(
                             "px-3 pb-3 space-y-2 border-t",
-                            isDark ? "sui-border-weak" : "sui-border-weak",
+                            "sui-border-weak",
                           )}
                         >
                           <div className="pt-2 space-y-1">
@@ -9684,7 +10051,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                               />
                               <button
                                 type="button"
-                                onClick={() => void placeSite(site.id)}
+                                onClick={() => { void placeSite(site.id); }}
                                 disabled={isPlacingSite}
                                 className={cn(
                                   "inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-black uppercase tracking-wider transition-colors focus:outline-none focus:ring-1 sui-focus-ring disabled:cursor-wait disabled:opacity-60",
@@ -9936,7 +10303,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                                   : "sui-color-default",
                               )}
                             >
-                              Optional. Populates the "Design of Record" line on
+                              Optional. Populates the &quot;Design of Record&quot; line on
                               this site&rsquo;s popup. Leave blank if the
                               circuit speed is not confirmed yet.
                             </span>
@@ -9964,13 +10331,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                                 <div
                                   className={cn(
                                     "mt-1 truncate text-xs font-semibold",
-                                    isDark
-                                      ? boundSearch
-                                        ? "sui-color-active"
-                                        : "sui-color-muted"
-                                      : boundSearch
-                                        ? "sui-color-default"
-                                        : "sui-color-default",
+                                    { "sui-color-default": !isDark, "sui-color-active": isDark && boundSearch, "sui-color-muted": isDark && !boundSearch },
                                   )}
                                   title={boundSearch || "No search bound"}
                                 >
@@ -10135,6 +10496,34 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                     normalizeThousandEyesLink(
                       boundTeMatch?.candidate.teLink ?? link.teLink,
                     );
+                  let searchPickerLabel;
+                  if (isSearchPickerOpen) {
+                    searchPickerLabel = "Hide";
+                  } else if (boundSearch) {
+                    searchPickerLabel = "Change";
+                  } else {
+                    searchPickerLabel = "Pick search";
+                  }
+                  let testPlaceholder;
+                  if (teA2ACandidates === null) {
+                    testPlaceholder = "Loading A2A tests";
+                  } else if (teMatches.length === 0) {
+                    if (hasSelectedTeEndpoints) {
+                      testPlaceholder = "No A2A tests observed for these agents";
+                    } else {
+                      testPlaceholder = "No A2A tests observed";
+                    }
+                  } else {
+                    testPlaceholder = "Select A2A test";
+                  }
+                  let agentPlaceholder;
+                  if (teA2ACandidates === null) {
+                    agentPlaceholder = "Loading observed agents";
+                  } else if (!sourceSelection) {
+                    agentPlaceholder = "Choose source agent first";
+                  } else {
+                    agentPlaceholder = "Choose target agent";
+                  }
                   return (
                     <div
                       key={link.id}
@@ -10214,13 +10603,8 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                               }
                               className={cn(
                                 "p-1.5 rounded-md transition-colors focus:outline-none focus:ring-1 sui-focus-ring",
-                                !boundSearch
-                                  ? isDark
-                                    ? "sui-bg-popup sui-color-default cursor-not-allowed"
-                                    : "sui-bg-section sui-color-default cursor-not-allowed"
-                                  : isDark
-                                    ? "sui-bg-popup sui-color-info sui-hover-bg-info"
-                                    : "sui-bg-section sui-color-info sui-hover-bg-info",
+                                isDark ? "sui-bg-popup" : "sui-bg-section",
+                    boundSearch ? "sui-color-info sui-hover-bg-info" : "sui-color-default cursor-not-allowed",
                               )}
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
@@ -10245,7 +10629,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                         <div
                           className={cn(
                             "px-3 pb-3 space-y-2 border-t",
-                            isDark ? "sui-border-weak" : "sui-border-weak",
+                            "sui-border-weak",
                           )}
                         >
                           <div
@@ -10464,13 +10848,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                                 <div
                                   className={cn(
                                     "mt-1 truncate text-xs font-semibold",
-                                    isDark
-                                      ? hasTeBinding
-                                        ? "sui-color-active"
-                                        : "sui-color-muted"
-                                      : hasTeBinding
-                                        ? "sui-color-default"
-                                        : "sui-color-default",
+                                    { "sui-color-default": !isDark, "sui-color-active": isDark && hasTeBinding, "sui-color-muted": isDark && !hasTeBinding },
                                   )}
                                   title={formatTeBindingSummary(
                                     link.thousandEyesA2A,
@@ -10596,11 +10974,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                                     }
                                   >
                                     <option value="">
-                                      {teA2ACandidates === null
-                                        ? "Loading observed agents"
-                                        : !sourceSelection
-                                          ? "Choose source agent first"
-                                          : "Choose target agent"}
+                                      {agentPlaceholder}
                                     </option>
                                     {targetEndpointOptions.map((option) => (
                                       <option
@@ -10671,13 +11045,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                                   }}
                                 >
                                   <option value="">
-                                    {teA2ACandidates === null
-                                      ? "Loading A2A tests"
-                                      : teMatches.length === 0
-                                        ? hasSelectedTeEndpoints
-                                          ? "No A2A tests observed for these agents"
-                                          : "No A2A tests observed"
-                                        : "Select A2A test"}
+                                    {testPlaceholder}
                                   </option>
                                   {teMatches.slice(0, 30).map((match) => (
                                     <option
@@ -10695,9 +11063,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                                 <p
                                   className={cn(
                                     "mt-1 text-xs font-semibold",
-                                    isDark
-                                      ? "sui-color-warning"
-                                      : "sui-color-warning",
+                                    "sui-color-warning",
                                   )}
                                 >
                                   Multiple A2A tests use these agents
@@ -10746,13 +11112,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                                 <div
                                   className={cn(
                                     "mt-1 truncate text-xs font-semibold",
-                                    isDark
-                                      ? boundSearch
-                                        ? "sui-color-active"
-                                        : "sui-color-muted"
-                                      : boundSearch
-                                        ? "sui-color-default"
-                                        : "sui-color-default",
+                                    { "sui-color-default": !isDark, "sui-color-active": isDark && boundSearch, "sui-color-muted": isDark && !boundSearch },
                                   )}
                                   title={boundSearch || "No search bound"}
                                 >
@@ -10784,11 +11144,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                                     : "sui-border-weak sui-bg-page sui-color-default sui-hover-bg-section",
                                 )}
                               >
-                                {isSearchPickerOpen
-                                  ? "Hide"
-                                  : boundSearch
-                                    ? "Change"
-                                    : "Pick search"}
+                                {searchPickerLabel}
                               </button>
                             </div>
                             {isSearchPickerOpen && (
@@ -10850,13 +11206,13 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
                 </div>
               </div>
               <label
-                id={jsonEditorLabelId}
+                htmlFor={jsonEditorLabelId}
                 className="text-xs font-bold sui-color-default"
               >
                 Topology JSON
               </label>
               <textarea
-                aria-labelledby={jsonEditorLabelId}
+                id={jsonEditorLabelId}
                 aria-describedby={jsonError ? jsonEditorErrorId : undefined}
                 aria-invalid={Boolean(jsonError)}
                 className={cn(
@@ -10882,7 +11238,7 @@ const TopologyEditorPanel: React.FC<TopologyEditorPanelProps> = ({
           <div
             className={cn(
               "border-t p-3 pr-9 flex items-center justify-between gap-2",
-              isDark ? "sui-border-weak" : "sui-border-weak",
+              "sui-border-weak",
             )}
           >
             <div className="min-w-0 flex-1">
@@ -11032,23 +11388,30 @@ const SiteDetails: React.FC<SiteDetailsProps> = ({
   // "Awaiting" so operators can tell "search dispatched" from
   // "no integration wired."
   const isSiteLoading = site.dataState === "loading";
+  let siteDataLabel;
+  if (site.dataState === "live") {
+    siteDataLabel = "Live searchbase result";
+  } else if (site.dataState === "loading") {
+    siteDataLabel = "Loading searchbase result";
+  } else if (site.dataState === "error") {
+    siteDataLabel = "Searchbase result unavailable";
+  } else {
+    siteDataLabel = "Configured value";
+  }
   return (
     <>
       <div className="grid grid-cols-3 gap-2">
         <MetricPill
           label="Health"
           value={formatPercent(site.metrics.healthPct, isSiteLoading)}
-          isDark={isDark}
         />
         <MetricPill
           label="Devices"
           value={formatNumber(site.metrics.activeDevices, isSiteLoading)}
-          isDark={isDark}
         />
         <MetricPill
           label="Alerts"
           value={formatNumber(site.metrics.alerts, isSiteLoading)}
-          isDark={isDark}
         />
       </div>
       {hasEnrichment && (
@@ -11068,7 +11431,7 @@ const SiteDetails: React.FC<SiteDetailsProps> = ({
             <p
               className={cn(
                 "text-xs leading-relaxed",
-                isDark ? "sui-color-default" : "sui-color-default",
+                "sui-color-default",
               )}
             >
               {enrichment.address}
@@ -11106,14 +11469,14 @@ const SiteDetails: React.FC<SiteDetailsProps> = ({
           </div>
           <div className="flex items-center justify-between gap-2 text-xs leading-relaxed">
             <span
-              className={cn(isDark ? "sui-color-default" : "sui-color-default")}
+              className={cn("sui-color-default")}
             >
               Internet Edge Bandwidth
             </span>
             <span
               className={cn(
                 "font-mono font-bold",
-                isDark ? "sui-color-active" : "sui-color-active",
+                "sui-color-active",
               )}
             >
               {formatMbps(site.internetEdgeMbps)}
@@ -11140,7 +11503,7 @@ const SiteDetails: React.FC<SiteDetailsProps> = ({
         <p
           className={cn(
             "text-xs leading-relaxed",
-            isDark ? "sui-color-default" : "sui-color-default",
+            "sui-color-default",
           )}
         >
           {site.telemetrySource ??
@@ -11161,13 +11524,7 @@ const SiteDetails: React.FC<SiteDetailsProps> = ({
             />
           )}
           <span>
-            {site.dataState === "live"
-              ? "Live searchbase result"
-              : site.dataState === "loading"
-                ? "Loading searchbase result"
-                : site.dataState === "error"
-                  ? "Searchbase result unavailable"
-                  : "Configured value"}
+            {siteDataLabel}
             {site.lastUpdated ? ` - Updated ${site.lastUpdated}` : ""}
             {site.dataState === "error" && site.dataError
               ? ` - ${site.dataError}`
@@ -11201,7 +11558,7 @@ const SiteDetails: React.FC<SiteDetailsProps> = ({
                   <span
                     className={cn(
                       "block text-xs font-bold truncate",
-                      isDark ? "sui-color-default" : "sui-color-default",
+                      "sui-color-default",
                     )}
                   >
                     {link.name}
@@ -11271,47 +11628,38 @@ const LinkDetails: React.FC<LinkDetailsProps> = ({
         <MetricPill
           label="Capacity"
           value={formatMbps(link.capacityMbps, isLoading)}
-          isDark={isDark}
         />
         <MetricPill
           label="Throughput"
           value={formatMbps(link.throughputMbps, isLoading)}
-          isDark={isDark}
         />
         <MetricPill
           label="Peak Throughput"
           value={formatMbps(link.peakThroughputMbps, isLoading)}
-          isDark={isDark}
         />
         <MetricPill
           label="Utilization"
           value={formatPercent(link.utilizationPct, isLoading)}
-          isDark={isDark}
         />
         <MetricPill
           label="Peak Utilization"
           value={formatPercent(link.peakUtilizationPct, isLoading)}
-          isDark={isDark}
         />
         <MetricPill
           label="Latency"
           value={formatLatency(link.latencyMs, isLoading)}
-          isDark={isDark}
         />
         <MetricPill
           label="Loss"
           value={formatPercent(link.lossPct, isLoading)}
-          isDark={isDark}
         />
         <MetricPill
           label="Jitter"
           value={formatLatency(link.jitterMs, isLoading)}
-          isDark={isDark}
         />
         <MetricPill
           label="Endpoint Health"
           value={formatPercent(link.endpointHealthPct, isLoading)}
-          isDark={isDark}
         />
       </div>
       <div
@@ -11369,7 +11717,7 @@ const LinkDetails: React.FC<LinkDetailsProps> = ({
           <p
             className={cn(
               "text-xs leading-relaxed",
-              isDark ? "sui-color-default" : "sui-color-default",
+              "sui-color-default",
             )}
           >
             {link.telemetrySource}
@@ -11379,7 +11727,7 @@ const LinkDetails: React.FC<LinkDetailsProps> = ({
           <p
             className={cn(
               "text-xs leading-relaxed font-mono",
-              isDark ? "sui-color-default" : "sui-color-default",
+              "sui-color-default",
             )}
           >
             Measured by {link.sourceAgents}
@@ -11415,14 +11763,14 @@ const LinkDetails: React.FC<LinkDetailsProps> = ({
           <p
             className={cn(
               "text-xs leading-relaxed",
-              isDark ? "sui-color-default" : "sui-color-default",
+              "sui-color-default",
             )}
             title="The TE-registered geographic location of each measuring agent (which can differ from the customer site name when TE aggregates agents by metro). The customer site name is shown on the row below."
           >
             <span
               className={cn(
                 "font-semibold",
-                isDark ? "sui-color-muted" : "sui-color-muted",
+                "sui-color-muted",
               )}
             >
               TE agents at:
@@ -11461,13 +11809,14 @@ const LinkDetails: React.FC<LinkDetailsProps> = ({
   );
 };
 
+const linkStatusColor = { critical: "sui-color-negative", warning: "sui-color-warning", stable: "sui-color-positive", unknown: "sui-color-default" };
+
 interface MetricPillProps {
   label: string;
   value: string;
-  isDark: boolean;
 }
 
-const MetricPill: React.FC<MetricPillProps> = ({ label, value, isDark }) => (
+const MetricPill: React.FC<MetricPillProps> = ({ label, value }) => (
   <div
     className={cn(
       "flex flex-col p-2 rounded border",
@@ -11480,7 +11829,7 @@ const MetricPill: React.FC<MetricPillProps> = ({ label, value, isDark }) => (
     <span
       className={cn(
         "text-lg font-black font-mono leading-none truncate",
-        isDark ? "sui-color-active" : "sui-color-active",
+        "sui-color-active",
       )}
     >
       {value}
@@ -11530,7 +11879,7 @@ const LegendRow: React.FC<LegendRowProps> = ({ role, label, id, isDark }) => (
       <span
         className={cn(
           "text-xs font-bold truncate",
-          isDark ? "sui-color-default" : "sui-color-default",
+          "sui-color-default",
         )}
       >
         {label}
@@ -11557,7 +11906,7 @@ export const TopologySiteTable: React.FC<TopologySiteTableProps> = ({
   const { topology: persistedTopology } = usePersistedTopology(topology);
   const linksBySite = useMemo(() => {
     const map: Record<string, TopologyLink[]> = {};
-    for (const site of persistedTopology.sites) map[site.id] = [];
+    for (const site of persistedTopology.sites) {map[site.id] = [];}
     for (const link of persistedTopology.links) {
       map[link.sourceSiteId]?.push(link);
       map[link.targetSiteId]?.push(link);
@@ -11633,11 +11982,7 @@ export const TopologySiteTable: React.FC<TopologySiteTableProps> = ({
                     <span
                       className={cn(
                         "inline-flex items-center justify-end gap-1 font-mono font-bold",
-                        worstLink.status === "critical"
-                          ? "sui-color-negative"
-                          : worstLink.status === "warning"
-                            ? "sui-color-warning"
-                            : "sui-color-positive",
+                        linkStatusColor[worstLink.status],
                       )}
                     >
                       <span

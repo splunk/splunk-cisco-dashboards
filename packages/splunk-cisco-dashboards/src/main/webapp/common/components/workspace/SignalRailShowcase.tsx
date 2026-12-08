@@ -250,6 +250,13 @@ const TrendTooltip = styled.div<{ $themeAware: boolean }>`
     border: 1px solid ${({ $themeAware }) => $themeAware ? variables.borderColor : '#637588'};
 `;
 
+function LatestSampleDot({ lastIndex, index, color, cx, cy }: {
+    lastIndex: number; index?: number; color: string; cx?: number; cy?: number;
+}) {
+    if (index !== lastIndex) {return null;}
+    return <Dot cx={cx} cy={cy} r={3} fill={color} style={{ filter: `drop-shadow(0 0 3px ${color})` }} />;
+}
+
 export function SignalRailTrend({ kpi, stroke, themeAware = false, compact = false, emphasizeLatest = false }: { kpi: SignalRailKpi; stroke?: string; themeAware?: boolean; compact?: boolean; emphasizeLatest?: boolean }) {
     const anchor = useRef<HTMLDivElement>(null);
     const points = kpi.series ?? [];
@@ -259,7 +266,9 @@ export function SignalRailTrend({ kpi, stroke, themeAware = false, compact = fal
                 <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} hide />
                 <YAxis domain={['auto', 'auto']} hide />
                 <Tooltip content={({ active, payload, label }) => {
-                    if (!active || !payload?.length || !anchor.current || typeof document === 'undefined') return null;
+                    if (!active || !payload?.length || !anchor.current || typeof document === 'undefined') {
+                        return null;
+                    }
                     const rect = anchor.current.getBoundingClientRect();
                     return createPortal(<TrendTooltip $themeAware={themeAware} role="tooltip" style={{
                         position: 'fixed', zIndex: 100000, pointerEvents: 'none', width: 'min(240px, calc(100vw - 16px))',
@@ -268,7 +277,7 @@ export function SignalRailTrend({ kpi, stroke, themeAware = false, compact = fal
                         fontSize: 12, lineHeight: 1.4, overflowWrap: 'anywhere',
                     }}><div>{formatSignalRailTime(Number(label))}</div><div>{kpi.label}: <strong>{String(payload[0].value)}{kpi.unit ?? ''}</strong></div></TrendTooltip>, document.body);
                 }} />
-                <Line type="linear" dataKey="value" stroke={stroke ?? colors[kpi.status]} strokeWidth={2} dot={emphasizeLatest ? (props) => props.index === points.length - 1 ? <Dot {...props} r={3} fill={stroke ?? colors[kpi.status]} style={{ filter: `drop-shadow(0 0 3px ${stroke ?? colors[kpi.status]})` }} /> : <></> : false} activeDot={{ r: 3 }} isAnimationActive={false} />
+                <Line type="linear" dataKey="value" stroke={stroke ?? colors[kpi.status]} strokeWidth={2} dot={emphasizeLatest && <LatestSampleDot lastIndex={points.length - 1} color={stroke ?? colors[kpi.status]} />} activeDot={{ r: 3 }} isAnimationActive={false} />
             </LineChart>
         </ResponsiveContainer> : <span className="showcase-no-trend">{compact ? 'No trend' : 'Trend unavailable'}</span>}
     </div>;
@@ -301,20 +310,35 @@ export default function SignalRailShowcase({ kpis, variant, fontSize, density, r
     const scrollArea = useRef<HTMLDivElement>(null);
     const [hasOverflow, setHasOverflow] = useState(false);
     const ordered = useMemo(() => {
-        if (variant !== 'prism-pulse') return kpis;
+        if (variant !== 'prism-pulse') {
+            return kpis;
+        }
         const i = kpis.findIndex(k => k.status === 'critical');
-        if (i <= 0) return kpis;
+        if (i <= 0) {
+            return kpis;
+        }
         return [kpis[i], ...kpis.slice(0, i), ...kpis.slice(i + 1)];
     }, [kpis, variant]);
     const groups = rows === 2 && ordered.length > 3
         ? [ordered.filter((_, i) => i % 2 === 0), ordered.filter((_, i) => i % 2 === 1)] : [ordered];
-    const cardMin = variant === 'signal-orbit' ? 176 : variant === 'prism-pulse' ? 148 : density === 'compact' ? 154 : 160;
+    let cardMin;
+    if (variant === 'signal-orbit') {
+        cardMin = 176;
+    } else if (variant === 'prism-pulse') {
+        cardMin = 148;
+    } else if (density === 'compact') {
+        cardMin = 154;
+    } else {
+        cardMin = 160;
+    }
     const requiredWidth = Math.max(...groups.map((g, r) => variant === 'prism-pulse' && r === 0 && g.length === 6
         ? 254 + 4 * 148 + 136
         : g.length * cardMin + (variant === 'prism-pulse' && r === 0 ? 254 - cardMin : 0))) + (variant === 'prism-pulse' ? 0 : 18);
     useEffect(() => {
         const node = scrollArea.current;
-        if (!node) return;
+        if (!node) {
+            return undefined;
+        }
         const measure = () => {
             const overflow = requiredWidth > node.clientWidth;
             setHasOverflow(overflow); onOverflowChange?.(overflow);
@@ -325,20 +349,33 @@ export default function SignalRailShowcase({ kpis, variant, fontSize, density, r
         return () => observer.disconnect();
     }, [requiredWidth, onOverflowChange]);
     const moving = durationSeconds > 0 && hasOverflow;
-    const size = fontSize === 'large' ? [14, 32, 64] : fontSize === 'small' ? [12, 24, 52] : [13, 28, 60];
+    let size;
+    if (fontSize === 'large') {
+        size = [14, 32, 64];
+    } else if (fontSize === 'small') {
+        size = [12, 24, 52];
+    } else {
+        size = [13, 28, 60];
+    }
     const background = variant === 'signal-orbit' ? undefined : `url("${imageURL(variant)}")`;
     return <Showcase data-showcase={variant} style={{ backgroundImage: background, '--rail-label-size': `${size[0]}px`, '--rail-value-size': `${size[1]}px`, '--rail-orbit-size': `${size[2]}px` } as React.CSSProperties}>
         <div ref={scrollArea} className="showcase-scroll" tabIndex={0} role="region" aria-label="Signal cards; scroll horizontally for more signals">
             {groups.map((group, r) => {
                 // Preserve the selected slim concept's six-column proportions; other counts use the general layout.
                 const referenceRow = variant === 'prism-pulse' && r === 0 && group.length === 6;
-                const columns = group.map((_, i) => referenceRow
-                    ? `minmax(${i === 0 ? 254 : i === 5 ? 136 : 148}px,${[304, 209, 189, 207, 207, 167][i]}fr)`
-                    : variant === 'prism-pulse' && r === 0 && i === 0 ? 'minmax(254px,1.6fr)' : `minmax(${cardMin}px,1fr)`).join(' ');
+                const columns = group.map((_, i) => {
+                    if (referenceRow) {
+                        return `minmax(${[254, 148, 148, 148, 148, 136][i]}px,${[304, 209, 189, 207, 207, 167][i]}fr)`;
+                    } if (variant === 'prism-pulse' && r === 0 && i === 0) {
+                        return 'minmax(254px,1.6fr)';
+                    }
+                        return `minmax(${cardMin}px,1fr)`;
+
+                }).join(' ');
                 const pass = (duplicate: boolean) => <div key={String(duplicate)} className="showcase-grid" data-moving={moving} aria-hidden={duplicate || undefined} style={{ gridTemplateColumns: columns }}>
                     {group.map((kpi, i) => <ShowcaseItem key={kpi.id} kpi={kpi} variant={variant} featured={variant === 'prism-pulse' && i === 0 && r === 0} duplicate={duplicate} />)}
                 </div>;
-                return <div key={r} className={moving ? 'scd-signal-rail-marquee-track flex' : ''} data-paused={paused} style={{ animationDuration: `${durationSeconds}s` }}>
+                return <div key={group[0]?.id ?? "empty"} className={moving ? 'scd-signal-rail-marquee-track flex' : ''} data-paused={paused} style={{ animationDuration: `${durationSeconds}s` }}>
                     {pass(false)}{moving && pass(true)}
                 </div>;
             })}

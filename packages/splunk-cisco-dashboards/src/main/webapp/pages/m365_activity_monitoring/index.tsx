@@ -8,6 +8,23 @@ import {
     useSearchParams,
 } from 'react-router-dom';
 import {
+    Area,
+    AreaChart,
+    Bar,
+    BarChart,
+    CartesianGrid,
+    Cell,
+    Legend,
+    Line,
+    LineChart,
+    Pie,
+    PieChart,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+} from 'recharts';
+import {
     Activity,
     BarChart3,
     Calendar,
@@ -27,23 +44,6 @@ import {
     SlidersHorizontal,
     Users,
 } from '@/common/icons/SuiIcon';
-import {
-    Area,
-    AreaChart,
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Cell,
-    Legend,
-    Line,
-    LineChart,
-    Pie,
-    PieChart,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
 import { cn } from '@/common/lib/utils';
 import ThemeAwareSearch from '@/common/components/ThemeAwareSearch';
 import { C3_VISUALIZATION_COLORS } from '@/common/theme/c3VisualizationPalette';
@@ -128,18 +128,20 @@ const chartMargins = { top: 22, right: 28, bottom: 8, left: 0 };
 const verticalChartMargins = { top: 24, right: 28, bottom: 8, left: 18 };
 
 const getSplunkViewBasename = (): string => {
-    if (typeof window === 'undefined') return `/${VIEW_NAME}`;
+    if (typeof window === 'undefined') {return `/${VIEW_NAME}`;}
 
     const parts = window.location.pathname.split('/');
     const viewIndex = parts.findIndex((part) => part === VIEW_NAME);
-    if (viewIndex === -1) return window.location.pathname.replace(/\/$/, '');
+    if (viewIndex === -1) {
+        return window.location.pathname.replace(/\/$/, '');
+    }
 
     return parts.slice(0, viewIndex + 1).join('/') || `/${VIEW_NAME}`;
 };
 
 const formatShortNumber = (value: number): string => {
     const abs = Math.abs(value);
-    if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+    if (abs >= 1_000_000) {return `${(value / 1_000_000).toFixed(1)}M`;}
     if (abs >= 1_000) {
         const next = value / 1_000;
         return `${Number.isInteger(next) ? next.toFixed(0) : next.toFixed(1)}k`;
@@ -148,7 +150,9 @@ const formatShortNumber = (value: number): string => {
 };
 
 const formatTooltipName = (name?: string): string => {
-    if (!name) return '';
+    if (!name) {
+        return '';
+    }
     return name
         .replace(/([A-Z])/g, ' $1')
         .replace(/^./, (char) => char.toUpperCase())
@@ -245,7 +249,9 @@ const FilterBar: React.FC<FilterBarProps> = ({ filters }) => (
 );
 
 const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label }) => {
-    if (!active || !payload?.length) return null;
+    if (!active || !payload?.length) {
+        return null;
+    }
 
     return (
         <div className="rounded-lg border sui-border-default sui-bg-page px-3 py-2 shadow-2xl backdrop-blur">
@@ -358,9 +364,15 @@ const RoutedContent: React.FC = () => {
     const [searchParams] = useSearchParams();
     const activeTab = searchParams.get('tab') || 'overview';
 
-    if (activeTab === 'executive-summary') return <ExecutiveSummary />;
-    if (activeTab === 'client-summary') return <ClientSummary />;
-    if (activeTab === 'about') return <About />;
+    if (activeTab === 'executive-summary') {
+        return <ExecutiveSummary />;
+    }
+    if (activeTab === 'client-summary') {
+        return <ClientSummary />;
+    }
+    if (activeTab === 'about') {
+        return <About />;
+    }
     return <Overview />;
 };
 

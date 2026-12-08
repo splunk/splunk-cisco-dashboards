@@ -36,12 +36,16 @@ export const usePillarCatalogue = (refreshToken = 0): PillarCatalogueState => {
 
         getSearchbaseCatalogue({ includeHidden: true })
             .then((nextRecords) => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 setRecords(nextRecords);
                 setError(null);
             })
             .catch(() => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 setRecords([]);
                 setError('The Searchbase catalogue could not be loaded.');
             });
@@ -52,7 +56,9 @@ export const usePillarCatalogue = (refreshToken = 0): PillarCatalogueState => {
     }, [refreshToken]);
 
     const byIdentity = useMemo(() => {
-        if (!records) return null;
+        if (!records) {
+            return null;
+        }
         const identities = new Map<string, SearchbaseRecord>();
         records.forEach((record) => {
             identities.set(record.id, record);
@@ -123,7 +129,9 @@ export const usePillarSearch = ({
             signal: controller.signal,
         })
             .then((response) => {
-                if (controller.signal.aborted) return;
+                if (controller.signal.aborted) {
+                    return;
+                }
                 if (response?.cachedFailure) {
                     setState({
                         rows: [],
@@ -142,7 +150,9 @@ export const usePillarSearch = ({
                 });
             })
             .catch((searchError: unknown) => {
-                if (controller.signal.aborted || isAbortError(searchError)) return;
+                if (controller.signal.aborted || isAbortError(searchError)) {
+                    return;
+                }
                 setState({
                     rows: [],
                     loading: false,
@@ -167,10 +177,16 @@ export const usePillarSearch = ({
 };
 
 export const toFiniteNumber = (value: unknown): number | null => {
-    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-    if (typeof value !== 'string') return null;
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? value : null;
+    }
+    if (typeof value !== 'string') {
+        return null;
+    }
     const normalized = value.replace(/[,%$\s]/g, '').trim();
-    if (!normalized) return null;
+    if (!normalized) {
+        return null;
+    }
     const parsed = Number(normalized);
     return Number.isFinite(parsed) ? parsed : null;
 };
@@ -184,7 +200,9 @@ export const isPillarNoDataRow = (row: PillarSearchRow): boolean =>
     );
 
 const isZeroOnlyResult = (rows: readonly PillarSearchRow[]): boolean => {
-    if (rows.length === 0) return false;
+    if (rows.length === 0) {
+        return false;
+    }
     const numericValues = rows.flatMap((row) =>
         Object.entries(row)
             .filter(([field]) => field !== '_time')
@@ -199,7 +217,9 @@ export const normalizePillarRows = (
     { zeroOnlyIsEmpty = false }: { zeroOnlyIsEmpty?: boolean } = {}
 ): PillarSearchRow[] => {
     const withoutMarkers = rows.filter((row) => !isPillarNoDataRow(row));
-    if (zeroOnlyIsEmpty && isZeroOnlyResult(withoutMarkers)) return [];
+    if (zeroOnlyIsEmpty && isZeroOnlyResult(withoutMarkers)) {
+        return [];
+    }
     return withoutMarkers;
 };
 
@@ -209,7 +229,9 @@ export const lastFiniteValue = (
 ): number | null => {
     for (let index = rows.length - 1; index >= 0; index -= 1) {
         const value = toFiniteNumber(rows[index]?.[field]);
-        if (value !== null) return value;
+        if (value !== null) {
+            return value;
+        }
     }
     return null;
 };
@@ -221,7 +243,7 @@ export const lastTwoFiniteValues = (
     const values: number[] = [];
     for (let index = rows.length - 1; index >= 0 && values.length < 2; index -= 1) {
         const value = toFiniteNumber(rows[index]?.[field]);
-        if (value !== null) values.push(value);
+        if (value !== null) {values.push(value);}
     }
     return values.length === 2 ? [values[0], values[1]] : null;
 };
@@ -231,7 +253,9 @@ export const visibleColumns = (rows: readonly PillarSearchRow[]): string[] => {
     const columns: string[] = [];
     rows.forEach((row) => {
         Object.keys(row).forEach((column) => {
-            if (column.startsWith('_') || seen.has(column)) return;
+            if (column.startsWith('_') || seen.has(column)) {
+                return;
+            }
             seen.add(column);
             columns.push(column);
         });

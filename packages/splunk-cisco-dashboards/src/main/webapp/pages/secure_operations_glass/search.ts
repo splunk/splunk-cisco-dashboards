@@ -12,10 +12,14 @@ import {
 export type SearchRow = Record<string, unknown>;
 
 const chartDate = (value: unknown): Date | null => {
-    if (value === null || value === undefined || value === '') return null;
+    if (value === null || value === undefined || value === '') {
+        return null;
+    }
     const text = String(value);
     const numeric = typeof value === 'number' || /^\d+(?:\.\d+)?$/.test(text);
-    if (!numeric && !/^\d{4}-\d{2}-\d{2}[T ]/.test(text)) return null;
+    if (!numeric && !/^\d{4}-\d{2}-\d{2}[T ]/.test(text)) {
+        return null;
+    }
     const amount = Number(value);
     const date = new Date(numeric ? amount * (Math.abs(amount) < 1e12 ? 1000 : 1) : text);
     return Number.isFinite(date.getTime()) ? date : null;
@@ -72,12 +76,16 @@ export const useSearchbaseCatalogueMap = (): {
 
         getSearchbaseCatalogue({ includeHidden: true })
             .then((records) => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 setCatalogue(new Map(records.map((record) => [record.id, record])));
                 setError(null);
             })
             .catch(() => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 setCatalogue(new Map());
                 setError('The Searchbase catalogue could not be loaded.');
             });
@@ -158,7 +166,9 @@ export const useSearchbaseRows = ({
                 });
             })
             .catch((searchError: unknown) => {
-                if (isAbortError(searchError)) return;
+                if (isAbortError(searchError)) {
+                    return;
+                }
                 setState({
                     rows: [],
                     loading: false,
@@ -182,10 +192,16 @@ export const useSearchbaseRows = ({
 };
 
 export const asNumber = (value: unknown): number | null => {
-    if (typeof value === 'number' && Number.isFinite(value)) return value;
-    if (typeof value !== 'string') return null;
+    if (typeof value === 'number' && Number.isFinite(value)) {
+        return value;
+    }
+    if (typeof value !== 'string') {
+        return null;
+    }
     const normalized = value.replace(/[%,$\s]/g, '');
-    if (!normalized) return null;
+    if (!normalized) {
+        return null;
+    }
     const parsed = Number(normalized);
     return Number.isFinite(parsed) ? parsed : null;
 };
@@ -195,7 +211,9 @@ export const formatNumber = (
     suffix = '',
     maximumFractionDigits = 1
 ): string => {
-    if (value === null) return '—';
+    if (value === null) {
+        return '—';
+    }
     return `${new Intl.NumberFormat(undefined, {
         notation: Math.abs(value) >= 100000 ? 'compact' : 'standard',
         maximumFractionDigits,
@@ -209,7 +227,7 @@ export const getNumericKeys = (rows: SearchRow[]): string[] => {
     const keys = new Set<string>();
     rows.slice(0, 25).forEach((row) => {
         Object.entries(row).forEach(([key, value]) => {
-            if (key !== '_time' && asNumber(value) !== null) keys.add(key);
+            if (key !== '_time' && asNumber(value) !== null) {keys.add(key);}
         });
     });
     return [...keys];
@@ -234,18 +252,30 @@ export const getScalarValue = (
     rows: SearchRow[],
     preferredFields: string[] = []
 ): number | null => {
-    if (getTelemetryMessage(rows)) return null;
+    if (getTelemetryMessage(rows)) {
+        return null;
+    }
     const first = rows[0];
-    if (!first) return null;
+    if (!first) {
+        return null;
+    }
     for (const field of preferredFields) {
         const value = asNumber(first[field]);
-        if (value !== null) return value;
+        if (value !== null) {
+            return value;
+        }
     }
-    if (preferredFields.length) return null;
+    if (preferredFields.length) {
+        return null;
+    }
     for (const [key, rawValue] of Object.entries(first)) {
-        if (key === '_time') continue;
+        if (key === '_time') {
+            continue;
+        }
         const value = asNumber(rawValue);
-        if (value !== null) return value;
+        if (value !== null) {
+            return value;
+        }
     }
     return null;
 };
@@ -270,7 +300,9 @@ export const useFilteredRows = (
                     !/^(all|any|all regions)$/i.test(value)
             )
             .map((value) => value.toLowerCase());
-        if (values.length === 0) return rows;
+        if (values.length === 0) {
+            return rows;
+        }
         return rows.filter((row) => {
             const haystack = rowText(row);
             return values.every((value) => haystack.includes(value));
@@ -288,10 +320,14 @@ export const sanitizeWildcardSearchValue = (value: string): string =>
 export const getTelemetryMessage = (rows: SearchRow[]): string | null => {
     for (const row of rows) {
         for (const key of ['data_status', 'Data Status', 'message']) {
-            if (typeof row[key] === 'string' && String(row[key]).trim()) return String(row[key]);
+            if (typeof row[key] === 'string' && String(row[key]).trim()) {
+                return String(row[key]);
+            }
         }
         for (const value of Object.values(row)) {
-            if (typeof value === 'string' && /^No matching (telemetry|data)/i.test(value)) return value;
+            if (typeof value === 'string' && /^No matching (telemetry|data)/i.test(value)) {
+                return value;
+            }
         }
     }
     return null;
@@ -309,7 +345,9 @@ export const dlpFindingMetricSearch = (spl: string): string => `${spl}
 
 export const identityActivitySearch = (spl: string, identity: string): string => {
     const safe = sanitizeWildcardSearchValue(identity).replace(/\s+/g, ' ');
-    if (!safe) throw new Error('An identity is required.');
+    if (!safe) {
+        throw new Error('An identity is required.');
+    }
     const marker = '\n| stats count as event_count';
     if (!spl.includes(marker) || !spl.includes('identity_context=')) {
         throw new Error('Identity activity search shape is unsupported.');
@@ -336,7 +374,9 @@ export function cloudFirewallVerdicts(rows: SearchRow[]): CloudVerdict[] {
     const counts = new Map<string, number>();
     for (const row of rows) {
         const value = asNumber(row.count);
-        if (value === null || !Number.isSafeInteger(value) || value <= 0) continue;
+        if (value === null || !Number.isSafeInteger(value) || value <= 0) {
+            continue;
+        }
         const action = String(row.action ?? 'Unknown');
         counts.set(action, (counts.get(action) ?? 0) + value);
     }
@@ -352,13 +392,14 @@ export function cloudFirewallDetailSearch(spl: string, selected: string | null):
     if (!marker.test(spl) || !/\|\s*sort\s+500\s+priority\s+-\s*_time/.test(spl)) {
         throw new Error('Unsupported cloud firewall detail search');
     }
+    // eslint-disable-next-line no-control-regex -- The control-byte range is intentional for this input check.
     if (selected !== null && (selected.length > 256 || /[\x00-\x1f\x7f`$]/.test(selected))) {
         throw new Error('Unsupported verdict');
     }
     const literal = selected === null ? '' : selected.replace(/[\\"]/g, '\\$&');
-    const predicate = selected === null ? '' : '\n| where Action="' + literal + '"';
+    const predicate = selected === null ? '' : `\n| where Action="${  literal  }"`;
     // Restrict the source and exact normalized verdict before priority sorting and the row cap.
-    return spl.replace(marker, '| search sourcetype="cisco:cloud_security:firewall"\n| eval Action=coalesce(action,verdict,"Unknown")' + predicate);
+    return spl.replace(marker, `| search sourcetype="cisco:cloud_security:firewall"\n| eval Action=coalesce(action,verdict,"Unknown")${  predicate}`);
 }
 
 
@@ -366,11 +407,15 @@ export function chartPieValues(rows: SearchRow[], labelKey: string, valueKey: st
     const totals = new Map<string, number>();
     for (const row of rows) {
         const value = asNumber(row[valueKey]);
-        if (value === null || value <= 0) continue;
+        if (value === null || value <= 0) {
+            continue;
+        }
         const name = String(row[labelKey] ?? 'Unknown');
         totals.set(name, (totals.get(name) ?? 0) + value);
     }
     const total = [...totals.values()].reduce((sum, value) => sum + value, 0);
-    if (!Number.isFinite(total) || total <= 0) return [];
+    if (!Number.isFinite(total) || total <= 0) {
+        return [];
+    }
     return [...totals].map(([name,value]) => ({name,value,percent:value / total * 100}));
 }

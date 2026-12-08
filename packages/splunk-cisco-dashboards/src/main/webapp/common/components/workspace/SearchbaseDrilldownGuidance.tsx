@@ -112,9 +112,9 @@ const MetadataBlock: React.FC<MetadataBlockProps> = ({ title, html, appearance }
                 {title}
             </h4>
             {/* Searchbase metadata is sanitized before it reaches this renderer. */}
-            {/* eslint-disable-next-line react/no-danger */}
             <div
                 className="sui-guidance-content text-sm leading-6 sui-color-default [&_a]:font-semibold [&_a]:underline [&_code]:rounded [&_code]:border [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_li]:mb-1.5 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:my-1.5 [&_ul]:ml-5 [&_ul]:list-disc"
+                // eslint-disable-next-line react/no-danger -- The metadata parser sanitizes the Searchbase HTML before rendering.
                 dangerouslySetInnerHTML={{ __html: html }}
             />
         </section>

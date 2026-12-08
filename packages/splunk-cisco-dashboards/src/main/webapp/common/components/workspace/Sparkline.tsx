@@ -1,19 +1,5 @@
 import React from 'react';
-import {
-    Area,
-    AreaChart,
-    Bar,
-    BarChart,
-    Cell,
-    ComposedChart,
-    Line,
-    LineChart,
-    ReferenceDot,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
+import { Area, AreaChart, Bar, Cell, ComposedChart, Line, LineChart, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatPlainMetricNumber } from '@/common/lib/metricValueFormat';
 import type { TimeRange } from '@/common/hooks/useMetric';
 
@@ -63,10 +49,16 @@ export type DataValuesDisplay = 'off' | 'minmax' | 'maxonly' | 'all';
 export const normalizeDataValuesDisplay = (
     raw: unknown
 ): DataValuesDisplay => {
-    if (typeof raw !== 'string') return 'minmax';
+    if (typeof raw !== 'string') {
+        return 'minmax';
+    }
     const v = raw.trim().toLowerCase();
-    if (v === 'off' || v === 'minmax' || v === 'maxonly') return v;
-    if (v === 'all') return 'minmax';
+    if (v === 'off' || v === 'minmax' || v === 'maxonly') {
+        return v;
+    }
+    if (v === 'all') {
+        return 'minmax';
+    }
     return 'minmax';
 };
 
@@ -79,7 +71,9 @@ export const normalizeDataValuesDisplay = (
 export const sparklineVizTypeFromSplunkViz = (
     splunkViz: string | undefined
 ): SparklineVizType => {
-    if (typeof splunkViz !== 'string') return 'area';
+    if (typeof splunkViz !== 'string') {
+        return 'area';
+    }
     switch (splunkViz.trim().toLowerCase()) {
         case 'splunk.column':
             return 'column';
@@ -178,8 +172,12 @@ interface SparklineProps {
 // neighbour sampling. We need this because the comparison-period search
 // can return a different row count than the live one.
 const resampleSeries = (series: number[], targetLen: number): number[] => {
-    if (series.length === 0 || targetLen === 0) return [];
-    if (series.length === targetLen) return series;
+    if (series.length === 0 || targetLen === 0) {
+        return [];
+    }
+    if (series.length === targetLen) {
+        return series;
+    }
     const out = new Array<number>(targetLen);
     for (let i = 0; i < targetLen; i += 1) {
         const idx = Math.min(
@@ -196,14 +194,22 @@ const resampleSeries = (series: number[], targetLen: number): number[] => {
 // supplied `now`. Returns null on anything we can't parse — the caller
 // gracefully falls back to "now - 7d" then.
 const splunkTimeToEpoch = (token: string | undefined, now: number): number | null => {
-    if (!token) return null;
+    if (!token) {
+        return null;
+    }
     const trimmed = token.trim();
-    if (trimmed === 'now') return now;
+    if (trimmed === 'now') {
+        return now;
+    }
     const m = trimmed.match(/^([+-])(\d+)([smhdw])(?:@[smhdw])?$/);
-    if (!m) return null;
+    if (!m) {
+        return null;
+    }
     const sign = m[1] === '-' ? -1 : 1;
     const amount = Number(m[2]);
-    if (!Number.isFinite(amount)) return null;
+    if (!Number.isFinite(amount)) {
+        return null;
+    }
     const unit = m[3];
     const unitMs: Record<string, number> = {
         s: 1000,
@@ -219,15 +225,19 @@ const splunkTimeToEpoch = (token: string | undefined, now: number): number | nul
 // dispatched range. The `data.length` points are placed at equal slices
 // from `earliest` to `latest`. Output is in Unix-epoch (ms).
 const synthesizeTimestamps = (length: number, range?: TimeRange): number[] => {
-    if (length === 0) return [];
+    if (length === 0) {
+        return [];
+    }
     const now = Date.now();
     const fallbackEarliest = now - 7 * 86_400_000;
     const start = splunkTimeToEpoch(range?.earliest, now) ?? fallbackEarliest;
     const end = splunkTimeToEpoch(range?.latest, now) ?? now;
-    if (length === 1) return [end];
+    if (length === 1) {
+        return [end];
+    }
     const step = (end - start) / (length - 1);
     const out = new Array<number>(length);
-    for (let i = 0; i < length; i += 1) out[i] = Math.round(start + step * i);
+    for (let i = 0; i < length; i += 1) {out[i] = Math.round(start + step * i);}
     return out;
 };
 
@@ -235,7 +245,9 @@ const synthesizeTimestamps = (length: number, range?: TimeRange): number[] => {
 // range. Sub-day → "MMM d, HH:mm"; multi-day → "MMM d".
 const formatTimestamp = (epoch: number, range?: TimeRange): string => {
     const dt = new Date(epoch);
-    if (Number.isNaN(dt.valueOf())) return '';
+    if (Number.isNaN(dt.valueOf())) {
+        return '';
+    }
     const span = range?.spanSeconds ?? 0;
     const includeTime = span > 0 && span < 3 * 86_400;
     return includeTime
@@ -389,9 +401,13 @@ const SparklineTooltip: React.FC<SparklineTooltipProps> = ({
     color,
     previousLabel,
 }) => {
-    if (!active || !payload || payload.length === 0) return null;
+    if (!active || !payload || payload.length === 0) {
+        return null;
+    }
     const point = payload[0]?.payload;
-    if (!point) return null;
+    if (!point) {
+        return null;
+    }
     const timeLabel = formatTimestamp(point.time, range);
     return (
         <div
@@ -449,9 +465,13 @@ export const Sparkline: React.FC<SparklineProps> = ({
     const [measuredHeight, setMeasuredHeight] = React.useState<number | null>(null);
 
     React.useEffect(() => {
-        if (density !== 'auto') return undefined;
+        if (density !== 'auto') {
+            return undefined;
+        }
         const host = hostRef.current;
-        if (!host) return undefined;
+        if (!host) {
+            return undefined;
+        }
         const updateHeight = () => {
             const next = Math.round(host.getBoundingClientRect().height);
             setMeasuredHeight((previous) => (previous === next ? previous : next));
@@ -466,7 +486,9 @@ export const Sparkline: React.FC<SparklineProps> = ({
         return () => observer.disconnect();
     }, [density]);
 
-    if (vizType === 'singlevalue') return null;
+    if (vizType === 'singlevalue') {
+        return null;
+    }
     const compact =
         density === 'compact' ||
         (density === 'auto' && measuredHeight !== null && measuredHeight < 104);
@@ -495,7 +517,9 @@ export const Sparkline: React.FC<SparklineProps> = ({
     let troughPoint: (typeof chartData)[number] | null = null;
     let latestPoint: (typeof chartData)[number] | null = null;
     for (const point of chartData) {
-        if (!Number.isFinite(point.value)) continue;
+        if (!Number.isFinite(point.value)) {
+            continue;
+        }
         latestPoint = point;
         if (peakPoint === null || point.value > peakPoint.value) {
             peakPoint = point;

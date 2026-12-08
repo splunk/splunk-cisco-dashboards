@@ -16,7 +16,7 @@ interface HelpOverlayProps {
 
 const renderKeys = (keys: string): React.ReactNode =>
     keys.split(' ').map((k, i, arr) => (
-        <React.Fragment key={`${k}-${i}`}>
+        <React.Fragment key={arr.slice(0, i + 1).join(" ")}>
             <kbd className="px-1.5 py-0.5  sui-bg-popup border  sui-border-default rounded text-xs font-mono font-bold  sui-color-active">
                 {k.length === 1 ? k.toUpperCase() : k}
             </kbd>

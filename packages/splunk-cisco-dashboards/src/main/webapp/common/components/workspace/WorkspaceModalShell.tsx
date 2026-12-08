@@ -135,7 +135,9 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
 
     const updateDialogSize = React.useCallback(
         (next: DialogSize) => {
-            if (typeof window === 'undefined') return;
+            if (typeof window === 'undefined') {
+                return;
+            }
             const bounds = getDialogBounds();
             setDialogSize({
                 width: clamp(next.width, MIN_RESIZABLE_WIDTH, bounds.width),
@@ -160,14 +162,16 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
             resizeCleanupRef.current?.();
 
             const initial = dialogSize ?? getAutoDetailSize(wide);
-            if (!initial) return;
+            if (!initial) {
+                return;
+            }
             const startX = event.clientX;
             const startY = event.clientY;
             const previousUserSelect = document.body.style.userSelect;
             const previousCursor = document.body.style.cursor;
             document.body.style.userSelect = 'none';
             document.body.style.cursor =
-                axis === 'width' ? 'ew-resize' : axis === 'height' ? 'ns-resize' : 'nwse-resize';
+                { width: 'ew-resize', height: 'ns-resize', both: 'nwse-resize' }[axis];
             userResizedRef.current = true;
 
             const onPointerMove = (pointerEvent: PointerEvent) => {
@@ -200,15 +204,19 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
 
     const resizeWithKeyboard = React.useCallback(
         (axis: ResizeAxis) => (event: React.KeyboardEvent<HTMLButtonElement>) => {
-            if (!isResizable || !dialogSize) return;
+            if (!isResizable || !dialogSize) {
+                return;
+            }
             const step = event.shiftKey ? 48 : 16;
             let widthDelta = 0;
             let heightDelta = 0;
-            if (axis !== 'height' && event.key === 'ArrowLeft') widthDelta = -step;
-            if (axis !== 'height' && event.key === 'ArrowRight') widthDelta = step;
-            if (axis !== 'width' && event.key === 'ArrowUp') heightDelta = -step;
-            if (axis !== 'width' && event.key === 'ArrowDown') heightDelta = step;
-            if (widthDelta === 0 && heightDelta === 0) return;
+            if (axis !== 'height' && event.key === 'ArrowLeft') {widthDelta = -step;}
+            if (axis !== 'height' && event.key === 'ArrowRight') {widthDelta = step;}
+            if (axis !== 'width' && event.key === 'ArrowUp') {heightDelta = -step;}
+            if (axis !== 'width' && event.key === 'ArrowDown') {heightDelta = step;}
+            if (widthDelta === 0 && heightDelta === 0) {
+                return;
+            }
             event.preventDefault();
             userResizedRef.current = true;
             updateDialogSize({
@@ -219,12 +227,16 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
         [dialogSize, isResizable, updateDialogSize]
     );
 
-    const portalTarget =
-        typeof document !== 'undefined'
-            ? renderInDocumentBody
-                ? document.body
-                : document.getElementById('scan-root') ?? document.body
-            : null;
+    let portalTarget;
+    if (typeof document !== 'undefined') {
+        if (renderInDocumentBody) {
+            portalTarget = document.body;
+        } else {
+            portalTarget = document.getElementById('scan-root') ?? document.body;
+        }
+    } else {
+        portalTarget = null;
+    }
 
     React.useEffect(() => {
         if (!isOpen) {
@@ -282,7 +294,9 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
     }, [isOpen]);
 
     React.useEffect(() => {
-        if (!isOpen) return undefined;
+        if (!isOpen) {
+            return undefined;
+        }
         resetAutoSize();
         const onWindowResize = () => {
             if (!userResizedRef.current) {
@@ -290,7 +304,9 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
                 return;
             }
             setDialogSize((current) => {
-                if (!current || window.innerWidth < DESKTOP_DIALOG_BREAKPOINT) return null;
+                if (!current || window.innerWidth < DESKTOP_DIALOG_BREAKPOINT) {
+                    return null;
+                }
                 const bounds = getDialogBounds();
                 return {
                     width: clamp(current.width, MIN_RESIZABLE_WIDTH, bounds.width),
@@ -371,7 +387,7 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
                 aria-hidden="true"
                 className="absolute inset-0 cursor-default border-0 sui-bg-transparent p-0"
                 onClick={() => {
-                    if (closeOnBackdrop) onCloseRef.current();
+                    if (closeOnBackdrop) {onCloseRef.current();}
                 }}
             />
             <div

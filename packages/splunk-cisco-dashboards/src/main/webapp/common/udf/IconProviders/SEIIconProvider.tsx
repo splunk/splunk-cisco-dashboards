@@ -251,10 +251,9 @@ class SEIIconProvider extends Provider {
             ...defaultIconList,
         };
 
-        this.iconList = Object.keys(combinedIcons).reduce((configuredIcons, id) => {
-            configuredIcons[id] = createConfiguredIcon(combinedIcons[id]);
-                return configuredIcons;
-        }, {} as IconMap);
+        this.iconList = Object.fromEntries(
+            Object.entries(combinedIcons).map(([id, icon]) => [id, createConfiguredIcon(icon)])
+        );
     }
 
     /**

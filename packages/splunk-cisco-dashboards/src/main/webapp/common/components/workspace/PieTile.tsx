@@ -22,6 +22,7 @@ import { TileActionMenu, TileDrilldownButton } from './TileActionMenu';
 import { cn } from '@/common/lib/utils';
 import { C3_SERIES_PALETTE } from '@/common/theme/c3VisualizationPalette';
 import type { DataSource, NoDataReason } from '@/common/hooks/useMetric';
+import { tileSourceStatus } from './tileSourceStatus';
 
 interface PieTileProps {
     label: string;
@@ -62,7 +63,9 @@ const ChartLoadingState: React.FC = () => (
 );
 
 const coerceNumber = (raw: unknown): number => {
-    if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+    if (typeof raw === 'number' && Number.isFinite(raw)) {
+        return raw;
+    }
     if (typeof raw === 'string') {
         const n = Number(raw.trim());
         return Number.isFinite(n) ? n : 0;
@@ -136,17 +139,23 @@ export const PieTile: React.FC<PieTileProps> = ({
     const valueCol = columns[1];
 
     const chartData = useMemo(() => {
-        if (!dimensionCol || !valueCol) return [];
+        if (!dimensionCol || !valueCol) {
+            return [];
+        }
         const buckets = new Map<string, number>();
         for (const r of rows) {
             const dimRaw = r[dimensionCol];
-            const key =
-                typeof dimRaw === 'string'
-                    ? dimRaw.trim()
-                    : dimRaw === null || dimRaw === undefined
-                    ? ''
-                    : String(dimRaw);
-            if (key === '') continue;
+            let key;
+            if (typeof dimRaw === 'string') {
+                key = dimRaw.trim();
+            } else if (dimRaw === null || dimRaw === undefined) {
+                key = '';
+            } else {
+                key = String(dimRaw);
+            }
+            if (key === '') {
+                continue;
+            }
             buckets.set(key, (buckets.get(key) ?? 0) + coerceNumber(r[valueCol]));
         }
         return Array.from(buckets.entries())
@@ -167,7 +176,9 @@ export const PieTile: React.FC<PieTileProps> = ({
         const fromOptions = (seriesColors ?? []).filter(
             (c) => typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c.trim())
         );
-        if (fromOptions.length > 0) return fromOptions.map((c) => c.trim());
+        if (fromOptions.length > 0) {
+            return fromOptions.map((c) => c.trim());
+        }
         return C3_SERIES_PALETTE;
     }, [seriesColors]);
 
@@ -233,18 +244,10 @@ export const PieTile: React.FC<PieTileProps> = ({
                 <span
                     className={cn(
                         'absolute top-1 right-2 w-1.5 h-1.5 rounded-full',
-                        source === 'live'
-                            ? 'sui-bg-positive'
-                            : source === 'loading'
-                            ? 'sui-bg-warning animate-pulse'
-                            : 'sui-bg-floating'
+                        tileSourceStatus[source].className
                     )}
                     title={
-                        source === 'live'
-                            ? 'Wired to saved search (live)'
-                            : source === 'loading'
-                            ? 'Loading saved search…'
-                            : 'No saved search assigned'
+                        tileSourceStatus[source].title
                     }
                 />
             )}
