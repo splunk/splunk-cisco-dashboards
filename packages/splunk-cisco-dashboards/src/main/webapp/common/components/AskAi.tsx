@@ -279,7 +279,7 @@ export default function AskAi({
 
     const [destinationId, setDestinationId] = useState('');
     const [adding, setAdding] = useState(false);
-    const [feedback, setFeedback] = useState<{ text: string; error?: boolean; savedId?: string } | null>(null);
+    const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
 
     const [settings, setSettings] = useState<AskAiSettings>();
     const [conversation, setConversation] = useState<ChatTurn[]>([]);
@@ -307,7 +307,7 @@ export default function AskAi({
     const [draftOperation, setDraftOperation] = useState<'validate' | 'save' | null>(null);
     const draftBusy = draftOperation !== null;
     const drawerRevision = useRef(0);
-    const returnFocusToSearch = useRef<number | null>(null);
+    const returnFocusToAction = useRef<number | null>(null);
     const modelRequest = useRef<AbortController | null>(null);
     const canAskAi = Boolean(settings?.enabled && settings.canUseModel);
     const launcherLabel = canAskAi ? 'Ask AI' : 'Find searches';
@@ -578,9 +578,6 @@ export default function AskAi({
                     else if (!turn.draftReview?.id) updateDraftReview(turn.id, { id: undefined });
                 });
                 review = { saved };
-                if (requestDrawerRevision === drawerRevision.current) {
-                    setFeedback({ text: `Saved “${saved.searchName}” to Searchbase.`, savedId: saved.id });
-                }
                 setResult((current) => {
                     if (!current) return { question: turn.question, ambiguousIds: new Set(), records: [saved], visibleCount: 1 };
                     if (current.records.some(({ id: recordId, ownerApp }) => recordId === saved.id && ownerApp === saved.ownerApp)) return current;
@@ -599,7 +596,7 @@ export default function AskAi({
             }
             if (requestDrawerRevision === drawerRevision.current && actions?.isConnected &&
                 (actions.contains(document.activeElement) || (actionsHadFocus && document.activeElement === document.body))) {
-                returnFocusToSearch.current = turn.id;
+                returnFocusToAction.current = turn.id;
             }
             updateDraftReview(turn.id, review);
         } catch (error) {
@@ -668,7 +665,7 @@ export default function AskAi({
 
     function closeDrawer() {
         drawerRevision.current += 1;
-        returnFocusToSearch.current = null;
+        returnFocusToAction.current = null;
         cancelFinderTimer();
         composing.current = false;
         compositionEnter.current = false;
@@ -839,6 +836,14 @@ export default function AskAi({
         const metadata = draftMetadata(turn);
         const categories = [...new Set([turn.draftReference?.category.trim() || 'Custom', metadata.category, ...classifications.keys()])].sort();
         const subCategories = [...new Set([metadata.subCategory, ...(classifications.get(metadata.category) ?? [])])].sort();
+        const savedLink = draftReview?.saved && searchbaseInstalled === true
+            ? splunkSearchbaseUrl(draftReview.saved.id, 'edit') : undefined;
+        function focusAfterReview(link: HTMLAnchorElement | HTMLButtonElement | null) {
+            if (link && returnFocusToAction.current === turn.id) {
+                returnFocusToAction.current = null;
+                link.focus();
+            }
+        }
         const draftFields = (
             <Content>
                 <ControlGroup label="Search name">
@@ -872,17 +877,17 @@ export default function AskAi({
                     <>
                         <Heading level={3} variant="title4">{draftTitle || 'Draft search'}</Heading>
                         <p role="status">
-                            {draftReview?.saved ? 'Saved to Searchbase' : draftReview?.validatedSpl
+                            {draftReview?.saved ? `Saved “${draftTitle}” to Searchbase.` : draftReview?.validatedSpl
                                 ? 'SPL syntax validated' : canValidate ? 'Draft SPL' : 'Draft SPL requires manual review'}
                         </p>
                         <ActionRow>
+                            {savedLink && (
+                                <Link appearance="standalone" openInNewContext elementRef={focusAfterReview} to={savedLink}>
+                                    Open in Searchbase
+                                </Link>
+                            )}
                             <Link appearance="standalone" openInNewContext
-                                elementRef={(link) => {
-                                    if (link && returnFocusToSearch.current === turn.id) {
-                                        returnFocusToSearch.current = null;
-                                        if (document.activeElement === document.body) link.focus();
-                                    }
-                                }}
+                                elementRef={savedLink ? undefined : focusAfterReview}
                                 to={splunkSearchAppUrl(addLeadingSearchCommand(draftSpl),
                                     range, draftReview?.saved?.dispatchContext ?? (requiresManualReview ? 'search' : undefined))}>
                                 Open in Search
@@ -895,12 +900,6 @@ export default function AskAi({
                                 <Button appearance="secondary" label="Copy SPL"
                                     aria-label={`Copy SPL for ${draftTitle}`}
                                     onClick={(event) => { void copyDraft(turn.id, draftSpl, event.currentTarget); }} />
-                            )}
-                            {searchbaseInstalled === true && draftReview?.saved && feedback?.savedId !== draftReview.saved.id && (
-                                <Link appearance="standalone" openInNewContext
-                                    to={splunkSearchbaseUrl(draftReview.saved.id, 'edit')}>
-                                    Open in Searchbase
-                                </Link>
                             )}
                             {!draftReview?.saved && settings?.writable && !draftReview?.addingToSearchbase && (
                                 <Button appearance="secondary" label="Add to Searchbase" disabled={actionsDisabled}
@@ -921,7 +920,7 @@ export default function AskAi({
                         {draftReview?.id && !draftReview.saved && !draftBusy && (
                             <p>Retry Save to Searchbase to confirm the previous attempt before editing.</p>
                         )}
-                        <CollapsiblePanel appearance="subtle" inset={false}
+                        <CollapsiblePanel key={viewLabel} appearance="subtle" inset={false}
                             title={<>{viewLabel}<ScreenReaderContent> for {draftTitle}</ScreenReaderContent></>}>
                             <pre tabIndex={0} aria-label={draftReview?.saved ? 'Saved search SPL' : 'Draft SPL'}>
                                 <code><SplSyntax spl={draftSpl} /></code>
@@ -1016,12 +1015,6 @@ export default function AskAi({
     const feedbackMessage = feedback && (
         <Message type={feedback.error ? 'error' : 'success'} role={feedback.error ? 'alert' : 'status'}>
             {feedback.text}
-            {feedback.savedId && searchbaseInstalled === true && <>
-                {' '}
-                <Link appearance="standalone" openInNewContext to={splunkSearchbaseUrl(feedback.savedId, 'edit')}>
-                    Open in Searchbase
-                </Link>
-            </>}
         </Message>
     );
     const askButtonLabel = modelFailed && question.trim() === currentTurn.question
