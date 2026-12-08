@@ -38,7 +38,7 @@ Browse the current release and recorded historical versions below. The newest re
 ::: release Release Notes | December 2026 - Version 1.1.0
 
 - **Find searches and Ask AI (Preview):** Find existing Searchbase searches and add them to a workspace section. When an administrator enables an AI Toolkit model connection, authorized users can also explain, draft, and refine SPL from the same button. Open **Setup > Review packages > Set up Ask AI** to test and enable a connection.
-- **Review Ask AI drafts in Search:** Review the draft SPL, then select **Open in Search** to run it with the workspace time range.
+- **Review Ask AI drafts in Search:** Review the draft SPL, then select **Open in Search** to run it with the workspace time range. For a single-aggregation `timechart` split by a field, the results have one column per returned series. The column names depend on the data.
 - **Workspace drilldowns:** Open a tile’s drilldown to view full-height results. Switch between named views when there are related searches, or open **Search guidance** for the active view. Returning to results restores your table sort and scroll position.
 - **Searchbase links:** Opening a saved search from the app starts at **Basic Information**.
 - **Workspace resets:** Reset personal workspace settings independently of the published workspace. On supported Splunk versions, a workspace factory reset restores packaged layouts and Signal Rail settings even when a packaged stanza has no local override. Adding a tile already on a later page brings it onto the first page.

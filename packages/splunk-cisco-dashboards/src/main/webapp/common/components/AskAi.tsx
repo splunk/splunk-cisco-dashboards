@@ -102,7 +102,7 @@ const ChatComposer = styled.div`
     padding: ${variables.spacingLarge} ${variables.spacingXLarge};
     border-bottom: 1px solid ${variables.borderColorWeak};
 
-    @media (max-height: 420px) {
+    @media (height <= 420px) {
         box-sizing: border-box;
         max-height: 50%;
         overflow-y: auto;
@@ -157,7 +157,10 @@ const ActivityStatus = styled(SearchStatus)`
         border-radius: ${variables.borderRadius};
 
         > :first-child { flex-shrink: 0; }
-        > span { min-width: 0; overflow-wrap: anywhere; }
+        > span {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
     }
 
 `;

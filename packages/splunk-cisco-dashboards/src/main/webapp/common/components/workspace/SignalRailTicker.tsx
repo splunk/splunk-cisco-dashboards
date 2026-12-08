@@ -233,23 +233,64 @@ const signalRailMarquee = keyframes`
 `;
 
 const SignalRailShell = styled.section`
-  &.scd-signal-rail-refined { padding: 4px 0; border: 0; }
+  &.scd-signal-rail-refined {
+      padding: 4px 0;
+      border: 0;
+  }
   &.scd-signal-rail-refined .scd-signal-rail-controls {
     position: static; opacity: 1; pointer-events: auto; transform: none;
     margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none;
   }
-  &.scd-signal-rail-refined .showcase-inline-summary { width: 100%; text-align: center; }
+  &.scd-signal-rail-refined .showcase-inline-summary {
+      width: 100%;
+      text-align: center;
+  }
 
-  &.scd-signal-rail-showcase { padding: 4px 0; border: 0; }
+  &.scd-signal-rail-showcase {
+      padding: 4px 0;
+      border: 0;
+  }
   &.scd-signal-rail-showcase .scd-signal-rail-controls {
     position: static; opacity: 1; pointer-events: auto; transform: none;
     flex-direction: row; align-self: center; margin-inline-start: 2px;
   }
-  &[data-variant="prism-pulse"] .scd-signal-rail-controls { flex-wrap: nowrap; flex: 0 1 auto; width: auto; gap: 4px; min-width: 0; max-width: 100%; justify-content: center; margin: 0; background: transparent; border: 0; padding: 0; box-shadow: none; }
-  &[data-variant="prism-pulse"] .showcase-inline-summary { display: inline-flex; align-items: center; gap: 2px; width: auto; text-align: center; margin: 0 2px 0 0; }
-  &[data-variant="prism-pulse"] .scd-signal-rail-controls button { border: 1px solid #58707b; border-radius: 4px; min-height: 28px; height: 28px; padding: 2px 5px; background-color: ${variables.backgroundColorSection}; }
+  &[data-variant="prism-pulse"] .scd-signal-rail-controls {
+      flex-wrap: nowrap;
+      flex: 0 1 auto;
+      width: auto;
+      gap: 4px;
+      min-width: 0;
+      max-width: 100%;
+      justify-content: center;
+      margin: 0;
+      background: transparent;
+      border: 0;
+      padding: 0;
+      box-shadow: none;
+  }
+  &[data-variant="prism-pulse"] .showcase-inline-summary {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      width: auto;
+      text-align: center;
+      margin: 0 2px 0 0;
+  }
+  &[data-variant="prism-pulse"] .scd-signal-rail-controls button {
+      border: 1px solid #58707b;
+      border-radius: 4px;
+      min-height: 28px;
+      height: 28px;
+      padding: 2px 5px;
+      background-color: ${variables.backgroundColorSection};
+  }
   &[data-variant="prism-pulse"] .scd-signal-rail-controls button:hover { background-color: ${variables.backgroundColorHover}; }
-  .showcase-inline-summary { padding: 0 3px; font-size: 11px; font-weight: 650; white-space: nowrap; }
+  .showcase-inline-summary {
+      padding: 0 3px;
+      font-size: 11px;
+      font-weight: 650;
+      white-space: nowrap;
+  }
   .scd-signal-rail-marquee-track {
     width: max-content;
     animation-name: ${signalRailMarquee};

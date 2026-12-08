@@ -44,10 +44,16 @@ const InlineMetadataBody = styled.div`
     line-height: ${variables.lineHeightNormal};
 
     p + p, li + li { margin-block-start: ${variables.spacingSmall}; }
-    ul, ol { margin-block: ${variables.spacingSmall}; padding-inline-start: ${variables.spacingLarge}; }
+    ul, ol {
+        margin-block: ${variables.spacingSmall};
+        padding-inline-start: ${variables.spacingLarge};
+    }
     ul { list-style: disc; }
     ol { list-style: decimal; }
-    a { color: ${variables.contentColorLink}; text-decoration: underline; }
+    a {
+        color: ${variables.contentColorLink};
+        text-decoration: underline;
+    }
 `;
 
 const InlineMetadataHeading = styled.h4`

@@ -180,6 +180,18 @@ test("explaining an earlier draft uses its exact SPL and returns only an explana
   assert.deepEqual(answer, { explanation: "The selected draft counts failures." });
 });
 
+test("split timechart explanations receive the result shape and exact query", async () => {
+  const spl = 'index=wan | timechart avg(loss) as avg_loss_pct by local_color';
+  const { askModel } = load({ oneShot: async ({ search }) => {
+    const prompt = decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]);
+    assert.match(prompt, /one series column per retained split value/);
+    assert.match(prompt, /Later commands can reshape these columns/);
+    assert.equal(JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1)).selectedSpl, spl);
+    return { results: [{ ai_result_1: '{"explanation":"One series per transport color."}' }] };
+  } });
+  await askModel("Explain this search", [], "approved", [], new AbortController().signal, spl);
+});
+
 test("draft links and save reject write commands and unverified nested SPL", () => {
   const { canValidateDraft } = load();
   assert.equal(canValidateDraft('index=devices | eval note="literal | outputlookup" | stats count by device'), true);

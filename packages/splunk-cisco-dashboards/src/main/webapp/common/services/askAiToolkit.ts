@@ -177,6 +177,9 @@ export async function askModel(
         'Keep the main answer short and direct. If the user asks about live counts or alerts, say that the results require running the search. A broader search or aggregate does not establish the status of a specific product. Check the filters and output before recommending it.',
         'Use the SPL examples as evidence for indexes, sourcetypes and field names. Do not invent schema or claim a search was run. Use an explicitly supplied source when the user names it. Do not generate REST commands.',
         'When selectedSpl is supplied, explain only that exact SPL and its output fields. Return null for citation and draft.',
+        ...(intent === 'explain' ? [
+            'Describe the final results after all pipeline commands. For timechart with one aggregation BY a field, output _time and one series column per retained split value. Neither the BY field nor the aggregation alias is a standalone column. Column names depend on the data and null/other settings. Multiple aggregations can include aggregation names in series headers. Later commands can reshape these columns. Never invent the observed series names.',
+        ] : []),
         'Return a single JSON object even when asking a clarifying question. Use explanation (plain text), citation (example number or null), and draft (null or an object with title and spl).',
     ].join('\n');
     const serialize = () => `${instructions}\n${JSON.stringify({
