@@ -18,7 +18,7 @@ import ChartColumn from '@splunk/react-icons/ChartColumn';
 import Modal from '@splunk/react-ui/Modal';
 import useSplunkTheme from '@splunk/themes/useSplunkTheme';
 import { plainTextFromHtml } from '../../common/services/searchbaseCatalogue';
-import { splunkSearchbaseEditUrl } from '../../common/lib/splunkSearchUrl';
+import { splunkSearchbaseUrl } from '../../common/lib/splunkSearchUrl';
 
 const ALL_APPS = '__all_apps__';
 const DEFAULT_APP = 'splunk-cisco-dashboards';
@@ -679,7 +679,7 @@ export default function DropdownWithSearch({
                                         app={search.catalogueApp}
                                         tags={search.tags || []}
                                         icon={getVizIcon(search.defaultViz)}
-                                        searchbaseUrl={splunkSearchbaseEditUrl(search.id)}
+                                        searchbaseUrl={splunkSearchbaseUrl(search.id)}
                                         compact={compactResults}
                                         updateSelection={updateSelection}
                                         selection={selection}

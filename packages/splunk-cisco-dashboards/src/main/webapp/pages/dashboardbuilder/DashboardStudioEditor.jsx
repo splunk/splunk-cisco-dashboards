@@ -91,7 +91,7 @@ import { TOAST_TYPES } from "@splunk/react-toast-notifications/ToastConstants";
 import { notifyDashboard } from "./dashboardNotifications";
 import { addDash } from "../../common/lib/splunk";
 import { SearchBaseDataSourcePanel } from "./SearchBaseDataSourcePanel";
-import { splunkSearchbaseEditUrl } from "../../common/lib/splunkSearchUrl";
+import { splunkSearchbaseUrl } from "../../common/lib/splunkSearchUrl";
 import { DataSourceEditors } from "@splunk/dashboard-editors";
 import SelectSearchbaseSearchSidebar from "./SelectSearchbaseSearchSidebar";
 import { getSearchBaseConfStanza } from "../../common/lib/searchbase";
@@ -836,7 +836,7 @@ const SearchbaseDataSourceEditor = (props) => {
               >
                 <span>SPL query</span>
                 <Link
-                  to={splunkSearchbaseEditUrl(search.name)}
+                  to={splunkSearchbaseUrl(search.name, "edit")}
                   openInNewContext
                   onClick={(e) => {
                     e.stopPropagation();

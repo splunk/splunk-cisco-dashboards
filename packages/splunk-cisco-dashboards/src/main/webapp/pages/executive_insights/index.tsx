@@ -106,7 +106,7 @@ import { useAppThemeControls } from "@/common/theme/AppThemeProvider";
 import AppearanceMenuItems from "@/common/components/AppearanceMenuItems";
 import { secureNetworkingEssentialsCatalogUrl } from "@/common/lib/appCatalogUrl";
 import { buildWorkspaceDrilldownDefinition } from "@/common/lib/dashboardDrilldown";
-import { splunkSearchbaseEditUrl } from "@/common/lib/splunkSearchUrl";
+import { splunkSearchbaseUrl } from "@/common/lib/splunkSearchUrl";
 import { normalizeSharedImageSource } from "@/common/lib/imageSource";
 import { DashboardSection } from "@/common/components/workspace/DashboardSection";
 import { OneCdRadioBar } from "@/common/components/workspace/OneCdPrimitives";
@@ -7389,7 +7389,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
                   ).slice(0, 3);
                   const isAdding =
                     addingRecordId === searchbaseRecordReference(record);
-                  const searchbaseUrl = splunkSearchbaseEditUrl(record.id);
+                  const searchbaseUrl = splunkSearchbaseUrl(record.id);
                   let addActionLabel = "Added";
                   if (!alreadyAdded && addDestination === "workspace") {
                     addActionLabel = isAdding
@@ -8117,7 +8117,7 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
     range,
     activeConfig.dispatchContext,
   );
-  const searchbaseUrl = splunkSearchbaseEditUrl(activeConfig.searchbaseId);
+  const searchbaseUrl = splunkSearchbaseUrl(activeConfig.searchbaseId);
   const resultTitleId = `${drilldownId}-results-title`;
   const resultsRegionId = `${drilldownId}-results`;
   const resultsPanelId = `${drilldownId}-results-panel`;

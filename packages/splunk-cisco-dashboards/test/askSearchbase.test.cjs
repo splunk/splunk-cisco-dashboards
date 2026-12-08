@@ -25,11 +25,12 @@ test("Searchbase record links open at Basic Information and preserve the catalog
   const loadUrls = new Function("exports", "window", outputText);
   loadUrls(library);
   const route = "/en-US/app/searchbase/start";
-  assert.equal(library.splunkSearchbaseEditUrl("device health"), `${route}#/edit/device%20health#basic-information`);
-  assert.equal(library.splunkSearchbaseEditUrl(), route);
+  assert.equal(library.splunkSearchbaseUrl("device health"), `${route}#/view/device%20health`);
+  assert.equal(library.splunkSearchbaseUrl("device health", "edit"), `${route}#/edit/device%20health#basic-information`);
+  assert.equal(library.splunkSearchbaseUrl(), route);
   const localized = {};
   loadUrls(localized, { location: { pathname: "/fr-FR/app/splunk-cisco-dashboards/workspace_insights" } });
-  assert.equal(localized.splunkSearchbaseEditUrl("device_health"), "/fr-FR/app/searchbase/start#/edit/device_health#basic-information");
+  assert.equal(localized.splunkSearchbaseUrl("device_health"), "/fr-FR/app/searchbase/start#/view/device_health");
 });
 
 test("Searchbase discovery distinguishes a missing app from an unavailable registry", async () => {

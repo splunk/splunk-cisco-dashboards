@@ -21,7 +21,7 @@ import { WORKSPACE_ADD_HELP, type WorkspaceAddScope } from '@/common/components/
 import { getCurrentSplunkUsername, userScopedStorageKey } from '@/common/config/insightsWorkspaces';
 import { Sparkles } from '@/common/icons/SuiIcon';
 import { isSearchBaseInstalled } from '@/common/lib/searchbase';
-import { splunkSearchAppUrl, splunkSearchbaseEditUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
+import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import {
     askModel, canValidateDraft, createAskAiDraftId, draftNexusAccountCount, getAskAiSettings, isNexusAccountCountQuestion,
     saveDraftToSearchbase, validateDraft,
@@ -745,7 +745,7 @@ export default function AskAi({
                             : 'View this saved search and its details in the Searchbase app.'} wrapContent>
                             <Link appearance="standalone" openInNewContext
                                 aria-label={`${searchbaseLabel}: ${record.searchName} (opens in new window)`}
-                                to={splunkSearchbaseEditUrl(ambiguous ? undefined : record.id)}>
+                                to={splunkSearchbaseUrl(ambiguous ? undefined : record.id)}>
                                 {searchbaseLabel}
                             </Link>
                         </Tooltip>
@@ -806,7 +806,7 @@ export default function AskAi({
         const draftFields = (
             <Content>
                 <ControlGroup label="Search name">
-                    <Text value={draftTitle} maxLength={160} disabled={editsLocked}
+                    <Text autoFocus={draftReview?.addingToSearchbase} value={draftTitle} maxLength={160} disabled={editsLocked}
                         onChange={(_, { value }) => updateDraftReview(turn.id, { title: value, error: undefined })} />
                 </ControlGroup>
                 <ControlGroup label="Search SPL">
@@ -854,9 +854,9 @@ export default function AskAi({
                                     aria-label={`Copy SPL for ${draftTitle}`}
                                     onClick={(event) => { void copyDraft(turn.id, draftSpl, event.currentTarget); }} />
                             )}
-                            {searchbaseInstalled === true && draftReview?.saved && (
+                            {searchbaseInstalled === true && draftReview?.saved && feedback?.savedId !== draftReview.saved.id && (
                                 <Link appearance="standalone" openInNewContext
-                                    to={splunkSearchbaseEditUrl(draftReview.saved.id)}>
+                                    to={splunkSearchbaseUrl(draftReview.saved.id, 'edit')}>
                                     Open in Searchbase
                                 </Link>
                             )}
@@ -949,16 +949,10 @@ export default function AskAi({
         <Message type={feedback.error ? 'error' : 'success'} role={feedback.error ? 'alert' : 'status'}>
             {feedback.text}
             {feedback.savedId && searchbaseInstalled === true && <>
-                {' Would you like to open it?'}
-                <ActionRow>
-                    <Link appearance="standalone" openInNewContext to={splunkSearchbaseEditUrl(feedback.savedId)}>
-                        Open in Searchbase
-                    </Link>
-                    <Button appearance="subtle" label="Not now" onClick={() => {
-                        setFeedback(null);
-                        chatInput.current?.focus({ preventScroll: true });
-                    }} />
-                </ActionRow>
+                {' '}
+                <Link appearance="standalone" openInNewContext to={splunkSearchbaseUrl(feedback.savedId, 'edit')}>
+                    Open in Searchbase
+                </Link>
             </>}
         </Message>
     );

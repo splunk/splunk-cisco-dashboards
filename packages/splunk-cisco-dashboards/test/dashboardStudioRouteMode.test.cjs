@@ -1329,7 +1329,7 @@ assert.match(
 );
 assert.match(
   editor,
-  /<Link[\s\S]*?to=\{splunkSearchbaseEditUrl\(search\.name\)\}[\s\S]*?Edit in Searchbase/,
+  /<Link[\s\S]*?to=\{splunkSearchbaseUrl\(search\.name, "edit"\)\}[\s\S]*?Edit in Searchbase/,
   "The Searchbase data-source action must use the locale-aware editor URL helper",
 );
 assert.doesNotMatch(

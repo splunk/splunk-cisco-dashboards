@@ -35,7 +35,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import styled from "styled-components";
-import { splunkSearchbaseEditUrl } from "@/common/lib/splunkSearchUrl";
+import { splunkSearchbaseUrl } from "@/common/lib/splunkSearchUrl";
 import Badge from "@splunk/react-ui/Badge";
 import Button from "@splunk/react-ui/Button";
 import Card from "@splunk/react-ui/Card";
@@ -708,7 +708,7 @@ const buildSearchbaseEditUrl = (entry: SearchbaseRecord): string | null => {
   const stanza = entry.id.trim();
   if (!stanza) return null;
   const origin = typeof window === "undefined" ? "" : window.location.origin;
-  return `${origin}${splunkSearchbaseEditUrl(stanza)}`;
+  return `${origin}${splunkSearchbaseUrl(stanza)}`;
 };
 
 const configuredDrilldownNamesFor = (

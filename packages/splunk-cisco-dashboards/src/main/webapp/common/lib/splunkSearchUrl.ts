@@ -64,13 +64,15 @@ export const splunkSearchAppUrl = (
 };
 
 /** Open a stanza at Basic Information, or the catalogue when no stanza is specified. */
-export const splunkSearchbaseEditUrl = (stanzaId?: string): string => {
+export const splunkSearchbaseUrl = (stanzaId?: string, mode: 'view' | 'edit' = 'view'): string => {
     const path =
         typeof window !== 'undefined' ? window.location.pathname : '/en-US';
     const localeMatch = path.match(/^\/([^/]+)\/app\//) ?? path.match(/^\/([a-z]{2}-[A-Z]{2})\//);
     const locale = localeMatch ? localeMatch[1] : 'en-US';
     const startUrl = `/${locale}/app/searchbase/start`;
-    return stanzaId === undefined ? startUrl : `${startUrl}#/edit/${encodeURIComponent(stanzaId)}#basic-information`;
+    if (stanzaId === undefined) return startUrl;
+    const recordUrl = `${startUrl}#/${mode}/${encodeURIComponent(stanzaId)}`;
+    return mode === 'edit' ? `${recordUrl}#basic-information` : recordUrl;
 };
 
 /** Open the Splunk Search drilldown in a new tab. No-op on the

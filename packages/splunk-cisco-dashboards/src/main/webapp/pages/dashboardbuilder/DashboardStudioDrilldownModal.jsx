@@ -26,7 +26,7 @@ import {
 } from '../../common/icons/SuiIcon';
 import { addDash } from '../../common/lib/splunk';
 import { getSearches } from '../../common/lib/searchbase';
-import { splunkSearchAppUrl, splunkSearchbaseEditUrl } from '../../common/lib/splunkSearchUrl';
+import { splunkSearchAppUrl, splunkSearchbaseUrl } from '../../common/lib/splunkSearchUrl';
 import {
     buildDashboardDrilldownDefinition,
     getDashboardDrilldownMetadata,
@@ -270,7 +270,7 @@ const DashboardStudioDrilldownModal = ({
             onClose={onRequestClose}
             openInSearchHref={activeSearchUrl || undefined}
             openInSearchbaseHref={
-                activeSearch ? splunkSearchbaseEditUrl(activeSearch.name) : undefined
+                activeSearch ? splunkSearchbaseUrl(activeSearch.name) : undefined
             }
             renderInDocumentBody
             dialogClassName="dashboard-builder-drilldown-modal"

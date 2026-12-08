@@ -67,7 +67,7 @@ for (const mode of ['metric-info', 'drilldown']) {
         const result = render(mode);
         assert.equal(result.nodes.filter((node) => node.type === Core).length, 1);
         assert.equal(result.nodes.filter((node) => node.type === Guidance).length, 1);
-        assert.equal(result.tree.props.openInSearchbaseHref, '/en-US/app/searchbase/start#/edit/primary#basic-information');
+        assert.equal(result.tree.props.openInSearchbaseHref, '/en-US/app/searchbase/start#/view/primary');
         assert.equal(result.builds.length, 1);
         assert.equal(result.builds[0][1], result.timeRange);
         assert.match(result.builds[0][0].content.search, /Account="lab"/);

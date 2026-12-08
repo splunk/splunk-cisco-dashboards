@@ -12,7 +12,7 @@ import {
   EyeOff,
   Trash2,
 } from "@/common/icons/SuiIcon";
-import { splunkSearchbaseEditUrl } from "@/common/lib/splunkSearchUrl";
+import { splunkSearchbaseUrl } from "@/common/lib/splunkSearchUrl";
 
 export interface TileRemovalAction {
   kind: "hide" | "remove";
@@ -110,7 +110,7 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
   const openInSearchbase = () => {
     if (!searchbaseId) return;
     window.open(
-      splunkSearchbaseEditUrl(searchbaseId),
+      splunkSearchbaseUrl(searchbaseId),
       "_blank",
       "noopener,noreferrer",
     );
