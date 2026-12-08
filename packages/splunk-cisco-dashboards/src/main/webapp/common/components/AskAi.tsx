@@ -211,6 +211,7 @@ interface Result {
 }
 
 interface DraftReview {
+    addingToSearchbase?: boolean;
     id?: string;
     validatedSpl?: string;
     editedSpl?: string;
@@ -536,6 +537,7 @@ export default function AskAi({
                 const saved = await saveDraftToSearchbase(draft, id, {
                     description: turn.draftReview?.editedSpl === undefined ? reply.explanation : draft.title,
                     reference: turn.draftReference,
+                    manuallyReviewed: turn.draftReview?.addingToSearchbase,
                 }, signal, (spl) => {
                     if (spl !== undefined) updateDraftReview(turn.id, { id, validatedSpl: spl });
                     else if (!turn.draftReview?.id) updateDraftReview(turn.id, { id: undefined });
@@ -792,6 +794,22 @@ export default function AskAi({
         const viewLabel = draftReview?.saved ? 'View saved SPL' : 'View draft SPL';
         const explainLabel = draftReview?.saved ? 'Explain this search' : 'Explain this draft';
 
+        const draftFields = (
+            <Content>
+                <ControlGroup label="Search name">
+                    <Text value={draftTitle} maxLength={160} disabled={editsLocked}
+                        onChange={(_, { value }) => updateDraftReview(turn.id, { title: value, error: undefined })} />
+                </ControlGroup>
+                <ControlGroup label="Search SPL">
+                    <TextArea value={draftSpl} rowsMin={3} rowsMax={9} disabled={editsLocked}
+                        spellCheck={false} autoCorrect="off" autoCapitalize="off"
+                        onChange={(_, { value }) => updateDraftReview(turn.id, {
+                            editedSpl: value, validatedSpl: undefined, error: undefined, copyStatus: undefined,
+                        })} />
+                </ControlGroup>
+            </Content>
+        );
+
         return (
             <ChatReply aria-label={latest ? 'Latest Ask AI reply' : 'Earlier Ask AI reply'}
                 data-ask-ai-draft-card={draft ? '' : undefined}>
@@ -827,21 +845,15 @@ export default function AskAi({
                                     aria-label={`Copy SPL for ${draftTitle}`}
                                     onClick={(event) => { void copyDraft(turn.id, draftSpl, event.currentTarget); }} />
                             )}
-                            {searchbaseInstalled === true && (draftReview?.saved ? (
+                            {searchbaseInstalled === true && draftReview?.saved && (
                                 <Link appearance="standalone" openInNewContext
                                     to={splunkSearchbaseEditUrl(draftReview.saved.id)}>
                                     Open in Searchbase
                                 </Link>
-                            ) : (!settings?.writable || !canValidate) && (
-                                <Tooltip content="Opens the Add search form. Use Copy SPL to paste the query into the form." wrapContent>
-                                    <Link appearance="standalone" openInNewContext to={`${splunkSearchbaseEditUrl()}#/add/`}>
-                                        Open Searchbase form
-                                    </Link>
-                                </Tooltip>
-                            ))}
-                            {!draftReview?.saved && settings?.writable && canValidate && (
-                                <Button appearance="secondary" label="Save to Searchbase" disabled={actionsDisabled}
-                                    onClick={(event) => { void reviewDraft(turn, true, event.currentTarget); }} />
+                            )}
+                            {!draftReview?.saved && settings?.writable && !draftReview?.addingToSearchbase && (
+                                <Button appearance="secondary" label="Add to Searchbase" disabled={actionsDisabled}
+                                    onClick={() => updateDraftReview(turn.id, { addingToSearchbase: true })} />
                             )}
                             <Button appearance="secondary" label={explainLabel} aria-label={`${explainLabel} for ${draftTitle}`}
                                 disabled={actionsDisabled}
@@ -851,8 +863,7 @@ export default function AskAi({
                                 }} />
                         </ActionRow>
                         {requiresManualReview && (
-                            <p>Review the draft SPL before opening it. Open in Search runs it with your workspace time range.
-                                {settings?.writable && ' To save from Ask AI, revise it in Edit draft.'}</p>
+                            <p>Review the draft SPL before opening it. Open in Search runs it with your workspace time range.</p>
                         )}
                         <SearchStatus role="status">{draftReview?.copyStatus}</SearchStatus>
                         {draftReview?.error && <Message type="error" role="alert">{draftReview.error}</Message>}
@@ -865,24 +876,23 @@ export default function AskAi({
                                 <code><SplSyntax spl={draftSpl} /></code>
                             </pre>
                         </CollapsiblePanel>
-                        {!draftReview?.saved && (
+                        {!draftReview?.saved && (draftReview?.addingToSearchbase ? (
+                            <Content>
+                                <Heading level={4} variant="title4">Review before adding to Searchbase</Heading>
+                                {draftFields}
+                                <ActionRow>
+                                    <Button label="Save to Searchbase" disabled={actionsDisabled}
+                                        onClick={(event) => { void reviewDraft(turn, true, event.currentTarget); }} />
+                                    <Button label="Cancel" disabled={editsLocked}
+                                        onClick={() => updateDraftReview(turn.id, { addingToSearchbase: false })} />
+                                </ActionRow>
+                            </Content>
+                        ) : (
                             <CollapsiblePanel appearance="subtle" inset={false}
                                 title={<>Edit draft<ScreenReaderContent> for {draftTitle}</ScreenReaderContent></>}>
-                                <Content>
-                                    <ControlGroup label="Search name">
-                                        <Text value={draftTitle} maxLength={160} disabled={editsLocked}
-                                            onChange={(_, { value }) => updateDraftReview(turn.id, { title: value, error: undefined })} />
-                                    </ControlGroup>
-                                    <ControlGroup label="Search SPL">
-                                        <TextArea value={draftSpl} rowsMin={3} rowsMax={9} disabled={editsLocked}
-                                            spellCheck={false} autoCorrect="off" autoCapitalize="off"
-                                            onChange={(_, { value }) => updateDraftReview(turn.id, {
-                                                editedSpl: value, validatedSpl: undefined, error: undefined, copyStatus: undefined,
-                                            })} />
-                                    </ControlGroup>
-                                </Content>
+                                {draftFields}
                             </CollapsiblePanel>
-                        )}
+                        ))}
                     </>
                 ) : recommendation && (
                     <>

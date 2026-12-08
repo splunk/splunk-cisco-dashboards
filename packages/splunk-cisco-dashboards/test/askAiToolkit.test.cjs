@@ -305,3 +305,21 @@ test("draft saves use complete defaults without a reference and require a signed
   await assert.rejects(load({ username: "", fetch: async () => assert.fail("No save without an author") })
     .saveDraftToSearchbase(draft, "ask_ai_test", { description: "" }, new AbortController().signal), /signed-in author/);
 });
+
+test("manual review parses the displayed macro draft before writing and never dispatches it", async () => {
+  const draft = { title: "Reviewed macro", spl: "index=example `custom_filter` | stats count" };
+  const id = "ask_ai_review_test";
+  const catalogue = [{ id, ownerApp: "splunk-cisco-dashboards", searchName: draft.title, search: `search ${draft.spl}` }];
+  const calls = [];
+  const api = load({ catalogue, fetch: async (url, options) => {
+    calls.push({ url, body: options.body });
+    return { ok: true };
+  } });
+  const signal = new AbortController().signal;
+  await assert.rejects(api.saveDraftToSearchbase(draft, id, { description: "" }, signal), /manual review/);
+  assert.equal(calls.length, 0);
+  assert.equal(await api.saveDraftToSearchbase(draft, id, { description: "", manuallyReviewed: true }, signal), catalogue[0]);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].body.get("parse_only"), "true");
+  assert.equal(calls[1].body.get("search"), catalogue[0].search);
+});
