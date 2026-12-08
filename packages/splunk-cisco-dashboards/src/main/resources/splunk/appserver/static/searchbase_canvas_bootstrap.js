@@ -4,10 +4,8 @@
  * Simple XML loads this file via RequireJS and the bundle mounts into
  * #scan-root inside the dashboard's HTML panel.
  */
-var scdAssetVersion = Date.now();
 require([
-    '/static/app/splunk-cisco-dashboards/pages/searchbase_canvas.js?v=' +
-        scdAssetVersion,
-], function () {
+    `/static/app/splunk-cisco-dashboards/pages/searchbase_canvas.js?v=${Date.now()}`,
+], () => {
     // The React bundle self-initializes on load.
 });

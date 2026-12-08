@@ -101,7 +101,8 @@ test('native flag selects the native workspace bundle after a successful setup g
     await flushMicrotasks();
     assert.equal(bundleScripts(state).length, 1);
     assert.match(bundleScripts(state)[0].src, /^\/static\/app\/splunk-cisco-dashboards\/pages\/workspace_insights\.js\?v=\d+$/);
-    state.context.scdLoadExecutiveInsightsBundle();
+    runBootstrap(state);
+    await flushMicrotasks();
     assert.equal(bundleScripts(state).length, 1, 'Repeated bootstrap calls must not duplicate the workspace bundle');
 });
 

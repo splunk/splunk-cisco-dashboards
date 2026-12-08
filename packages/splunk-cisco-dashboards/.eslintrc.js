@@ -1,6 +1,12 @@
 module.exports = {
     extends: '@splunk/eslint-config/browser-prettier',
     overrides: [{
+        files: ['src/main/resources/splunk/appserver/static/*.js'],
+        env: { amd: true },
+        // Simple XML loads these entry points with the platform RequireJS loader.
+        rules: { 'import/no-amd': 'off', 'import/no-dynamic-require': 'off', 'global-require': 'off' },
+        globals: { module: 'readonly' },
+    }, {
         files: ['*.ts', '*.tsx'],
         parser: '@typescript-eslint/parser',
         plugins: ['@typescript-eslint'],

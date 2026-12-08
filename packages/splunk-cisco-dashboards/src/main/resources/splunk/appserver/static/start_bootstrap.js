@@ -1,4 +1,3 @@
-/* global module */
 
 /**
  * First-run setup controller backed by setup.conf.
