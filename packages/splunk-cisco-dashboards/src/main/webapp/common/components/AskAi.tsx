@@ -262,7 +262,7 @@ export default function AskAi({
     const loading = phase !== null;
     const [destinationId, setDestinationId] = useState('');
     const [adding, setAdding] = useState(false);
-    const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
+    const [feedback, setFeedback] = useState<{ text: string; error?: boolean; savedId?: string } | null>(null);
 
     const [settings, setSettings] = useState<AskAiSettings>();
     const [conversation, setConversation] = useState<ChatTurn[]>([]);
@@ -546,7 +546,7 @@ export default function AskAi({
                 });
                 review = { saved };
                 if (requestDrawerRevision === drawerRevision.current) {
-                    setFeedback({ text: `Saved “${saved.searchName}” to Searchbase.` });
+                    setFeedback({ text: `Saved “${saved.searchName}” to Searchbase.`, savedId: saved.id });
                 }
                 setResult((current) => {
                     if (!current) return { question: turn.question, ambiguousIds: new Set(), records: [saved], visibleCount: 1 };
@@ -946,7 +946,21 @@ export default function AskAi({
                 : 'Waiting for the model’s answer…';
     }
     const feedbackMessage = feedback && (
-        <Message type={feedback.error ? 'error' : 'success'} role={feedback.error ? 'alert' : 'status'}>{feedback.text}</Message>
+        <Message type={feedback.error ? 'error' : 'success'} role={feedback.error ? 'alert' : 'status'}>
+            {feedback.text}
+            {feedback.savedId && searchbaseInstalled === true && <>
+                {' Would you like to open it?'}
+                <ActionRow>
+                    <Link appearance="standalone" openInNewContext to={splunkSearchbaseEditUrl(feedback.savedId)}>
+                        Open in Searchbase
+                    </Link>
+                    <Button appearance="subtle" label="Not now" onClick={() => {
+                        setFeedback(null);
+                        chatInput.current?.focus({ preventScroll: true });
+                    }} />
+                </ActionRow>
+            </>}
+        </Message>
     );
     const askButtonLabel = modelFailed && question.trim() === currentTurn.question
         ? 'Try Ask AI again'
