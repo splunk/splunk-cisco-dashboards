@@ -1856,6 +1856,22 @@
     ace-builds "^1.44.0"
     lodash "^4.18.1"
 
+"@splunk/react-search@^8.0.0":
+  version "8.0.0"
+  resolved "https://registry.yarnpkg.com/@splunk/react-search/-/react-search-8.0.0.tgz#8f49de7f7ae53b18f31e52279abb8f6ff034c005"
+  integrity sha512-9iET8c36IRelKNkmZV4nxlCQi7JUTExVCAa04n+M/86VLkMZzSZVvpKRJNbzxBdqTDaNqRrhZMoTYKsUHKp3bg==
+  dependencies:
+    "@splunk/moment" "^0.7.0"
+    "@splunk/react-icons" "^5.13.0"
+    "@splunk/react-time-range" "^12.1.1"
+    "@splunk/react-ui" "^5.12.0"
+    "@splunk/splunk-utils" "^4.0.0"
+    "@splunk/themes" "^1.9.0"
+    "@splunk/time-range-utils" "^3.4.1"
+    "@splunk/ui-utils" "^1.14.0"
+    ace-builds "^1.44.0"
+    lodash "^4.18.1"
+
 "@splunk/react-time-range@^11.3.0":
   version "11.3.0"
   resolved "https://registry.npmjs.org/@splunk/react-time-range/-/react-time-range-11.3.0.tgz#7297e8916e8a1411c7080265174a452a47e3412b"
@@ -1863,6 +1879,16 @@
   dependencies:
     "@babel/runtime" "^7.27.6"
     lodash "^4.17.19"
+    prop-types "^15.6.0"
+
+"@splunk/react-time-range@^12.1.1":
+  version "12.2.0"
+  resolved "https://registry.yarnpkg.com/@splunk/react-time-range/-/react-time-range-12.2.0.tgz#5770dd4f11a66c2f01926ef9a14ab11fc2b96fa8"
+  integrity sha512-7b/ZBjvsLTVeUfmyKXy/lIjA4kMUhhjNN6pt56o0TkiPE1vyL1q+Z0ekEW6w487HTKaFVluNc+B+ZJKN/RBl4Q==
+  dependencies:
+    "@babel/runtime" "^7.27.6"
+    "@types/prop-types" "^15.7.14"
+    lodash "^4.18.1"
     prop-types "^15.6.0"
 
 "@splunk/react-time-range@~12.0.0":
@@ -2361,7 +2387,7 @@
   resolved "https://registry.npmjs.org/@types/prismjs/-/prismjs-1.26.6.tgz#6ea27c126d645319ae4f7055eda63a9e835c0187"
   integrity sha512-vqlvI7qlMvcCBbVe0AKAb4f97//Hy0EBTaiW8AalRnG/xAN5zOiWWyrNqNXeq8+KAuvRewjCVY1+IPxk4RdNYw==
 
-"@types/prop-types@*", "@types/prop-types@^15.0.0":
+"@types/prop-types@*", "@types/prop-types@^15.0.0", "@types/prop-types@^15.7.14":
   version "15.7.15"
   resolved "https://registry.npmjs.org/@types/prop-types/-/prop-types-15.7.15.tgz#e6e5a86d602beaca71ce5163fadf5f95d70931c7"
   integrity sha512-F6bEyamV9jKGAFBEmlQnesRPGOQqS2+Uwi0Em15xenOxHaf2hv6L8YCVn3rPdPJOiJfPiCnLIRyvwVaqMY3MIw==
