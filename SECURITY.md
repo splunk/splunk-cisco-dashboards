@@ -8,7 +8,7 @@ Security reports are evaluated against the current repository code. Include the 
 
 Please do not disclose suspected vulnerabilities in public issues, discussions, pull requests, or support forums.
 
-For vulnerabilities in this repository, use GitHub's **Report a vulnerability** option on the Security tab when it is available. If you do not see that option, open an issue asking the maintainers for a private reporting channel. Do not include vulnerability details in that public request.
+For vulnerabilities in this repository, use **Report a vulnerability** on GitHub's Security tab or email [security@splunk.com](mailto:security@splunk.com).
 
 For vulnerabilities affecting a Cisco product or service, contact the Cisco Product Security Incident Response Team at [psirt@cisco.com](mailto:psirt@cisco.com).
 
