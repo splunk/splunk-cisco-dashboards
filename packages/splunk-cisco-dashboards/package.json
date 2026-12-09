@@ -60,7 +60,7 @@
         "@splunk/visualization-themes": "28.8.0",
         "@splunk/visualizations": "28.8.0",
         "@splunk/visualizations-shared": "28.8.0",
-        "@xyflow/react": "^12.10.2",
+        "@xyflow/react": "^13.0.3",
         "clsx": "^2.1.1",
         "crypto-js": "^4.2.0",
         "dompurify": "^3.5.0",
