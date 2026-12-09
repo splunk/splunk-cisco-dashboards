@@ -6,6 +6,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const React = require("react");
+const { DOMParser } = require("@xmldom/xmldom");
 const { renderToStaticMarkup } = require("react-dom/server");
 
 const sourcePath = path.resolve(__dirname, "../src/main/webapp/common/services/askSearchbase.ts");
@@ -149,12 +150,13 @@ test("SPL highlighting preserves whitespace, quotes, and copyable search text", 
   });
   const highlighted = {};
   new Function("exports", "require", outputText)(highlighted, require);
-  const spl = '`index_catalyst`\n|   where status="up" AND count>=2';
+  const spl = '`index_catalyst`\n|   where status="up" AND count>=2 AND label="<up & ready>"';
   const html = renderToStaticMarkup(React.createElement(highlighted.SplSyntax, { spl }));
   assert.match(html, /data-spl-token="command"[^>]*>\|   where/);
   assert.match(html, /data-spl-token="macro"/);
   assert.match(html, /data-spl-token="string"/);
-  assert.equal(html.replace(/<[^>]*>/g, "").replaceAll("&quot;", '"').replaceAll("&gt;", ">"), spl);
+  const rendered = new DOMParser().parseFromString(`<pre>${html}</pre>`, "application/xml");
+  assert.equal(rendered.documentElement.textContent, spl);
 });
 
 test("Ask AI grounds a compound Meraki question in the search intent before the explanation request", () => {

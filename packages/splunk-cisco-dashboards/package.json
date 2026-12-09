@@ -104,6 +104,7 @@
         "@types/styled-components": "^5.1.36",
         "@typescript-eslint/eslint-plugin": "8.75.0",
         "@typescript-eslint/parser": "8.75.0",
+        "@xmldom/xmldom": "0.8.15",
         "autoprefixer": "^10.4.20",
         "babel-loader": "^9.2.0",
         "copy-webpack-plugin": "^11.0.0",
