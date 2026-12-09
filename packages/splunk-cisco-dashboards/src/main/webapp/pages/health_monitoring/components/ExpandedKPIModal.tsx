@@ -33,7 +33,9 @@ export const ExpandedKPIModal: React.FC<ExpandedKPIModalProps> = ({
     });
 
     useEffect(() => {
-        if (!kpi) return undefined;
+        if (!kpi) {
+            return undefined;
+        }
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
         return () => {
@@ -41,7 +43,9 @@ export const ExpandedKPIModal: React.FC<ExpandedKPIModalProps> = ({
         };
     }, [kpi]);
 
-    if (!kpi || typeof document === 'undefined') return null;
+    if (!kpi || typeof document === 'undefined') {
+        return null;
+    }
 
     const portalTarget = document.getElementById('scan-root') ?? document.body;
     const Icon = iconRegistry[kpi.icon];
@@ -61,11 +65,11 @@ export const ExpandedKPIModal: React.FC<ExpandedKPIModalProps> = ({
     const thresholds = getThresholdSummary(kpi);
 
     return createPortal(
-        <div
+        <div // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- Backdrop dismissal supplements the keyboard-accessible Close control.
             ref={dialogRef}
             className="fixed inset-0 z-[9998] flex items-center justify-center sui-bg-page p-4 backdrop-blur-sm"
             onMouseDown={(event) => {
-                if (event.target === event.currentTarget) onClose();
+                if (event.target === event.currentTarget) {onClose();}
             }}
             role="dialog"
             aria-modal="true"

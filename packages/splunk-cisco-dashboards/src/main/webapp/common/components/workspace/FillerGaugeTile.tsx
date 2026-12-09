@@ -44,8 +44,12 @@ export interface FillerGaugeTileProps {
 }
 
 const toFiniteNumber = (value: string | number): number | null => {
-    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-    if (typeof value !== 'string') return null;
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? value : null;
+    }
+    if (typeof value !== 'string') {
+        return null;
+    }
     const parsed = Number(value.trim());
     return Number.isFinite(parsed) ? parsed : null;
 };

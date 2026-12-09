@@ -31,23 +31,26 @@ const isValidSearchIdentity = (value: unknown): value is string =>
     typeof value === 'string' &&
     value.trim().length > 0 &&
     value.trim().length <= 256 &&
+    // eslint-disable-next-line no-control-regex -- The control-byte range is intentional for this input check.
     !/[\x00-\x1F\x7F]/.test(value);
 
 const storageKeyForWorkspace = (workspaceId?: WorkspaceId): string =>
     workspaceStorageKey(STORAGE_KEY, workspaceId ?? EXECUTIVE_WORKSPACE_SOURCE_ID);
 
 const readFromStorage = (storageKey: string): SearchbaseDrilldownMap => {
-    if (typeof window === 'undefined' || !window.localStorage) return {};
+    if (typeof window === 'undefined' || !window.localStorage) {return {};}
     try {
         const raw = readUserScopedStorageItem(storageKey);
-        if (!raw) return {};
+        if (!raw) {return {};}
         const parsed = JSON.parse(raw) as Partial<PersistedShape>;
         if (!parsed || parsed.v !== STORAGE_VERSION || !parsed.drilldowns) {
             return {};
         }
         const cleaned: SearchbaseDrilldownMap = {};
         for (const [source, target] of Object.entries(parsed.drilldowns)) {
-            if (!isValidSearchIdentity(source)) continue;
+            if (!isValidSearchIdentity(source)) {
+                continue;
+            }
             if (target === null || isValidSearchIdentity(target)) {
                 cleaned[source.trim()] = target === null ? null : target.trim();
             }
@@ -62,7 +65,9 @@ const writeToStorage = (
     storageKey: string,
     drilldowns: SearchbaseDrilldownMap
 ): void => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
     try {
         const payload: PersistedShape = { v: STORAGE_VERSION, drilldowns };
         window.localStorage.setItem(storageKey, JSON.stringify(payload));
@@ -84,7 +89,9 @@ export const usePersistedSearchbaseDrilldowns = (
 
     const setDrilldown = useCallback(
         (sourceSearchName: string, drilldownSearchName: string | null) => {
-            if (!isValidSearchIdentity(sourceSearchName)) return;
+            if (!isValidSearchIdentity(sourceSearchName)) {
+                return;
+            }
             setDrilldowns((prev) => {
                 const next: SearchbaseDrilldownMap = { ...prev };
                 const source = sourceSearchName.trim();
@@ -100,7 +107,9 @@ export const usePersistedSearchbaseDrilldowns = (
     );
 
     const clearDrilldown = useCallback((sourceSearchName: string) => {
-        if (!isValidSearchIdentity(sourceSearchName)) return;
+        if (!isValidSearchIdentity(sourceSearchName)) {
+            return;
+        }
         setDrilldowns((prev) => {
             const next: SearchbaseDrilldownMap = { ...prev };
             delete next[sourceSearchName.trim()];

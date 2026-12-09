@@ -18,7 +18,9 @@ interface KPISectionProps {
 
 const matchesSearch = (kpi: KPIInstance, searchTerm: string): boolean => {
     const query = searchTerm.trim().toLowerCase();
-    if (!query) return true;
+    if (!query) {
+        return true;
+    }
     return [
         kpi.title,
         kpi.subtitle,

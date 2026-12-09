@@ -44,13 +44,19 @@ const isSectionId = (
     (availableSections as readonly string[]).includes(raw);
 
 const cleanTileIds = (ids: unknown): string[] => {
-    if (!Array.isArray(ids)) return [];
+    if (!Array.isArray(ids)) {
+        return [];
+    }
     const out: string[] = [];
     const seen = new Set<string>();
     ids.forEach((id) => {
-        if (typeof id !== 'string') return;
+        if (typeof id !== 'string') {
+            return;
+        }
         const trimmed = id.trim();
-        if (!TILE_ID_PATTERN.test(trimmed) || seen.has(trimmed)) return;
+        if (!TILE_ID_PATTERN.test(trimmed) || seen.has(trimmed)) {
+            return;
+        }
         seen.add(trimmed);
         out.push(trimmed);
     });
@@ -61,17 +67,19 @@ const readFromStorage = (
     storageKey: string,
     availableSections: readonly SectionId[]
 ): SectionHiddenTileMap => {
-    if (typeof window === 'undefined' || !window.localStorage) return {};
+    if (typeof window === 'undefined' || !window.localStorage) {return {};}
     try {
         const raw = readUserScopedStorageItem(storageKey);
-        if (!raw) return {};
+        if (!raw) {return {};}
         const parsed = JSON.parse(raw) as Partial<PersistedShape>;
-        if (!parsed || parsed.v !== STORAGE_VERSION || !parsed.hidden) return {};
+        if (!parsed || parsed.v !== STORAGE_VERSION || !parsed.hidden) {return {};}
         const out: SectionHiddenTileMap = {};
         Object.entries(parsed.hidden).forEach(([section, ids]) => {
-            if (!isSectionId(section, availableSections)) return;
+            if (!isSectionId(section, availableSections)) {
+                return;
+            }
             const cleaned = cleanTileIds(ids);
-            if (cleaned.length > 0) out[section] = cleaned;
+            if (cleaned.length > 0) {out[section] = cleaned;}
         });
         return out;
     } catch {
@@ -83,7 +91,9 @@ const writeToStorage = (
     storageKey: string,
     hidden: SectionHiddenTileMap
 ): void => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
     try {
         const payload: PersistedShape = { v: STORAGE_VERSION, hidden };
         window.localStorage.setItem(storageKey, JSON.stringify(payload));
@@ -113,9 +123,13 @@ export const usePersistedSectionHiddenTiles = (
     );
 
     useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
+        if (typeof window === 'undefined') {
+            return undefined;
+        }
         const onStorage = (e: StorageEvent) => {
-            if (e.key !== storageKey) return;
+            if (e.key !== storageKey) {
+                return;
+            }
             setHidden(readFromStorage(storageKey, availableSections));
         };
         window.addEventListener('storage', onStorage);
@@ -136,12 +150,18 @@ export const usePersistedSectionHiddenTiles = (
 
     const hideTile = useCallback(
         (section: SectionId, tileId: string) => {
-            if (!isSectionId(section, availableSections)) return;
+            if (!isSectionId(section, availableSections)) {
+                return;
+            }
             const cleanId = tileId.trim();
-            if (!TILE_ID_PATTERN.test(cleanId)) return;
+            if (!TILE_ID_PATTERN.test(cleanId)) {
+                return;
+            }
             setHidden((prev) => {
                 const current = prev[section] ?? [];
-                if (current.includes(cleanId)) return prev;
+                if (current.includes(cleanId)) {
+                    return prev;
+                }
                 const next: SectionHiddenTileMap = {
                     ...prev,
                     [section]: [...current, cleanId],
@@ -155,13 +175,19 @@ export const usePersistedSectionHiddenTiles = (
 
     const showTile = useCallback(
         (section: SectionId, tileId: string) => {
-            if (!isSectionId(section, availableSections)) return;
+            if (!isSectionId(section, availableSections)) {
+                return;
+            }
             const cleanId = tileId.trim();
-            if (!TILE_ID_PATTERN.test(cleanId)) return;
+            if (!TILE_ID_PATTERN.test(cleanId)) {
+                return;
+            }
             setHidden((prev) => {
                 const current = prev[section] ?? [];
                 const filtered = current.filter((id) => id !== cleanId);
-                if (filtered.length === current.length) return prev;
+                if (filtered.length === current.length) {
+                    return prev;
+                }
                 const next: SectionHiddenTileMap = { ...prev };
                 if (filtered.length > 0) {
                     next[section] = filtered;

@@ -326,7 +326,9 @@ export async function updateDashMetadata(
 }
 
 const normalizeDeleteTarget = (target) => {
-    if (!target) return undefined;
+    if (!target) {
+        return undefined;
+    }
     if (/^https?:\/\//i.test(target)) {
         const url = new URL(target);
         return `${url.pathname}${url.search}`;
@@ -346,11 +348,11 @@ export async function deleteDashboard(
     app = INSIGHTS_APP_ID,
     owner = 'nobody',
     sharing = 'app',
-    deleteLink,
+    deleteLink = undefined,
 ) {
     const targets = [];
     const normalizedDeleteLink = normalizeDeleteTarget(deleteLink);
-    if (normalizedDeleteLink) targets.push(normalizedDeleteLink);
+    if (normalizedDeleteLink) {targets.push(normalizedDeleteLink);}
 
     const namespaceOwners =
         sharing === 'user' ? [owner] : Array.from(new Set([owner, 'nobody'].filter(Boolean)));
@@ -371,8 +373,11 @@ export async function deleteDashboard(
 
     let lastResponse;
     for (const target of Array.from(new Set(targets))) {
+        // eslint-disable-next-line no-await-in-loop -- Try the next ownership namespace only when removal in the current namespace fails.
         const data = await requestJson(target, { method: 'DELETE' });
-        if (data.status !== 404) return data;
+        if (data.status !== 404) {
+            return data;
+        }
         lastResponse = data;
     }
 
@@ -446,8 +451,12 @@ export function isVersionLower(current, target) {
     for (let i = 0; i < length; i += 1) {
         const c = currentParts[i] || 0;
         const t = targetParts[i] || 0;
-        if (c < t) return true;
-        if (c > t) return false;
+        if (c < t) {
+            return true;
+        }
+        if (c > t) {
+            return false;
+        }
     }
 
     return false;

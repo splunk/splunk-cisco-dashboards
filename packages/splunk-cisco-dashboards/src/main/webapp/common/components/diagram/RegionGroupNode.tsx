@@ -47,8 +47,8 @@
  */
 
 import React from 'react';
-import { Layers } from '@/common/icons/SuiIcon';
 import { NodeResizer } from '@xyflow/react';
+import { Layers } from '@/common/icons/SuiIcon';
 import { cn } from '@/common/lib/utils';
 
 export interface RegionGroupNodeData {

@@ -50,19 +50,6 @@ import React, {
     useState,
 } from 'react';
 import Button from '@splunk/react-ui/Button';
-import {
-    Trash2,
-    Undo2,
-    Redo2,
-    AlertTriangle,
-    Info,
-    X as XIcon,
-    ZoomIn,
-    ZoomOut,
-    House,
-    Maximize2,
-    HelpCircle,
-} from '@/common/icons/SuiIcon';
 import { type LucideIcon } from 'lucide-react';
 import {
     ReactFlow,
@@ -85,10 +72,22 @@ import {
     type ReactFlowInstance,
     type XYPosition,
     type Viewport,
-    type OnConnectStartParams,
     type OnNodeDrag,
     type NodeTypes,
 } from '@xyflow/react';
+import {
+    Trash2,
+    Undo2,
+    Redo2,
+    AlertTriangle,
+    Info,
+    X as XIcon,
+    ZoomIn,
+    ZoomOut,
+    House,
+    Maximize2,
+    HelpCircle,
+} from '@/common/icons/SuiIcon';
 import '@xyflow/react/dist/style.css';
 import { cn } from '@/common/lib/utils';
 import { TOPOLOGY_NODE_TYPES } from '@/common/components/topology/shapes';
@@ -212,12 +211,16 @@ const viewportToTransform = ({ x, y, zoom }: Viewport): string =>
     `translate(${x}px, ${y}px) scale(${zoom})`;
 
 const parseViewportTransform = (transform: string | undefined): Viewport | null => {
-    if (!transform) return null;
+    if (!transform) {
+        return null;
+    }
     const match = transform.match(
         /translate\((-?\d+(?:\.\d+)?)px,\s*(-?\d+(?:\.\d+)?)px\)\s*scale\((-?\d+(?:\.\d+)?)\)/
     );
 
-    if (!match) return null;
+    if (!match) {
+        return null;
+    }
 
     return {
         x: Number(match[1]),
@@ -437,14 +440,20 @@ const resolveEffectiveStatus = (
     candidateHosts: Array<string | undefined | null>,
     hostVisibility: HostVisibilityIndex | null
 ): HealthStatus => {
-    if (!hostVisibility) return assetStatus;
+    if (!hostVisibility) {
+        return assetStatus;
+    }
     let positivelySilent = false;
     for (const host of candidateHosts) {
         const reporting = hostVisibility.isReporting(host);
-        if (reporting === true) return 'healthy';
-        if (reporting === false) positivelySilent = true;
+        if (reporting === true) {
+            return 'healthy';
+        }
+        if (reporting === false) {positivelySilent = true;}
     }
-    if (positivelySilent) return 'critical';
+    if (positivelySilent) {
+        return 'critical';
+    }
     // Every candidate is `undefined` (host not in the metadata
     // index at all) — fall back to the asset feed's own answer.
     return assetStatus;
@@ -454,24 +463,44 @@ const resolveLegacySplunkShape = (
     saved: SavedDiagramNode,
     fallback: DeviceShapeId
 ): DeviceShapeId => {
-    if (fallback.startsWith('splunk_')) return fallback;
-    if (!['server', 'database', 'cloud', 'generic'].includes(fallback)) return fallback;
+    if (fallback.startsWith('splunk_')) {
+        return fallback;
+    }
+    if (!['server', 'database', 'cloud', 'generic'].includes(fallback)) {
+        return fallback;
+    }
     const vendor = (saved.vendor ?? '').toLowerCase();
     const text = [saved.label, saved.shortLabel, saved.model, saved.type]
         .filter((v): v is string => typeof v === 'string')
         .join(' ')
         .toLowerCase();
-    if (vendor !== 'splunk' && !text.includes('splunk')) return fallback;
+    if (vendor !== 'splunk' && !text.includes('splunk')) {
+        return fallback;
+    }
     if (text.includes('search head cluster') || text.includes('shc')) {
         return 'splunk_search_head_cluster';
     }
-    if (text.includes('search head')) return 'splunk_search_head';
-    if (text.includes('indexer')) return 'splunk_indexer';
-    if (text.includes('cluster manager')) return 'splunk_cluster_manager';
-    if (text.includes('deployment server')) return 'splunk_deployment_server';
-    if (text.includes('deployer')) return 'splunk_deployer';
-    if (text.includes('license manager')) return 'splunk_license_manager';
-    if (text.includes('monitoring console')) return 'splunk_monitoring_console';
+    if (text.includes('search head')) {
+        return 'splunk_search_head';
+    }
+    if (text.includes('indexer')) {
+        return 'splunk_indexer';
+    }
+    if (text.includes('cluster manager')) {
+        return 'splunk_cluster_manager';
+    }
+    if (text.includes('deployment server')) {
+        return 'splunk_deployment_server';
+    }
+    if (text.includes('deployer')) {
+        return 'splunk_deployer';
+    }
+    if (text.includes('license manager')) {
+        return 'splunk_license_manager';
+    }
+    if (text.includes('monitoring console')) {
+        return 'splunk_monitoring_console';
+    }
     if (text.includes('heavy forwarder') || text.includes('hwf')) {
         return 'splunk_heavy_forwarder';
     }
@@ -481,8 +510,12 @@ const resolveLegacySplunkShape = (
     if (text.includes('intermediate forwarder') || text.includes('intermediary forwarder')) {
         return 'splunk_intermediate_forwarder';
     }
-    if (text.includes('edge processor')) return 'splunk_edge_processor';
-    if (text.includes('connect for syslog') || text.includes('sc4s')) return 'splunk_sc4s';
+    if (text.includes('edge processor')) {
+        return 'splunk_edge_processor';
+    }
+    if (text.includes('connect for syslog') || text.includes('sc4s')) {
+        return 'splunk_sc4s';
+    }
     if (text.includes('data collection') || text.includes('idm')) {
         return 'splunk_data_collection';
     }
@@ -529,7 +562,7 @@ const findCiscoModelToken = (value: string): string | undefined => {
 const inferCustomStencilHardware = (
     asset: CustomStencilAsset | undefined
 ): InferredCustomStencilHardware => {
-    if (!asset) return {};
+    if (!asset) {return {};}
     const source = `${asset.label} ${asset.id}`;
     const model = findCiscoModelToken(source);
     const ciscoLike =
@@ -635,8 +668,8 @@ const savedNodeToRF = (
         saved.label,
         saved.shortLabel,
         saved.assetId,
-        live?.raw['hostname'] as string | undefined,
-        live?.raw['device_name'] as string | undefined,
+        live?.raw.hostname as string | undefined,
+        live?.raw.device_name as string | undefined,
     ];
     const effectiveStatus = resolveEffectiveStatus(
         assetStatus,
@@ -977,11 +1010,15 @@ const findRegionForPoint = (nodes: RFNode[], point: XYPosition): RFNode | null =
     let best: RFNode | null = null;
     let bestArea = Infinity;
     for (const n of nodes) {
-        if (n.type !== REGION_NODE_TYPE) continue;
+        if (n.type !== REGION_NODE_TYPE) {
+            continue;
+        }
         const w = typeof n.style?.width === 'number' ? (n.style.width as number) : 0;
         const h =
             typeof n.style?.height === 'number' ? (n.style.height as number) : 0;
-        if (w <= 0 || h <= 0) continue;
+        if (w <= 0 || h <= 0) {
+            continue;
+        }
         const x0 = n.position.x;
         const y0 = n.position.y;
         const x1 = x0 + w;
@@ -1001,12 +1038,16 @@ const findRegionForPoint = (nodes: RFNode[], point: XYPosition): RFNode | null =
 const getRegionRect = (
     node: RFNode
 ): { x: number; y: number; width: number; height: number } | null => {
-    if (node.type !== REGION_NODE_TYPE) return null;
+    if (node.type !== REGION_NODE_TYPE) {
+        return null;
+    }
     const width =
         typeof node.style?.width === 'number' ? (node.style.width as number) : 0;
     const height =
         typeof node.style?.height === 'number' ? (node.style.height as number) : 0;
-    if (width <= 0 || height <= 0) return null;
+    if (width <= 0 || height <= 0) {
+        return null;
+    }
     return { x: node.position.x, y: node.position.y, width, height };
 };
 
@@ -1015,7 +1056,9 @@ const getRegionOverlapRatio = (
     region: RFNode
 ): number => {
     const regionRect = getRegionRect(region);
-    if (!regionRect) return 0;
+    if (!regionRect) {
+        return 0;
+    }
     return (
         getRectOverlapArea(shapeRect, regionRect) /
         (shapeRect.width * shapeRect.height)
@@ -1035,12 +1078,16 @@ const findRegionForRect = (
     shapeRect: { x: number; y: number; width: number; height: number },
     options?: { preferredRegionId?: string | null }
 ): RFNode | null => {
-    if (shapeRect.width <= 0 || shapeRect.height <= 0) return null;
+    if (shapeRect.width <= 0 || shapeRect.height <= 0) {
+        return null;
+    }
     const centerRegion = findRegionForPoint(nodes, {
         x: shapeRect.x + shapeRect.width / 2,
         y: shapeRect.y + shapeRect.height / 2,
     });
-    if (centerRegion) return centerRegion;
+    if (centerRegion) {
+        return centerRegion;
+    }
 
     if (options?.preferredRegionId) {
         const preferred = nodes.find((n) => n.id === options.preferredRegionId);
@@ -1055,7 +1102,9 @@ const findRegionForRect = (
     let best: RFNode | null = null;
     let bestRatio = 0;
     for (const n of nodes) {
-        if (n.type !== REGION_NODE_TYPE) continue;
+        if (n.type !== REGION_NODE_TYPE) {
+            continue;
+        }
         const overlapRatio = getRegionOverlapRatio(shapeRect, n);
         if (overlapRatio > bestRatio) {
             best = n;
@@ -1090,16 +1139,26 @@ const annotateRegionCounts = (nodes: RFNode[]): RFNode[] => {
         // canvas as nodes but don't represent devices, so the
         // "Region — 3 devices" badge stays accurate when an operator
         // drops a label inside a region.
-        if (n.type === REGION_NODE_TYPE) continue;
-        if (n.type === DIAGRAM_TITLE_NODE_TYPE) continue;
-        if (n.type === TEXT_BOX_NODE_TYPE) continue;
-        if (n.parentId) counts.set(n.parentId, (counts.get(n.parentId) ?? 0) + 1);
+        if (n.type === REGION_NODE_TYPE) {
+            continue;
+        }
+        if (n.type === DIAGRAM_TITLE_NODE_TYPE) {
+            continue;
+        }
+        if (n.type === TEXT_BOX_NODE_TYPE) {
+            continue;
+        }
+        if (n.parentId) {counts.set(n.parentId, (counts.get(n.parentId) ?? 0) + 1);}
     }
     return nodes.map((n) => {
-        if (n.type !== REGION_NODE_TYPE) return n;
+        if (n.type !== REGION_NODE_TYPE) {
+            return n;
+        }
         const newCount = counts.get(n.id) ?? 0;
         const data = (n.data ?? {}) as Record<string, unknown>;
-        if (data.deviceCount === newCount) return n;
+        if (data.deviceCount === newCount) {
+            return n;
+        }
         return { ...n, data: { ...data, deviceCount: newCount } };
     });
 };
@@ -1109,7 +1168,9 @@ const ensureParentBeforeChild = (
     childId: string,
     parentId?: string
 ): RFNode[] => {
-    if (!parentId) return nodes;
+    if (!parentId) {
+        return nodes;
+    }
     const childIndex = nodes.findIndex((n) => n.id === childId);
     const parentIndex = nodes.findIndex((n) => n.id === parentId);
     if (childIndex < 0 || parentIndex < 0 || parentIndex < childIndex) {
@@ -1123,13 +1184,16 @@ const ensureParentBeforeChild = (
 };
 
 const getNodeWorldPosition = (nodes: RFNode[], node: RFNode): XYPosition => {
-    let x = node.position.x;
-    let y = node.position.y;
-    let parentId: string | undefined = node.parentId;
+    let {x} = node.position;
+    let {y} = node.position;
+    let {parentId} = node;
     let hops = 0;
     while (parentId && hops < 8) {
-        const parent = nodes.find((p) => p.id === parentId);
-        if (!parent) break;
+        const currentParentId = parentId;
+                const parent = nodes.find((p) => p.id === currentParentId);
+        if (!parent) {
+            break;
+        }
         x += parent.position.x;
         y += parent.position.y;
         parentId = parent.parentId;
@@ -1149,22 +1213,26 @@ const getNodeSize = (node: RFNode): { width: number; height: number } => {
             ? (node.type.replace('device:', '') as DeviceShapeId)
             : undefined
     );
-    const width =
-        typeof node.style?.width === 'number'
-            ? (node.style.width as number)
-            : node.type === TEXT_BOX_NODE_TYPE
-            ? 120
-            : node.type === 'device:custom_stencil'
-            ? nodeSizeForCustomStencil(customStencil).width
-            : fallbackDeviceSize.width;
-    const height =
-        typeof node.style?.height === 'number'
-            ? (node.style.height as number)
-            : node.type === TEXT_BOX_NODE_TYPE
-            ? 40
-            : node.type === 'device:custom_stencil'
-            ? nodeSizeForCustomStencil(customStencil).height
-            : fallbackDeviceSize.height;
+    let width;
+    if (typeof node.style?.width === 'number') {
+        width = node.style.width as number;
+    } else if (node.type === TEXT_BOX_NODE_TYPE) {
+        width = 120;
+    } else if (node.type === 'device:custom_stencil') {
+        width = nodeSizeForCustomStencil(customStencil).width;
+    } else {
+        width = fallbackDeviceSize.width;
+    }
+    let height;
+    if (typeof node.style?.height === 'number') {
+        height = node.style.height as number;
+    } else if (node.type === TEXT_BOX_NODE_TYPE) {
+        height = 40;
+    } else if (node.type === 'device:custom_stencil') {
+        height = nodeSizeForCustomStencil(customStencil).height;
+    } else {
+        height = fallbackDeviceSize.height;
+    }
     return { width, height };
 };
 
@@ -1173,7 +1241,9 @@ const clampAnchorValue = (value: number): number => Math.min(1, Math.max(0, valu
 const normalizeDiagramEdgeAnchor = (
     value: unknown
 ): DiagramEdgeAnchor | undefined => {
-    if (!value || typeof value !== 'object') return undefined;
+    if (!value || typeof value !== 'object') {
+        return undefined;
+    }
     const anchor = value as Partial<DiagramEdgeAnchor>;
     if (!Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) {
         return undefined;
@@ -1187,7 +1257,9 @@ const normalizeDiagramEdgeAnchor = (
 const normalizeDiagramEdgeWaypoint = (
     value: unknown
 ): XYPosition | undefined => {
-    if (!value || typeof value !== 'object') return undefined;
+    if (!value || typeof value !== 'object') {
+        return undefined;
+    }
     const point = value as Partial<XYPosition>;
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
         return undefined;
@@ -1201,7 +1273,9 @@ const normalizeDiagramEdgeWaypoint = (
 const anchorFromHandleId = (
     handleId: string | null | undefined
 ): DiagramEdgeAnchor | undefined => {
-    if (!handleId) return undefined;
+    if (!handleId) {
+        return undefined;
+    }
     const surfacePoint = handleId.match(
         /^surface-(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)-(?:source|target)$/
     );
@@ -1211,11 +1285,11 @@ const anchorFromHandleId = (
             y: clampAnchorValue(Number(surfacePoint[2]) / 100),
         };
     }
-    if (handleId.startsWith('left-')) return { x: 0, y: 0.5 };
-    if (handleId.startsWith('right-')) return { x: 1, y: 0.5 };
-    if (handleId.startsWith('top-')) return { x: 0.5, y: 0 };
-    if (handleId.startsWith('bottom-')) return { x: 0.5, y: 1 };
-    if (handleId.startsWith('surface-')) return { x: 0.5, y: 0.5 };
+    if (handleId.startsWith('left-')) {return { x: 0, y: 0.5 };}
+    if (handleId.startsWith('right-')) {return { x: 1, y: 0.5 };}
+    if (handleId.startsWith('top-')) {return { x: 0.5, y: 0 };}
+    if (handleId.startsWith('bottom-')) {return { x: 0.5, y: 1 };}
+    if (handleId.startsWith('surface-')) {return { x: 0.5, y: 0.5 };}
     return undefined;
 };
 
@@ -1225,10 +1299,14 @@ const anchorFromFlowPoint = (
     point: XYPosition
 ): DiagramEdgeAnchor | undefined => {
     const node = nodes.find((n) => n.id === nodeId);
-    if (!node) return undefined;
+    if (!node) {
+        return undefined;
+    }
     const world = getNodeWorldPosition(nodes, node);
     const size = getNodeSize(node);
-    if (size.width <= 0 || size.height <= 0) return undefined;
+    if (size.width <= 0 || size.height <= 0) {
+        return undefined;
+    }
     return {
         x: clampAnchorValue((point.x - world.x) / size.width),
         y: clampAnchorValue((point.y - world.y) / size.height),
@@ -1266,8 +1344,12 @@ const findConnectableNodeAtPoint = (
     let bestZIndex = -Infinity;
     let bestIndex = -1;
     nodes.forEach((node, index) => {
-        if (!isConnectableDiagramNode(node)) return;
-        if (options?.excludeId && node.id === options.excludeId) return;
+        if (!isConnectableDiagramNode(node)) {
+            return;
+        }
+        if (options?.excludeId && node.id === options.excludeId) {
+            return;
+        }
         const world = getNodeWorldPosition(nodes, node);
         const size = getNodeSize(node);
         if (
@@ -1321,8 +1403,8 @@ const resolveAnchoredConnection = (
     startPoint?: XYPosition | null,
     existingEdge?: RFEdge
 ): AnchoredConnection | null => {
-    const fromHandle = connectionState.fromHandle;
-    const toHandle = connectionState.toHandle;
+    const {fromHandle} = connectionState;
+    const {toHandle} = connectionState;
     if (
         connectionState.isValid !== true ||
         !fromHandle ||
@@ -1335,7 +1417,9 @@ const resolveAnchoredConnection = (
     const fromIsTarget = fromHandle.type === 'target';
     const sourceId = fromIsTarget ? toHandle.nodeId : fromHandle.nodeId;
     const targetId = fromIsTarget ? fromHandle.nodeId : toHandle.nodeId;
-    if (sourceId === targetId) return null;
+    if (sourceId === targetId) {
+        return null;
+    }
 
     const existingData = (existingEdge?.data ?? {}) as Record<string, unknown>;
     const existingSourceAnchor = normalizeDiagramEdgeAnchor(
@@ -1345,6 +1429,30 @@ const resolveAnchoredConnection = (
         existingData.targetAnchor
     );
 
+    let targetAnchor;
+    if (fromIsTarget) {
+      if (existingEdge) {
+        targetAnchor = existingTargetAnchor ?? anchorFromHandleId(fromHandle.id);
+      } else {
+        targetAnchor = (startPoint
+                      ? anchorFromFlowPoint(nodes, targetId, startPoint)
+                      : undefined) ?? anchorFromHandleId(fromHandle.id);
+      }
+    } else {
+      targetAnchor = anchorFromFlowPoint(nodes, targetId, landingPoint) ??
+              anchorFromHandleId(toHandle.id);
+    }
+    let sourceAnchor;
+    if (fromIsTarget) {
+      sourceAnchor = anchorFromFlowPoint(nodes, sourceId, landingPoint) ??
+              anchorFromHandleId(toHandle.id);
+    } else if (existingEdge) {
+      sourceAnchor = existingSourceAnchor ?? anchorFromHandleId(fromHandle.id);
+    } else {
+      sourceAnchor = (startPoint
+                    ? anchorFromFlowPoint(nodes, sourceId, startPoint)
+                    : undefined) ?? anchorFromHandleId(fromHandle.id);
+    }
     return {
         sourceId,
         targetId,
@@ -1352,22 +1460,8 @@ const resolveAnchoredConnection = (
             (fromIsTarget ? toHandle.id : fromHandle.id) ?? undefined,
         targetHandle:
             (fromIsTarget ? fromHandle.id : toHandle.id) ?? undefined,
-        sourceAnchor: fromIsTarget
-            ? anchorFromFlowPoint(nodes, sourceId, landingPoint) ??
-              anchorFromHandleId(toHandle.id)
-            : existingEdge
-              ? existingSourceAnchor ?? anchorFromHandleId(fromHandle.id)
-              : (startPoint
-                    ? anchorFromFlowPoint(nodes, sourceId, startPoint)
-                    : undefined) ?? anchorFromHandleId(fromHandle.id),
-        targetAnchor: fromIsTarget
-            ? existingEdge
-                ? existingTargetAnchor ?? anchorFromHandleId(fromHandle.id)
-                : (startPoint
-                      ? anchorFromFlowPoint(nodes, targetId, startPoint)
-                      : undefined) ?? anchorFromHandleId(fromHandle.id)
-            : anchorFromFlowPoint(nodes, targetId, landingPoint) ??
-              anchorFromHandleId(toHandle.id),
+        sourceAnchor,
+        targetAnchor,
     };
 };
 
@@ -1385,7 +1479,9 @@ const orderParentsBeforeChildren = (nodes: RFNode[]): RFNode[] => {
 const reconcileRegionMembership = (nodes: RFNode[]): RFNode[] => {
     let changed = false;
     const reconciled = nodes.map((node) => {
-        if (!canBelongToRegion(node)) return node;
+        if (!canBelongToRegion(node)) {
+            return node;
+        }
         const world = getNodeWorldPosition(nodes, node);
         const size = getNodeSize(node);
         const region = findRegionForRect(
@@ -1399,7 +1495,9 @@ const reconcileRegionMembership = (nodes: RFNode[]): RFNode[] => {
             { preferredRegionId: node.parentId }
         );
         const targetParentId = region?.id;
-        if ((node.parentId ?? undefined) === targetParentId) return node;
+        if ((node.parentId ?? undefined) === targetParentId) {
+            return node;
+        }
         changed = true;
         return {
             ...node,
@@ -1604,7 +1702,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
         (targetNodes: RFNode[], padding: number, maxZoom?: number): void => {
             const state = store.getState();
             const { width, height } = getFlowCanvasSize(store);
-            if (!targetNodes.length || width <= 0 || height <= 0) return;
+            if (!targetNodes.length || width <= 0 || height <= 0) {
+                return;
+            }
 
             const resolvedMaxZoom = Math.min(
                 state.maxZoom ?? 10,
@@ -1632,12 +1732,16 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
         setSelection((prev) => {
             if (prev?.kind === 'node') {
                 const latest = nodes.find((n) => n.id === prev.node.id);
-                if (!latest) return null;
+                if (!latest) {
+                    return null;
+                }
                 return latest === prev.node ? prev : { kind: 'node', node: latest };
             }
             if (prev?.kind === 'edge') {
                 const latest = edges.find((e) => e.id === prev.edge.id);
-                if (!latest) return null;
+                if (!latest) {
+                    return null;
+                }
                 return latest === prev.edge ? prev : { kind: 'edge', edge: latest };
             }
             return prev;
@@ -1753,12 +1857,20 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
         setNodes((current) => {
             let mutated = false;
             const next = current.map((n) => {
-                if (n.type === REGION_NODE_TYPE) return n;
-                if (n.type === DIAGRAM_TITLE_NODE_TYPE) return n;
-                if (n.type === TEXT_BOX_NODE_TYPE) return n;
+                if (n.type === REGION_NODE_TYPE) {
+                    return n;
+                }
+                if (n.type === DIAGRAM_TITLE_NODE_TYPE) {
+                    return n;
+                }
+                if (n.type === TEXT_BOX_NODE_TYPE) {
+                    return n;
+                }
                 const data = (n.data ?? {}) as Record<string, unknown>;
                 const inner = (data.node ?? {}) as Partial<TopologyDiscoveredNode>;
-                if (!inner || typeof inner !== 'object') return n;
+                if (!inner || typeof inner !== 'object') {
+                    return n;
+                }
                 const innerId = typeof inner.id === 'string' ? inner.id : n.id;
                 const live = assetIndex?.get(innerId);
                 const candidateHosts: Array<string | undefined | null> = [
@@ -1767,8 +1879,8 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                     inner.label,
                     inner.shortLabel,
                     innerId,
-                    live?.raw?.['hostname'] as string | undefined,
-                    live?.raw?.['device_name'] as string | undefined,
+                    live?.raw?.hostname as string | undefined,
+                    live?.raw?.device_name as string | undefined,
                 ];
                 const assetStatus: HealthStatus =
                     live?.status ?? (inner.status as HealthStatus | undefined) ?? 'unknown';
@@ -1777,7 +1889,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                     candidateHosts,
                     hostVisibility ?? null
                 );
-                if (effectiveStatus === inner.status) return n;
+                if (effectiveStatus === inner.status) {
+                    return n;
+                }
                 mutated = true;
                 return {
                     ...n,
@@ -1820,7 +1934,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
      *  refs and lose the dependency-array hygiene tsc enforces. */
     const commitHistory = useCallback(
         (nodesNow: RFNode[], edgesNow: RFEdge[]): void => {
-            if (isReplayingRef.current) return;
+            if (isReplayingRef.current) {
+                return;
+            }
             const snapshot = rfToSaved(nodesNow, edgesNow);
             dispatchHistory({ type: 'commit', snapshot });
         },
@@ -1868,7 +1984,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                     // explicitly. Skipping mid-drag emits also
                     // dramatically cuts the parent re-render rate
                     // during a drag.
-                    if (c.dragging === true) continue;
+                    if (c.dragging === true) {
+                        continue;
+                    }
                     return true;
                 default:
                     return true;
@@ -1882,7 +2000,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
      *  changes when an edge is selected, so we shouldn't emit. */
     const isMutatingEdgeChanges = (changes: EdgeChange[]): boolean => {
         for (const c of changes) {
-            if (c.type === 'select') continue;
+            if (c.type === 'select') {
+                continue;
+            }
             return true;
         }
         return false;
@@ -1920,7 +2040,7 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                     ? reconcileRegionMembership(applied)
                     : applied;
                 const next = annotateRegionCounts(reconciled);
-                if (mutates) emitChange(next, edges);
+                if (mutates) {emitChange(next, edges);}
                 return next;
             });
         },
@@ -1932,7 +2052,7 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
             const mutates = isMutatingEdgeChanges(changes);
             setEdges((current) => {
                 const next = applyEdgeChanges(changes, current);
-                if (mutates) emitChange(nodes, next);
+                if (mutates) {emitChange(nodes, next);}
                 return next;
             });
         },
@@ -1977,18 +2097,26 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
             // region on every dragOver tick (which fires at
             // ~mouse-move frequency).
             const needsChange = current.some((n) => {
-                if (n.type !== REGION_NODE_TYPE) return false;
+                if (n.type !== REGION_NODE_TYPE) {
+                    return false;
+                }
                 const data = n.data as unknown as RegionGroupNodeData | undefined;
                 const isHovered = Boolean(data?.dropHovering);
                 const shouldHover = n.id === targetRegionId;
                 return isHovered !== shouldHover;
             });
-            if (!needsChange) return current;
+            if (!needsChange) {
+                return current;
+            }
             return current.map((n) => {
-                if (n.type !== REGION_NODE_TYPE) return n;
+                if (n.type !== REGION_NODE_TYPE) {
+                    return n;
+                }
                 const data = (n.data ?? {}) as unknown as RegionGroupNodeData;
                 const shouldHover = n.id === targetRegionId;
-                if (Boolean(data.dropHovering) === shouldHover) return n;
+                if (Boolean(data.dropHovering) === shouldHover) {
+                    return n;
+                }
                 return {
                     ...n,
                     data: { ...data, dropHovering: shouldHover },
@@ -2077,15 +2205,18 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
             }
             setNodes((current) => {
                 const getWorldPosition = (n: RFNode): XYPosition => {
-                    let x = n.position.x;
-                    let y = n.position.y;
-                    let parentId: string | undefined = n.parentId;
+                    let {x} = n.position;
+                    let {y} = n.position;
+                    let {parentId} = n;
                     // Cycle guard — pathological saved data
                     // shouldn't lock the UI in an infinite loop.
                     let hops = 0;
                     while (parentId && hops < 8) {
-                        const parent = current.find((p) => p.id === parentId);
-                        if (!parent) break;
+                        const currentParentId = parentId;
+                const parent = current.find((p) => p.id === currentParentId);
+                        if (!parent) {
+                            break;
+                        }
                         x += parent.position.x;
                         y += parent.position.y;
                         parentId = parent.parentId;
@@ -2136,7 +2267,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                       }
                     : world;
                 const next = current.map((n) => {
-                    if (n.id !== node.id) return n;
+                    if (n.id !== node.id) {
+                        return n;
+                    }
                     return {
                         ...n,
                         position: newLocal,
@@ -2167,13 +2300,12 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                 return annotated;
             });
         },
-        [edges, emitChange, commitHistory, applyDropHover, reactFlow]
+        [edges, emitChange, commitHistory, applyDropHover]
     );
 
     const handleConnectStart = useCallback(
         (
-            event: MouseEvent | TouchEvent,
-            _params: OnConnectStartParams
+            event: MouseEvent | TouchEvent
         ): void => {
             const clientPoint = clientPointFromConnectionEvent(event);
             connectStartPointRef.current = clientPoint
@@ -2203,7 +2335,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                 landingPoint,
                 startPoint
             );
-            if (!anchored) return;
+            if (!anchored) {
+                return;
+            }
 
             const id = `e_${anchored.sourceId}__${anchored.targetId}__${Date.now()}`;
             // Build 113: new connections default to a forward arrow
@@ -2251,7 +2385,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
         ) => {
             reconnectingRef.current = false;
             const clientPoint = clientPointFromConnectionEvent(event);
-            if (!clientPoint) return;
+            if (!clientPoint) {
+                return;
+            }
             const landingPoint = reactFlow.screenToFlowPosition(clientPoint);
             const anchored = resolveAnchoredConnection(
                 connectionState,
@@ -2260,11 +2396,15 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                 null,
                 oldEdge
             );
-            if (!anchored) return;
+            if (!anchored) {
+                return;
+            }
 
             setEdges((current) => {
                 const next = current.map((edge) => {
-                    if (edge.id !== oldEdge.id) return edge;
+                    if (edge.id !== oldEdge.id) {
+                        return edge;
+                    }
                     const existingData = (edge.data ?? {}) as Record<string, unknown>;
                     return {
                         ...edge,
@@ -2289,7 +2429,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
 
     const handleEdgeEndpointDrag = useCallback(
         (args: EdgeEndpointDragArgs): void => {
-            if (isViewMode) return;
+            if (isViewMode) {
+                return;
+            }
 
             if (args.phase === 'start') {
                 endpointDragOriginalEdgeRef.current =
@@ -2300,7 +2442,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
             if (args.phase === 'cancel') {
                 const original = endpointDragOriginalEdgeRef.current;
                 endpointDragOriginalEdgeRef.current = null;
-                if (!original) return;
+                if (!original) {
+                    return;
+                }
                 setEdges((current) =>
                     current.map((edge) =>
                         edge.id === original.id ? original : edge
@@ -2309,12 +2453,16 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                 return;
             }
 
-            const point = args.point;
-            if (!point) return;
+            const {point} = args;
+            if (!point) {
+                return;
+            }
 
             setEdges((current) => {
                 const edge = current.find((candidate) => candidate.id === args.edgeId);
-                if (!edge) return current;
+                if (!edge) {
+                    return current;
+                }
                 const original = endpointDragOriginalEdgeRef.current;
                 const oppositeNodeId =
                     args.endpoint === 'source' ? edge.target : edge.source;
@@ -2337,12 +2485,16 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                     destination.id,
                     point
                 );
-                if (!anchor) return current;
+                if (!anchor) {
+                    return current;
+                }
 
                 const handleId = handleIdForAnchor(anchor, args.endpoint);
                 let updatedEdge: RFEdge | null = null;
                 const next = current.map((candidate) => {
-                    if (candidate.id !== args.edgeId) return candidate;
+                    if (candidate.id !== args.edgeId) {
+                        return candidate;
+                    }
                     const existingData = (candidate.data ?? {}) as Record<
                         string,
                         unknown
@@ -2401,7 +2553,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
 
     const handleEdgeBendDrag = useCallback(
         (args: EdgeBendDragArgs): void => {
-            if (isViewMode) return;
+            if (isViewMode) {
+                return;
+            }
 
             if (args.phase === 'start') {
                 bendDragOriginalEdgeRef.current =
@@ -2412,7 +2566,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
             if (args.phase === 'cancel') {
                 const original = bendDragOriginalEdgeRef.current;
                 bendDragOriginalEdgeRef.current = null;
-                if (!original) return;
+                if (!original) {
+                    return;
+                }
                 setEdges((current) =>
                     current.map((edge) =>
                         edge.id === original.id ? original : edge
@@ -2422,12 +2578,16 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
             }
 
             const point = normalizeDiagramEdgeWaypoint(args.point);
-            if (!point) return;
+            if (!point) {
+                return;
+            }
 
             setEdges((current) => {
                 let updatedEdge: RFEdge | null = null;
                 const next = current.map((edge) => {
-                    if (edge.id !== args.edgeId) return edge;
+                    if (edge.id !== args.edgeId) {
+                        return edge;
+                    }
                     const existingData = (edge.data ?? {}) as Record<
                         string,
                         unknown
@@ -2690,8 +2850,8 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                             live?.label ?? payload.label,
                             live?.shortLabel ?? payload.shortLabel,
                             payload.assetId,
-                            live?.raw['hostname'] as string | undefined,
-                            live?.raw['device_name'] as string | undefined,
+                            live?.raw.hostname as string | undefined,
+                            live?.raw.device_name as string | undefined,
                         ],
                         visibilityIndex
                     );
@@ -2761,9 +2921,13 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
     const handleDrop = useCallback(
         (event: React.DragEvent<HTMLDivElement>) => {
             event.preventDefault();
-            if (!rfInstance) return;
+            if (!rfInstance) {
+                return;
+            }
             const raw = event.dataTransfer.getData(PALETTE_DND_MIME);
-            if (!raw) return;
+            if (!raw) {
+                return;
+            }
             let payload: PaletteDragPayload;
             try {
                 payload = JSON.parse(raw) as PaletteDragPayload;
@@ -2787,9 +2951,12 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
             // can't read mime values here (browsers limit it on
             // dragover). The cheapest signal is `types` includes our
             // custom mime; if it does, we set drop effect to copy.
-            if (!event.dataTransfer.types.includes(PALETTE_DND_MIME)) return;
+            if (!event.dataTransfer.types.includes(PALETTE_DND_MIME)) {
+                return;
+            }
             event.preventDefault();
-            event.dataTransfer.dropEffect = 'copy';
+            const { dataTransfer } = event;
+            dataTransfer.dropEffect = 'copy';
             // Build 115.17 — compute and surface the live drop
             // preview. We model the to-be-spawned shape as a
             // device-sized rect centred on the cursor (the same
@@ -2799,7 +2966,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
             // textboxes since their rect is even smaller). The
             // candidate region (if any) lights up via
             // `dropHovering`.
-            if (!rfInstance) return;
+            if (!rfInstance) {
+                return;
+            }
             const cursor = rfInstance.screenToFlowPosition({
                 x: event.clientX,
                 y: event.clientY,
@@ -2836,7 +3005,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
             // dragleave fires for every child element transition;
             // ignore the events that are still inside our wrapper.
             const related = event.relatedTarget as Node | null;
-            if (related && event.currentTarget.contains(related)) return;
+            if (related && event.currentTarget.contains(related)) {
+                return;
+            }
             clearDropHover();
         },
         [clearDropHover]
@@ -2900,7 +3071,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
             let updatedNode: RFNode | null = null;
             setNodes((current) => {
                 const next = current.map((n) => {
-                    if (n.id !== update.id) return n;
+                    if (n.id !== update.id) {
+                        return n;
+                    }
                     if (n.type === REGION_NODE_TYPE) {
                         const data = (n.data ?? {}) as Record<string, unknown>;
                         return {
@@ -2958,18 +3131,22 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                             live.shortLabel ??
                             (existingNode.shortLabel as string | undefined) ??
                             n.id;
-                        const vendorCandidate =
-                            update.vendor === undefined
-                                ? live.vendor
-                                : update.vendor.trim().length > 0
-                                  ? update.vendor.trim()
-                                  : undefined;
-                        const modelCandidate =
-                            update.model === undefined
-                                ? live.model
-                                : update.model.trim().length > 0
-                                  ? update.model.trim()
-                                  : undefined;
+                        let vendorCandidate;
+                        if (update.vendor === undefined) {
+                            vendorCandidate = live.vendor;
+                        } else if (update.vendor.trim().length > 0) {
+                            vendorCandidate = update.vendor.trim();
+                        } else {
+                            vendorCandidate = undefined;
+                        }
+                        let modelCandidate;
+                        if (update.model === undefined) {
+                            modelCandidate = live.model;
+                        } else if (update.model.trim().length > 0) {
+                            modelCandidate = update.model.trim();
+                        } else {
+                            modelCandidate = undefined;
+                        }
                         // Build 115.13 — IP override on bind. We
                         // accept the operator's typed value
                         // (preserving a label they entered before
@@ -2977,20 +3154,22 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                         // field we leave the slot undefined so
                         // the card falls back to the live asset
                         // row's `ip_address` at render time.
-                        const ipCandidate =
-                            update.ipAddress === undefined
-                                ? undefined
-                                : update.ipAddress.trim().length > 0
-                                  ? update.ipAddress.trim()
-                                  : undefined;
+                        let ipCandidate;
+                        if (update.ipAddress === undefined) {
+                            ipCandidate = undefined;
+                        } else if (update.ipAddress.trim().length > 0) {
+                            ipCandidate = update.ipAddress.trim();
+                        } else {
+                            ipCandidate = undefined;
+                        }
                         const folded = resolveEffectiveStatus(
                             live.status ?? 'unknown',
                             [
                                 live.label,
                                 live.shortLabel,
                                 update.assetId,
-                                (live.raw['hostname'] as string | undefined) ?? undefined,
-                                (live.raw['device_name'] as string | undefined) ?? undefined,
+                                (live.raw.hostname as string | undefined) ?? undefined,
+                                (live.raw.device_name as string | undefined) ?? undefined,
                             ],
                             visibilityIndex
                         );
@@ -3029,28 +3208,34 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                             update.shortLabel ??
                             (existingNode.shortLabel as string | undefined) ??
                             n.id;
-                        const vendorCandidate =
-                            update.vendor === undefined
-                                ? (existingNode.vendor as string | undefined)
-                                : update.vendor.trim().length > 0
-                                  ? update.vendor.trim()
-                                  : undefined;
-                        const modelCandidate =
-                            update.model === undefined
-                                ? (existingNode.model as string | undefined)
-                                : update.model.trim().length > 0
-                                  ? update.model.trim()
-                                  : undefined;
+                        let vendorCandidate;
+                        if (update.vendor === undefined) {
+                            vendorCandidate = existingNode.vendor as string | undefined;
+                        } else if (update.vendor.trim().length > 0) {
+                            vendorCandidate = update.vendor.trim();
+                        } else {
+                            vendorCandidate = undefined;
+                        }
+                        let modelCandidate;
+                        if (update.model === undefined) {
+                            modelCandidate = existingNode.model as string | undefined;
+                        } else if (update.model.trim().length > 0) {
+                            modelCandidate = update.model.trim();
+                        } else {
+                            modelCandidate = undefined;
+                        }
                         // Build 115.13 — preserve operator IP on
                         // unbind. They likely typed it before they
                         // realised they wanted the shape unbound;
                         // erasing it here would punish that flow.
-                        const ipCandidate =
-                            update.ipAddress === undefined
-                                ? (existingNode.ipAddress as string | undefined)
-                                : update.ipAddress.trim().length > 0
-                                  ? update.ipAddress.trim()
-                                  : undefined;
+                        let ipCandidate;
+                        if (update.ipAddress === undefined) {
+                            ipCandidate = existingNode.ipAddress as string | undefined;
+                        } else if (update.ipAddress.trim().length > 0) {
+                            ipCandidate = update.ipAddress.trim();
+                        } else {
+                            ipCandidate = undefined;
+                        }
                         const newData = buildDeviceData({
                             id: n.id,
                             label: labelCandidate,
@@ -3076,28 +3261,34 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                     // empty string as "remove this override" by
                     // dropping it to undefined so the live
                     // asset_inventory value (if any) flows through.
-                    const nextVendor =
-                        update.vendor === undefined
-                            ? (existingNode.vendor as string | undefined)
-                            : update.vendor.trim().length > 0
-                              ? update.vendor.trim()
-                              : undefined;
-                    const nextModel =
-                        update.model === undefined
-                            ? (existingNode.model as string | undefined)
-                            : update.model.trim().length > 0
-                              ? update.model.trim()
-                              : undefined;
+                    let nextVendor;
+                    if (update.vendor === undefined) {
+                        nextVendor = existingNode.vendor as string | undefined;
+                    } else if (update.vendor.trim().length > 0) {
+                        nextVendor = update.vendor.trim();
+                    } else {
+                        nextVendor = undefined;
+                    }
+                    let nextModel;
+                    if (update.model === undefined) {
+                        nextModel = existingNode.model as string | undefined;
+                    } else if (update.model.trim().length > 0) {
+                        nextModel = update.model.trim();
+                    } else {
+                        nextModel = undefined;
+                    }
                     // Build 115.13 — IP override mirrors vendor /
                     // model: empty string clears, undefined keeps,
                     // anything else replaces. Persisted via
                     // rfToSaved when non-empty.
-                    const nextIpAddress =
-                        update.ipAddress === undefined
-                            ? (existingNode.ipAddress as string | undefined)
-                            : update.ipAddress.trim().length > 0
-                              ? update.ipAddress.trim()
-                              : undefined;
+                    let nextIpAddress;
+                    if (update.ipAddress === undefined) {
+                        nextIpAddress = existingNode.ipAddress as string | undefined;
+                    } else if (update.ipAddress.trim().length > 0) {
+                        nextIpAddress = update.ipAddress.trim();
+                    } else {
+                        nextIpAddress = undefined;
+                    }
                     const nextShape =
                         update.shape ??
                         ((existingNode.shape as DeviceShapeId | undefined) ??
@@ -3157,7 +3348,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
         (update: RegionUpdate): void => {
             setNodes((current) => {
                 const next = current.map((n) => {
-                    if (n.id !== update.id || n.type !== REGION_NODE_TYPE) return n;
+                    if (n.id !== update.id || n.type !== REGION_NODE_TYPE) {
+                        return n;
+                    }
                     const data = (n.data ?? {}) as Record<string, unknown>;
                     return {
                         ...n,
@@ -3183,7 +3376,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
         (update: EdgeUpdate): void => {
             setEdges((current) => {
                 const next = current.map((e) => {
-                    if (e.id !== update.id) return e;
+                    if (e.id !== update.id) {
+                        return e;
+                    }
                     const existingData = (e.data ?? {}) as Record<string, unknown>;
                     const newKind =
                         update.kind ?? (((existingData.kind as string | undefined) ??
@@ -3277,8 +3472,12 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
         (update: TitleUpdate): void => {
             setNodes((current) => {
                 const next = current.map((n) => {
-                    if (n.id !== update.id) return n;
-                    if (n.type !== DIAGRAM_TITLE_NODE_TYPE) return n;
+                    if (n.id !== update.id) {
+                        return n;
+                    }
+                    if (n.type !== DIAGRAM_TITLE_NODE_TYPE) {
+                        return n;
+                    }
                     return {
                         ...n,
                         data: {
@@ -3324,8 +3523,12 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
         (update: TextBoxUpdate): void => {
             setNodes((current) => {
                 const next = current.map((n) => {
-                    if (n.id !== update.id) return n;
-                    if (n.type !== TEXT_BOX_NODE_TYPE) return n;
+                    if (n.id !== update.id) {
+                        return n;
+                    }
+                    if (n.type !== TEXT_BOX_NODE_TYPE) {
+                        return n;
+                    }
                     return {
                         ...n,
                         data: {
@@ -3425,7 +3628,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
 
     const addPaletteItem = useCallback(
         (payload: PaletteDragPayload): void => {
-            if (isViewMode || !rfInstance) return;
+            if (isViewMode || !rfInstance) {
+                return;
+            }
             const wrapperRect = wrapperRef.current?.getBoundingClientRect();
             const screenPoint = wrapperRect
                 ? {
@@ -3453,7 +3658,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
      *  through `requestDelete` (single-target convenience wrapper). */
     const executeDelete = useCallback(
         (targets: { id: string; kind: 'node' | 'edge' }[]): void => {
-            if (targets.length === 0) return;
+            if (targets.length === 0) {
+                return;
+            }
             const nodeIds = new Set(
                 targets.filter((t) => t.kind === 'node').map((t) => t.id)
             );
@@ -3488,12 +3695,7 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
         [emitChange, commitHistory]
     );
 
-    const handleDelete = useCallback(
-        (id: string, kind: 'node' | 'edge'): void => {
-            executeDelete([{ id, kind }]);
-        },
-        [executeDelete]
-    );
+
 
     /** Build 115.2 — open the confirmation modal for one or many
      *  pending deletions. Resolving the labels here (instead of
@@ -3502,12 +3704,16 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
      *  device or "edge from A to B" for an edge. */
     const requestDelete = useCallback(
         (targets: { id: string; kind: 'node' | 'edge' }[]): void => {
-            if (targets.length === 0) return;
+            if (targets.length === 0) {
+                return;
+            }
             const annotated = targets
                 .map(({ id, kind }) => {
                     if (kind === 'edge') {
                         const edge = edges.find((e) => e.id === id);
-                        if (!edge) return null;
+                        if (!edge) {
+                            return null;
+                        }
                         const src = nodes.find((n) => n.id === edge.source);
                         const dst = nodes.find((n) => n.id === edge.target);
                         const srcLabel =
@@ -3523,7 +3729,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                         };
                     }
                     const node = nodes.find((n) => n.id === id);
-                    if (!node) return null;
+                    if (!node) {
+                        return null;
+                    }
                     const data = node.data as
                         | { node?: { shortLabel?: string; label?: string }; label?: string; text?: string }
                         | undefined;
@@ -3536,7 +3744,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                     return { id, kind: 'node' as const, label };
                 })
                 .filter((t): t is DeleteTarget => t !== null);
-            if (annotated.length === 0) return;
+            if (annotated.length === 0) {
+                return;
+            }
             setPendingDelete(annotated);
         },
         [nodes, edges]
@@ -3605,16 +3815,20 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
     );
 
     const undo = useCallback((): void => {
-        if (!canUndo) return;
+        if (!canUndo) {
+            return;
+        }
         const target = history.stack[history.index - 1];
-        if (target) replaySnapshot(target);
+        if (target) {replaySnapshot(target);}
         dispatchHistory({ type: 'undo' });
     }, [canUndo, history.stack, history.index, replaySnapshot]);
 
     const redo = useCallback((): void => {
-        if (!canRedo) return;
+        if (!canRedo) {
+            return;
+        }
         const target = history.stack[history.index + 1];
-        if (target) replaySnapshot(target);
+        if (target) {replaySnapshot(target);}
         dispatchHistory({ type: 'redo' });
     }, [canRedo, history.stack, history.index, replaySnapshot]);
 
@@ -3632,7 +3846,9 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
     // input/textarea/contentEditable guard at the top is what keeps
     // the inspector's text fields usable while the canvas listens.
     useEffect(() => {
-        if (isViewMode) return undefined;
+        if (isViewMode) {
+            return undefined;
+        }
         const onKey = (e: KeyboardEvent): void => {
             const target = e.target as HTMLElement | null;
             if (target) {
@@ -3648,7 +3864,7 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
             }
             const isMod = e.metaKey || e.ctrlKey;
             if (e.key === 'Delete' || e.key === 'Backspace') {
-                if (pendingDelete) return; // already confirming
+                if (pendingDelete) {return;} // already confirming
                 e.preventDefault();
                 requestDeleteFromKeyboard();
             } else if (e.key === 'Escape') {
@@ -3683,8 +3899,12 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
     const isEmpty = nodes.length === 0;
     const initialFitDone = useRef<boolean>(false);
     useEffect(() => {
-        if (initialFitDone.current) return;
-        if (nodes.length === 0) return;
+        if (initialFitDone.current) {
+            return;
+        }
+        if (nodes.length === 0) {
+            return;
+        }
         initialFitDone.current = true;
     }, [nodes.length]);
 
@@ -3702,6 +3922,14 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
         [edges, handleEdgeBendDrag, handleEdgeEndpointDrag, isViewMode]
     );
 
+    let canvasClass;
+    if (exporting) {
+      canvasClass = 'sui-bg-section sui-border-weak';
+    } else if (isViewMode) {
+      canvasClass = 'sui-bg-section sui-bg-page  sui-border-default';
+    } else {
+      canvasClass = 'sui-bg-section  sui-border-weak';
+    }
     return (
         <div
             ref={wrapperRef}
@@ -3734,11 +3962,7 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                  *      900 in dark). Operators are working in
                  *      this mode; the slight-warmer dark surface
                  *      is part of the editor identity. */
-                exporting
-                    ? 'sui-bg-section sui-border-weak'
-                    : isViewMode
-                    ? 'sui-bg-section sui-bg-page  sui-border-default'
-                    : 'sui-bg-section  sui-border-weak',
+                canvasClass,
                 // Build 113: in view mode, suppress every port handle
                 // hovered or otherwise — handles are the visible
                 // editing affordance, and view mode is supposed to
@@ -3874,13 +4098,17 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                             if (n.type === REGION_NODE_TYPE) {
                                 return 'var(--sui-content-muted)';
                             }
-                            if (n.type === DIAGRAM_TITLE_NODE_TYPE) return 'transparent';
+                            if (n.type === DIAGRAM_TITLE_NODE_TYPE) {
+                                return 'transparent';
+                            }
                             // Build 115.1 — annotations don't read as
                             // network elements on the minimap. Render
                             // them transparent so the minimap still
                             // communicates "where the devices are" at
                             // a glance, not "where the labels are".
-                            if (n.type === TEXT_BOX_NODE_TYPE) return 'transparent';
+                            if (n.type === TEXT_BOX_NODE_TYPE) {
+                                return 'transparent';
+                            }
                             return 'var(--sui-content-info)';
                         }}
                     />
@@ -4025,7 +4253,9 @@ const CanvasViewportControls: React.FC<{
             applyViewport({ x: 0, y: 0, zoom: 1 });
             return;
         }
-        if (width <= 0 || height <= 0) return;
+        if (width <= 0 || height <= 0) {
+            return;
+        }
 
         const bounds = getNodesBounds(visibleNodes, {
             nodeLookup: state.nodeLookup,
@@ -4145,7 +4375,7 @@ const ViewportButton: React.FC<{
 );
 
 const CanvasHelpPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => (
-    <div
+    <div // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes this dialog from any child control.
         role="dialog"
         aria-label="Canvas instructions"
         className={cn(
@@ -4155,7 +4385,7 @@ const CanvasHelpPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => (
             'sui-color-default sui-color-active'
         )}
         onKeyDown={(e) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape') {onClose();}
         }}
     >
         <div className="flex items-center justify-between px-3 py-2 border-b  sui-border-default">
@@ -4277,8 +4507,8 @@ const DeleteConfirmDialog: React.FC<{
     const edgeCount = targets.filter((t) => t.kind === 'edge').length;
     const summary = ((): string => {
         const parts: string[] = [];
-        if (nodeCount > 0) parts.push(`${nodeCount} ${nodeCount === 1 ? 'shape' : 'shapes'}`);
-        if (edgeCount > 0) parts.push(`${edgeCount} ${edgeCount === 1 ? 'connection' : 'connections'}`);
+        if (nodeCount > 0) {parts.push(`${nodeCount} ${nodeCount === 1 ? 'shape' : 'shapes'}`);}
+        if (edgeCount > 0) {parts.push(`${edgeCount} ${edgeCount === 1 ? 'connection' : 'connections'}`);}
         return parts.join(' and ');
     })();
 

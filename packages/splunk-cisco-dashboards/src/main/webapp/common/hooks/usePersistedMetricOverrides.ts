@@ -123,15 +123,17 @@ interface PersistedShape {
 const TILE_ID_PATTERN = /^[a-z0-9_]{1,64}$/;
 
 const sanitizeOverride = (raw: unknown): MetricOverride | null => {
-    if (!raw || typeof raw !== 'object') return null;
+    if (!raw || typeof raw !== 'object') {
+        return null;
+    }
     const o = raw as Record<string, unknown>;
     const out: MetricOverride = {};
     if (typeof o.vizOverride === 'string' && VALID_VIZ_OVERRIDES.has(o.vizOverride)) {
         out.vizOverride = o.vizOverride as MetricOverride['vizOverride'];
     }
-    if (o.hidePeak === true) out.hidePeak = true;
-    if (o.hideDelta === true) out.hideDelta = true;
-    if (o.hideOverlay === true) out.hideOverlay = true;
+    if (o.hidePeak === true) {out.hidePeak = true;}
+    if (o.hideDelta === true) {out.hideDelta = true;}
+    if (o.hideOverlay === true) {out.hideOverlay = true;}
     // An override with none of these fields set is a no-op; treat it
     // as "no customisation" so the storage payload and the "(custom)"
     // dot in the UI stay honest.
@@ -150,17 +152,19 @@ const storageKeyForWorkspace = (workspaceId?: WorkspaceId): string =>
     workspaceStorageKey(STORAGE_KEY, workspaceId ?? EXECUTIVE_WORKSPACE_SOURCE_ID);
 
 const readFromStorage = (storageKey: string): MetricOverrideMap => {
-    if (typeof window === 'undefined' || !window.localStorage) return {};
+    if (typeof window === 'undefined' || !window.localStorage) {return {};}
     try {
         const raw = readUserScopedStorageItem(storageKey);
-        if (!raw) return {};
+        if (!raw) {return {};}
         const parsed = JSON.parse(raw) as Partial<PersistedShape>;
-        if (!parsed || parsed.v !== STORAGE_VERSION || !parsed.overrides) return {};
+        if (!parsed || parsed.v !== STORAGE_VERSION || !parsed.overrides) {return {};}
         const cleaned: MetricOverrideMap = {};
         for (const [key, value] of Object.entries(parsed.overrides)) {
-            if (!TILE_ID_PATTERN.test(key)) continue;
+            if (!TILE_ID_PATTERN.test(key)) {
+                continue;
+            }
             const ov = sanitizeOverride(value);
-            if (ov) cleaned[key] = ov;
+            if (ov) {cleaned[key] = ov;}
         }
         return cleaned;
     } catch {
@@ -169,7 +173,9 @@ const readFromStorage = (storageKey: string): MetricOverrideMap => {
 };
 
 const writeToStorage = (storageKey: string, overrides: MetricOverrideMap): void => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
     try {
         const payload: PersistedShape = { v: STORAGE_VERSION, overrides };
         window.localStorage.setItem(storageKey, JSON.stringify(payload));
@@ -199,9 +205,13 @@ export const usePersistedMetricOverrides = (
     // Cross-tab sync: pick up changes made in another tab via the
     // standard `storage` event so the dashboard stays consistent.
     useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
+        if (typeof window === 'undefined') {
+            return undefined;
+        }
         const onStorage = (e: StorageEvent) => {
-            if (e.key !== storageKey) return;
+            if (e.key !== storageKey) {
+                return;
+            }
             setOverrides(readFromStorage(storageKey));
         };
         window.addEventListener('storage', onStorage);
@@ -209,7 +219,9 @@ export const usePersistedMetricOverrides = (
     }, [storageKey]);
 
     const setOverride = useCallback((tileId: string, override: MetricOverride) => {
-        if (!TILE_ID_PATTERN.test(tileId)) return;
+        if (!TILE_ID_PATTERN.test(tileId)) {
+            return;
+        }
         const sanitized = sanitizeOverride(override);
         setOverrides((prev) => {
             const next = { ...prev };
@@ -224,9 +236,13 @@ export const usePersistedMetricOverrides = (
     }, [storageKey]);
 
     const clearOverride = useCallback((tileId: string) => {
-        if (!TILE_ID_PATTERN.test(tileId)) return;
+        if (!TILE_ID_PATTERN.test(tileId)) {
+            return;
+        }
         setOverrides((prev) => {
-            if (!(tileId in prev)) return prev;
+            if (!(tileId in prev)) {
+                return prev;
+            }
             const next = { ...prev };
             delete next[tileId];
             writeToStorage(storageKey, next);

@@ -248,12 +248,18 @@ const normalizeSearch = (value: string): string =>
     value.trim().replace(/\s+/g, ' ').toLowerCase();
 
 const loadCustomStencils = (): CustomStencilAsset[] => {
-    if (typeof window === 'undefined') return [];
+    if (typeof window === 'undefined') {
+        return [];
+    }
     try {
         const raw = window.localStorage.getItem(CUSTOM_STENCIL_STORAGE_KEY);
-        if (!raw) return [];
+        if (!raw) {
+            return [];
+        }
         const parsed = JSON.parse(raw) as CustomStencilAsset[];
-        if (!Array.isArray(parsed)) return [];
+        if (!Array.isArray(parsed)) {
+            return [];
+        }
         return parsed.reduce<CustomStencilAsset[]>((assets, asset) => {
             const src = normalizeSharedImageSource(asset?.src);
             if (
@@ -274,7 +280,9 @@ const loadCustomStencils = (): CustomStencilAsset[] => {
 };
 
 const saveCustomStencils = (assets: CustomStencilAsset[]): boolean => {
-    if (typeof window === 'undefined') return false;
+    if (typeof window === 'undefined') {
+        return false;
+    }
     try {
         window.localStorage.setItem(
             CUSTOM_STENCIL_STORAGE_KEY,
@@ -296,8 +304,10 @@ const slugify = (value: string): string =>
 const hashString = (value: string): string => {
     let hash = 5381;
     for (let i = 0; i < value.length; i += 1) {
+        // eslint-disable-next-line no-bitwise -- The hash mixes each character with XOR.
         hash = (hash * 33) ^ value.charCodeAt(i);
     }
+    // eslint-disable-next-line no-bitwise -- The calculation requires unsigned 32-bit arithmetic.
     return (hash >>> 0).toString(36);
 };
 
@@ -353,7 +363,9 @@ const attrValue = (tag: string, name: string): string | undefined => {
 const resolveZipTarget = (sourcePath: string, target: string): string => {
     const parts = normalizeZipPath(sourcePath).split('/').slice(0, -1);
     for (const part of normalizeZipPath(target).split('/')) {
-        if (!part || part === '.') continue;
+        if (!part || part === '.') {
+            continue;
+        }
         if (part === '..') {
             parts.pop();
         } else {
@@ -366,7 +378,9 @@ const resolveZipTarget = (sourcePath: string, target: string): string => {
 const visioImageLabels = (entries: Record<string, Uint8Array>): Map<string, string> => {
     const masters = entries['visio/masters/masters.xml'];
     const masterRels = entries['visio/masters/_rels/masters.xml.rels'];
-    if (!masters || !masterRels) return new Map();
+    if (!masters || !masterRels) {
+        return new Map();
+    }
 
     const masterLabels = Array.from(
         strFromU8(masters).matchAll(/<Master\b[^>]*>/g)
@@ -386,20 +400,26 @@ const visioImageLabels = (entries: Record<string, Uint8Array>): Map<string, stri
     const labels = new Map<string, string>();
     masterFiles.forEach((target, index) => {
         const label = masterLabels[index];
-        if (!label) return;
+        if (!label) {
+            return;
+        }
         const masterPath = joinZipPath('visio/masters', target);
         const relPath = joinZipPath(
             'visio/masters/_rels',
             target.replace(/\.xml$/i, '.xml.rels')
         );
         const rels = entries[relPath];
-        if (!rels) return;
+        if (!rels) {
+            return;
+        }
         const imageRel = Array.from(
             strFromU8(rels).matchAll(/<Relationship\b[^>]*>/g)
         )
             .map((match) => attrValue(match[0], 'Target') ?? '')
             .find((imageTarget) => /\.(svg|png|emf|wmf)$/i.test(imageTarget));
-        if (!imageRel) return;
+        if (!imageRel) {
+            return;
+        }
         labels.set(resolveZipTarget(masterPath, imageRel), label);
     });
     return labels;
@@ -442,7 +462,9 @@ const parseCsv = (text: string): Array<Record<string, string>> => {
         rows.push(row);
     }
     const [headers, ...body] = rows;
-    if (!headers) return [];
+    if (!headers) {
+        return [];
+    }
     return body
         .filter((r) => r.some((v) => v.trim().length > 0))
         .map((r) =>
@@ -462,11 +484,11 @@ const svgDimensions = (
     };
     const width = numberFromAttr('width');
     const height = numberFromAttr('height');
-    if (width && height) return { width, height };
+    if (width && height) {return { width, height };}
     const viewBox = text.match(/viewBox="([^"]+)"/);
-    if (!viewBox) return {};
+    if (!viewBox) {return {};}
     const parts = viewBox[1].trim().split(/\s+/).map(Number);
-    if (parts.length !== 4) return {};
+    if (parts.length !== 4) {return {};}
     return {
         width: Number.isFinite(parts[2]) ? parts[2] : undefined,
         height: Number.isFinite(parts[3]) ? parts[3] : undefined,
@@ -508,57 +530,56 @@ interface StencilImportInventory {
     nestedVisioPackages: number;
 }
 
-const collectStencilEntries = (
-    entries: Record<string, Uint8Array>,
-    prefix = '',
-    inventory: StencilImportInventory = {
+const collectStencilEntries = (rootEntries: Record<string, Uint8Array>): StencilImportInventory => {
+    const inventory: StencilImportInventory = {
         entries: new Map(),
         containsVisioStencil: false,
         containsUnsupportedVisioMedia: false,
         failedVisioPackages: 0,
         nestedVisioPackages: 0,
-    }
-): StencilImportInventory => {
-    const labelByPath = visioImageLabels(entries);
-    if (labelByPath.size > 0) {
-        inventory.containsVisioStencil = true;
-    }
-
-    for (const [rawPath, file] of Object.entries(entries)) {
-        const path = normalizeZipPath(rawPath);
-        const nestedPath = joinZipPath(prefix, path);
-        const lower = path.toLowerCase();
-
-        if (LEGACY_VISIO_PATTERN.test(lower)) {
+    };
+    const collect = (entries: Record<string, Uint8Array>, prefix: string) => {
+        const labelByPath = visioImageLabels(entries);
+        if (labelByPath.size > 0) {
             inventory.containsVisioStencil = true;
-            continue;
         }
 
-        if (VISIO_PACKAGE_PATTERN.test(lower)) {
-            inventory.containsVisioStencil = true;
-            if (inventory.nestedVisioPackages >= MAX_NESTED_VISIO_PACKAGES) {
-                inventory.failedVisioPackages += 1;
+        for (const [rawPath, file] of Object.entries(entries)) {
+            const path = normalizeZipPath(rawPath);
+            const nestedPath = joinZipPath(prefix, path);
+            const lower = path.toLowerCase();
+
+            if (LEGACY_VISIO_PATTERN.test(lower)) {
+                inventory.containsVisioStencil = true;
                 continue;
             }
-            try {
-                inventory.nestedVisioPackages += 1;
-                collectStencilEntries(unzipSync(file), nestedPath, inventory);
-            } catch {
-                inventory.failedVisioPackages += 1;
+
+            if (VISIO_PACKAGE_PATTERN.test(lower)) {
+                inventory.containsVisioStencil = true;
+                if (inventory.nestedVisioPackages >= MAX_NESTED_VISIO_PACKAGES) {
+                    inventory.failedVisioPackages += 1;
+                    continue;
+                }
+                try {
+                    inventory.nestedVisioPackages += 1;
+                    collect(unzipSync(file), nestedPath);
+                } catch {
+                    inventory.failedVisioPackages += 1;
+                }
+                continue;
             }
-            continue;
+
+            if (UNSUPPORTED_VISIO_IMAGE_PATTERN.test(lower)) {
+                inventory.containsUnsupportedVisioMedia = true;
+            }
+
+            inventory.entries.set(nestedPath, {
+                bytes: file,
+                label: labelByPath.get(path),
+            });
         }
-
-        if (UNSUPPORTED_VISIO_IMAGE_PATTERN.test(lower)) {
-            inventory.containsUnsupportedVisioMedia = true;
-        }
-
-        inventory.entries.set(nestedPath, {
-            bytes: file,
-            label: labelByPath.get(path),
-        });
-    }
-
+    };
+    collect(rootEntries, '');
     return inventory;
 };
 
@@ -566,7 +587,7 @@ const importCustomStencilsFromZip = (
     bytes: Uint8Array
 ): ImportedStencilResult => {
     const inventory = collectStencilEntries(unzipSync(bytes));
-    const entries = inventory.entries;
+    const {entries} = inventory;
     const entryPaths = Array.from(entries.keys());
     const byLowerPath = new Map<string, string>();
     entryPaths.forEach((path) => byLowerPath.set(path.toLowerCase(), path));
@@ -579,15 +600,18 @@ const importCustomStencilsFromZip = (
         for (const row of rows) {
             const label = row.name || cleanStencilLabel(row.svg || row.png || '');
             const svgPath = row.svg ? `svg/${row.svg}` : '';
-            const pngPath = row.svg
-                ? `png/${row.svg.replace(/\.svg$/i, '.png')}`
-                : row.png
-                  ? `png/${row.png}`
-                  : '';
+            let pngPath;
+            if (row.svg) {
+                pngPath = `png/${row.svg.replace(/\.svg$/i, '.png')}`;
+            } else if (row.png) {
+                pngPath = `png/${row.png}`;
+            } else {
+                pngPath = '';
+            }
             const chosen =
                 byLowerPath.get(pngPath.toLowerCase()) ??
                 byLowerPath.get(svgPath.toLowerCase());
-            if (chosen) candidates.push({ path: chosen, label });
+            if (chosen) {candidates.push({ path: chosen, label });}
         }
     }
 
@@ -595,12 +619,14 @@ const importCustomStencilsFromZip = (
         const grouped = new Map<string, { png?: string; svg?: string; label: string }>();
         for (const path of entryPaths) {
             const lower = path.toLowerCase();
-            if (!SUPPORTED_STENCIL_IMAGE_PATTERN.test(lower)) continue;
+            if (!SUPPORTED_STENCIL_IMAGE_PATTERN.test(lower)) {
+                continue;
+            }
             const label = entries.get(path)?.label ?? cleanStencilLabel(path);
             const key = slugify(label);
             const current = grouped.get(key) ?? { label };
-            if (lower.endsWith('.png')) current.png = path;
-            if (lower.endsWith('.svg')) current.svg = path;
+            if (lower.endsWith('.png')) {current.png = path;}
+            if (lower.endsWith('.svg')) {current.svg = path;}
             grouped.set(key, current);
         }
         for (const group of grouped.values()) {
@@ -617,7 +643,9 @@ const importCustomStencilsFromZip = (
             continue;
         }
         const file = entries.get(candidate.path)?.bytes;
-        if (!file) continue;
+        if (!file) {
+            continue;
+        }
         const lower = candidate.path.toLowerCase();
         const mediaType: CustomStencilAsset['mediaType'] = lower.endsWith('.svg')
             ? 'image/svg+xml'
@@ -714,13 +742,17 @@ const customStencilMatchesQuery = (
     asset: CustomStencilAsset,
     query: string
 ): boolean => {
-    if (!query) return true;
+    if (!query) {
+        return true;
+    }
     const haystack = `${asset.id} ${asset.label} custom imported stencil`.toLowerCase();
     return query.split(' ').every((term) => haystack.includes(term));
 };
 
 const tileMatchesQuery = (tile: ShapeTileSpec, query: string): boolean => {
-    if (!query) return true;
+    if (!query) {
+        return true;
+    }
     const terms = query.split(' ');
     const haystack = [
         tile.id,
@@ -820,7 +852,7 @@ const tilePayload = (
 };
 
 const ShapeTile: React.FC<
-    ShapeTileSpec & {
+    Pick<ShapeTileSpec, 'id' | 'label' | 'description'> & {
         onAddToCanvas?: (payload: PaletteDragPayload) => void;
     }
 > = ({ id, label, description, onAddToCanvas }) => {
@@ -842,6 +874,28 @@ const ShapeTile: React.FC<
         e.dataTransfer.effectAllowed = 'copy';
     };
 
+    const renderShapeIcon = () => {
+      if (Icon) {
+        return (
+                    <Icon className="w-9 h-9" />
+                );
+      }
+      if (id === 'textbox') {
+        return (
+                    // A typographic "T" reads as "text" at a glance,
+                    // matching the affordance of design-tool text
+                    // tools (Figma, Sketch, Visio).
+                    <span className="w-9 h-7 rounded border  sui-border-default flex items-center justify-center  font-serif font-semibold  sui-color-default">
+                        T
+                    </span>
+                );
+      }
+      return (
+                    <span className="w-9 h-7 rounded border-2 border-dashed  sui-border-strong flex items-center justify-center text-xs uppercase tracking-wider  sui-color-muted">
+                        Region
+                    </span>
+                );
+    };
     return (
         <button
             type="button"
@@ -863,20 +917,7 @@ const ShapeTile: React.FC<
                     'w-10 h-10'
                 )}
             >
-                {Icon ? (
-                    <Icon className="w-9 h-9" />
-                ) : id === 'textbox' ? (
-                    // A typographic "T" reads as "text" at a glance,
-                    // matching the affordance of design-tool text
-                    // tools (Figma, Sketch, Visio).
-                    <span className="w-9 h-7 rounded border  sui-border-default flex items-center justify-center  font-serif font-semibold  sui-color-default">
-                        T
-                    </span>
-                ) : (
-                    <span className="w-9 h-7 rounded border-2 border-dashed  sui-border-strong flex items-center justify-center text-xs uppercase tracking-wider  sui-color-muted">
-                        Region
-                    </span>
-                )}
+                {renderShapeIcon()}
             </span>
             <span className="text-xs font-medium  sui-color-active text-center leading-tight">
                 {label}
@@ -890,7 +931,9 @@ const CustomStencilTile: React.FC<{
     onAddToCanvas?: (payload: PaletteDragPayload) => void;
 }> = ({ asset, onAddToCanvas }) => {
     const safeSrc = normalizeSharedImageSource(asset.src);
-    if (!safeSrc) return null;
+    if (!safeSrc) {
+        return null;
+    }
     const safeAsset = safeSrc === asset.src ? asset : { ...asset, src: safeSrc };
     const size = nodeSizeForCustomStencil(safeAsset);
     const isWide = size.width / size.height >= 2.5;
@@ -1054,8 +1097,11 @@ export const ShapesTab: React.FC<{
         event: React.ChangeEvent<HTMLInputElement>
     ): Promise<void> => {
         const file = event.target.files?.[0];
-        event.target.value = '';
-        if (!file) return;
+        const { target } = event;
+        target.value = '';
+        if (!file) {
+            return;
+        }
         try {
             const bytes = new Uint8Array(await file.arrayBuffer());
             const directImageMediaType = stencilImageMediaType(file.name, file.type);
@@ -1114,6 +1160,19 @@ export const ShapesTab: React.FC<{
         );
     };
 
+    const renderEmptyPalette = () => {
+      if (filteredTiles.length === 0) {
+        if (filteredCustomStencils.length === 0) {
+          return (
+                    <div className="rounded-md border border-dashed  px-3 py-5 text-center text-xs  sui-border-weak sui-color-default">
+                        No shapes match that search.
+                    </div>
+                );
+        }
+        return null;
+      }
+      return null;
+    };
     return (
         <div className="flex flex-col gap-3 p-3">
             <div className="flex gap-2">
@@ -1208,13 +1267,7 @@ export const ShapesTab: React.FC<{
                     {allVisibleExpanded ? 'Collapse all' : 'Expand all'}
                 </button>
             ) : null}
-            {filteredTiles.length === 0 ? (
-                filteredCustomStencils.length === 0 ? (
-                    <div className="rounded-md border border-dashed  px-3 py-5 text-center text-xs  sui-border-weak sui-color-default">
-                        No shapes match that search.
-                    </div>
-                ) : null
-            ) : null}
+            {renderEmptyPalette()}
             {filteredCustomStencils.length > 0 ? (
                 <div className="flex flex-col gap-1.5">
                     <div className="text-xs font-semibold uppercase tracking-wider  sui-color-muted px-0.5">
@@ -1233,7 +1286,9 @@ export const ShapesTab: React.FC<{
             ) : null}
             {ordered.map((cat) => {
                 const tiles = grouped.get(cat);
-                if (!tiles || tiles.length === 0) return null;
+                if (!tiles || tiles.length === 0) {
+                    return null;
+                }
                 const isOpen =
                     Boolean(normalizedQuery) || expandedCategories.has(cat);
                 return (

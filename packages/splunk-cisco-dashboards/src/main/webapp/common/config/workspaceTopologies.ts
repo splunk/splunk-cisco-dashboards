@@ -54,8 +54,8 @@ const link = (
     peakUtilizationPct: Math.min(99, utilizationPct + 12),
     latencyMs,
     lossPct,
-    jitterMs: status === 'stable' ? 3 : status === 'warning' ? 14 : 28,
-    endpointHealthPct: status === 'stable' ? 98 : status === 'warning' ? 88 : 72,
+    jitterMs: { stable: 3, warning: 14, critical: 28, unknown: 28 }[status],
+    endpointHealthPct: { stable: 98, warning: 88, critical: 72, unknown: 72 }[status],
     endpointDevices: status === 'stable' ? 148 : 96,
     searchName:
         status === 'stable'

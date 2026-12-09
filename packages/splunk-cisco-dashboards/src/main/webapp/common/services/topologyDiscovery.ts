@@ -293,7 +293,9 @@ const mapDeviceTypeToShape = (
   // intentional: a "Catalyst 9300 stack" should land on `stack`,
   // not on `switch`, even though "stack" appears in the family
   // string and "9300" matches L3-switch patterns.
-  if (t === "stack" || f.includes("stack")) return "stack";
+  if (t === "stack" || f.includes("stack")) {
+    return "stack";
+  }
   if (f.includes("big-ip") || f.includes("f5")) {
     return "f5_load_balancer";
   }
@@ -373,7 +375,9 @@ const mapDeviceTypeToShape = (
   ) {
     return "ip_phone";
   }
-  if (t === "internet" || f.includes("internet")) return "internet";
+  if (t === "internet" || f.includes("internet")) {
+    return "internet";
+  }
   // Build 115.2 — "users" archetype. Asset_inventory rarely
   // carries human populations directly; the typical path is an
   // operator hand-dropping the shape from the palette. We still
@@ -392,7 +396,7 @@ const mapDeviceTypeToShape = (
   }
 
   if (t === "router" || f.includes("router") || /asr|isr|csr/.test(f))
-    return "router";
+    {return "router";}
   if (
     t === "firewall" ||
     f.includes("palo alto") ||
@@ -412,19 +416,27 @@ const mapDeviceTypeToShape = (
     return "firewall";
   }
   if (t === "wlc" || f.includes("wireless controller") || /^c?9800/i.test(f))
-    return "wlc";
+    {return "wlc";}
   if (t === "ap" || f.includes("access point") || f === "unified ap")
-    return "access_point";
+    {return "access_point";}
   // L3 switches: name-driven heuristic — Catalyst 9500/9600/9300X
   // commonly run as L3 switches in customer environments. We bias
   // toward L3 only when the family explicitly suggests it; mixed
   // C9300/C9200 deployments still render as the generic L2 shape
   // unless asset_inventory carries an explicit `l3_capable` field
   // we can read here in a later build.
-  if (t === "switch" && /9500|9600/.test(f)) return "l3_switch";
-  if (t === "switch" || f.includes("switch")) return "switch";
-  if (t === "server" || f.includes("server")) return "server";
-  if (t === "cloud" || f.includes("cloud")) return "cloud";
+  if (t === "switch" && /9500|9600/.test(f)) {
+    return "l3_switch";
+  }
+  if (t === "switch" || f.includes("switch")) {
+    return "switch";
+  }
+  if (t === "server" || f.includes("server")) {
+    return "server";
+  }
+  if (t === "cloud" || f.includes("cloud")) {
+    return "cloud";
+  }
   return "generic";
 };
 
@@ -440,25 +452,43 @@ const mapDeviceTypeToShape = (
 const deriveVendor = (
   managementSource: string | undefined,
 ): string | undefined => {
-  if (!managementSource) return undefined;
+  if (!managementSource) {
+    return undefined;
+  }
   const s = managementSource.toLowerCase();
-  if (s.includes("f5")) return "F5";
-  if (s.includes("meraki")) return "Cisco Meraki";
-  if (s.includes("catalyst center")) return "Cisco";
-  if (s.includes("ise")) return "Cisco";
+  if (s.includes("f5")) {
+    return "F5";
+  }
+  if (s.includes("meraki")) {
+    return "Cisco Meraki";
+  }
+  if (s.includes("catalyst center")) {
+    return "Cisco";
+  }
+  if (s.includes("ise")) {
+    return "Cisco";
+  }
   if (
     s.includes("ios") ||
     s.includes("asa") ||
     s.includes("ftd") ||
     s.includes("firepower")
   )
-    return "Cisco";
+    {return "Cisco";}
   if (s.includes("windows") || s.includes("active directory"))
-    return "Microsoft";
-  if (s.includes("palo")) return "Palo Alto";
-  if (s.includes("fortinet") || s.includes("fortigate")) return "Fortinet";
-  if (s.includes("arista")) return "Arista";
-  if (s.includes("juniper")) return "Juniper";
+    {return "Microsoft";}
+  if (s.includes("palo")) {
+    return "Palo Alto";
+  }
+  if (s.includes("fortinet") || s.includes("fortigate")) {
+    return "Fortinet";
+  }
+  if (s.includes("arista")) {
+    return "Arista";
+  }
+  if (s.includes("juniper")) {
+    return "Juniper";
+  }
   return "Cisco";
 };
 
@@ -475,24 +505,36 @@ const mapHealthStatus = (
   complianceStatus: string | undefined,
 ): HealthStatus => {
   if (typeof healthScore === "number" && Number.isFinite(healthScore)) {
-    if (healthScore >= 90) return "healthy";
-    if (healthScore >= 50) return "warning";
+    if (healthScore >= 90) {
+        return "healthy";
+    }
+    if (healthScore >= 50) {
+        return "warning";
+    }
     return "critical";
   }
   const c = (complianceStatus ?? "").toLowerCase();
-  if (c === "compliant") return "healthy";
-  if (c === "non-compliant" || c === "non_compliant") return "warning";
+  if (c === "compliant") {
+    return "healthy";
+  }
+  if (c === "non-compliant" || c === "non_compliant") {
+    return "warning";
+  }
   return "unknown";
 };
 
 const optionalString = (raw: unknown): string | undefined => {
-  if (typeof raw !== "string") return undefined;
+  if (typeof raw !== "string") {
+    return undefined;
+  }
   const trimmed = raw.trim();
   return trimmed.length > 0 ? trimmed : undefined;
 };
 
 const optionalNumber = (raw: unknown): number | undefined => {
-  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return raw;
+  }
   if (typeof raw === "string" && raw.trim().length > 0) {
     const parsed = Number(raw);
     return Number.isFinite(parsed) ? parsed : undefined;
@@ -535,18 +577,20 @@ export const fetchAssetInventory = async (): Promise<
   const rows = await inputlookup("asset_inventory");
   const nodes: TopologyDiscoveredNode[] = [];
   for (const row of rows) {
-    const name = optionalString(row["device_name"]);
-    if (!name) continue;
+    const name = optionalString(row.device_name);
+    if (!name) {
+        continue;
+    }
     const id = name.toLowerCase();
     const shortLabel =
-      optionalString(row["device_name_short"]) ??
+      optionalString(row.device_name_short) ??
       (id.includes(".") ? id.split(".")[0] : id);
-    const deviceType = optionalString(row["device_type"]);
-    const deviceFamily = optionalString(row["device_family"]);
-    const healthScore = optionalNumber(row["health_score"]);
-    const compliance = optionalString(row["compliance_status"]);
-    const siteLabel = optionalString(row["location"]);
-    const managementSource = optionalString(row["management_source"]);
+    const deviceType = optionalString(row.device_type);
+    const deviceFamily = optionalString(row.device_family);
+    const healthScore = optionalNumber(row.health_score);
+    const compliance = optionalString(row.compliance_status);
+    const siteLabel = optionalString(row.location);
+    const managementSource = optionalString(row.management_source);
     nodes.push({
       id,
       label: name,
@@ -562,9 +606,9 @@ export const fetchAssetInventory = async (): Promise<
       // row is missing the source field.
       vendor: deriveVendor(managementSource),
       model:
-        optionalString(row["platform_id"]) ??
-        optionalString(row["device_series"]),
-      serialNumber: optionalString(row["serial_number"]),
+        optionalString(row.platform_id) ??
+        optionalString(row.device_series),
+      serialNumber: optionalString(row.serial_number),
       siteLabel,
       raw: row,
       provenance: "cisco",
@@ -640,12 +684,20 @@ const mapSplunkRoleToShape = (
   ) {
     return "splunk_search_head";
   }
-  if (p === "cluster_manager") return "splunk_cluster_manager";
-  if (p === "deployment_server") return "splunk_deployment_server";
-  if (p === "license_manager") return "splunk_license_manager";
-  if (p === "monitoring_console") return "splunk_monitoring_console";
+  if (p === "cluster_manager") {
+    return "splunk_cluster_manager";
+  }
+  if (p === "deployment_server") {
+    return "splunk_deployment_server";
+  }
+  if (p === "license_manager") {
+    return "splunk_license_manager";
+  }
+  if (p === "monitoring_console") {
+    return "splunk_monitoring_console";
+  }
   if (p === "heavy_forwarder" || n.startsWith("hf-"))
-    return "splunk_heavy_forwarder";
+    {return "splunk_heavy_forwarder";}
   if (p === "universal_forwarder" || n.startsWith("uf-")) {
     return "splunk_universal_forwarder";
   }
@@ -656,7 +708,9 @@ const mapSplunkRoleToShape = (
   ) {
     return "splunk_intermediate_forwarder";
   }
-  if (p === "idm" || n.startsWith("idm-")) return "splunk_data_collection";
+  if (p === "idm" || n.startsWith("idm-")) {
+    return "splunk_data_collection";
+  }
   return "server";
 };
 
@@ -676,9 +730,16 @@ const deriveSplunkModel = (
   isItsi: boolean,
 ): string => {
   const p = (primaryRole ?? "").toLowerCase();
-  if (indexClusterLabel) return `Indexer Cluster · ${indexClusterLabel}`;
+  if (indexClusterLabel) {return `Indexer Cluster · ${indexClusterLabel}`;}
   if (shClusterLabel) {
-    const flavour = isItsi ? "ITSI SHC" : isEs ? "ES SHC" : "SHC";
+    let flavour;
+    if (isItsi) {
+      flavour = "ITSI SHC";
+    } else if (isEs) {
+      flavour = "ES SHC";
+    } else {
+      flavour = "SHC";
+    }
     return `${flavour} · ${shClusterLabel}`;
   }
   switch (p) {
@@ -688,13 +749,11 @@ const deriveSplunkModel = (
       return "Cluster Manager";
     case "search_head":
     case "cluster_search_head":
-      return isItsi
-        ? "ITSI Search Head"
-        : isEs
-          ? "ES Search Head"
-          : "Search Head";
+      if (isItsi) { return "ITSI Search Head"; }
+      return isEs ? "ES Search Head" : "Search Head";
     case "search_head_cluster":
-      return isItsi ? "ITSI SHC" : isEs ? "ES SHC" : "Search Head Cluster";
+      if (isItsi) { return "ITSI SHC"; }
+      return isEs ? "ES SHC" : "Search Head Cluster";
     case "license_manager":
       return "License Manager";
     case "deployment_server":
@@ -726,10 +785,12 @@ export const fetchSplunkInventory = async (): Promise<
   const rows = await inputlookup("splunk_inventory");
   const nodes: TopologyDiscoveredNode[] = [];
   for (const row of rows) {
-    const hostName = optionalString(row["host_name"]);
-    if (!hostName) continue;
+    const hostName = optionalString(row.host_name);
+    if (!hostName) {
+        continue;
+    }
     const id = hostName.toLowerCase();
-    const name = optionalString(row["name"]);
+    const name = optionalString(row.name);
     // `host_name` is Splunk's default host name: the value used
     // when Splunk indexes its own instance data. Keep that as the
     // primary display and drag label instead of the synthetic
@@ -737,15 +798,15 @@ export const fetchSplunkInventory = async (): Promise<
     // builder.
     const label = hostName;
     const shortLabel = hostName;
-    const primaryRole = optionalString(row["primary_role"]);
-    const rolesCsv = optionalString(row["role"]);
-    const indexClusterLabel = optionalString(row["index_cluster_label"]);
-    const shClusterLabel = optionalString(row["sh_cluster_label"]);
-    const isEs = optionalString(row["is_es"]) === "yes";
-    const isItsi = optionalString(row["is_itsi"]) === "yes";
-    const isConnected = optionalString(row["is_connected"]) === "yes";
-    const env = optionalString(row["env"]);
-    const version = optionalString(row["version"]);
+    const primaryRole = optionalString(row.primary_role);
+    const rolesCsv = optionalString(row.role);
+    const indexClusterLabel = optionalString(row.index_cluster_label);
+    const shClusterLabel = optionalString(row.sh_cluster_label);
+    const isEs = optionalString(row.is_es) === "yes";
+    const isItsi = optionalString(row.is_itsi) === "yes";
+    const isConnected = optionalString(row.is_connected) === "yes";
+    const env = optionalString(row.env);
+    const version = optionalString(row.version);
     const model = deriveSplunkModel(
       primaryRole,
       indexClusterLabel,
@@ -801,10 +862,12 @@ export const fetchSiteTopology = async (): Promise<
   const rows = await inputlookup("site_topology_lookup");
   const zones: TopologyDiscoveredZone[] = [];
   for (const row of rows) {
-    const id = optionalString(row["id"]);
-    const name = optionalString(row["name"]) ?? id;
-    if (!id || !name) continue;
-    const typeRaw = (optionalString(row["type"]) ?? "").toLowerCase();
+    const id = optionalString(row.id);
+    const name = optionalString(row.name) ?? id;
+    if (!id || !name) {
+        continue;
+    }
+    const typeRaw = (optionalString(row.type) ?? "").toLowerCase();
     const type: TopologyDiscoveredZone["type"] =
       typeRaw === "global" ||
       typeRaw === "area" ||
@@ -815,7 +878,7 @@ export const fetchSiteTopology = async (): Promise<
     zones.push({
       id,
       name,
-      parentId: optionalString(row["parentId"]) ?? null,
+      parentId: optionalString(row.parentId) ?? null,
       type,
     });
   }

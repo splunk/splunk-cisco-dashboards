@@ -20,6 +20,7 @@ interface WorkspaceModalShellProps {
     onOpenDetailTable?: () => void;
     detailTableTitle?: string;
     headerMeta?: React.ReactNode;
+    headerActions?: React.ReactNode;
     wide?: boolean;
     renderInDocumentBody?: boolean;
     contentClassName?: string;
@@ -105,6 +106,7 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
     onOpenDetailTable,
     detailTableTitle,
     headerMeta,
+    headerActions,
     wide = false,
     renderInDocumentBody = false,
     contentClassName,
@@ -133,7 +135,9 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
 
     const updateDialogSize = React.useCallback(
         (next: DialogSize) => {
-            if (typeof window === 'undefined') return;
+            if (typeof window === 'undefined') {
+                return;
+            }
             const bounds = getDialogBounds();
             setDialogSize({
                 width: clamp(next.width, MIN_RESIZABLE_WIDTH, bounds.width),
@@ -158,14 +162,16 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
             resizeCleanupRef.current?.();
 
             const initial = dialogSize ?? getAutoDetailSize(wide);
-            if (!initial) return;
+            if (!initial) {
+                return;
+            }
             const startX = event.clientX;
             const startY = event.clientY;
             const previousUserSelect = document.body.style.userSelect;
             const previousCursor = document.body.style.cursor;
             document.body.style.userSelect = 'none';
             document.body.style.cursor =
-                axis === 'width' ? 'ew-resize' : axis === 'height' ? 'ns-resize' : 'nwse-resize';
+                { width: 'ew-resize', height: 'ns-resize', both: 'nwse-resize' }[axis];
             userResizedRef.current = true;
 
             const onPointerMove = (pointerEvent: PointerEvent) => {
@@ -198,15 +204,19 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
 
     const resizeWithKeyboard = React.useCallback(
         (axis: ResizeAxis) => (event: React.KeyboardEvent<HTMLButtonElement>) => {
-            if (!isResizable || !dialogSize) return;
+            if (!isResizable || !dialogSize) {
+                return;
+            }
             const step = event.shiftKey ? 48 : 16;
             let widthDelta = 0;
             let heightDelta = 0;
-            if (axis !== 'height' && event.key === 'ArrowLeft') widthDelta = -step;
-            if (axis !== 'height' && event.key === 'ArrowRight') widthDelta = step;
-            if (axis !== 'width' && event.key === 'ArrowUp') heightDelta = -step;
-            if (axis !== 'width' && event.key === 'ArrowDown') heightDelta = step;
-            if (widthDelta === 0 && heightDelta === 0) return;
+            if (axis !== 'height' && event.key === 'ArrowLeft') {widthDelta = -step;}
+            if (axis !== 'height' && event.key === 'ArrowRight') {widthDelta = step;}
+            if (axis !== 'width' && event.key === 'ArrowUp') {heightDelta = -step;}
+            if (axis !== 'width' && event.key === 'ArrowDown') {heightDelta = step;}
+            if (widthDelta === 0 && heightDelta === 0) {
+                return;
+            }
             event.preventDefault();
             userResizedRef.current = true;
             updateDialogSize({
@@ -217,12 +227,16 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
         [dialogSize, isResizable, updateDialogSize]
     );
 
-    const portalTarget =
-        typeof document !== 'undefined'
-            ? renderInDocumentBody
-                ? document.body
-                : document.getElementById('scan-root') ?? document.body
-            : null;
+    let portalTarget;
+    if (typeof document !== 'undefined') {
+        if (renderInDocumentBody) {
+            portalTarget = document.body;
+        } else {
+            portalTarget = document.getElementById('scan-root') ?? document.body;
+        }
+    } else {
+        portalTarget = null;
+    }
 
     React.useEffect(() => {
         if (!isOpen) {
@@ -280,7 +294,9 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
     }, [isOpen]);
 
     React.useEffect(() => {
-        if (!isOpen) return undefined;
+        if (!isOpen) {
+            return undefined;
+        }
         resetAutoSize();
         const onWindowResize = () => {
             if (!userResizedRef.current) {
@@ -288,7 +304,9 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
                 return;
             }
             setDialogSize((current) => {
-                if (!current || window.innerWidth < DESKTOP_DIALOG_BREAKPOINT) return null;
+                if (!current || window.innerWidth < DESKTOP_DIALOG_BREAKPOINT) {
+                    return null;
+                }
                 const bounds = getDialogBounds();
                 return {
                     width: clamp(current.width, MIN_RESIZABLE_WIDTH, bounds.width),
@@ -315,11 +333,11 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 title={`Open ${title} in Search`}
-                aria-label={`Open ${title} in Search`}
+                aria-label={headerActions ? `Open in Search: ${title} (opens in new window)` : `Open ${title} in Search`}
                 className={ACTION_CLASS}
             >
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                Search
+                {headerActions ? 'Open in Search' : 'Search'}
             </a>
         );
     } else if (onOpenInSearch) {
@@ -343,10 +361,10 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             title={`Open ${title} in Searchbase`}
-            aria-label={`Open ${title} in Searchbase`}
+            aria-label={headerActions ? `Open in Searchbase: ${title} (opens in new window)` : `Open ${title} in Searchbase`}
             className={ACTION_CLASS}
         >
-            Searchbase
+            {headerActions ? 'Open in Searchbase' : 'Searchbase'}
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
     ) : null;
@@ -369,7 +387,7 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
                 aria-hidden="true"
                 className="absolute inset-0 cursor-default border-0 sui-bg-transparent p-0"
                 onClick={() => {
-                    if (closeOnBackdrop) onCloseRef.current();
+                    if (closeOnBackdrop) {onCloseRef.current();}
                 }}
             />
             <div
@@ -397,8 +415,11 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
                     'max-[719px]:h-[calc(100vh-1rem)] max-[719px]:max-h-[calc(100vh-1rem)] max-[719px]:w-full max-[719px]:max-w-none max-[719px]:rounded-b-none max-[719px]:rounded-t-2xl'
                 )}
             >
-                <div className="scd-workspace-modal-header flex min-h-16 flex-shrink-0 items-center justify-between gap-4 border-b sui-border-weak py-2.5 pl-5 pr-4 backdrop-blur-xl">
-                    <div className="min-w-0">
+                <div className={cn(
+                    'scd-workspace-modal-header flex min-h-16 flex-shrink-0 items-center justify-between gap-4 border-b sui-border-weak py-2.5 pl-5 pr-4 backdrop-blur-xl',
+                    headerActions && 'flex-wrap gap-2'
+                )}>
+                    <div className={cn('min-w-0', headerActions && 'flex-1 basis-48 max-[719px]:basis-full')}>
                         <h2
                             id={titleId}
                             className="truncate  font-bold leading-[19px] sui-color-default"
@@ -414,10 +435,11 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
                             </p>
                         )}
                     </div>
-                    <div className="flex flex-shrink-0 items-center gap-2">
+                    <div className={cn('flex flex-shrink-0 items-center gap-2', headerActions && 'max-w-full flex-wrap')}>
                         {headerMeta && <div className="hidden items-center gap-2 lg:flex">{headerMeta}</div>}
                         {searchAction}
                         {searchbaseAction}
+                        {headerActions}
                         {onOpenDetailTable && (
                             <button
                                 type="button"

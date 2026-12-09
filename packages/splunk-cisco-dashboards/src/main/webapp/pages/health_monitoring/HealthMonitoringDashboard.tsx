@@ -49,7 +49,10 @@ class ErrorBoundary extends React.Component<
     { children: React.ReactNode },
     ErrorBoundaryState
 > {
-    state: ErrorBoundaryState = { hasError: false };
+    constructor(props: { children: React.ReactNode }) {
+        super(props);
+        this.state = { hasError: false };
+    }
 
     static getDerivedStateFromError(error: Error): ErrorBoundaryState {
         return { hasError: true, message: error.message };
@@ -61,7 +64,9 @@ class ErrorBoundary extends React.Component<
     }
 
     render() {
-        if (!this.state.hasError) return this.props.children;
+        if (!this.state.hasError) {
+            return this.props.children;
+        }
         return (
             <div className="flex min-h-screen items-center justify-center sui-bg-page p-8 sui-color-active">
                 <div
@@ -102,19 +107,27 @@ const buildDefaultSections = (): SectionState =>
     }, {} as SectionState);
 
 const isSectionState = (value: unknown): value is SectionState => {
-    if (!value || typeof value !== 'object') return false;
+    if (!value || typeof value !== 'object') {
+        return false;
+    }
     const maybe = value as Partial<Record<KPISectionId, unknown>>;
     return sectionIds.every((sectionId) => Array.isArray(maybe[sectionId]));
 };
 
 const readSections = (): SectionState => {
     const fallback = buildDefaultSections();
-    if (typeof window === 'undefined') return fallback;
+    if (typeof window === 'undefined') {
+        return fallback;
+    }
     try {
         const raw = window.localStorage.getItem(SECTION_STORAGE_KEY);
-        if (!raw) return fallback;
+        if (!raw) {
+            return fallback;
+        }
         const parsed = JSON.parse(raw) as unknown;
-        if (!isSectionState(parsed)) return fallback;
+        if (!isSectionState(parsed)) {
+            return fallback;
+        }
         return {
             'it-health': parsed['it-health'],
             benefits: parsed.benefits,
@@ -126,7 +139,9 @@ const readSections = (): SectionState => {
 };
 
 const readMapPosition = (): MapPosition => {
-    if (typeof window === 'undefined') return 'right';
+    if (typeof window === 'undefined') {
+        return 'right';
+    }
     try {
         const saved = window.localStorage.getItem(MAP_POSITION_STORAGE_KEY);
         if (saved === 'right' || saved === 'top' || saved === 'bottom') {
@@ -150,7 +165,9 @@ const replaceKpi = (
 
 const matchesGlobalSearch = (kpi: KPIInstance, query: string): boolean => {
     const q = query.trim().toLowerCase();
-    if (!q) return true;
+    if (!q) {
+        return true;
+    }
     return [
         kpi.title,
         kpi.description,
@@ -187,6 +204,7 @@ const DashboardContent: React.FC = () => {
     const [configKpi, setConfigKpi] = useState<KPIInstance | null>(null);
     const [expandedKpi, setExpandedKpi] = useState<KPIInstance | null>(null);
     const exportRef = useRef<HTMLDivElement | null>(null);
+    const configReturnFocusRef = useRef<HTMLElement | null>(null);
     const { exporting, exportAs } = useExportPage({
         targetRef: exportRef,
         fileName: 'health-monitoring-dashboard',
@@ -244,7 +262,9 @@ const DashboardContent: React.FC = () => {
             setSections((current) => {
                 const nextSection = [...current[sectionId]];
                 const [moved] = nextSection.splice(fromIndex, 1);
-                if (!moved) return current;
+                if (!moved) {
+                    return current;
+                }
                 nextSection.splice(toIndex, 0, moved);
                 return { ...current, [sectionId]: nextSection };
             });
@@ -290,22 +310,40 @@ const DashboardContent: React.FC = () => {
         }));
     }, []);
 
+    const openConfig = useCallback((kpi: KPIInstance) => {
+        configReturnFocusRef.current = document.querySelector<HTMLButtonElement>(
+            `[data-kpi-instance="${CSS.escape(kpi.instanceId)}"] button[aria-label^="Configure "]`
+        );
+        setConfigKpi(kpi);
+    }, []);
+
+    const closeConfig = useCallback(() => {
+        setConfigKpi(null);
+        window.requestAnimationFrame(() => {
+            const trigger = configReturnFocusRef.current;
+            const fallback = exportRef.current?.querySelector<HTMLElement>('header input[type="search"]');
+            (trigger?.isConnected ? trigger : fallback)?.focus();
+        });
+    }, []);
+
     const handleApplyConfig = useCallback((nextKpi: KPIInstance) => {
         setSections((current) => replaceKpi(current, nextKpi));
-        setConfigKpi(null);
-    }, []);
+        closeConfig();
+    }, [closeConfig]);
 
     const handleFactoryReset = useCallback((target: KPIInstance) => {
         const template = getTemplateById(target.templateId);
-        if (!template) return;
+        if (!template) {
+            return;
+        }
         const reset = createKPIInstance(
             template,
             target.sectionId,
             target.instanceId
         );
         setSections((current) => replaceKpi(current, reset));
-        setConfigKpi(null);
-    }, []);
+        closeConfig();
+    }, [closeConfig]);
 
     const jumpToKpi = useCallback((instanceId: string) => {
         window.setTimeout(() => {
@@ -338,7 +376,7 @@ const DashboardContent: React.FC = () => {
                     searchTerm={searchTerm}
                     onAdd={(target) => setBrowserTarget(target)}
                     onMove={handleMove}
-                    onConfigure={setConfigKpi}
+                    onConfigure={openConfig}
                     onExpand={setExpandedKpi}
                     onRemove={handleRemove}
                 />
@@ -496,7 +534,7 @@ const DashboardContent: React.FC = () => {
             <KPIConfigModal
                 kpi={configKpi}
                 template={configTemplate}
-                onClose={() => setConfigKpi(null)}
+                onClose={closeConfig}
                 onApply={handleApplyConfig}
                 onFactoryReset={handleFactoryReset}
             />

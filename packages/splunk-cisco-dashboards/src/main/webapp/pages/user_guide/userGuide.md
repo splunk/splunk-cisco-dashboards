@@ -1,8 +1,8 @@
 ---
 exportTitle: Splunk Secure Networking Essentials User Guide
 contentOwner: splunk-cisco-dashboards
-version: 1.0.90
-lastUpdated: November 2026
+version: 1.1.0
+lastUpdated: December 2026
 ---
 <!-- Single source of truth for the in-product User Guide and release history. -->
 
@@ -34,6 +34,18 @@ Use the app to:
 ## What’s New / Release Notes {#release-notes}
 
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
+
+::: release Release Notes | December 2026 - Version 1.1.0
+
+- **Find searches and Ask AI (Preview):** Find existing Searchbase searches and add them to a workspace section. When an administrator enables an AI Toolkit model connection, authorized users can also explain, draft, and refine SPL from the same button. Open **Setup > Review packages > Set up Ask AI** to test and enable a connection.
+- **Review Ask AI drafts in Search:** Review the draft SPL, then select **Open in Search** to run it with the workspace time range. For a single-aggregation `timechart` split by a field, the results have one column per returned series. The column names depend on the data.
+- **Workspace drilldowns:** Open a tile’s drilldown to view full-height results. Switch between named views when there are related searches, or open **Search guidance** for the active view. Returning to results restores your table sort and scroll position.
+- **Searchbase links:** Opening a saved search from the app starts at **Basic Information**.
+- **Workspace resets:** Reset personal workspace settings independently of the published workspace. On supported Splunk versions, a workspace factory reset restores packaged layouts and Signal Rail settings even when a packaged stanza has no local override. Adding a tile already on a later page brings it onto the first page.
+- **Ask AI explanations:** For a search with a single supported `stats` aggregation, Ask AI describes the event filters, grouping and result fields directly from the SPL. When you edit the draft, review its updated description before saving to Searchbase.
+- **Workspace feedback:** If a shared workspace change or reset fails, the workspace shows a dismissible error with the reason. Fixed a startup error that could prevent a workspace from opening when Splunk loaded its page scripts twice.
+
+:::
 
 ::: release Release Notes | November 2026 - Version 1.0.90
 
@@ -738,13 +750,21 @@ Test the workspace with a role that represents the intended audience before publ
 ### Add and publish searches {#workspaces-add-and-publish-searches}
 
 - **Add for me** adds a private tile to the current user's browser-scoped workspace view.
-- **Add for everyone** adds a shared tile to the workspace layout and requires workspace-management permission.
+- **Add for everyone** adds a shared tile to the workspace layout and requires workspace-management permission. The section's **Add search** drawer selects this scope when you have permission.
 
 The picker opens in **Suggested** scope with searches from `splunk-cisco-dashboards` that match the active section. Select **Entire catalogue** to browse compatible searches from other installed Searchbase providers. The app filter still starts with only `splunk-cisco-dashboards` selected. Searches already configured in the section remain hidden unless the user chooses to show added searches.
 
 Workspace managers can publish a tile style from **Configure tile > Chart style > Save as workspace default for all users**. Personal choices take precedence; choose **Default** on a tile to inherit the shared style. Publishing affects only the selected workspace and does not change the search definition.
 
 **SGT assignment coverage:** The Secure Networking workspace includes `secure_networking_sgt_assignment_coverage_trend` in Scalable Network Segmentation, replacing SGACL Enforcement Activity Trend. Select **View coverage by site/device** to open `secure_networking_sgt_assignment_coverage_by_site_device`. Coverage is the percentage of successful ISE authentication events with one usable, non-default SGT. Missing, default, and conflicting tag values remain in the denominator; the selected-window percentage is weighted by event count. Repeated authentications count repeatedly, so this measures reported authentication coverage rather than distinct endpoints or SGACL enforcement. An empty window reports no observations, with no coverage percentage. The detail retains missing or ambiguous site/device context and returns at most 1,000 groups; `TotalGroups` and `DetailRowsTruncated` indicate additional groups. Existing shared or personal layout overrides retain their saved tiles; a workspace manager can replace the old tile and publish the layout to adopt this change.
+
+### Find, draft, and save a search with Ask AI (Preview)
+
+Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. To enable model-backed conversations, an administrator opens **Setup > Review packages > Set up Ask AI**, enters the AI Toolkit connection name, and selects **Test and enable**. Users need access to that connection and the `apply_ai_commander_command` capability. Questions, recent replies, and selected search definitions go to the configured model. Searchbase matches remain available if the model is unavailable.
+
+Ask a question, then send a follow-up to refine the draft. Expand **View draft SPL** to check the data source, fields, and calculation. **Validate SPL** checks syntax. For example, a host-wide memory metric includes other processes on the host. To measure Splunk itself, verify that the query selects Splunk process telemetry.
+
+Select **Open in Search** to run the displayed SPL with the workspace time range. With write access, select **Add to Searchbase**, review the name, description, and SPL, and expand **Classification** to select a category and one of its sub-categories, or edit the tags. Select **Save to Searchbase** when ready. Splunk checks the syntax before saving. The confirmation names the saved search. Select **Open in Searchbase** to view its **Basic Information**. To place a saved match, choose a workspace section and select **Add for me** for this browser or **Add for everyone** for the shared layout if you manage that workspace.
 
 ### Configure the Signal Rail
 
@@ -837,9 +857,11 @@ Workspace permission does not grant access to indexed data. Each viewer still ne
 
 ### Reset behavior
 
-- **Reset tile** clears the current user's display override for that tile.
-- **Reset workspace to factory defaults** on a built-in workspace removes app-local workspace and factory tile overrides and clears the current user's preferences for that workspace.
-- A factory reset does not change another workspace or delete indexed data.
+- **Reset tile** clears your personal overrides for the selected tile and restores its published settings.
+- **Reset personal workspace** in **Configure tile** restores your tile, section, layout, map height, search concurrency, and Signal Rail settings to the workspace defaults.
+- **Reset workspace to factory defaults** in **Dashboard controls** uses Splunk Enterprise 10.6 or later to restore the built-in workspace's published configuration and clears your personal workspace settings. Shared tile labels, mappings, thresholds, and search bindings also return to their packaged values. Other workspaces using those same tiles inherit these changes. Redundant local Searchbase visualization overrides are removed so future packaged defaults can take effect. Searchbase search definitions and organization-wide drilldowns keep their saved settings. Signal Rail items used by other workspaces also keep their saved settings.
+- **Reset to defaults** in **Edit branding** restores the workspace title, subtitle, and logo for all viewers after confirmation.
+- **Reset to factory** in the topology editor restores the packaged map for all viewers of that topology and keeps custom section titles. In **Health Monitoring**, **Factory reset** restores just the selected KPI's saved settings after confirmation.
 
 ## Site connectivity {#site-connectivity}
 

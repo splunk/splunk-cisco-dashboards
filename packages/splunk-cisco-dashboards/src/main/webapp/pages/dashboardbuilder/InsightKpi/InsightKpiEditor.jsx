@@ -1,14 +1,12 @@
-import React, { useCallback, useEffect, useState, memo, useContext } from 'react';
+import React, { useEffect, useState, memo } from 'react';
 import PropTypes from 'prop-types';
 
 import { _ } from '@splunk/ui-utils/i18n';
 import Text from '@splunk/react-ui/Text';
-import { DashboardApiContext } from '@splunk/dashboard-context';
-import { DashboardDefinition } from '@splunk/dashboard-definition';
+
+
 import { Separator } from '@splunk/dashboard-ui';
 
-import { StyledControlGroup, EditorErrorMessage } from './InsightKpiStyles';
-import { getSearches } from '../../../common/lib/searchbase';
 import Select from '@splunk/react-ui/Select';
 import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
 import Switch from '@splunk/react-ui/Switch';
@@ -22,6 +20,8 @@ import ChartColumn from '@splunk/react-icons/ChartColumn';
 import ChartLine from '@splunk/react-icons/ChartLine';
 import ChartPie from '@splunk/react-icons/ChartPie';
 import ChartScatter from '@splunk/react-icons/ChartScatter';
+import { getSearches } from '../../../common/lib/searchbase';
+import { StyledControlGroup, EditorErrorMessage } from './InsightKpiStyles';
 
 const prismaIconProps = {
     height: 20,
@@ -38,33 +38,14 @@ const iconMap = {
     'Scatter chart': <ChartScatter {...prismaIconProps} />,
 };
 
-const modules = {
-    toolbar: [
-        [{ header: [1, 2, false] }],
-        ['bold', 'italic', 'underline'],
-        [{ list: 'ordered' }, { list: 'bullet' }],
-        ['undo', 'redo'], // Optional if using custom toolbar
-    ],
-    history: {
-        delay: 1000, // Time in ms before stacking changes
-        maxStack: 50, // Maximum undo stack size
-        userOnly: true, // Only track user changes, not API calls
-    },
-};
-
 const InsightKpiEditor = (props) => {
     const {
         visualization = {},
         visualization: { options: vizOptions = {} },
-        onOptionsChange,
         onVisualizationChange,
     } = props;
 
-    const dashboardApi = useContext(DashboardApiContext);
-    const [keyIndicatorSearches, setKeyIndicatorSearches] = useState([]);
-    const [groupName, setGroupName] = useState(vizOptions.groupName || '');
     const [groupNameTextInput, setGroupNameTextInput] = useState(vizOptions.groupName || '');
-    const [removedKis, setRemovedKis] = useState([]);
     const [groupNameTextInputError, setGroupNameTextInputError] = useState(
         vizOptions.groupName === ''
     );
@@ -84,23 +65,15 @@ const InsightKpiEditor = (props) => {
     const [selectedKpi, setSelectedKpi] = useState();
 
     useEffect(() => {
-        onVisualizationChange({
-            ...visualization,
-            options: {
-                ...vizOptions,
-                showTitle: showTitle,
-                showDescription: showDescription,
-                title: kpiTitle,
-                description: kpiDescription,
-                background: bgColor,
-                titleColor: titleColor,
-                borderColor: borderColor,
-                borderSize: borderSize,
-                vizType: vizType,
-            },
-        });
+        const changes = {
+            showTitle, showDescription, title: kpiTitle, description: kpiDescription,
+            background: bgColor, titleColor, borderColor, borderSize, vizType,
+        };
+        if (Object.entries(changes).some(([key, value]) => vizOptions[key] !== value)) {
+            onVisualizationChange({ ...visualization, options: { ...vizOptions, ...changes } });
+        }
     }, [
-        showTitle,
+        onVisualizationChange, visualization, vizOptions, showTitle,
         showDescription,
         kpiTitle,
         kpiDescription,
@@ -111,63 +84,18 @@ const InsightKpiEditor = (props) => {
         vizType,
     ]);
     useEffect(() => {
-        if (searches.length == 0) {
-            const getSearchesList = async () => {
-                const data = await getSearches();
-                setSearches(data.entry);
-            };
-            getSearchesList();
-        }
+        const getSearchesList = async () => {
+            const data = await getSearches();
+            setSearches(data.entry);
+        };
+        getSearchesList();
     }, []);
 
-    // function to signal visualization update
-    const triggerVisualizationChange = (options) => {
-        // Use DashboardAPI to get the definition as JSON
-        const jsonDef = dashboardApi.getDefinition();
-        // Use the DashboardDefinition class from `@splunk/dashboard-definition`
-        // to parse the JSON definition and expose utilities for definition manipulation
-        const dashboardDefinition = DashboardDefinition.fromJSON(jsonDef);
-        const { dataSources } = visualization;
-        // prepare updated viz definition
-        const vizDefinition = {
-            ...visualization,
-            dataSources: visualization.dataSources,
-            options: {
-                ...vizOptions,
-                ...options,
-            },
-        };
-        // update the viz definition
-        dashboardDefinition.updateVisualization('viz_keyIndicators', vizDefinition);
-
-        // handle data source bindings which would be needed for the new kis so when the viz
-        // is mounted it doesn't need to connect anything/change the dashboard definition
-        const unboundKIs = options.kis.filter((kiOptions) => !dataSources[kiOptions.dataSourceKey]);
-        if (unboundKIs.length) {
-            unboundKIs.forEach((kiOptions) => {
-                dashboardDefinition.connectNewDataSourceToItem({
-                    itemId: 'viz_keyIndicators',
-                    dataSourceType: kiOptions.dataSourceKey,
-                    dataSourceDefinition: {
-                        type: 'ds.savedSearch',
-                        options: {
-                            query: `| savedsearch "${kiOptions.name}"`,
-                            ref: kiOptions.name,
-                        },
-                        name: kiOptions.name,
-                    },
-                });
-            });
-        }
-        // trigger change
-        dashboardApi.updateDefinition(dashboardDefinition.toJSON());
-    };
-
     const handleKpiSelectChange = (e, { value }) => {
-        if (value != selectedKpi) {
-            var currKpi = searches.find((s) => s.name == value);
+        if (value !== selectedKpi) {
+            const currKpi = searches.find((s) => s.name === value);
             if (currKpi) {
-                setSelectedKpi((prev) => value);
+                setSelectedKpi(value);
                 setKpiDescription(currKpi.content.description);
                 setKpiTitle(currKpi.content.search_name);
             }
@@ -206,7 +134,7 @@ const InsightKpiEditor = (props) => {
             )}
             <CollapsiblePanel title="Data source">
                 <StyledControlGroup
-                    label={'Cisco KPIs'}
+                    label="Cisco KPIs"
                     labelPosition="top"
                     controlsLayout="fillJoin"
                 >
@@ -218,7 +146,7 @@ const InsightKpiEditor = (props) => {
                         error={!selectedKpi}
                     >
                         {searches
-                            .filter((s) => s.content.search_type == 'display')
+                            .filter((s) => s.content.search_type === 'display')
                             .map((search) => (
                                 <Select.Option
                                     truncate
@@ -232,7 +160,7 @@ const InsightKpiEditor = (props) => {
             </CollapsiblePanel>
             <CollapsiblePanel title="Data display">
                 <StyledControlGroup
-                    label={'Visualization type'}
+                    label="Visualization type"
                     labelPosition="top"
                     controlsLayout="fillJoin"
                 >
@@ -241,7 +169,7 @@ const InsightKpiEditor = (props) => {
                         onChange={(e, { value: key }) => {
                             setVizType(key);
                         }}
-                        disabled={selectedKpi == undefined}
+                        disabled={(selectedKpi === undefined || selectedKpi === null)}
                     >
                         <Select.Option
                             label="Area chart"
@@ -285,7 +213,7 @@ const InsightKpiEditor = (props) => {
                         appearance="checkbox"
                         selected={showTitle}
                         onClick={() => setShowTitle(!showTitle)}
-                        disabled={selectedKpi == undefined}
+                        disabled={(selectedKpi === undefined || selectedKpi === null)}
                     >
                         Show Title
                     </Switch>
@@ -293,14 +221,14 @@ const InsightKpiEditor = (props) => {
                         <Text
                             value={kpiTitle}
                             onChange={(e) => setKpiTitle(e.target.value)}
-                            disabled={selectedKpi == undefined}
+                            disabled={(selectedKpi === undefined || selectedKpi === null)}
                         />
                     )}
                     <Switch
                         appearance="checkbox"
                         selected={showDescription}
                         onClick={() => setShowDescription(!showDescription)}
-                        disabled={selectedKpi == undefined}
+                        disabled={(selectedKpi === undefined || selectedKpi === null)}
                     >
                         Show Description
                     </Switch>
@@ -328,7 +256,7 @@ const InsightKpiEditor = (props) => {
                             onChange={({ value }) => {
                                 setTitleColor(value);
                             }}
-                            disabled={selectedKpi == undefined}
+                            disabled={(selectedKpi === undefined || selectedKpi === null)}
                         />
                     </StyledControlGroup>
                     <StyledControlGroup
@@ -341,7 +269,7 @@ const InsightKpiEditor = (props) => {
                             onChange={({ value }) => {
                                 setBgColor(value);
                             }}
-                            disabled={selectedKpi == undefined}
+                            disabled={(selectedKpi === undefined || selectedKpi === null)}
                         />
                     </StyledControlGroup>
                     <StyledControlGroup
@@ -358,14 +286,14 @@ const InsightKpiEditor = (props) => {
                                 inline
                                 title="Border size"
                                 style={{ marginBottom: '10px' }}
-                                disabled={selectedKpi == undefined}
+                                disabled={(selectedKpi === undefined || selectedKpi === null)}
                             />
                             <Color
                                 value={borderColor}
                                 onChange={(e, { value }) => {
                                     setBorderColor(value);
                                 }}
-                                disabled={selectedKpi == undefined}
+                                disabled={(selectedKpi === undefined || selectedKpi === null)}
                             />
                         </div>
                     </StyledControlGroup>
@@ -376,7 +304,7 @@ const InsightKpiEditor = (props) => {
                     label={_('Group Name')}
                     labelPosition="top"
                     controlsLayout="fillJoin"
-                ></StyledControlGroup>
+                 />
             </CollapsiblePanel>
             <Separator />
         </React.Fragment>
@@ -384,6 +312,7 @@ const InsightKpiEditor = (props) => {
 };
 
 InsightKpiEditor.propTypes = {
+    onVisualizationChange: PropTypes.func,
     /**
      * visualization options
      */

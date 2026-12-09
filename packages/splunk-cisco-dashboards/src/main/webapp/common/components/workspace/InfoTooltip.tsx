@@ -205,7 +205,9 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
     }, [cancelScheduledClose]);
     const scheduleClose = useCallback(() => {
         cancelScheduledClose();
-        if (showDetails) return;
+        if (showDetails) {
+            return;
+        }
         closeTimerRef.current = window.setTimeout(closeTooltip, 120);
     }, [cancelScheduledClose, closeTooltip, showDetails]);
 
@@ -215,7 +217,9 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
     // guard) so the second pass can flip it above the trigger when
     // the body would otherwise overflow the viewport bottom.
     useLayoutEffect(() => {
-        if (!isOpen || !triggerRef.current) return;
+        if (!isOpen || !triggerRef.current) {
+            return;
+        }
         const triggerRect = triggerRef.current.getBoundingClientRect();
         const popoverHeight = popoverRef.current
             ? popoverRef.current.getBoundingClientRect().height
@@ -235,9 +239,13 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
     // hovering. We only attach listeners while open, so closed-tile
     // scrolling has zero overhead.
     useLayoutEffect(() => {
-        if (!isOpen) return;
+        if (!isOpen) {
+            return undefined;
+        }
         const reposition = () => {
-            if (!triggerRef.current) return;
+            if (!triggerRef.current) {
+                return;
+            }
             const triggerRect = triggerRef.current.getBoundingClientRect();
             const popoverHeight = popoverRef.current
                 ? popoverRef.current.getBoundingClientRect().height
@@ -259,7 +267,9 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
     // remains open while the pointer crosses the small portal gap so users can
     // hover and scroll a viewport-limited popover (WCAG 2.2 SC 1.4.13).
     useLayoutEffect(() => {
-        if (!isOpen) return undefined;
+        if (!isOpen) {
+            return undefined;
+        }
         const dismissOnEscape = (event: KeyboardEvent) => {
             if (event.key === 'Escape') {
                 closeTooltip();
@@ -477,7 +487,9 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
                 aria-controls={hasDetails && isOpen ? tooltipId : undefined}
                 aria-haspopup={hasDetails ? 'dialog' : undefined}
                 onClick={() => {
-                    if (!hasDetails) return;
+                    if (!hasDetails) {
+                        return;
+                    }
                     if (showDetails) {
                         closeTooltip();
                         return;

@@ -40,7 +40,7 @@
  *   coexist cleanly.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
     ReactFlow,
     ReactFlowProvider,
@@ -99,12 +99,12 @@ interface PersistedManualEdge {
 }
 
 const readOverrides = (): OverrideMap => {
-    if (typeof window === 'undefined') return {};
+    if (typeof window === 'undefined') {return {};}
     try {
         const raw = window.localStorage.getItem(OVERRIDE_STORAGE_KEY);
-        if (!raw) return {};
+        if (!raw) {return {};}
         const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {return {};}
         const out: OverrideMap = {};
         for (const [k, v] of Object.entries(parsed)) {
             if (
@@ -122,18 +122,22 @@ const readOverrides = (): OverrideMap => {
     }
 };
 
-const writeOverrides = (overrides: OverrideMap): void => {
-    if (typeof window === 'undefined') return;
+const writeOverrides = (overrides: OverrideMap): boolean => {
+    if (typeof window === 'undefined') {
+        return false;
+    }
     try {
         window.localStorage.setItem(OVERRIDE_STORAGE_KEY, JSON.stringify(overrides));
+        return true;
     } catch {
-        // Best-effort; quota-full or denied-by-policy browsers
-        // gracefully fall back to in-memory only for the session.
+        return false;
     }
 };
 
 const clearOverrides = (): void => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {
+        return;
+    }
     try {
         window.localStorage.removeItem(OVERRIDE_STORAGE_KEY);
     } catch {
@@ -142,12 +146,18 @@ const clearOverrides = (): void => {
 };
 
 const readManualEdges = (): PersistedManualEdge[] => {
-    if (typeof window === 'undefined') return [];
+    if (typeof window === 'undefined') {
+        return [];
+    }
     try {
         const raw = window.localStorage.getItem(MANUAL_EDGES_STORAGE_KEY);
-        if (!raw) return [];
+        if (!raw) {
+            return [];
+        }
         const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) return [];
+        if (!Array.isArray(parsed)) {
+            return [];
+        }
         return parsed.filter(
             (e): e is PersistedManualEdge =>
                 e &&
@@ -162,12 +172,15 @@ const readManualEdges = (): PersistedManualEdge[] => {
     }
 };
 
-const writeManualEdges = (edges: PersistedManualEdge[]): void => {
-    if (typeof window === 'undefined') return;
+const writeManualEdges = (edges: PersistedManualEdge[]): boolean => {
+    if (typeof window === 'undefined') {
+        return false;
+    }
     try {
         window.localStorage.setItem(MANUAL_EDGES_STORAGE_KEY, JSON.stringify(edges));
+        return true;
     } catch {
-        // ignore
+        return false;
     }
 };
 
@@ -234,9 +247,10 @@ const TopologyCanvasInner: React.FC<TopologyCanvasProps> = ({
     fetchEdges,
     className,
 }) => {
+    const [saveNotice, setSaveNotice] = useState('');
     const [topology, setTopology] = useState<DiscoveredTopology | null>(null);
     const [discoveredEdges, setDiscoveredEdges] = useState<TopologyDiscoveredEdge[]>([]);
-    const [layoutResult, setLayoutResult] = useState<{
+    const [, setLayoutResult] = useState<{
         nodes: LayoutNode[];
         edges: LayoutEdge[];
     } | null>(null);
@@ -284,13 +298,17 @@ const TopologyCanvasInner: React.FC<TopologyCanvasProps> = ({
             setError(null);
             try {
                 const t = await discoverTopology();
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 setTopology(t);
                 await recomputeLayout(t, []);
                 if (fetchEdges) {
                     try {
                         const e = await fetchEdges(t);
-                        if (cancelled) return;
+                        if (cancelled) {
+                            return;
+                        }
                         setDiscoveredEdges(e);
                         await recomputeLayout(t, e);
                     } catch (edgeErr) {
@@ -299,12 +317,14 @@ const TopologyCanvasInner: React.FC<TopologyCanvasProps> = ({
                     }
                 }
             } catch (err) {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 setError(
                     err instanceof Error ? err.message : 'Topology discovery failed'
                 );
             } finally {
-                if (!cancelled) setIsLoading(false);
+                if (!cancelled) {setIsLoading(false);}
             }
         };
         void load();
@@ -316,7 +336,9 @@ const TopologyCanvasInner: React.FC<TopologyCanvasProps> = ({
     /** Drag-stop persistence — same as Build 104. */
     const handleNodeDragStop = useCallback<OnNodeDrag<RFNode>>(
         (_event, node) => {
-            if (!node.draggable) return;
+            if (!node.draggable) {
+                return;
+            }
             const next: OverrideMap = {
                 ...overridesRef.current,
                 [node.id]: { x: node.position.x, y: node.position.y },
@@ -333,11 +355,15 @@ const TopologyCanvasInner: React.FC<TopologyCanvasProps> = ({
      *  current edge list, then mirror it into our persisted
      *  manual-edges store. */
     const handleConnect = useCallback((connection: Connection): void => {
-        if (!connection.source || !connection.target) return;
+        if (!connection.source || !connection.target) {
+            return;
+        }
         // Disallow self-loops; they're rarely useful in network
         // topology and they break ELK if present in a future
         // re-layout.
-        if (connection.source === connection.target) return;
+        if (connection.source === connection.target) {
+            return;
+        }
 
         const id = `manual__${connection.source}__${connection.target}__${Date.now()}`;
         const persisted: PersistedManualEdge = {
@@ -375,7 +401,9 @@ const TopologyCanvasInner: React.FC<TopologyCanvasProps> = ({
     const handleNodeClick = useCallback((_e: React.MouseEvent, node: RFNode) => {
         // Clicking a zone container shouldn't open the panel — they're
         // chrome, not editable entities.
-        if (node.type === 'topologyZone') return;
+        if (node.type === 'topologyZone') {
+            return;
+        }
         setSelection({ kind: 'node', node });
     }, []);
 
@@ -391,7 +419,9 @@ const TopologyCanvasInner: React.FC<TopologyCanvasProps> = ({
     const handleNodeUpdate = useCallback((update: NodeUpdate): void => {
         setNodes((current) =>
             current.map((n) => {
-                if (n.id !== update.id) return n;
+                if (n.id !== update.id) {
+                    return n;
+                }
                 const existingData = (n.data ?? {}) as Record<string, unknown>;
                 const existingNode = (existingData.node ?? {}) as Record<string, unknown>;
                 const newType = update.shape ? `device:${update.shape}` : n.type;
@@ -433,7 +463,9 @@ const TopologyCanvasInner: React.FC<TopologyCanvasProps> = ({
     const handleEdgeUpdate = useCallback((update: EdgeUpdate): void => {
         setEdges((current) =>
             current.map((e) => {
-                if (e.id !== update.id) return e;
+                if (e.id !== update.id) {
+                    return e;
+                }
                 const newKind = update.kind ?? ((e.data as { kind?: string })?.kind as
                     | 'physical'
                     | 'synthetic_a2a'
@@ -522,24 +554,12 @@ const TopologyCanvasInner: React.FC<TopologyCanvasProps> = ({
         }
     }, [fetchEdges, recomputeLayout]);
 
-    /** Save All — temporary diagnostic that confirms persisted
-     *  state is what we expect. Build 106 replaces this with a
-     *  real outputlookup pipeline. */
     const handleSaveAll = useCallback((): void => {
-        const payload = {
-            overrides: overridesRef.current,
-            manualEdges: manualEdgesRef.current,
-            savedAt: new Date().toISOString(),
-        };
-        // eslint-disable-next-line no-console
-        console.info('TopologyCanvas saved snapshot', payload);
-        // Visible confirmation. Replace with a proper toast in
-        // Build 106 once the lookup pipeline lands.
-        if (typeof window !== 'undefined') {
-            window.alert(
-                `Saved locally:\n${Object.keys(payload.overrides).length} position overrides\n${payload.manualEdges.length} manual edges\n\nBuild 106 will write these to network_topology_edges.csv.`
-            );
-        }
+        const positionsSaved = writeOverrides(overridesRef.current);
+        const edgesSaved = writeManualEdges(manualEdgesRef.current);
+        setSaveNotice(positionsSaved && edgesSaved
+            ? 'Topology snapshot saved in this browser.'
+            : 'The snapshot could not be fully saved. Your changes are still visible in this session.');
     }, []);
 
     const isEmpty =
@@ -586,6 +606,7 @@ const TopologyCanvasInner: React.FC<TopologyCanvasProps> = ({
                 />
             </ReactFlow>
 
+            {saveNotice && <div role="status" className="absolute left-3 bottom-3 z-10 sui-bg-section p-2">{saveNotice}</div>}
             {/* Toolbar overlay */}
             <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
                 <button
@@ -628,7 +649,7 @@ const TopologyCanvasInner: React.FC<TopologyCanvasProps> = ({
                         'border sui-border-info',
                         'transition-colors'
                     )}
-                    title="Save the current layout + manual edges (local-only until Build 106)"
+                    title="Save positions and manual edges in this browser"
                 >
                     <Save className="w-3.5 h-3.5" aria-hidden />
                     Save snapshot

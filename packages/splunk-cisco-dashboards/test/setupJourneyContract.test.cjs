@@ -563,7 +563,7 @@ test("CIM allowlists expose an index browser and generate index IN definitions",
   assert.doesNotMatch(tuner, /index IN \(\.\.\.\)/);
   assert.match(
     tuner,
-    /const proposedDefinition = usesIndexPicker[\s\S]*?formatMacroDefinition\(\s*selectedIndexes,\s*setupEditorRow\.definitionFormat,\s*setupEditorRow\.definitionSuffix,/,
+    /if \(usesIndexPicker\) \{\s*if \(selectedIndexes\.length\) \{\s*proposedDefinition = formatMacroDefinition\(\s*selectedIndexes,\s*setupEditorRow\.definitionFormat,\s*setupEditorRow\.definitionSuffix,/,
   );
   assert.match(tuner, /updateDraftDefinition\(setupEditor\.rowKey, proposedDefinition\)/);
   assert.match(tuner, /returnFocus=\{returnSetupEditorFocus\}/);
@@ -658,7 +658,7 @@ test("CIM discovery is bounded per model and reports progressive read-only match
 test("setup can finish when only an optional companion-app macro cannot save", () => {
   assert.match(
     tuner,
-    /if \(row\.targetApp === APP_NAME\) requiredFailures\.push\(detail\);\s*else optionalFailures\.push\(detail\);/,
+    /if \(row\.targetApp === APP_NAME\)\s*\{\s*requiredFailures\.push\(detail\);\s*\}\s*else\s*\{\s*optionalFailures\.push\(detail\);\s*\}/,
   );
   assert.match(tuner, /await completeInitialSetup\(\);/);
   assert.match(tuner, /Optional companion settings were not saved/);

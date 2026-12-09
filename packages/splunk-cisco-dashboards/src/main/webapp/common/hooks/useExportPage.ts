@@ -121,7 +121,7 @@ export const useExportPage = ({
             // failed export can never leave the page in "permanently
             // exporting" mode.
             const root = typeof document !== 'undefined' ? document.documentElement : null;
-            if (root) root.setAttribute('data-exporting', 'true');
+            if (root) {root.setAttribute('data-exporting', 'true');}
             // Track every SVG we paused so we can resume only those
             // exact elements in `finally`. Naively pausing every SVG
             // under the target and resuming via a separate query
@@ -148,7 +148,7 @@ export const useExportPage = ({
             }> = [];
             let preparedLeafletMaps: PreparedLeafletMaps | null = null;
             try {
-                const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
+                const [{ default: html2canvas }, { default: JsPDF }] = await Promise.all([
                     import('html2canvas'),
                     import('jspdf'),
                 ]);
@@ -217,9 +217,9 @@ export const useExportPage = ({
                         // Snapshot the index of each <animate> so we can
                         // reattach in the same order after the capture.
                         const childList = Array.from(path.childNodes);
-                        const animates = animateNodes.map((node) => ({
-                            node,
-                            index: childList.indexOf(node),
+                        const animates = animateNodes.map((animationNode) => ({
+                            node: animationNode,
+                            index: childList.indexOf(animationNode),
                         }));
                         frozenLinks.push({
                             element: path,
@@ -302,7 +302,7 @@ export const useExportPage = ({
 
                 // PDF: A4 landscape, fit the canvas into the page while
                 // preserving aspect ratio.
-                const pdf = new jsPDF({
+                const pdf = new JsPDF({
                     orientation: 'landscape',
                     unit: 'pt',
                     format: 'a4',
@@ -353,18 +353,18 @@ export const useExportPage = ({
                             entry.strokeDashoffset
                         );
                         restoreAttr('stroke-opacity', entry.strokeOpacity);
-                        entry.animates.forEach(({ node, index }) => {
+                        entry.animates.forEach(({ node: animationNode, index }) => {
                             const children = entry.element.childNodes;
                             const target = children[index] ?? null;
                             try {
-                                entry.element.insertBefore(node, target);
+                                entry.element.insertBefore(animationNode, target);
                             } catch {
                                 /* As a last resort, append — the
                                  * <animate> only needs to be a child of
                                  * the path, position within children
                                  * doesn't change rendering. */
                                 try {
-                                    entry.element.appendChild(node);
+                                    entry.element.appendChild(animationNode);
                                 } catch {
                                     /* No-op. */
                                 }
@@ -525,7 +525,9 @@ const flattenLeafletCloneGeometry = (
         const clonedMap = clonedDocument.querySelector<HTMLElement>(
             `[${LEAFLET_EXPORT_MAP_ATTRIBUTE}="${snapshot.index}"]`
         );
-        if (!clonedMap) return;
+        if (!clonedMap) {
+            return;
+        }
 
         // Lock the viewport used by the live map. A ResizeObserver cannot
         // run inside html2canvas's sandbox clone, so percentage sizing is
@@ -536,10 +538,10 @@ const flattenLeafletCloneGeometry = (
 
         clonedMap
             .querySelectorAll<HTMLElement>('.leaflet-map-pane, .leaflet-pane')
-            .forEach((pane) => {
-                pane.style.transform = 'none';
-                pane.style.left = '0px';
-                pane.style.top = '0px';
+            .forEach(({ style }) => {
+                style.setProperty('transform', 'none');
+                style.setProperty('left', '0px');
+                style.setProperty('top', '0px');
             });
 
         const clonedLayers = Array.from(
@@ -550,7 +552,9 @@ const flattenLeafletCloneGeometry = (
 
         snapshot.layers.forEach((layerSnapshot) => {
             const clonedLayer = clonedLayers[layerSnapshot.index];
-            if (!clonedLayer) return;
+            if (!clonedLayer) {
+                return;
+            }
 
             const { style } = clonedLayer;
             style.position = 'absolute';

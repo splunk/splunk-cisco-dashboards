@@ -63,13 +63,18 @@ export const splunkSearchAppUrl = (
     return `/${locale}/app/${resolveSearchAppName(appName)}/search?${params.toString()}`;
 };
 
-/** Build a URL to the SPL editor for a concrete Searchbase stanza. */
-export const splunkSearchbaseEditUrl = (stanzaId: string): string => {
+/** Open a stanza at Basic Information, or the catalogue when no stanza is specified. */
+export const splunkSearchbaseUrl = (stanzaId?: string, mode: 'view' | 'edit' = 'view'): string => {
     const path =
         typeof window !== 'undefined' ? window.location.pathname : '/en-US';
-    const localeMatch = path.match(/^\/([a-z]{2}-[A-Z]{2})\//);
+    const localeMatch = path.match(/^\/([^/]+)\/app\//) ?? path.match(/^\/([a-z]{2}-[A-Z]{2})\//);
     const locale = localeMatch ? localeMatch[1] : 'en-US';
-    return `/${locale}/app/searchbase/start#/edit/${encodeURIComponent(stanzaId)}#search-spl`;
+    const startUrl = `/${locale}/app/searchbase/start`;
+    if (stanzaId === undefined) {
+        return startUrl;
+    }
+    const recordUrl = `${startUrl}#/${mode}/${encodeURIComponent(stanzaId)}`;
+    return mode === 'edit' ? `${recordUrl}#basic-information` : recordUrl;
 };
 
 /** Open the Splunk Search drilldown in a new tab. No-op on the
@@ -79,7 +84,9 @@ export const openSplunkSearch = (
     range: SplunkSearchTimeRange = DEFAULT_DRILLDOWN_RANGE,
     appName?: string
 ): void => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {
+        return;
+    }
     const url = splunkSearchAppUrl(spl, range, appName);
     window.open(url, '_blank', 'noopener,noreferrer');
 };

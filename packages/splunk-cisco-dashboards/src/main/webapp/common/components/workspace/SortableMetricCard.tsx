@@ -35,9 +35,9 @@
  */
 
 import React from 'react';
-import { GripVertical } from '@/common/icons/SuiIcon';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { GripVertical } from '@/common/icons/SuiIcon';
 import { cn } from '@/common/lib/utils';
 import { TileRemovalActionContext } from './TileActionMenu';
 
@@ -177,15 +177,7 @@ export const SortableMetricCard: React.FC<SortableMetricCardProps> = ({
                 </button>
             </div>
             <TileRemovalActionContext.Provider
-                value={
-                    tileAction
-                        ? {
-                              kind: tileAction.kind,
-                              label: tileAction.label,
-                              onClick: tileAction.onClick,
-                          }
-                        : null
-                }
+                value={tileAction ?? null}
             >
                 {children}
             </TileRemovalActionContext.Provider>

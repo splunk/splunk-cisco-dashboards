@@ -22,8 +22,12 @@ export interface ShortcutBinding {
 }
 
 const isEditable = (target: EventTarget | null): boolean => {
-    if (!(target instanceof HTMLElement)) return false;
-    if (target.isContentEditable) return true;
+    if (!(target instanceof HTMLElement)) {
+        return false;
+    }
+    if (target.isContentEditable) {
+        return true;
+    }
     const tag = target.tagName;
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' ||
         target.getAttribute('role') === 'textbox';
@@ -40,12 +44,14 @@ export const useKeyboardShortcuts = (
     bindingsRef.current = bindings;
 
     useEffect(() => {
-        if (!enabled) return undefined;
+        if (!enabled) {
+            return undefined;
+        }
         let goMode = false;
         let goTimer: number | undefined;
         const resetGoMode = () => {
             goMode = false;
-            if (goTimer) window.clearTimeout(goTimer);
+            if (goTimer) {window.clearTimeout(goTimer);}
         };
 
         const onKey = (e: KeyboardEvent) => {
@@ -76,7 +82,7 @@ export const useKeyboardShortcuts = (
             // Build candidate strings: single key OR "g <key>" while in go mode.
             const key = e.key.length === 1 ? e.key : e.key;
             const candidates: string[] = [];
-            if (goMode) candidates.push(`g ${key.toLowerCase()}`);
+            if (goMode) {candidates.push(`g ${key.toLowerCase()}`);}
             candidates.push(key.toLowerCase());
 
             for (const cand of candidates) {
@@ -94,7 +100,7 @@ export const useKeyboardShortcuts = (
             // Enter go mode on `g` so the next key can be combined.
             if (!goMode && key.toLowerCase() === 'g') {
                 goMode = true;
-                if (goTimer) window.clearTimeout(goTimer);
+                if (goTimer) {window.clearTimeout(goTimer);}
                 goTimer = window.setTimeout(() => {
                     goMode = false;
                 }, 1200);
@@ -106,7 +112,7 @@ export const useKeyboardShortcuts = (
         document.addEventListener('keydown', onKey);
         return () => {
             document.removeEventListener('keydown', onKey);
-            if (goTimer) window.clearTimeout(goTimer);
+            if (goTimer) {window.clearTimeout(goTimer);}
         };
     }, [enabled, scopeRef]);
 };

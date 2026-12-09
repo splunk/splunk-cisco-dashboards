@@ -52,10 +52,14 @@ const readFromStorage = (
     options: SectionPresentationOptions
 ): SectionCollapsedMap => {
     const fallback = buildDefaults();
-    if (typeof window === 'undefined' || !window.localStorage) return fallback;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return fallback;
+    }
     try {
         const raw = readUserScopedStorageItem(storageKeyForOptions(options));
-        if (!raw) return fallback;
+        if (!raw) {
+            return fallback;
+        }
         const parsed = JSON.parse(raw) as Partial<PersistedShape>;
         if (
             !parsed ||
@@ -67,8 +71,12 @@ const readFromStorage = (
         const availableSections = options.availableSections ?? ALL_SECTION_IDS;
         const next = { ...fallback };
         for (const [section, collapsed] of Object.entries(parsed.collapsed)) {
-            if (!isAvailableSection(section, availableSections)) continue;
-            if (typeof collapsed !== 'boolean') continue;
+            if (!isAvailableSection(section, availableSections)) {
+                continue;
+            }
+            if (typeof collapsed !== 'boolean') {
+                continue;
+            }
             next[section] = collapsed;
         }
         return next;
@@ -81,7 +89,9 @@ const writeToStorage = (
     collapsed: SectionCollapsedMap,
     options: SectionPresentationOptions
 ): void => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
     try {
         const payload: PersistedShape = {
             v: STORAGE_VERSION,
@@ -107,13 +117,12 @@ export const usePersistedSectionPresentation = (
 ): UsePersistedSectionPresentationResult => {
     const storageKey = storageKeyForOptions(options);
     const availableSections = options.availableSections ?? ALL_SECTION_IDS;
-    const availableSignature = availableSections.join('|');
     const stableOptions = useMemo<SectionPresentationOptions>(
         () => ({
             workspaceId: options.workspaceId,
             availableSections,
         }),
-        [availableSignature, options.workspaceId]
+        [availableSections, options.workspaceId]
     );
     const [collapsed, setCollapsedState] = useState<SectionCollapsedMap>(() =>
         readFromStorage(stableOptions)
@@ -124,9 +133,13 @@ export const usePersistedSectionPresentation = (
     }, [stableOptions, storageKey]);
 
     useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
+        if (typeof window === 'undefined') {
+            return undefined;
+        }
         const onStorage = (event: StorageEvent) => {
-            if (event.key !== storageKey) return;
+            if (event.key !== storageKey) {
+                return;
+            }
             setCollapsedState(readFromStorage(stableOptions));
         };
         window.addEventListener('storage', onStorage);
@@ -135,15 +148,19 @@ export const usePersistedSectionPresentation = (
 
     const setCollapsed = useCallback(
         (section: SectionId, value: boolean) => {
-            if (!isAvailableSection(section, availableSections)) return;
+            if (!isAvailableSection(section, availableSections)) {
+                return;
+            }
             setCollapsedState((previous) => {
-                if (previous[section] === value) return previous;
+                if (previous[section] === value) {
+                    return previous;
+                }
                 const next = { ...previous, [section]: value };
                 writeToStorage(next, stableOptions);
                 return next;
             });
         },
-        [availableSignature, stableOptions]
+        [availableSections, stableOptions]
     );
 
     const resetAll = useCallback(() => {

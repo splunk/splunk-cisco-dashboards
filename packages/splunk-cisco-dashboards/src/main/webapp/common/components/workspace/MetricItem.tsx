@@ -232,11 +232,11 @@ const DemoDataChip: React.FC = () => (
 
 const StatusIcon: React.FC<{ status: MetricStatus }> = ({ status }) => {
     if (status === 'critical')
-        return <AlertCircle className="w-3 h-3 sui-color-negative" aria-label="Critical" />;
+        {return <AlertCircle className="w-3 h-3 sui-color-negative" aria-label="Critical" />;}
     if (status === 'warning')
-        return <AlertTriangle className="w-3 h-3 sui-color-warning" aria-label="Warning" />;
+        {return <AlertTriangle className="w-3 h-3 sui-color-warning" aria-label="Warning" />;}
     if (status === 'healthy')
-        return <CheckCircle2 className="w-3 h-3 sui-color-positive" aria-label="Healthy" />;
+        {return <CheckCircle2 className="w-3 h-3 sui-color-positive" aria-label="Healthy" />;}
     return null;
 };
 
@@ -282,11 +282,17 @@ export const MetricItem: React.FC<MetricItemProps> = ({
     const focusReturnRef = React.useRef<HTMLElement | null>(null);
     const isMock = source === 'mock';
     const renderedText = formatMetricDisplayValue(value, unit, abbreviateMajorValue);
-    const displayChange =
-        typeof change === 'number' &&
-        Number.isFinite(change)
-            ? (abbreviateTrendValue ? formatCompactMetricNumber(change) : formatPlainMetricNumber(change))
-            : change;
+    let displayChange;
+    if (typeof change === 'number' &&
+        Number.isFinite(change)) {
+        if (abbreviateTrendValue) {
+            displayChange = formatCompactMetricNumber(change);
+        } else {
+            displayChange = formatPlainMetricNumber(change);
+        }
+    } else {
+        displayChange = change;
+    }
     const isNoData = typeof value === 'number' && Number.isNaN(value);
     const statusVizColor: Partial<Record<MetricStatus, string>> = {
         healthy: theme.severityColorNormal,

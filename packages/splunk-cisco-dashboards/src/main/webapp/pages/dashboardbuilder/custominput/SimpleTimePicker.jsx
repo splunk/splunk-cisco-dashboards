@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { BaseInput, withInputWrapper } from '@splunk/dashboard-inputs';
 import ButtonGroup from '@splunk/react-ui/ButtonGroup';
@@ -6,21 +7,21 @@ import get from 'lodash/get';
 import isString from 'lodash/isString';
 import isPlainObject from 'lodash/isPlainObject';
 import some from 'lodash/some';
+import './SimpleTimePicker.css';
+import CalendarClock from '@splunk/react-icons/CalendarClock';
+import SlidersDoubleHorizontal from '@splunk/react-icons/SlidersDoubleHorizontal';
+
+import TimeRangeDropdown from '@splunk/react-time-range/Dropdown';
+import Modal from '@splunk/react-ui/Modal';
+import ControlGroup from '@splunk/react-ui/ControlGroup';
+import Text from '@splunk/react-ui/Text';
+import { makeCancelable } from '@splunk/ui-utils/promise';
 import {
     DEFAULT_SPAN,
     isValidTimeSpan,
     parseTimeRangeValue,
     toTimeRangeValue,
 } from './timeRangeUtils';
-import './SimpleTimePicker.css';
-import CalendarClock from '@splunk/react-icons/CalendarClock';
-import SlidersDoubleHorizontal from '@splunk/react-icons/SlidersDoubleHorizontal';
-import Dropdown from '@splunk/react-ui/Dropdown';
-import TimeRangeDropdown from '@splunk/react-time-range/Dropdown';
-import Modal from '@splunk/react-ui/Modal';
-import ControlGroup from '@splunk/react-ui/ControlGroup';
-import Text from '@splunk/react-ui/Text';
-import { makeCancelable } from '@splunk/ui-utils/promise';
 import timeParser from './timeparser';
 
 const locale = 'en_US';
@@ -55,15 +56,15 @@ const SimpleTimePicker = ({ id, options, value, onValueChange }) => {
     const [openAdvancedModal, setopenAdvancedModal] = useState(false);
     const { earliest, latest, span } = parseTimeRangeValue(value);
     const [advancedTR, setAdvancedTR] = useState({
-        earliest: earliest,
-        latest: latest,
-        span: span,
+        earliest,
+        latest,
+        span,
     });
     const [parseEarliest, setParseEarliest] = useState();
     const [parseLatest, setParseLatest] = useState();
 
-    let cancelableEarliestTimeParserRef = useRef(null);
-    let cancelableLatestTimeParserRef = useRef(null);
+    const cancelableEarliestTimeParserRef = useRef(null);
+    const cancelableLatestTimeParserRef = useRef(null);
 
     // Presets and validated Advanced ranges are discrete submissions. Forward
     // the event synchronously, matching Studio's native time input contract.
@@ -99,10 +100,10 @@ const SimpleTimePicker = ({ id, options, value, onValueChange }) => {
               ];
 
     const showAdvanced =
-        options.showAdvanced == undefined || options.showAdvanced == false ? false : true;
-    /*options.selections && options.selections.length > 1
+        Boolean(options.showAdvanced) && Number(options.showAdvanced) !== 0;
+    /* options.selections && options.selections.length > 1
             ? options.selections
-            : [DEFAULT_OPTIONS];*/
+            : [DEFAULT_OPTIONS]; */
 
     // If default value is not provided or not part of the selections, select the first one
     const defaultValue =
@@ -114,7 +115,7 @@ const SimpleTimePicker = ({ id, options, value, onValueChange }) => {
 
     // Use default value if no value is specified
     const selected =
-        value != null && value.length > 0 //&& some(selections, { value: value })
+        value != null && value.length > 0 // && some(selections, { value: value })
             ? value
             : defaultValue;
     const isQuickSelection = selections.some((selection) => selection.value === selected);
@@ -172,12 +173,14 @@ const SimpleTimePicker = ({ id, options, value, onValueChange }) => {
         cancelable.promise
             .then(({ error, iso }) => {
                 setParseEarliest((prev) => {
-                    if (prev?.iso === iso && prev?.time === time) return prev;
+                    if (prev?.iso === iso && prev?.time === time) {
+                        return prev;
+                    }
                     return { error, iso, time };
                 });
             })
             .catch((err) => {
-                if (!err?.isCanceled) console.error(err);
+                if (!err?.isCanceled) {console.error(err);}
             });
     }, []);
 
@@ -192,12 +195,14 @@ const SimpleTimePicker = ({ id, options, value, onValueChange }) => {
         cancelable.promise
             .then(({ error, iso }) => {
                 setParseLatest((prev) => {
-                    if (prev?.iso === iso && prev?.time === time) return prev;
+                    if (prev?.iso === iso && prev?.time === time) {
+                        return prev;
+                    }
                     return { error, iso, time };
                 });
             })
             .catch((err) => {
-                if (!err?.isCanceled) console.error(err);
+                if (!err?.isCanceled) {console.error(err);}
             });
     }, []);
 
@@ -221,7 +226,7 @@ const SimpleTimePicker = ({ id, options, value, onValueChange }) => {
                             onRequestParseLatest={handleRequestParseLatest}
                             parseEarliest={parseEarliest}
                             parseLatest={parseLatest}
-                            //advancedInputTypes={['relative', 'allTime', 'dateTime']}
+                            // advancedInputTypes={['relative', 'allTime', 'dateTime']}
                         />
                     </ControlGroup>
                     <ControlGroup
@@ -232,13 +237,13 @@ const SimpleTimePicker = ({ id, options, value, onValueChange }) => {
                         <Text
                             style={{ zIndex: 9999 }}
                             value={advancedTR.span === DEFAULT_SPAN ? 'Auto' : advancedTR.span}
-                            onChange={(e, { value }) => {
+                            onChange={(e, { value: selectedValue }) => {
                                 e.stopPropagation();
                                 e.preventDefault();
 
-                                setAdvancedTR((prev) => ({ ...prev, span: value }));
+                                setAdvancedTR((prev) => ({ ...prev, span: selectedValue }));
                             }}
-                        ></Text>
+                         />
                     </ControlGroup>
                 </Modal.Body>
                 <Modal.Footer>
@@ -286,10 +291,10 @@ const SimpleTimePicker = ({ id, options, value, onValueChange }) => {
                         key="advancedTR"
                         value="advancedTR"
                         selected={!isQuickSelection}
-                        onClick={(e, payload) => {
+                        onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
-                            //handleChange(e, payload);
+                            // handleChange(e, payload);
                             setopenAdvancedModal(true);
                         }}
                         style={{
@@ -368,6 +373,13 @@ SimpleTimePicker.config = {
     },
     tokenPrefix: 'tr',
     icon: CalendarClock,
+};
+
+SimpleTimePicker.propTypes = {
+    id: PropTypes.string,
+    options: PropTypes.shape({ selections: PropTypes.arrayOf(PropTypes.shape({ label: PropTypes.string, value: PropTypes.string })), showAdvanced: PropTypes.bool, defaultValue: PropTypes.string }),
+    value: PropTypes.string,
+    onValueChange: PropTypes.func,
 };
 
 export default withInputWrapper(SimpleTimePicker);

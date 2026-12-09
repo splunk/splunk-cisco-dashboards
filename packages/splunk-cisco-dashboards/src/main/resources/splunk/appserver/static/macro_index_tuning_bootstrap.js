@@ -1,4 +1,3 @@
-/* global require */
 /* eslint-disable global-require, import/no-dynamic-require */
 
 /**

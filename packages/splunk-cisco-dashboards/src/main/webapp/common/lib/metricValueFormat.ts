@@ -15,10 +15,16 @@ const BYTE_UNITS = [
 const NON_COMPACT_UNITS = new Set(['%', 'ms', 'Mbps']);
 
 export const toFiniteMetricNumber = (value: string | number): number | null => {
-    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-    if (typeof value !== 'string') return null;
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? value : null;
+    }
+    if (typeof value !== 'string') {
+        return null;
+    }
     const trimmed = value.trim();
-    if (!trimmed) return null;
+    if (!trimmed) {
+        return null;
+    }
     const parsed = Number(trimmed);
     return Number.isFinite(parsed) ? parsed : null;
 };
@@ -35,7 +41,9 @@ export const formatPlainMetricNumber = (value: number): string =>
         : value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 export const formatCompactMetricNumber = (value: number): string => {
-    if (!Number.isFinite(value)) return '--';
+    if (!Number.isFinite(value)) {
+        return '--';
+    }
     const abs = Math.abs(value);
     for (const entry of COMPACT_SUFFIXES) {
         if (abs >= entry.value) {
@@ -46,7 +54,9 @@ export const formatCompactMetricNumber = (value: number): string => {
 };
 
 export const formatByteMetricNumber = (value: number): string => {
-    if (!Number.isFinite(value)) return '--';
+    if (!Number.isFinite(value)) {
+        return '--';
+    }
     const abs = Math.abs(value);
     for (const entry of BYTE_UNITS) {
         if (abs >= entry.value) {
@@ -58,8 +68,12 @@ export const formatByteMetricNumber = (value: number): string => {
 
 /** Format a complete metric value, including its configured unit. */
 export const formatMetricNumber = (value: number, unit = ''): string => {
-    if (!Number.isFinite(value)) return '--';
-    if (unit === 'B') return formatByteMetricNumber(value);
+    if (!Number.isFinite(value)) {
+        return '--';
+    }
+    if (unit === 'B') {
+        return formatByteMetricNumber(value);
+    }
     if (NON_COMPACT_UNITS.has(unit)) {
         return `${formatPlainMetricNumber(value)}${unit}`;
     }

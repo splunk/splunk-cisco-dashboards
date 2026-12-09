@@ -52,8 +52,12 @@ const DEFAULT_MARKER_BANDS: ColorBand[] = [
 ];
 
 const toFiniteNumber = (value: string | number): number | null => {
-    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-    if (typeof value !== 'string') return null;
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? value : null;
+    }
+    if (typeof value !== 'string') {
+        return null;
+    }
     const parsed = Number(value.trim());
     return Number.isFinite(parsed) ? parsed : null;
 };
@@ -66,7 +70,7 @@ const buildTrackSegments = (
         return [{ leftPct: 0, widthPct: 100, color: 'var(--sui-content-disabled, #89919c)' }];
     }
     const span = range.max - range.min;
-    if (span <= 0) return [{ leftPct: 0, widthPct: 100, color: bands[0].value }];
+    if (span <= 0) {return [{ leftPct: 0, widthPct: 100, color: bands[0].value }];}
 
     const segments: Array<{ leftPct: number; widthPct: number; color: string }> = [];
     for (const band of bands) {
@@ -74,7 +78,9 @@ const buildTrackSegments = (
         const end = band.to ?? range.max;
         const clampedStart = clampToRange(start, range);
         const clampedEnd = clampToRange(end, range);
-        if (clampedEnd <= clampedStart) continue;
+        if (clampedEnd <= clampedStart) {
+            continue;
+        }
         const leftPct = ((clampedStart - range.min) / span) * 100;
         const widthPct = ((clampedEnd - clampedStart) / span) * 100;
         if (widthPct > 0) {
@@ -193,9 +199,9 @@ export const MarkerGaugeTile: React.FC<MarkerGaugeTileProps> = ({
                     >
                         <div className="relative h-4 w-full rounded-sm overflow-visible">
                             <div className="absolute inset-0 h-full w-full rounded-sm overflow-hidden">
-                                {trackSegments.map((seg, index) => (
+                                {trackSegments.map((seg) => (
                                     <div
-                                        key={`${seg.leftPct}-${index}`}
+                                        key={`${seg.leftPct}-${seg.widthPct}-${seg.color}`}
                                         className="absolute top-0 h-full"
                                         style={{
                                             left: `${seg.leftPct}%`,

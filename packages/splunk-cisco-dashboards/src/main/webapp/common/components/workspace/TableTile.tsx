@@ -15,6 +15,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { keySearchResults } from '@/common/lib/searchResultKeys';
 import { ArrowDown, ArrowUp, ArrowUpDown } from '@/common/icons/SuiIcon';
 import {
     InfoTooltip,
@@ -22,6 +23,7 @@ import {
     type InfoTooltipDetailSection,
 } from './InfoTooltip';
 import { TileActionMenu, TileDrilldownButton } from './TileActionMenu';
+import { isTableSparkline, TableSparkline } from './TableSparkline';
 import { cn } from '@/common/lib/utils';
 import type {
     DataSource,
@@ -32,6 +34,7 @@ import {
     sortTableRows,
     type TableSortDirection,
 } from './tableSort';
+import { tileSourceStatus } from './tileSourceStatus';
 
 interface TableTileProps {
     label: string;
@@ -86,15 +89,23 @@ const ROW_HEIGHT_PX = 22;
 const HEADER_HEIGHT_PX = 22;
 
 const formatCellValue = (raw: unknown): string => {
-    if (raw === null || raw === undefined) return '—';
+    if (raw === null || raw === undefined) {
+        return '—';
+    }
     if (typeof raw === 'number') {
-        if (!Number.isFinite(raw)) return '—';
+        if (!Number.isFinite(raw)) {
+            return '—';
+        }
         // Tabular numbers + locale formatting matches the rest of the
         // dashboard's number conventions (1,234 instead of 1234).
         return raw.toLocaleString(undefined, { maximumFractionDigits: 2 });
     }
-    if (typeof raw === 'string') return raw;
-    if (typeof raw === 'boolean') return raw ? 'true' : 'false';
+    if (typeof raw === 'string') {
+        return raw;
+    }
+    if (typeof raw === 'boolean') {
+        return raw ? 'true' : 'false';
+    }
     try {
         return JSON.stringify(raw);
     } catch {
@@ -103,10 +114,14 @@ const formatCellValue = (raw: unknown): string => {
 };
 
 const looksNumeric = (raw: unknown): boolean => {
-    if (typeof raw === 'number') return Number.isFinite(raw);
+    if (typeof raw === 'number') {
+        return Number.isFinite(raw);
+    }
     if (typeof raw === 'string') {
         const t = raw.trim();
-        if (t === '') return false;
+        if (t === '') {
+            return false;
+        }
         return Number.isFinite(Number(t));
     }
     return false;
@@ -122,8 +137,12 @@ const isNumericColumn = (
     let saw = false;
     for (const r of rows) {
         const v = r[column];
-        if (v === null || v === undefined || v === '') continue;
-        if (!looksNumeric(v)) return false;
+        if (v === null || v === undefined || v === '') {
+            continue;
+        }
+        if (!looksNumeric(v)) {
+            return false;
+        }
         saw = true;
     }
     return saw;
@@ -194,15 +213,21 @@ export const TableTile: React.FC<TableTileProps> = ({
         column: null,
         direction: null,
     });
+    const sparklineColumns = useMemo(() => new Set(columns.filter((column) => {
+        const values = rows.map((row) => row[column]);
+        return values.some(isTableSparkline) && values.every((value) =>
+            value === null || value === undefined || value === '' || isTableSparkline(value)
+        );
+    })), [columns, rows]);
 
     useEffect(() => {
         if (
             sortState.column &&
-            !columns.includes(sortState.column)
+            (!columns.includes(sortState.column) || sparklineColumns.has(sortState.column))
         ) {
             setSortState({ column: null, direction: null });
         }
-    }, [columns, sortState.column]);
+    }, [columns, sortState.column, sparklineColumns]);
 
     const cycleSort = useCallback((column: string) => {
         setSortState((current) => {
@@ -223,14 +248,20 @@ export const TableTile: React.FC<TableTileProps> = ({
     );
 
     const sortKind = useMemo(() => {
-        if (!sortState.column || !sortState.direction) return null;
+        if (!sortState.column || !sortState.direction || sparklineColumns.has(sortState.column)) {
+            return null;
+        }
         return detectColumnSortKind(sortState.column, rows);
-    }, [rows, sortState.column, sortState.direction]);
+    }, [rows, sortState.column, sortState.direction, sparklineColumns]);
 
     const displayRows = useMemo(() => {
         const { column, direction } = sortState;
-        if (!column || !direction || !sortKind) return rows;
-        if (!columns.includes(column)) return rows;
+        if (!column || !direction || !sortKind) {
+            return rows;
+        }
+        if (!columns.includes(column)) {
+            return rows;
+        }
         return sortTableRows(rows, column, direction, sortKind);
     }, [columns, rows, sortKind, sortState]);
 
@@ -255,18 +286,10 @@ export const TableTile: React.FC<TableTileProps> = ({
                 <span
                     className={cn(
                         'absolute top-1 right-2 w-1.5 h-1.5 rounded-full',
-                        source === 'live'
-                            ? 'sui-bg-positive'
-                            : source === 'loading'
-                            ? 'sui-bg-warning animate-pulse'
-                            : 'sui-bg-floating'
+                        tileSourceStatus[source].className
                     )}
                     title={
-                        source === 'live'
-                            ? 'Wired to saved search (live)'
-                            : source === 'loading'
-                            ? 'Loading saved search…'
-                            : 'No saved search assigned'
+                        tileSourceStatus[source].title
                     }
                 />
             )}
@@ -341,28 +364,30 @@ export const TableTile: React.FC<TableTileProps> = ({
                             aria-label={`${label} results`}
                             className="w-full text-xs leading-tight border-collapse"
                         >
-                            <thead className="sui-bg-page sui-bg-popup sticky top-0 z-10">
+                        <thead className="sticky top-0 z-10 sui-bg-popup">
                                 <tr>
                                     {columns.map((col, idx) => {
-                                        const isSorted =
-                                            sortState.column === col &&
-                                            sortState.direction !== null;
-                                        const SortIcon = isSorted
-                                            ? sortState.direction === 'asc'
-                                                ? ArrowUp
-                                                : ArrowDown
-                                            : ArrowUpDown;
+                                        const isSparkline = sparklineColumns.has(col);
+                                        const direction = !isSparkline && sortState.column === col
+                                            ? sortState.direction
+                                            : null;
+                                        let SortIcon;
+                                        if (direction) {
+                                            if (direction === 'asc') {
+                                                SortIcon = ArrowUp;
+                                            } else {
+                                                SortIcon = ArrowDown;
+                                            }
+                                        } else {
+                                            SortIcon = ArrowUpDown;
+                                        }
                                         const alignRight = numericColumnFlags[idx];
                                         return (
                                             <th
                                                 key={col}
                                                 scope="col"
                                                 aria-sort={
-                                                    isSorted
-                                                        ? sortState.direction === 'asc'
-                                                            ? 'ascending'
-                                                            : 'descending'
-                                                        : 'none'
+                                                    direction ? ({ asc: "ascending", desc: "descending" } as const)[direction] : undefined
                                                 }
                                                 className={cn(
                                                     'p-0 font-semibold text-xs uppercase tracking-wide  sui-color-default whitespace-nowrap border-b  sui-border-default',
@@ -371,48 +396,48 @@ export const TableTile: React.FC<TableTileProps> = ({
                                                         : 'text-left'
                                                 )}
                                             >
-                                                <button
-                                                    type="button"
-                                                    data-tile-control="true"
-                                                    onClick={() => cycleSort(col)}
-                                                    title={`Sort by ${col}`}
-                                                    className={cn(
-                                                        'group inline-flex w-full items-center gap-0.5 px-2 py-1 transition-colors rounded-sm',
-                                                        'sui-hover-bg-section sui-hover-bg-floating',
-                                                        'focus:outline-none focus:ring-2 sui-focus-ring focus:ring-offset-0',
-                                                        alignRight
-                                                            ? 'justify-end'
-                                                            : 'justify-start',
-                                                        isSorted &&
-                                                            'sui-color-info'
-                                                    )}
-                                                >
-                                                    <span>{col}</span>
-                                                    <SortIcon
+                                                {isSparkline ? (
+                                                    <span className="inline-block px-2 py-1">{col}</span>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        data-tile-control="true"
+                                                        onClick={() => cycleSort(col)}
+                                                        title={`Sort by ${col}`}
                                                         className={cn(
-                                                            'h-2.5 w-2.5 flex-shrink-0 sui-stroke-default',
-                                                            isSorted
-                                                                ? 'opacity-100'
-                                                                : 'opacity-0 group-hover:opacity-40'
+                                                            'group inline-flex w-full items-center gap-0.5 px-2 py-1 transition-colors rounded-sm',
+                                                            'sui-hover-bg-floating',
+                                                            'focus:outline-none focus:ring-2 sui-focus-ring focus:ring-offset-0',
+                                                            alignRight ? 'justify-end' : 'justify-start',
+                                                            direction && 'sui-color-info'
                                                         )}
-                                                        aria-hidden="true"
-                                                    />
-                                                </button>
+                                                    >
+                                                        <span>{col}</span>
+                                                        <SortIcon
+                                                            className={cn(
+                                                                'h-2.5 w-2.5 flex-shrink-0 sui-stroke-default',
+                                                                direction ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'
+                                                            )}
+                                                            aria-hidden="true"
+                                                        />
+                                                    </button>
+                                                )}
                                             </th>
                                         );
                                     })}
                                 </tr>
                             </thead>
                             <tbody>
-                                {displayRows.map((row, rowIdx) => (
+                                {keySearchResults(displayRows).map(({ key, row }) => (
                                     <tr
-                                        key={rowIdx}
+                                        key={key}
                                         className="border-t sui-border-weak"
                                     >
                                         {columns.map((col, colIdx) => {
                                             const raw = row[col];
                                             const numeric = numericColumnFlags[colIdx];
-                                            const display = formatCellValue(raw);
+                                            const isSparkline = isTableSparkline(raw);
+                                            const display = isSparkline ? undefined : formatCellValue(raw);
                                             return (
                                                 <td
                                                     key={col}
@@ -424,7 +449,7 @@ export const TableTile: React.FC<TableTileProps> = ({
                                                     )}
                                                     title={display}
                                                 >
-                                                    {display}
+                                                    {isSparkline ? <TableSparkline value={raw} /> : display}
                                                 </td>
                                             );
                                         })}

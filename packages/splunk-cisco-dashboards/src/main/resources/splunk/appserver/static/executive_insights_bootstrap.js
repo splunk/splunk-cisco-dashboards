@@ -5,20 +5,26 @@
  * API provides #scan-root. Older Executive Insights hosts retain their existing
  * entrypoint and mount. Both paths share setup gating and version helpers here.
  */
+// Classic scripts can be loaded again in the same window. Keep their globals redeclarable.
+/* eslint-disable no-var */
 var SCD_EXECUTIVE_INSIGHTS_APP_NAME = 'splunk-cisco-dashboards';
 var SCD_EXECUTIVE_INSIGHTS_UPDATE_HOST_SELECTOR =
     '[data-scd-app-update-host]';
 var SCD_EXECUTIVE_INSIGHTS_VERSION_PATTERN =
     /^v?(\d+(?:\.\d+)*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
+/* eslint-enable no-var */
+
 function scdNormalizeAppVersion(value) {
     return String(value || '').trim();
 }
 
 function scdParseAppVersion(value) {
-    var normalized = scdNormalizeAppVersion(value);
-    var match = normalized.match(SCD_EXECUTIVE_INSIGHTS_VERSION_PATTERN);
-    if (!match) return null;
+    const normalized = scdNormalizeAppVersion(value);
+    const match = normalized.match(SCD_EXECUTIVE_INSIGHTS_VERSION_PATTERN);
+    if (!match) {
+        return null;
+    }
 
     return {
         core: match[1].split('.').map(Number),
@@ -27,46 +33,66 @@ function scdParseAppVersion(value) {
 }
 
 function scdComparePrerelease(left, right) {
-    if (!left.length && !right.length) return 0;
-    if (!left.length) return 1;
-    if (!right.length) return -1;
+    if (!left.length && !right.length) {
+        return 0;
+    }
+    if (!left.length) {
+        return 1;
+    }
+    if (!right.length) {
+        return -1;
+    }
 
-    var length = Math.max(left.length, right.length);
-    for (var index = 0; index < length; index += 1) {
-        var leftPart = left[index];
-        var rightPart = right[index];
+    const length = Math.max(left.length, right.length);
+    for (let index = 0; index < length; index += 1) {
+        const leftPart = left[index];
+        const rightPart = right[index];
 
-        if (leftPart === undefined) return -1;
-        if (rightPart === undefined) return 1;
-        if (leftPart === rightPart) continue;
-
-        var leftIsNumeric = /^\d+$/.test(leftPart);
-        var rightIsNumeric = /^\d+$/.test(rightPart);
-        if (leftIsNumeric && rightIsNumeric) {
-            return Number(leftPart) > Number(rightPart) ? 1 : -1;
+        if (leftPart === undefined) {
+            return -1;
         }
-        if (leftIsNumeric) return -1;
-        if (rightIsNumeric) return 1;
-        return leftPart > rightPart ? 1 : -1;
+        if (rightPart === undefined) {
+            return 1;
+        }
+        if (leftPart !== rightPart) {
+            const leftIsNumeric = /^\d+$/.test(leftPart);
+            const rightIsNumeric = /^\d+$/.test(rightPart);
+            if (leftIsNumeric && rightIsNumeric) {
+                return Number(leftPart) > Number(rightPart) ? 1 : -1;
+            }
+            if (leftIsNumeric) {
+                return -1;
+            }
+            if (rightIsNumeric) {
+                return 1;
+            }
+            return leftPart > rightPart ? 1 : -1;
+        }
     }
 
     return 0;
 }
 
 function scdCompareAppVersions(left, right) {
-    var leftVersion = scdParseAppVersion(left);
-    var rightVersion = scdParseAppVersion(right);
-    if (!leftVersion || !rightVersion) return null;
+    const leftVersion = scdParseAppVersion(left);
+    const rightVersion = scdParseAppVersion(right);
+    if (!leftVersion || !rightVersion) {
+        return null;
+    }
 
-    var length = Math.max(
+    const length = Math.max(
         leftVersion.core.length,
         rightVersion.core.length
     );
-    for (var index = 0; index < length; index += 1) {
-        var leftPart = leftVersion.core[index] || 0;
-        var rightPart = rightVersion.core[index] || 0;
-        if (leftPart > rightPart) return 1;
-        if (leftPart < rightPart) return -1;
+    for (let index = 0; index < length; index += 1) {
+        const leftPart = leftVersion.core[index] || 0;
+        const rightPart = rightVersion.core[index] || 0;
+        if (leftPart > rightPart) {
+            return 1;
+        }
+        if (leftPart < rightPart) {
+            return -1;
+        }
     }
 
     return scdComparePrerelease(
@@ -81,9 +107,9 @@ function scdCompareAppVersions(left, right) {
  * installed version.
  */
 function scdResolveAppVersions(installedVersion, updateVersion) {
-    var installed = scdNormalizeAppVersion(installedVersion);
-    var candidate = scdNormalizeAppVersion(updateVersion);
-    var comparison = installed
+    const installed = scdNormalizeAppVersion(installedVersion);
+    const candidate = scdNormalizeAppVersion(updateVersion);
+    const comparison = installed
         ? scdCompareAppVersions(candidate, installed)
         : null;
 
@@ -95,10 +121,10 @@ function scdResolveAppVersions(installedVersion, updateVersion) {
 }
 
 function scdLocalePrefix(pathname) {
-    var match = String(pathname || '').match(
+    const match = String(pathname || '').match(
         /^\/([a-z]{2}-[A-Z]{2})(?:\/|$)/
     );
-    return '/' + (match ? match[1] : 'en-US');
+    return `/${match ? match[1] : 'en-US'}`;
 }
 
 function scdInstallUpdateBadgeStyles() {
@@ -106,7 +132,7 @@ function scdInstallUpdateBadgeStyles() {
         return;
     }
 
-    var style = document.createElement('style');
+    const style = document.createElement('style');
     style.id = 'scd-executive-insights-update-badge-styles';
     style.textContent =
         '.scd-shell-update-badge{' +
@@ -134,46 +160,44 @@ function scdInstallUpdateBadgeStyles() {
 }
 
 function scdRenderUpdateBadge(appVersions) {
-    var host = document.querySelector(
+    const host = document.querySelector(
         SCD_EXECUTIVE_INSIGHTS_UPDATE_HOST_SELECTOR
     );
-    if (!host) return false;
+    if (!host) {
+        return false;
+    }
 
-    var existing = host.querySelector('.scd-shell-update-badge');
+    const existing = host.querySelector('.scd-shell-update-badge');
     if (!appVersions.updateVersion) {
-        if (existing) existing.remove();
+        if (existing) {
+            existing.remove();
+        }
         return true;
     }
 
-    var locale = scdLocalePrefix(window.location.pathname);
-    var badge = existing || document.createElement('a');
-    var installedLabel = appVersions.version
-        ? 'v' + appVersions.version
+    const locale = scdLocalePrefix(window.location.pathname);
+    const badge = existing || document.createElement('a');
+    const installedLabel = appVersions.version
+        ? `v${appVersions.version}`
         : 'the installed version';
-    var title =
-        'Upgrade from ' +
-        installedLabel +
-        ' to v' +
-        appVersions.updateVersion +
-        ' — click to update';
+    const title =
+        `Upgrade from ${installedLabel} to v${appVersions.updateVersion} — click to update`;
 
     badge.className = 'scd-shell-update-badge';
     badge.href =
-        locale +
-        '/manager/appinstall/' +
-        encodeURIComponent(SCD_EXECUTIVE_INSIGHTS_APP_NAME);
+        `${locale}/manager/appinstall/${encodeURIComponent(SCD_EXECUTIVE_INSIGHTS_APP_NAME)}`;
     badge.target = '_blank';
     badge.rel = 'noopener noreferrer';
     badge.title = title;
     badge.setAttribute(
         'aria-label',
-        'Update available: v' +
-            appVersions.updateVersion +
-            '. Open Manage Apps to upgrade'
+        `Update available: v${appVersions.updateVersion}. Open Manage Apps to upgrade`
     );
-    badge.textContent = '\u2b06 v' + appVersions.updateVersion;
+    badge.textContent = `\u2b06 v${appVersions.updateVersion}`;
 
-    if (!existing) host.appendChild(badge);
+    if (!existing) {
+        host.appendChild(badge);
+    }
     return true;
 }
 
@@ -182,8 +206,10 @@ function scdMountUpdateBadgeWhenReady(appVersions) {
         return;
     }
 
-    var observer = new MutationObserver(function () {
-        if (scdRenderUpdateBadge(appVersions)) observer.disconnect();
+    const observer = new MutationObserver((_, activeObserver) => {
+        if (scdRenderUpdateBadge(appVersions)) {
+            activeObserver.disconnect();
+        }
     });
     observer.observe(document.documentElement, {
         childList: true,
@@ -192,24 +218,23 @@ function scdMountUpdateBadgeWhenReady(appVersions) {
 }
 
 function scdLoadUpdateBadge() {
-    var locale = scdLocalePrefix(window.location.pathname);
-    var endpoint =
-        locale +
-        '/splunkd/__raw/services/apps/local/' +
-        encodeURIComponent(SCD_EXECUTIVE_INSIGHTS_APP_NAME) +
-        '?output_mode=json';
+    const locale = scdLocalePrefix(window.location.pathname);
+    const endpoint =
+        `${locale}/splunkd/__raw/services/apps/local/${encodeURIComponent(SCD_EXECUTIVE_INSIGHTS_APP_NAME)}?output_mode=json`;
 
     fetch(endpoint, {
         credentials: 'include',
         headers: { Accept: 'application/json' },
     })
-        .then(function (response) {
-            if (!response.ok) throw new Error('HTTP ' + response.status);
+        .then((response) => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
             return response.json();
         })
-        .then(function (payload) {
-            var entry = payload.entry && payload.entry[0];
-            var content = (entry && entry.content) || {};
+        .then((payload) => {
+            const entry = payload.entry && payload.entry[0];
+            const content = (entry && entry.content) || {};
             scdMountUpdateBadgeWhenReady(
                 scdResolveAppVersions(
                     content.version,
@@ -217,7 +242,7 @@ function scdLoadUpdateBadge() {
                 )
             );
         })
-        .catch(function () {
+        .catch(() => {
             // App metadata is optional shell chrome; leave the badge hidden.
         });
 }
@@ -232,18 +257,17 @@ function scdLoadExecutiveInsightsBundle() {
      * the React bundle request cache-busted so iterative dashboard changes
      * do not leave browsers running a stale bundle.
      */
-    var scdAssetVersion = Date.now();
-    var scdExecutiveInsightsScript = document.createElement('script');
+    const scdAssetVersion = Date.now();
+    const scdExecutiveInsightsScript = document.createElement('script');
     scdExecutiveInsightsScript.setAttribute(
         'data-scd-executive-insights-bundle',
         'true'
     );
-    var scdEntryName = window.scdExecutiveInsightsNativeShell === true
+    const scdEntryName = window.scdExecutiveInsightsNativeShell === true
         ? 'workspace_insights'
         : 'executive_insights';
     scdExecutiveInsightsScript.src =
-        '/static/app/splunk-cisco-dashboards/pages/' + scdEntryName + '.js?v=' +
-        scdAssetVersion;
+        `/static/app/splunk-cisco-dashboards/pages/${scdEntryName}.js?v=${scdAssetVersion}`;
     document.body.appendChild(scdExecutiveInsightsScript);
 }
 
@@ -252,9 +276,11 @@ function scdLoadExecutiveInsightsWhenConfigured() {
     // application.js first. Wait for their shared first-run gate. Fail open
     // if a nonstandard shell omitted it, matching application.js's existing
     // endpoint-failure behavior and avoiding a blank dashboard.
-    var setupGate = window.scdSetupGatePromise;
-    Promise.resolve(setupGate).then(function (canLoadApp) {
-        if (canLoadApp !== false) scdLoadExecutiveInsightsBundle();
+    const setupGate = window.scdSetupGatePromise;
+    Promise.resolve(setupGate).then((canLoadApp) => {
+        if (canLoadApp !== false) {
+            scdLoadExecutiveInsightsBundle();
+        }
     });
 }
 

@@ -523,6 +523,67 @@ test("a late higher-priority rail search preempts queued section work", async ()
   }
 });
 
+test("a clicked drilldown starts in the next slot and dashboard tiles resume", async () => {
+  async function measure(interactive) {
+    let clock = 0;
+    let peak = 0;
+    const started = new Map();
+    const pending = new Map();
+    const loaded = loadService((_url, init) => {
+      const search = new URLSearchParams(String(init.body)).get("search");
+      const name = search.split("=").at(-1);
+      started.set(name, clock);
+      return new Promise((resolve) => {
+        pending.set(name, { resolve, signal: init.signal });
+        peak = Math.max(peak, pending.size);
+      });
+    });
+    const search = (name, dispatchPriority) =>
+      loaded.service.runSearch({ spl: `| makeresults | eval sample=${name}`, dispatchPriority });
+    const finish = async (name, at) => {
+      clock = at;
+      const request = pending.get(name);
+      assert.ok(request, `${name} should be running`);
+      assert.equal(request.signal.aborted, false);
+      pending.delete(name);
+      request.resolve({ status: 200, json: async () => ({ results: [{}] }) });
+      await nextTurn();
+    };
+
+    try {
+      const { INTERACTIVE_DRILLDOWN_PRIORITY } = loaded.service;
+      const tiles = ["first", "long", "queued"].map((name) => search(name, 10));
+      await nextTurn();
+      clock = 20;
+      const drilldown = search("details", interactive ? INTERACTIVE_DRILLDOWN_PRIORITY : undefined);
+      await nextTurn();
+      assert.deepEqual([...pending.keys()], ["first", "long"]);
+      await finish("first", 100);
+      assert.equal(pending.has("details"), interactive);
+      assert.equal(pending.has("queued"), !interactive);
+      if (interactive) {
+        await finish("details", 130);
+        assert.ok(pending.has("queued"), "tiles resume while the longer search is still running");
+        await finish("queued", 210);
+        await finish("long", 300);
+      } else {
+        await finish("queued", 180);
+        await finish("long", 300);
+        await finish("details", 330);
+      }
+      await Promise.all([...tiles, drilldown]);
+      assert.equal(peak, 2);
+      return started.get("details") - 20;
+    } finally {
+      loaded.service.__resetDispatchQueue();
+      loaded.restore();
+    }
+  }
+
+  assert.equal(await measure(false), 280);
+  assert.equal(await measure(true), 80);
+});
+
 test("concurrency changes apply to queued work and clamp to one through four", async () => {
   const pending = [];
   let fetchCount = 0;
@@ -730,16 +791,31 @@ test("aborting during quota backoff prevents another request", async (t) => {
   });
 });
 
-test("authorization failures do not retry or become capacity failures", async (t) => {
-  let starts = 0;
-  await withCapacityTest(t, async () => {
-    starts += 1;
-    return { status: 403, json: async () => ({ messages: [{ type: "ERROR", text: "Access denied" }] }) };
-  }, async (service) => {
-    await assert.rejects(service.runSearch({ spl: "| makeresults" }), (err) => {
-      assert.equal(service.classifySearchDispatchError(err).reason, "dispatch_failed");
-      return true;
+for (const status of [401, 403]) {
+  test(`HTTP ${status} fails immediately and allows a later explicit rerun`, async (t) => {
+    let starts = 0;
+    await withCapacityTest(t, async () => {
+      starts += 1;
+      if (starts === 1) {
+        return {
+          status,
+          json: async () => ({ messages: [{ type: "ERROR", text: "Access denied" }] }),
+        };
+      }
+      return successfulResponse();
+    }, async (service) => {
+      const params = { spl: "| makeresults" };
+      await assert.rejects(service.runSearch(params), (err) => {
+        const failure = service.classifySearchDispatchError(err);
+        assert.equal(failure.reason, "dispatch_failed");
+        assert.equal(failure.httpStatus, status);
+        return true;
+      });
+      assert.equal(starts, 1);
+
+      const result = await service.runSearch(params);
+      assert.equal(starts, 2);
+      assert.deepEqual(result, { results: [{ count: "1" }] });
     });
-    assert.equal(starts, 1);
   });
-});
+}

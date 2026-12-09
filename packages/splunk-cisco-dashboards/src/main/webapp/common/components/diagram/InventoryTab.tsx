@@ -89,10 +89,12 @@ const useUnifiedInventory = (): {
         setError(null);
         Promise.allSettled([fetchAssetInventory(), fetchSplunkInventory()])
             .then(([ciscoResult, splunkResult]) => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 const merged: TopologyDiscoveredNode[] = [];
-                if (ciscoResult.status === 'fulfilled') merged.push(...ciscoResult.value);
-                if (splunkResult.status === 'fulfilled') merged.push(...splunkResult.value);
+                if (ciscoResult.status === 'fulfilled') {merged.push(...ciscoResult.value);}
+                if (splunkResult.status === 'fulfilled') {merged.push(...splunkResult.value);}
                 setAssets(merged);
                 if (
                     ciscoResult.status === 'rejected' &&
@@ -110,7 +112,7 @@ const useUnifiedInventory = (): {
                 }
             })
             .finally(() => {
-                if (!cancelled) setIsLoading(false);
+                if (!cancelled) {setIsLoading(false);}
             });
         return () => {
             cancelled = true;
@@ -129,12 +131,12 @@ const facetAccessor = {
     managementSource: (r: TopologyDiscoveredNode): string | undefined =>
         r.managementSource,
     deviceType: (r: TopologyDiscoveredNode): string | undefined =>
-        (r.raw['device_type'] as string | undefined) ??
-        (r.raw['device_family'] as string | undefined),
+        (r.raw.device_type as string | undefined) ??
+        (r.raw.device_family as string | undefined),
     model: (r: TopologyDiscoveredNode): string | undefined =>
         r.model ??
-        (r.raw['platform_id'] as string | undefined) ??
-        (r.raw['device_series'] as string | undefined),
+        (r.raw.platform_id as string | undefined) ??
+        (r.raw.device_series as string | undefined),
 };
 
 interface FacetCount {
@@ -153,7 +155,9 @@ const computeFacet = (
     const counts = new Map<string, number>();
     for (const r of rows) {
         const v = (pick(r) ?? '').trim();
-        if (!v) continue;
+        if (!v) {
+            continue;
+        }
         counts.set(v, (counts.get(v) ?? 0) + 1);
     }
     return Array.from(counts.entries())
@@ -188,7 +192,9 @@ const passes = (
         // 115.4 won't carry it. This matches the historical
         // behaviour of "all rows came from asset_inventory".
         const p = asset.provenance ?? 'cisco';
-        if (p !== selected.provenance) return false;
+        if (p !== selected.provenance) {
+            return false;
+        }
     }
     if (selected.sources.size > 0) {
         const v = (facetAccessor.managementSource(asset) ?? '').trim();
@@ -198,29 +204,47 @@ const passes = (
             .split(',')
             .map((s) => s.trim())
             .filter(Boolean);
-        if (!tokens.some((t) => selected.sources.has(t))) return false;
+        if (!tokens.some((t) => selected.sources.has(t))) {
+            return false;
+        }
     }
     if (selected.types.size > 0) {
         const v = (facetAccessor.deviceType(asset) ?? '').trim();
-        if (!selected.types.has(v)) return false;
+        if (!selected.types.has(v)) {
+            return false;
+        }
     }
     if (selected.models.size > 0) {
         const v = (facetAccessor.model(asset) ?? '').trim();
-        if (!selected.models.has(v)) return false;
+        if (!selected.models.has(v)) {
+            return false;
+        }
     }
     return true;
 };
 
 const matchesQuery = (asset: TopologyDiscoveredNode, query: string): boolean => {
-    if (query.trim().length === 0) return true;
-    const q = query.trim().toLowerCase();
-    if (asset.label.toLowerCase().includes(q)) return true;
-    if (asset.shortLabel.toLowerCase().includes(q)) return true;
-    if ((facetAccessor.deviceType(asset) ?? '').toLowerCase().includes(q))
+    if (query.trim().length === 0) {
         return true;
-    if ((asset.siteLabel ?? '').toLowerCase().includes(q)) return true;
-    if ((asset.model ?? '').toLowerCase().includes(q)) return true;
-    if ((asset.serialNumber ?? '').toLowerCase().includes(q)) return true;
+    }
+    const q = query.trim().toLowerCase();
+    if (asset.label.toLowerCase().includes(q)) {
+        return true;
+    }
+    if (asset.shortLabel.toLowerCase().includes(q)) {
+        return true;
+    }
+    if ((facetAccessor.deviceType(asset) ?? '').toLowerCase().includes(q))
+        {return true;}
+    if ((asset.siteLabel ?? '').toLowerCase().includes(q)) {
+        return true;
+    }
+    if ((asset.model ?? '').toLowerCase().includes(q)) {
+        return true;
+    }
+    if ((asset.serialNumber ?? '').toLowerCase().includes(q)) {
+        return true;
+    }
     return false;
 };
 
@@ -294,12 +318,14 @@ const FilterDropdown: React.FC<{
     placeholder?: string;
 }> = ({ label, options, selected, onToggle, onClear, placeholder }) => {
     const [open, setOpen] = useState(false);
-    const summary =
-        selected.size === 0
-            ? (placeholder ?? `All ${label.toLowerCase()}s`)
-            : selected.size === 1
-              ? Array.from(selected)[0]
-              : `${selected.size} selected`;
+    let summary;
+    if (selected.size === 0) {
+        summary = placeholder ?? `All ${label.toLowerCase()}s`;
+    } else if (selected.size === 1) {
+        [summary] = selected;
+    } else {
+        summary = `${selected.size} selected`;
+    }
     return (
         <div className="relative">
             <button
@@ -422,6 +448,14 @@ const ProvenanceChips: React.FC<{
             {items.map((it) => {
                 const active = value === it.id;
                 const empty = it.id !== 'all' && it.count === 0;
+                let inventoryButtonClass;
+                if (active) {
+                  inventoryButtonClass = 'sui-bg-section sui-bg-popup  sui-color-info shadow-sm border  sui-border-info';
+                } else if (empty) {
+                  inventoryButtonClass = 'sui-color-default cursor-not-allowed';
+                } else {
+                  inventoryButtonClass = 'sui-color-default sui-bg-section sui-hover-bg-overlay';
+                }
                 return (
                     <button
                         key={it.id}
@@ -433,11 +467,7 @@ const ProvenanceChips: React.FC<{
                         className={cn(
                             'flex-1 px-2 py-1 rounded-[5px] text-xs font-medium uppercase tracking-wider transition-colors',
                             'flex items-center justify-center gap-1.5',
-                            active
-                                ? 'sui-bg-section sui-bg-popup  sui-color-info shadow-sm border  sui-border-info'
-                                : empty
-                                  ? 'sui-color-default cursor-not-allowed'
-                                  : 'sui-color-default sui-bg-section sui-hover-bg-overlay'
+                            inventoryButtonClass
                         )}
                     >
                         <span>{it.label}</span>
@@ -483,8 +513,8 @@ export const InventoryTab: React.FC<{
         let splunk = 0;
         for (const a of assets) {
             const p = a.provenance ?? 'cisco';
-            if (p === 'cisco') cisco += 1;
-            else if (p === 'splunk') splunk += 1;
+            if (p === 'cisco') {cisco += 1;}
+            else if (p === 'splunk') {splunk += 1;}
         }
         return { all: assets.length, cisco, splunk };
     }, [assets]);
@@ -572,8 +602,8 @@ export const InventoryTab: React.FC<{
         value: string
     ): Set<string> => {
         const next = new Set(prev);
-        if (next.has(value)) next.delete(value);
-        else next.add(value);
+        if (next.has(value)) {next.delete(value);}
+        else {next.add(value);}
         return next;
     };
 
@@ -586,7 +616,7 @@ export const InventoryTab: React.FC<{
         const allowedTypes = new Set(typeFacets.map((f) => f.value));
         setTypeFilter((prev) => {
             const next = new Set<string>();
-            for (const v of prev) if (allowedTypes.has(v)) next.add(v);
+            for (const v of prev) {if (allowedTypes.has(v)) {next.add(v);}}
             return next.size === prev.size ? prev : next;
         });
     }, [typeFacets]);
@@ -594,7 +624,7 @@ export const InventoryTab: React.FC<{
         const allowedModels = new Set(modelFacets.map((f) => f.value));
         setModelFilter((prev) => {
             const next = new Set<string>();
-            for (const v of prev) if (allowedModels.has(v)) next.add(v);
+            for (const v of prev) {if (allowedModels.has(v)) {next.add(v);}}
             return next.size === prev.size ? prev : next;
         });
     }, [modelFacets]);
@@ -717,7 +747,7 @@ export const InventoryTab: React.FC<{
                     <div className="flex flex-col gap-1.5 py-3 text-xs  sui-color-negative">
                         <div className="flex items-center gap-1.5">
                             <AlertCircle className="w-3.5 h-3.5" aria-hidden />
-                            <span className="font-medium">Couldn't load inventory</span>
+                            <span className="font-medium">Couldn&apos;t load inventory</span>
                         </div>
                         <p className="sui-color-muted sui-color-default leading-snug">
                             {error}

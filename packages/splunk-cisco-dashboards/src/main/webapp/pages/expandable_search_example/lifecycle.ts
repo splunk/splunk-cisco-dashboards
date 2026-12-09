@@ -8,13 +8,15 @@ export function startSectionSearch<T>(options: {
 }) {
     const controller = new AbortController();
     queueMicrotask(async () => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+            return;
+        }
         options.onStart();
         try {
             const value = await options.run(controller.signal);
-            if (!controller.signal.aborted) options.onResult(value);
+            if (!controller.signal.aborted) {options.onResult(value);}
         } catch (error) {
-            if (!controller.signal.aborted) options.onError(error);
+            if (!controller.signal.aborted) {options.onError(error);}
         }
     });
     return () => controller.abort();

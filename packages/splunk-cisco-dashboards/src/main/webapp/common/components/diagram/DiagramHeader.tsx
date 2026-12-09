@@ -192,7 +192,9 @@ export const DiagramHeader: React.FC<DiagramHeaderProps> = ({
     const [pickerQuery, setPickerQuery] = useState<string>('');
     const pickerInputRef = useRef<HTMLInputElement | null>(null);
     useEffect(() => {
-        if (!pickerOpen) return undefined;
+        if (!pickerOpen) {
+            return undefined;
+        }
         setPickerQuery('');
         // Defer focus a tick so the input is mounted before we
         // try to focus it (the dropdown wraps in a conditional
@@ -211,8 +213,11 @@ export const DiagramHeader: React.FC<DiagramHeaderProps> = ({
         // accessible-by-default, no extra UI surface to debug.
         // A bespoke modal can drop in later if the prompt UX
         // wears out its welcome.
+        // eslint-disable-next-line no-alert -- A synchronous response is required before discarding, deleting, or naming this item.
         const name = window.prompt(NAME_PROMPT, initial);
-        if (!name) return;
+        if (!name) {
+            return;
+        }
         onSaveAs(name.trim());
     };
 
@@ -223,25 +228,34 @@ export const DiagramHeader: React.FC<DiagramHeaderProps> = ({
      *    (button is disabled), but bail defensively just in case.
      *  • Custom → existing "Delete … This cannot be undone." flow. */
     const handleDeleteClick = (): void => {
-        if (!diagramName) return;
-        if (isFactoryDiagram && !hasLocalOverride) return;
+        if (!diagramName) {
+            return;
+        }
+        if (isFactoryDiagram && !hasLocalOverride) {
+            return;
+        }
         const message =
             isFactoryDiagram && hasLocalOverride
                 ? `Revert "${diagramName}" to its factory copy? Your local customizations will be discarded.`
                 : `Delete diagram "${diagramName}"? This cannot be undone.`;
+        // eslint-disable-next-line no-alert -- A synchronous response is required before discarding, deleting, or naming this item.
         const confirm = window.confirm(message);
-        if (!confirm) return;
+        if (!confirm) {
+            return;
+        }
         onDelete();
     };
 
     const handlePickerToggle = (): void => {
-        if (!pickerOpen) onRefreshDirectory();
+        if (!pickerOpen) {onRefreshDirectory();}
         setPickerOpen((prev) => !prev);
     };
 
     const handlePickerSelect = (name: string): void => {
         setPickerOpen(false);
-        if (name === diagramName) return;
+        if (name === diagramName) {
+            return;
+        }
         onOpen(name);
     };
 
@@ -272,7 +286,9 @@ export const DiagramHeader: React.FC<DiagramHeaderProps> = ({
         }
         if (e.key === 'Enter') {
             const q = pickerQuery.trim().toLowerCase();
-            if (q.length === 0 || !availableDiagrams) return;
+            if (q.length === 0 || !availableDiagrams) {
+                return;
+            }
             const matched = availableDiagrams.filter((d) =>
                 d.name.toLowerCase().includes(q)
             );
@@ -806,7 +822,7 @@ export const DiagramHeader: React.FC<DiagramHeaderProps> = ({
                                         <p className="px-3 py-4 text-center text-xs  sui-color-default">
                                             No diagrams match{' '}
                                             <span className="font-mono">
-                                                "{pickerQuery}"
+                                                &quot;{pickerQuery}&quot;
                                             </span>
                                             .
                                         </p>
@@ -945,11 +961,11 @@ const HeaderButton: React.FC<HeaderButtonProps> = ({
             'flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs leading-none font-medium border transition-colors',
             'whitespace-nowrap',
             'disabled:opacity-50 disabled:cursor-not-allowed',
-            accent
-                ? 'scd-action-primary'
-                : danger
-                  ? 'scd-action-destructive-secondary'
-                  : 'scd-action-secondary'
+            {
+                'scd-action-primary': accent,
+                'scd-action-destructive-secondary': !accent && danger,
+                'scd-action-secondary': !accent && !danger,
+            }
         )}
     >
         <Icon className="w-4 h-4" aria-hidden />

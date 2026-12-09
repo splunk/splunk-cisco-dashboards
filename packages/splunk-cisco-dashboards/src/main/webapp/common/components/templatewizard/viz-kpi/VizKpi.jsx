@@ -1,20 +1,19 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import SplunkVisualization from '@splunk/visualizations/common/SplunkVisualization';
-import PlusSquare from '@splunk/react-icons/PlusSquare';
-import Pencil from '@splunk/react-icons/Pencil';
+
+
 import Modal from '@splunk/react-ui/Modal';
 import Button from '@splunk/react-ui/Button';
-import SingleValue from '@splunk/visualizations/SingleValue';
-import Switch from '@splunk/react-ui/Switch';
+
+
 import Text from '@splunk/react-ui/Text';
-import Table from '@splunk/react-ui/Table';
-import SearchJob from '@splunk/search-job';
-import Divider from '@splunk/react-ui/Divider';
-import Magnifier from '@splunk/react-icons/Magnifier';
-import ArrowSquareTopRightInset from '@splunk/react-icons/ArrowSquareTopRightInset';
+
+
+
+
+
 import Tooltip from '@splunk/react-ui/Tooltip';
-import Typography from '@splunk/react-ui/Typography';
-import { getSearches } from '../../../lib/searchbase';
+
 import ControlGroup from '@splunk/react-ui/ControlGroup';
 import CardLayout from '@splunk/react-ui/CardLayout';
 import ChartSingleValue from '@splunk/react-icons/ChartSingleValue';
@@ -29,29 +28,46 @@ import Card from '@splunk/react-ui/Card';
 import CheckRadio from '@splunk/react-icons/CheckRadio';
 import ColumnLayout from '@splunk/react-ui/ColumnLayout';
 import Heading from '@splunk/react-ui/Heading';
-import InfoCircle from '@splunk/react-icons/enterprise/InfoCircle';
-import CustomTooltip from '../../CustomTooltip/CustomTooltip';
+
 import DOMPurify from 'dompurify';
 import InformationCircle from '@splunk/react-icons/InformationCircle';
+import { cloneDeep } from 'lodash-es';
 import useDashboardStore from '../../../state/dashboardStore';
-import { cloneDeep, isEqual } from 'lodash-es';
+import CustomTooltip from '../../CustomTooltip/CustomTooltip';
+import { getSearches } from '../../../lib/searchbase';
+
+const chartIcons = [
+    ['table', TableList], ['bar', ChartBar], ['line', ChartLine], ['area', ChartArea],
+    ['column', ChartColumn], ['pie', ChartPie], ['singlevalueradial', ChartSingleValueRadial],
+];
+
+function chartIcon(visualization) {
+    if (!visualization) {
+        return <TableList width={40} height={40} />;
+    }
+    const Icon = chartIcons.find(([name]) => visualization.includes(name))?.[1] ?? ChartSingleValue;
+    return <Icon width={40} height={40} />;
+}
+
+const findKeyForDsName = (data, name) =>
+    Object.keys(data).find((key) => data[key].name === name);
 
 const generateRandomString = (length = 10) => {
     const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
     let result = '';
-    for (let i = 0; i < length; i++) {
+    for (let i = 0; i < length; i += 1) {
         result += characters.charAt(Math.floor(Math.random() * characters.length));
     }
     return result;
 };
 
 const newInsightKpiVizConfig = (search, searchKey) => {
-    var vizOptions = {};
+    let vizOptions = {};
     try {
         vizOptions = search.content.viz_options ? JSON.parse(search.content.viz_options) : {};
     } catch (error) {
         vizOptions = {};
-        console.log(error);
+        console.error(error);
     }
     return {
         visualizationId: `viz_insightKpi_${generateRandomString()}`,
@@ -78,31 +94,22 @@ const VizKpi = (props) => {
     const { dashboardCoreApi } = useDashboardStore();
 
     useEffect(() => {
-        if (searches.length == 0) {
-            const getSearchesList = async () => {
-                const data = await getSearches();
-                if (data.entry)
-                    setSearches(data.entry.filter((s) => s.content.search_hidden == '0'));
-                else setSearches([]);
-            };
-            getSearchesList();
-        }
+        const getSearchesList = async () => {
+            const data = await getSearches();
+            if (data.entry)
+                {setSearches(data.entry.filter((s) => String(s.content.search_hidden) === '0'));}
+            else {setSearches([]);}
+        };
+        getSearchesList();
     }, []);
 
-    const findKeyForDsName = (data, targetName) => {
-        for (const key in data) {
-            if (data[key].name === targetName) {
-                return key;
-            }
-        }
-        return undefined; // Return null if no match is found
-    };
+
 
     const handleAddKPI = () => {
         if (dashboardCoreApi) {
             // create the new search in datasource
             const searchName = `ds_${selectedKpi.name.replaceAll('#', '').replace(' ', '_')}`;
-            var searchKey = findKeyForDsName(
+            let searchKey = findKeyForDsName(
                 dashboardCoreApi.coreApi.getDefinition().dataSources,
                 searchName,
             );
@@ -111,10 +118,10 @@ const VizKpi = (props) => {
                     type: 'ds.searchbase',
                     options: {
                         ref: selectedKpi.name,
-                        /*queryParameters: {
+                        /* queryParameters: {
                             earliest: selectedKpi.content.dispatch_earliest_time,
                             latest: selectedKpi.content.dispatch_latest_time,
-                        },*/
+                        }, */
                     },
                     name: searchName,
                 });
@@ -126,7 +133,7 @@ const VizKpi = (props) => {
             }
 
             if (searchKey) {
-                let def = cloneDeep(dashboardCoreApi.coreApi.getDefinition());
+                const def = cloneDeep(dashboardCoreApi.coreApi.getDefinition());
                 def.visualizations[id] = {
                     ...newInsightKpiVizConfig(selectedKpi, searchKey).visualizationDefinition,
                 };
@@ -138,12 +145,16 @@ const VizKpi = (props) => {
 
     return (
         <>
-            <Tooltip content="Click to bring your data to life !">
-                <div
+            <Tooltip content="Choose a KPI search">
+                <button
+                    type="button"
+                    aria-label="Choose a KPI search"
+                    disabled={options.readonly}
                     style={{
                         width,
                         height,
-                        //backgroundColor,
+                        border: 0,
+                        padding: 0,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -154,13 +165,15 @@ const VizKpi = (props) => {
                         backgroundPosition: 'center',
                     }}
                     onClick={() => {
-                        if (options.readonly) return;
+                        if (options.readonly) {
+                            return;
+                        }
                         setIsModalOpen(true);
                         setSelectedKpi(undefined);
                         setSearchText('');
                     }}
                 >
-                    <div
+                    <span
                         style={{
                             display: 'flex',
                             alignItems: 'center',
@@ -170,11 +183,12 @@ const VizKpi = (props) => {
                         }}
                     >
                         <img
+                            alt=""
                             src="/static/app/splunk-cisco-dashboards/icn_view.svg"
                             style={{ height: '100%', width: '100%' }}
-                        ></img>
-                    </div>
-                </div>
+                         />
+                    </span>
+                </button>
             </Tooltip>
 
             {/* Modal */}
@@ -184,7 +198,7 @@ const VizKpi = (props) => {
                 onRequestClose={() => setIsModalOpen(false)}
                 style={{ width: '700px', maxWidth: '90vw' }}
             >
-                <Modal.Header title="KPI Selector"></Modal.Header>
+                <Modal.Header title="KPI Selector" />
                 <Modal.Body>
                     <ControlGroup label="Filter">
                         <Text
@@ -192,33 +206,27 @@ const VizKpi = (props) => {
                             onChange={(e, { value }) => {
                                 setSearchText(value);
                             }}
-                        ></Text>
+                         />
                     </ControlGroup>
                     <ControlGroup label="Searches">
                         <CardLayout
-                            cardMaxWidth={'100%'}
-                            cardMinWidth={'100%'}
-                            cardWidth={'100%'}
+                            cardMaxWidth="100%"
+                            cardMinWidth="100%"
+                            cardWidth="100%"
                             wrapCards
                             gutterSize={10}
                         >
                             {searches
                                 .filter(
                                     (s) =>
-                                        s.content.search_name != undefined &&
-                                        s.content.search_name != undefined &&
-                                        s.content.search_hidden != '1',
+                                        (s.content.search_name !== undefined && s.content.search_name !== null) &&
+                                        (s.content.search_name !== undefined && s.content.search_name !== null) &&
+                                        String(s.content.search_hidden) !== '1',
                                 )
-                                .filter((s) => {
-                                    if (searchText == '') return s;
-                                    else if (
-                                        s.content.search_name
-                                            .toLowerCase()
-                                            .includes(searchText.toLowerCase()) ||
-                                        s.name.toLowerCase().includes(searchText.toLowerCase())
-                                    )
-                                        return s;
-                                })
+                                .filter((s) =>
+                                    s.content.search_name.toLowerCase().includes(searchText.toLowerCase()) ||
+                                    s.name.toLowerCase().includes(searchText.toLowerCase())
+                                )
                                 .map((search) => (
                                     <Card
                                         onClick={() => {
@@ -229,68 +237,7 @@ const VizKpi = (props) => {
                                             <ColumnLayout style={{ width: '100%' }}>
                                                 <ColumnLayout.Row>
                                                     <ColumnLayout.Column span={2}>
-                                                        {search.content.default_viz ? (
-                                                            search.content.default_viz.includes(
-                                                                'table',
-                                                            ) ? (
-                                                                <TableList
-                                                                    width={40}
-                                                                    height={40}
-                                                                ></TableList>
-                                                            ) : search.content.default_viz.includes(
-                                                                  'bar',
-                                                              ) ? (
-                                                                <ChartBar
-                                                                    width={40}
-                                                                    height={40}
-                                                                ></ChartBar>
-                                                            ) : search.content.default_viz.includes(
-                                                                  'line',
-                                                              ) ? (
-                                                                <ChartLine
-                                                                    width={40}
-                                                                    height={40}
-                                                                ></ChartLine>
-                                                            ) : search.content.default_viz.includes(
-                                                                  'area',
-                                                              ) ? (
-                                                                <ChartArea
-                                                                    width={40}
-                                                                    height={40}
-                                                                ></ChartArea>
-                                                            ) : search.content.default_viz.includes(
-                                                                  'column',
-                                                              ) ? (
-                                                                <ChartColumn
-                                                                    width={40}
-                                                                    height={40}
-                                                                ></ChartColumn>
-                                                            ) : search.content.default_viz.includes(
-                                                                  'pie',
-                                                              ) ? (
-                                                                <ChartPie
-                                                                    width={40}
-                                                                    height={40}
-                                                                ></ChartPie>
-                                                            ) : search.content.default_viz.includes(
-                                                                  'singlevalueradial',
-                                                              ) ? (
-                                                                <ChartSingleValueRadial
-                                                                    width={40}
-                                                                    height={40}
-                                                                ></ChartSingleValueRadial>
-                                                            ) : (
-                                                                <ChartSingleValue
-                                                                    width={40}
-                                                                    height={40}
-                                                                ></ChartSingleValue>
-                                                            )
-                                                        ) : (
-                                                            <TableList
-                                                                width={40}
-                                                                height={40}
-                                                            ></TableList>
-                                                        )}
+                                                        {chartIcon(search.content.default_viz)}
                                                     </ColumnLayout.Column>
                                                     <ColumnLayout.Column span={9}>
                                                         <div style={{ display: 'flex' }}>
@@ -317,6 +264,7 @@ const VizKpi = (props) => {
                                                                 title={search.content.search_name}
                                                                 description={
                                                                     <div
+                                                                        // eslint-disable-next-line react/no-danger -- Only DOMPurify-sanitized description markup is rendered.
                                                                         dangerouslySetInnerHTML={{
                                                                             __html: DOMPurify.sanitize(
                                                                                 search.content
@@ -337,7 +285,7 @@ const VizKpi = (props) => {
                                                                         height: 20,
                                                                         marginLeft: 15,
                                                                     }}
-                                                                ></InformationCircle>
+                                                                 />
                                                             </CustomTooltip>
                                                         </div>
                                                     </ColumnLayout.Column>
@@ -345,7 +293,7 @@ const VizKpi = (props) => {
                                                         <CheckRadio
                                                             color="#00bcd4"
                                                             variant={
-                                                                search.name == selectedKpi?.name
+                                                                search.name === selectedKpi?.name
                                                                     ? 'filled'
                                                                     : 'default'
                                                             }
@@ -368,7 +316,7 @@ const VizKpi = (props) => {
                         onClick={() => {
                             setIsModalOpen(false);
                         }}
-                    ></Button>
+                     />
                     <Button
                         appearance="primary"
                         label="Select"
@@ -376,7 +324,7 @@ const VizKpi = (props) => {
                             handleAddKPI();
                         }}
                         disabled={!selectedKpi}
-                    ></Button>
+                     />
                 </Modal.Footer>
             </Modal>
         </>

@@ -152,8 +152,12 @@ const subtitleForRecord = (
     record: SearchbaseRecord | undefined,
     metricDefault?: SignalTickerMetricDefaults
 ): string => {
-    if (metricDefault?.subLabel) return metricDefault.subLabel;
-    if (!record) return 'Awaiting searchbase';
+    if (metricDefault?.subLabel) {
+        return metricDefault.subLabel;
+    }
+    if (!record) {
+        return 'Awaiting searchbase';
+    }
     if (record.category && record.subCategory) {
         return `${record.category} / ${record.subCategory}`;
     }
@@ -175,10 +179,14 @@ const resolveThresholds = (
         item.thresholdWarning !== undefined ||
         item.thresholdCritical !== undefined ||
         item.thresholdDirection !== undefined;
-    if (!hasItemThreshold) return metricDefault?.thresholds;
+    if (!hasItemThreshold) {
+        return metricDefault?.thresholds;
+    }
     const warning = item.thresholdWarning ?? metricDefault?.thresholds?.warning;
     const critical = item.thresholdCritical ?? metricDefault?.thresholds?.critical;
-    if (warning === undefined && critical === undefined) return undefined;
+    if (warning === undefined && critical === undefined) {
+        return undefined;
+    }
     return {
         warning,
         critical,
@@ -393,12 +401,7 @@ const SignalTickerTile: React.FC<SignalTickerTileProps> = ({
     const label = labelForRecord(item, record, metricDefault);
     const thresholds = useMemo(
         () => resolveThresholds(item, metricDefault),
-        [
-            item.thresholdCritical,
-            item.thresholdDirection,
-            item.thresholdWarning,
-            metricDefault,
-        ]
+        [item, metricDefault]
     );
     const unit = resolveUnit(item, metricDefault);
     const cfg = useMemo<MetricConfig>(
@@ -439,12 +442,14 @@ const SignalTickerTile: React.FC<SignalTickerTileProps> = ({
         : result.displayValue ?? formatMetricNumber(result.value, unit);
     const status: MetricStatus = loading ? 'unknown' : result.status;
     const subtitle = subtitleForRecord(record, metricDefault);
-    const deltaDir: SignalRailDeltaDirection =
-        !Number.isFinite(result.change) || Math.abs(result.change) < 0.01
-            ? 'flat'
-            : result.change > 0
-            ? 'up'
-            : 'down';
+    let deltaDir: SignalRailDeltaDirection;
+    if (!Number.isFinite(result.change) || Math.abs(result.change) < 0.01) {
+        deltaDir = 'flat';
+    } else if (result.change > 0) {
+        deltaDir = 'up';
+    } else {
+        deltaDir = 'down';
+    }
     const delta =
         !loading && Number.isFinite(result.change)
             ? formatMetricNumber(Math.abs(result.change), unit)
@@ -509,7 +514,9 @@ export const SignalTickerRail: React.FC<SignalTickerRailProps> = ({
     const handleVisualState = useCallback(
         (id: string, visual: SignalTickerTileVisualState) => {
             setVisualById((current) => {
-                if (sameVisualState(current[id], visual)) return current;
+                if (sameVisualState(current[id], visual)) {
+                    return current;
+                }
                 return { ...current, [id]: visual };
             });
         },
@@ -518,7 +525,9 @@ export const SignalTickerRail: React.FC<SignalTickerRailProps> = ({
     const density = config.density ?? 'comfortable';
     const fontSize = config.fontSize ?? 'standard';
     const durationSeconds = useMemo(() => {
-        if (paused || config.speed <= 0) return 0;
+        if (paused || config.speed <= 0) {
+            return 0;
+        }
         const clamped = Math.min(
             MAX_SIGNAL_TICKER_SPEED,
             Math.max(MIN_SIGNAL_TICKER_SPEED, config.speed)
@@ -565,7 +574,9 @@ export const SignalTickerRail: React.FC<SignalTickerRailProps> = ({
         ]
     );
 
-    if (!config.enabled || config.items.length === 0) return null;
+    if (!config.enabled || config.items.length === 0) {
+        return null;
+    }
 
     return (
         <>
@@ -637,14 +648,20 @@ const FONT_SIZE_LABELS: Record<SignalTickerFontSize, string> = {
 };
 
 const nextFontSize = (current: SignalTickerFontSize): SignalTickerFontSize => {
-    if (current === 'small') return 'standard';
-    if (current === 'standard') return 'large';
+    if (current === 'small') {
+        return 'standard';
+    }
+    if (current === 'standard') {
+        return 'large';
+    }
     return 'small';
 };
 
 const optionalNumberFromInput = (value: string): number | undefined => {
     const trimmed = value.trim();
-    if (!trimmed) return undefined;
+    if (!trimmed) {
+        return undefined;
+    }
     const parsed = Number(trimmed);
     return Number.isFinite(parsed) ? parsed : undefined;
 };
@@ -716,7 +733,9 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
     const visibilityCatalogue = useMemo(
         () =>
             catalogue.filter((entry) => {
-                if (!includeHiddenSearches && entry.searchHidden) return false;
+                if (entry.searchInternal || (!includeHiddenSearches && entry.searchHidden)) {
+                    return false;
+                }
                 const key = entry.searchName.trim().toLowerCase();
                 const id = entry.id.trim().toLowerCase();
                 if (
@@ -738,18 +757,22 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
     const apps = useMemo(() => {
         const set = new Set<string>();
         for (const entry of visibilityCatalogue) {
-            if (entry.catalogueApp) set.add(entry.catalogueApp);
+            if (entry.catalogueApp) {set.add(entry.catalogueApp);}
         }
         return Array.from(set).sort((a, b) =>
             a.localeCompare(b, undefined, { sensitivity: 'base' })
         );
     }, [visibilityCatalogue]);
     useEffect(() => {
-        if (!open || catalogueLoading) return;
+        if (!open || catalogueLoading) {
+            return;
+        }
         setSelectedApp(DEFAULT_APP);
     }, [catalogueLoading, open]);
     useEffect(() => {
-        if (catalogueLoading) return;
+        if (catalogueLoading) {
+            return;
+        }
         if (selectedApp !== ALL_APPS && !apps.includes(selectedApp)) {
             setSelectedApp(apps.includes(DEFAULT_APP) ? DEFAULT_APP : ALL_APPS);
         }
@@ -763,14 +786,16 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
             ) {
                 continue;
             }
-            if (entry.category) set.add(entry.category);
+            if (entry.category) {set.add(entry.category);}
         }
         return Array.from(set).sort((a, b) =>
             a.localeCompare(b, undefined, { sensitivity: 'base' })
         );
     }, [visibilityCatalogue, selectedApp]);
     const subCategories = useMemo(() => {
-        if (selectedCategory === ALL_CATEGORIES) return [];
+        if (selectedCategory === ALL_CATEGORIES) {
+            return [];
+        }
         const set = new Set<string>();
         for (const entry of visibilityCatalogue) {
             if (
@@ -779,8 +804,10 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
             ) {
                 continue;
             }
-            if (entry.category !== selectedCategory) continue;
-            if (entry.subCategory) set.add(entry.subCategory);
+            if (entry.category !== selectedCategory) {
+                continue;
+            }
+            if (entry.subCategory) {set.add(entry.subCategory);}
         }
         return Array.from(set).sort((a, b) =>
             a.localeCompare(b, undefined, { sensitivity: 'base' })
@@ -808,9 +835,13 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
                 return false;
             }
             for (const tag of activeTags) {
-                if (!entry.tags.includes(tag)) return false;
+                if (!entry.tags.includes(tag)) {
+                    return false;
+                }
             }
-            if (!q) return true;
+            if (!q) {
+                return true;
+            }
             const haystack = [
                 entry.searchName,
                 entry.category,
@@ -834,7 +865,7 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
     const allTagsWithCounts = useMemo(() => {
         const map = new Map<string, number>();
         for (const entry of tagFacetEntries) {
-            for (const tag of entry.tags) map.set(tag, (map.get(tag) ?? 0) + 1);
+            for (const tag of entry.tags) {map.set(tag, (map.get(tag) ?? 0) + 1);}
         }
         return Array.from(map.entries()).sort(
             (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
@@ -845,12 +876,14 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
         const available = allTagsWithCounts.filter(
             ([tag]) => !activeTags.has(tag)
         );
-        if (!filter) return available.slice(0, TAG_CHIP_LIMIT);
+        if (!filter) {
+            return available.slice(0, TAG_CHIP_LIMIT);
+        }
         return available.filter(([tag]) => tag.toLowerCase().includes(filter));
     }, [activeTags, allTagsWithCounts, tagFilter]);
     const tagCountByName = useMemo(() => {
         const map = new Map<string, number>();
-        for (const [tag, count] of allTagsWithCounts) map.set(tag, count);
+        for (const [tag, count] of allTagsWithCounts) {map.set(tag, count);}
         return map;
     }, [allTagsWithCounts]);
     const activeFilterCount =
@@ -887,11 +920,13 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
     }, [selectedSubCategory]);
 
     useEffect(() => {
-        if (activeFilterCount > 0) setFiltersOpen(true);
+        if (activeFilterCount > 0) {setFiltersOpen(true);}
     }, [activeFilterCount]);
 
     useEffect(() => {
-        if (!open || !tagDropdownOpen) return undefined;
+        if (!open || !tagDropdownOpen) {
+            return undefined;
+        }
         const handler = (event: MouseEvent) => {
             if (!tagSelectRef.current?.contains(event.target as Node)) {
                 setTagDropdownOpen(false);
@@ -910,7 +945,9 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
 
     const addTag = (tag: string) => {
         setActiveTags((current) => {
-            if (current.has(tag)) return current;
+            if (current.has(tag)) {
+                return current;
+            }
             const next = new Set(current);
             next.add(tag);
             return next;
@@ -921,7 +958,9 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
     };
     const removeTag = (tag: string) => {
         setActiveTags((current) => {
-            if (!current.has(tag)) return current;
+            if (!current.has(tag)) {
+                return current;
+            }
             const next = new Set(current);
             next.delete(tag);
             return next;
@@ -949,7 +988,7 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
             event.preventDefault();
             const tags = Array.from(activeTags);
             const last = tags[tags.length - 1];
-            if (last) removeTag(last);
+            if (last) {removeTag(last);}
         }
         if (event.key === 'Enter' && tagDropdownOptions.length > 0) {
             event.preventDefault();
@@ -960,7 +999,9 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
         }
     };
 
-    if (!open) return null;
+    if (!open) {
+        return null;
+    }
 
     const persistenceCopy: Record<SignalTickerPersistenceStatus, string> = {
         loading: sharedCatalog
@@ -1005,15 +1046,26 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
     const moveItem = (id: string, direction: -1 | 1) => {
         const idx = config.items.findIndex((item) => item.id === id);
         const nextIdx = idx + direction;
-        if (idx < 0 || nextIdx < 0 || nextIdx >= config.items.length) return;
+        if (idx < 0 || nextIdx < 0 || nextIdx >= config.items.length) {
+            return;
+        }
         const next = [...config.items];
         const [item] = next.splice(idx, 1);
         next.splice(nextIdx, 0, item);
         updateConfig({ items: next });
     };
 
+    let emptyTagMessage;
+    if (tagFilter.trim()) {
+        emptyTagMessage = `No more tags match "${tagFilter.trim()}".`;
+    } else if (activeTags.size >
+                                                                      0) {
+        emptyTagMessage = 'All available tags already selected.';
+    } else {
+        emptyTagMessage = 'No tags available in this slice.';
+    }
     return (
-        <div
+        <div // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- Backdrop clicks dismiss the dialog; the Close button and Escape also dismiss it.
             ref={dialogRef}
             className="fixed inset-0 z-[1800] flex items-center justify-center sui-bg-page p-4 backdrop-blur-sm"
             role="dialog"
@@ -1023,7 +1075,7 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
             data-app-color-scheme={colorScheme}
             style={{ colorScheme }}
             onMouseDown={(event) => {
-                if (event.target === event.currentTarget) onClose();
+                if (event.target === event.currentTarget) {onClose();}
             }}
         >
             <div className="flex max-h-[86vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border   shadow-2xl sui-border-weak sui-bg-page">
@@ -1644,10 +1696,6 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
                                                 ref={tagSelectRef}
                                             >
                                                 <div
-                                                    onClick={() => {
-                                                        setTagDropdownOpen(true);
-                                                        tagInputRef.current?.focus();
-                                                    }}
                                                     className={cn(
                                                         'flex min-h-[42px] cursor-text flex-wrap items-center gap-1 rounded-lg border  px-2 py-1.5 transition-shadow sui-bg-page',
                                                         tagDropdownOpen
@@ -1727,12 +1775,7 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
                                                         {tagDropdownOptions.length ===
                                                         0 ? (
                                                             <p className="px-3 py-2 text-xs italic  sui-color-muted">
-                                                                {tagFilter.trim()
-                                                                    ? `No more tags match "${tagFilter.trim()}".`
-                                                                    : activeTags.size >
-                                                                      0
-                                                                    ? 'All available tags already selected.'
-                                                                    : 'No tags available in this slice.'}
+                                                                {emptyTagMessage}
                                                             </p>
                                                         ) : (
                                                             <>

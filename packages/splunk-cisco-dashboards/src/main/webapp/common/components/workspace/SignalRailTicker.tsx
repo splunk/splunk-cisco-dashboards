@@ -233,23 +233,64 @@ const signalRailMarquee = keyframes`
 `;
 
 const SignalRailShell = styled.section`
-  &.scd-signal-rail-refined { padding: 4px 0; border: 0; }
+  &.scd-signal-rail-refined {
+      padding: 4px 0;
+      border: 0;
+  }
   &.scd-signal-rail-refined .scd-signal-rail-controls {
     position: static; opacity: 1; pointer-events: auto; transform: none;
     margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none;
   }
-  &.scd-signal-rail-refined .showcase-inline-summary { width: 100%; text-align: center; }
+  &.scd-signal-rail-refined .showcase-inline-summary {
+      width: 100%;
+      text-align: center;
+  }
 
-  &.scd-signal-rail-showcase { padding: 4px 0; border: 0; }
+  &.scd-signal-rail-showcase {
+      padding: 4px 0;
+      border: 0;
+  }
   &.scd-signal-rail-showcase .scd-signal-rail-controls {
     position: static; opacity: 1; pointer-events: auto; transform: none;
     flex-direction: row; align-self: center; margin-inline-start: 2px;
   }
-  &[data-variant="prism-pulse"] .scd-signal-rail-controls { flex-wrap: nowrap; flex: 0 1 auto; width: auto; gap: 4px; min-width: 0; max-width: 100%; justify-content: center; margin: 0; background: transparent; border: 0; padding: 0; box-shadow: none; }
-  &[data-variant="prism-pulse"] .showcase-inline-summary { display: inline-flex; align-items: center; gap: 2px; width: auto; text-align: center; margin: 0 2px 0 0; }
-  &[data-variant="prism-pulse"] .scd-signal-rail-controls button { border: 1px solid #58707b; border-radius: 4px; min-height: 28px; height: 28px; padding: 2px 5px; background-color: ${variables.backgroundColorSection}; }
+  &[data-variant="prism-pulse"] .scd-signal-rail-controls {
+      flex-wrap: nowrap;
+      flex: 0 1 auto;
+      width: auto;
+      gap: 4px;
+      min-width: 0;
+      max-width: 100%;
+      justify-content: center;
+      margin: 0;
+      background: transparent;
+      border: 0;
+      padding: 0;
+      box-shadow: none;
+  }
+  &[data-variant="prism-pulse"] .showcase-inline-summary {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      width: auto;
+      text-align: center;
+      margin: 0 2px 0 0;
+  }
+  &[data-variant="prism-pulse"] .scd-signal-rail-controls button {
+      border: 1px solid #58707b;
+      border-radius: 4px;
+      min-height: 28px;
+      height: 28px;
+      padding: 2px 5px;
+      background-color: ${variables.backgroundColorSection};
+  }
   &[data-variant="prism-pulse"] .scd-signal-rail-controls button:hover { background-color: ${variables.backgroundColorHover}; }
-  .showcase-inline-summary { padding: 0 3px; font-size: 11px; font-weight: 650; white-space: nowrap; }
+  .showcase-inline-summary {
+      padding: 0 3px;
+      font-size: 11px;
+      font-weight: 650;
+      white-space: nowrap;
+  }
   .scd-signal-rail-marquee-track {
     width: max-content;
     animation-name: ${signalRailMarquee};
@@ -469,7 +510,9 @@ const isSignalRailVariant = (
   value === "prism-pulse";
 
 const readStoredVariant = (storageKey = STORAGE_KEY, fallback: SignalRailVariant = DEFAULT_VARIANT): SignalRailVariant => {
-  if (typeof window === "undefined") return fallback;
+  if (typeof window === "undefined") {
+    return fallback;
+  }
   try {
     const stored = readUserScopedStorageItem(userScopedStorageKey(storageKey));
     if (isRetiredSignalRailStyle(stored)) {
@@ -484,7 +527,9 @@ const readStoredVariant = (storageKey = STORAGE_KEY, fallback: SignalRailVariant
 };
 
 const writeStoredVariant = (variant: SignalRailVariant, storageKey = STORAGE_KEY): void => {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") {
+    return;
+  }
   try {
     window.localStorage.setItem(userScopedStorageKey(storageKey), variant);
   } catch {
@@ -512,20 +557,34 @@ const deltaText = (kpi: SignalRailKpi): string => {
   if (kpi.delta === undefined || kpi.delta === null || kpi.delta === "") {
     return "+0";
   }
-  const prefix =
-    kpi.deltaDir === "down" ? "-" : kpi.deltaDir === "up" ? "+" : "+";
+  let prefix;
+  if (kpi.deltaDir === "down") {
+    prefix = "-";
+  } else if (kpi.deltaDir === "up") {
+    prefix = "+";
+  } else {
+    prefix = "+";
+  }
   return `${prefix}${kpi.delta}`;
 };
 
 const deltaArrow = (dir: SignalRailDeltaDirection | undefined): string => {
-  if (dir === "up") return "▲";
-  if (dir === "down") return "▼";
+  if (dir === "up") {
+    return "▲";
+  }
+  if (dir === "down") {
+    return "▼";
+  }
   return "•";
 };
 
 const deltaClass = (dir: SignalRailDeltaDirection | undefined): string => {
-  if (dir === "up") return "sui-color-negative";
-  if (dir === "down") return "sui-color-positive";
+  if (dir === "up") {
+    return "sui-color-negative";
+  }
+  if (dir === "down") {
+    return "sui-color-positive";
+  }
   return "sui-color-info";
 };
 
@@ -584,8 +643,12 @@ const fontSizeClass = (
   standard: string,
   large: string,
 ): string => {
-  if (fontSize === "small") return small;
-  if (fontSize === "large") return large;
+  if (fontSize === "small") {
+    return small;
+  }
+  if (fontSize === "large") {
+    return large;
+  }
   return standard;
 };
 
@@ -605,7 +668,7 @@ const KpiItem: React.FC<KpiItemProps> = ({
   duplicate = false,
 }) => {
   const status = STATUS_COLOR[kpi.status];
-  const label = kpi.label;
+  const {label} = kpi;
   const category = categoryLabel(kpi.category);
   const openTabIndex = duplicate ? -1 : 0;
   const openLink =
@@ -975,9 +1038,13 @@ export const SignalRailTicker: React.FC<SignalRailTickerProps> = ({
   const [showcaseCanMove, setShowcaseCanMove] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
+    if (typeof window === "undefined") {
+        return undefined;
+    }
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== userScopedStorageKey(storageKey)) return;
+      if (event.key !== userScopedStorageKey(storageKey)) {
+        return;
+      }
       setVariant(readStoredVariant(storageKey, defaultVariant));
     };
     window.addEventListener("storage", onStorage);
@@ -1005,10 +1072,19 @@ export const SignalRailTicker: React.FC<SignalRailTickerProps> = ({
       critical: 0,
       unknown: 0,
     };
-    for (const kpi of kpis) map[kpi.status] += 1;
+    for (const kpi of kpis) {map[kpi.status] += 1;}
     return map;
   }, [kpis]);
-  const priorityStatus: SignalRailStatus = counts.critical > 0 ? 'critical' : counts.warning > 0 ? 'warning' : counts.unknown > 0 ? 'unknown' : 'healthy';
+  let priorityStatus: SignalRailStatus;
+  if (counts.critical > 0) {
+    priorityStatus = 'critical';
+  } else if (counts.warning > 0) {
+    priorityStatus = 'warning';
+  } else if (counts.unknown > 0) {
+    priorityStatus = 'unknown';
+  } else {
+    priorityStatus = 'healthy';
+  }
 
   const renderPass = (row: SignalRailKpi[], pass: number) => (
     <div
@@ -1029,6 +1105,16 @@ export const SignalRailTicker: React.FC<SignalRailTickerProps> = ({
     </div>
   );
 
+  let railMotionLabel;
+  if (showcaseVariant && durationSeconds > 0 && !showcaseCanMove) {
+    railMotionLabel = "Rail motion is disabled by your reduced-motion preference";
+  } else if (staticMode) {
+    railMotionLabel = "Signal rail is static; configure speed to enable motion";
+  } else if (manualPaused) {
+    railMotionLabel = "Resume signal rail";
+  } else {
+    railMotionLabel = "Pause signal rail";
+  }
   const railControls = (
         <SignalRailControls
           className="scd-signal-rail-controls"
@@ -1053,13 +1139,7 @@ export const SignalRailTicker: React.FC<SignalRailTickerProps> = ({
                 )
               }
               label={
-                showcaseVariant && durationSeconds > 0 && !showcaseCanMove
-                  ? "Rail motion is disabled by your reduced-motion preference"
-                  : staticMode
-                  ? "Signal rail is static; configure speed to enable motion"
-                  : manualPaused
-                    ? "Resume signal rail"
-                    : "Pause signal rail"
+                railMotionLabel
               }
             />
           )}
@@ -1101,7 +1181,9 @@ export const SignalRailTicker: React.FC<SignalRailTickerProps> = ({
         </SignalRailControls>
   );
 
-  if (kpis.length === 0) return null;
+  if (kpis.length === 0) {
+    return null;
+  }
 
   return (
     <SignalRailShell
@@ -1157,9 +1239,9 @@ export const SignalRailTicker: React.FC<SignalRailTickerProps> = ({
             density === "compact" ? "space-y-0.5" : "space-y-1",
           )}
         >
-          {showcaseVariant ? <RefinedSignalRail kpis={kpis} variant={showcaseVariant} fontSize={fontSize} density={density} rows={rows} durationSeconds={durationSeconds} paused={effectivePaused} onMotionAvailabilityChange={setShowcaseCanMove} controls={railControls} /> : tickerRows.map((row, rowIndex) => (
+          {showcaseVariant ? <RefinedSignalRail kpis={kpis} variant={showcaseVariant} fontSize={fontSize} density={density} rows={rows} durationSeconds={durationSeconds} paused={effectivePaused} onMotionAvailabilityChange={setShowcaseCanMove} controls={railControls} /> : tickerRows.map(row => (
             <div
-              key={`row-${rowIndex}`}
+              key={row[0]?.id ?? "empty"}
               className={cn(
                 "w-full min-w-0 max-w-full py-0.5",
                 staticMode ? "overflow-visible" : "overflow-hidden",

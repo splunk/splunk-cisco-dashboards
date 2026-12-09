@@ -11,6 +11,7 @@ import {
     XAxis,
     YAxis,
 } from 'recharts';
+import { keySearchResults } from '@/common/lib/searchResultKeys';
 
 import type { AppColorScheme } from '@/common/theme/AppThemeProvider';
 import {
@@ -108,19 +109,27 @@ const formatValue = (value: number, fractionDigits = 1): string =>
 
 const displayValue = (value: unknown): string => {
     const numeric = toFiniteNumber(value);
-    if (numeric !== null) return formatValue(numeric, 2);
-    if (value === null || value === undefined || value === '') return '—';
+    if (numeric !== null) {
+        return formatValue(numeric, 2);
+    }
+    if (value === null || value === undefined || value === '') {
+        return '—';
+    }
     return String(value);
 };
 
 const formatTime = (value: unknown): string => {
     const raw = String(value ?? '').trim();
-    if (!raw) return '';
+    if (!raw) {
+        return '';
+    }
     const numeric = Number(raw);
     const parsed = Number.isFinite(numeric)
         ? new Date(numeric < 1e12 ? numeric * 1000 : numeric)
         : new Date(raw);
-    if (Number.isNaN(parsed.valueOf())) return raw;
+    if (Number.isNaN(parsed.valueOf())) {
+        return raw;
+    }
     return parsed.toLocaleString(undefined, {
         month: 'short',
         day: 'numeric',
@@ -130,7 +139,9 @@ const formatTime = (value: unknown): string => {
 };
 
 const ChartTooltip = ({ active, label, payload }: ChartTooltipProps): JSX.Element | null => {
-    if (!active || !payload?.length) return null;
+    if (!active || !payload?.length) {
+        return null;
+    }
     return (
         <div className="scd-pillar-chart-tooltip">
             {label ? <div className="scd-pillar-chart-tooltip-time">{label}</div> : null}
@@ -154,7 +165,9 @@ const deriveSeries = (
     rows: readonly PillarSearchRow[]
 ): readonly PillarSeriesDefinition[] => {
     const configured = [...(card.series ?? [])];
-    if (!card.dynamicSeries) return configured;
+    if (!card.dynamicSeries) {
+        return configured;
+    }
 
     const configuredFields = new Set(configured.map((series) => series.field));
     const excluded = new Set([
@@ -268,8 +281,8 @@ const TrendChart = ({ card, rows, colorScheme }: PillarVisualizationProps): JSX.
     const toggleSeries = (field: string): void => {
         setVisibleFields((current) => {
             const next = new Set(current);
-            if (next.has(field) && next.size > 1) next.delete(field);
-            else next.add(field);
+            if (next.has(field) && next.size > 1) {next.delete(field);}
+            else {next.add(field);}
             return next;
         });
     };
@@ -280,7 +293,7 @@ const TrendChart = ({ card, rows, colorScheme }: PillarVisualizationProps): JSX.
             const values = rows
                 .map((row) => toFiniteNumber(row[item.field]))
                 .filter((value): value is number => value !== null);
-            if (values.length === 0) return `${item.label}: no reported values`;
+            if (values.length === 0) {return `${item.label}: no reported values`;}
             return `${item.label}: first ${formatValue(values[0], 2)}, last ${formatValue(
                 values[values.length - 1],
                 2
@@ -390,7 +403,7 @@ const TrendChart = ({ card, rows, colorScheme }: PillarVisualizationProps): JSX.
     );
 };
 
-const EvidenceTable = ({ card, rows }: PillarVisualizationProps): JSX.Element => {
+const EvidenceTable = ({ card, rows }: Pick<PillarVisualizationProps, 'card' | 'rows'>): JSX.Element => {
     const columns = card.tableColumns ?? [];
     const displayedRows = rows.slice(0, 5);
     return (
@@ -409,8 +422,8 @@ const EvidenceTable = ({ card, rows }: PillarVisualizationProps): JSX.Element =>
                     </tr>
                 </thead>
                 <tbody>
-                    {displayedRows.map((row, index) => (
-                        <tr key={`${String(row[columns[0]] ?? 'row')}-${index}`}>
+                    {keySearchResults(displayedRows).map(({ key, row }) => (
+                        <tr key={key}>
                             {columns.map((column) => (
                                 <td key={column}>{displayValue(row[column])}</td>
                             ))}
@@ -483,7 +496,7 @@ export const PillarVisualization = ({
     colorScheme,
 }: PillarVisualizationProps): JSX.Element => {
     if (card.kind === 'table') {
-        return <EvidenceTable card={card} rows={rows} colorScheme={colorScheme} />;
+        return <EvidenceTable card={card} rows={rows} />;
     }
     if (card.kind === 'ranked-bars') {
         return <RankedBars card={card} rows={rows} colorScheme={colorScheme} />;

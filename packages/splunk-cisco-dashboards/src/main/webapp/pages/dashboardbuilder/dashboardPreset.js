@@ -12,10 +12,14 @@ export function normalizeNetworkGraphSchema(optionsSchema) {
         ['linkStrength', 'number', 'minimum'],
     ]) {
         const option = optionsSchema?.[name];
-        if (!Array.isArray(option?.anyOf)) continue;
+        if (!Array.isArray(option?.anyOf)) {
+            continue;
+        }
         const needsType = (branch) => branch && branch.type === undefined
             && Object.prototype.hasOwnProperty.call(branch, keyword);
-        if (!option.anyOf.some(needsType)) continue;
+        if (!option.anyOf.some(needsType)) {
+            continue;
+        }
         normalized = {
             ...normalized,
             [name]: {
@@ -31,7 +35,9 @@ export function withNetworkGraphSchemaTypes(preset) {
     const NetworkGraph = preset.visualizations?.['splunk.networkGraph'];
     const originalSchema = NetworkGraph?.config?.optionsSchema;
     const optionsSchema = normalizeNetworkGraphSchema(originalSchema);
-    if (optionsSchema === originalSchema) return preset;
+    if (optionsSchema === originalSchema) {
+        return preset;
+    }
 
     const TypedNetworkGraph = (props) => React.createElement(NetworkGraph, props);
     Object.assign(TypedNetworkGraph, NetworkGraph, {

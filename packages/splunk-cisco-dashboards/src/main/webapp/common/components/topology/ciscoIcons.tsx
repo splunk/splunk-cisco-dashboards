@@ -49,25 +49,6 @@
 
 import React from 'react';
 import {
-    Layers,
-    Shield,
-    Wifi,
-    Database,
-    Cloud,
-    Users,
-    SquareArrowRight,
-    ShieldAlert,
-    Globe,
-    Settings2,
-    MonitorSmartphone,
-    Container,
-    Printer,
-    Activity,
-    LineChart,
-    BadgeCheck,
-    Lock,
-} from '@/common/icons/SuiIcon';
-import {
     Router,
     Network,
     Boxes,
@@ -92,6 +73,25 @@ import {
     Warehouse,
     type LucideIcon,
 } from 'lucide-react';
+import {
+    Layers,
+    Shield,
+    Wifi,
+    Database,
+    Cloud,
+    Users,
+    SquareArrowRight,
+    ShieldAlert,
+    Globe,
+    Settings2,
+    MonitorSmartphone,
+    Container,
+    Printer,
+    Activity,
+    LineChart,
+    BadgeCheck,
+    Lock,
+} from '@/common/icons/SuiIcon';
 import { cn } from '@/common/lib/utils';
 
 interface IconProps {

@@ -15,7 +15,9 @@ function normalizeVersion(value: unknown): string {
 function parseAppVersion(value: unknown): ParsedAppVersion | null {
   const normalized = normalizeVersion(value);
   const match = normalized.match(VERSION_PATTERN);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
 
   return {
     core: match[1].split(".").map(Number),
@@ -24,26 +26,42 @@ function parseAppVersion(value: unknown): ParsedAppVersion | null {
 }
 
 function comparePrerelease(left: string[], right: string[]): -1 | 0 | 1 {
-  if (!left.length && !right.length) return 0;
-  if (!left.length) return 1;
-  if (!right.length) return -1;
+  if (!left.length && !right.length) {
+    return 0;
+  }
+  if (!left.length) {
+    return 1;
+  }
+  if (!right.length) {
+    return -1;
+  }
 
   const length = Math.max(left.length, right.length);
   for (let index = 0; index < length; index += 1) {
     const leftPart = left[index];
     const rightPart = right[index];
 
-    if (leftPart === undefined) return -1;
-    if (rightPart === undefined) return 1;
-    if (leftPart === rightPart) continue;
+    if (leftPart === undefined) {
+        return -1;
+    }
+    if (rightPart === undefined) {
+        return 1;
+    }
+    if (leftPart === rightPart) {
+        continue;
+    }
 
     const leftIsNumeric = /^\d+$/.test(leftPart);
     const rightIsNumeric = /^\d+$/.test(rightPart);
     if (leftIsNumeric && rightIsNumeric) {
       return Number(leftPart) > Number(rightPart) ? 1 : -1;
     }
-    if (leftIsNumeric) return -1;
-    if (rightIsNumeric) return 1;
+    if (leftIsNumeric) {
+        return -1;
+    }
+    if (rightIsNumeric) {
+        return 1;
+    }
     return leftPart > rightPart ? 1 : -1;
   }
 
@@ -62,14 +80,20 @@ export function compareAppVersions(
 ): VersionComparison {
   const leftVersion = parseAppVersion(left);
   const rightVersion = parseAppVersion(right);
-  if (!leftVersion || !rightVersion) return null;
+  if (!leftVersion || !rightVersion) {
+    return null;
+  }
 
   const length = Math.max(leftVersion.core.length, rightVersion.core.length);
   for (let index = 0; index < length; index += 1) {
     const leftPart = leftVersion.core[index] || 0;
     const rightPart = rightVersion.core[index] || 0;
-    if (leftPart > rightPart) return 1;
-    if (leftPart < rightPart) return -1;
+    if (leftPart > rightPart) {
+        return 1;
+    }
+    if (leftPart < rightPart) {
+        return -1;
+    }
   }
 
   return comparePrerelease(leftVersion.prerelease, rightVersion.prerelease);

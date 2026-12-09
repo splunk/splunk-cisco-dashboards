@@ -88,17 +88,25 @@ const sanitizeName = (raw: string): string => raw.trim().replace(/^"+|"+$/g, '')
 const HASH_KEY = 'diagram';
 
 const readDiagramHash = (): string | null => {
-    if (typeof window === 'undefined') return null;
+    if (typeof window === 'undefined') {
+        return null;
+    }
     const raw = window.location.hash;
-    if (!raw || raw.length < 2) return null;
+    if (!raw || raw.length < 2) {
+        return null;
+    }
     // Strip the leading `#` and split on `&` to tolerate future
     // additional hash params without breaking parsing.
     const params = raw.slice(1).split('&');
     for (const part of params) {
         const eq = part.indexOf('=');
-        if (eq < 0) continue;
+        if (eq < 0) {
+            continue;
+        }
         const key = part.slice(0, eq);
-        if (key !== HASH_KEY) continue;
+        if (key !== HASH_KEY) {
+            continue;
+        }
         try {
             const value = decodeURIComponent(part.slice(eq + 1));
             return value.length > 0 ? value : null;
@@ -110,13 +118,17 @@ const readDiagramHash = (): string | null => {
 };
 
 const writeDiagramHash = (name: string | null): void => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {
+        return;
+    }
     const next = name
         ? `#${HASH_KEY}=${encodeURIComponent(name)}`
         : '';
     // Only write when the hash actually changed — assigning the
     // same value still pushes a history entry on some browsers.
-    if (window.location.hash === next) return;
+    if (window.location.hash === next) {
+        return;
+    }
     // Use replaceState so navigating back doesn't walk the user
     // through every diagram they touched mid-session.
     if (window.history.replaceState) {
@@ -184,7 +196,9 @@ const NetworkDiagramPage: React.FC = () => {
      *  the host-visibility cache uses `hv-`, etc.). */
     const ANIMATIONS_STORAGE_KEY = 'ndg-animations';
     const [animationsEnabled, setAnimationsEnabled] = useState<boolean>(() => {
-        if (typeof window === 'undefined') return true;
+        if (typeof window === 'undefined') {
+            return true;
+        }
         try {
             const raw = window.localStorage.getItem(ANIMATIONS_STORAGE_KEY);
             // Persisted value is the literal string 'off' for OFF,
@@ -197,7 +211,9 @@ const NetworkDiagramPage: React.FC = () => {
         }
     });
     useEffect(() => {
-        if (typeof window === 'undefined') return;
+        if (typeof window === 'undefined') {
+            return;
+        }
         try {
             window.localStorage.setItem(
                 ANIMATIONS_STORAGE_KEY,
@@ -221,7 +237,9 @@ const NetworkDiagramPage: React.FC = () => {
      *  every device card via `IpAddressVisibilityProvider`. */
     const IP_VISIBILITY_STORAGE_KEY = 'ndg-show-ips';
     const [ipAddressesVisible, setIpAddressesVisible] = useState<boolean>(() => {
-        if (typeof window === 'undefined') return true;
+        if (typeof window === 'undefined') {
+            return true;
+        }
         try {
             const raw = window.localStorage.getItem(IP_VISIBILITY_STORAGE_KEY);
             return raw !== 'off';
@@ -230,7 +248,9 @@ const NetworkDiagramPage: React.FC = () => {
         }
     });
     useEffect(() => {
-        if (typeof window === 'undefined') return;
+        if (typeof window === 'undefined') {
+            return;
+        }
         try {
             window.localStorage.setItem(
                 IP_VISIBILITY_STORAGE_KEY,
@@ -310,8 +330,12 @@ const NetworkDiagramPage: React.FC = () => {
      *  The next save / open / delete writes a new statusMessage,
      *  which naturally evicts the old one. */
     useEffect(() => {
-        if (!statusMessage) return undefined;
-        if (statusMessage.kind === 'error') return undefined;
+        if (!statusMessage) {
+            return undefined;
+        }
+        if (statusMessage.kind === 'error') {
+            return undefined;
+        }
         const timer = window.setTimeout(() => setStatusMessage(null), 3500);
         return () => window.clearTimeout(timer);
     }, [statusMessage]);
@@ -320,7 +344,9 @@ const NetworkDiagramPage: React.FC = () => {
     // legacy behaviour but still triggers the browser's native
     // "leave site?" dialog in Chrome / Firefox / Safari.
     useEffect(() => {
-        if (!dirty) return undefined;
+        if (!dirty) {
+            return undefined;
+        }
         const handler = (e: BeforeUnloadEvent): string => {
             e.preventDefault();
             e.returnValue = '';
@@ -336,7 +362,9 @@ const NetworkDiagramPage: React.FC = () => {
         let cancelled = false;
         listDiagrams()
             .then((list) => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 setAvailableDiagrams(list);
                 // Build 115.6 — once the directory is loaded,
                 // reopen whatever diagram the URL hash points
@@ -346,7 +374,9 @@ const NetworkDiagramPage: React.FC = () => {
                 // been deleted is silently a no-op rather than
                 // an "open failed" error toast.
                 const wanted = readDiagramHash();
-                if (!wanted) return;
+                if (!wanted) {
+                    return;
+                }
                 if (!list.some((d) => d.name === wanted)) {
                     // Stale hash (diagram deleted or renamed).
                     // Clear it so the next refresh lands on the
@@ -358,7 +388,9 @@ const NetworkDiagramPage: React.FC = () => {
                 void handleOpenRef.current?.(wanted, { silent: true });
             })
             .catch((err: unknown) => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 setAvailableDiagrams([]);
                 setStatusMessage({
                     kind: 'error',
@@ -380,10 +412,12 @@ const NetworkDiagramPage: React.FC = () => {
         // is in the merged map.
         Promise.allSettled([fetchAssetInventory(), fetchSplunkInventory()]).then(
             ([ciscoResult, splunkResult]) => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 const map = new Map<string, TopologyDiscoveredNode>();
                 if (ciscoResult.status === 'fulfilled') {
-                    for (const r of ciscoResult.value) map.set(r.id, r);
+                    for (const r of ciscoResult.value) {map.set(r.id, r);}
                 }
                 if (splunkResult.status === 'fulfilled') {
                     // Splunk hosts win on a key collision — they
@@ -394,7 +428,7 @@ const NetworkDiagramPage: React.FC = () => {
                     // collisions should be rare (Splunk hostnames
                     // and Cisco device_names are independently
                     // namespaced in practice).
-                    for (const r of splunkResult.value) map.set(r.id, r);
+                    for (const r of splunkResult.value) {map.set(r.id, r);}
                 }
                 setAssetIndex(map);
             }
@@ -406,7 +440,7 @@ const NetworkDiagramPage: React.FC = () => {
         // index on failure (never rejects), so we don't need a
         // catch handler here.
         fetchHostVisibility().then((index) => {
-            if (!cancelled) setHostVisibility(index);
+            if (!cancelled) {setHostVisibility(index);}
         });
         return () => {
             cancelled = true;
@@ -460,7 +494,9 @@ const NetworkDiagramPage: React.FC = () => {
     const enterViewMode = useCallback(() => {
         setMode('view');
         const el = pageWrapperRef.current;
-        if (!el) return;
+        if (!el) {
+            return;
+        }
         const req =
             el.requestFullscreen ??
             (el as unknown as { webkitRequestFullscreen?: () => Promise<void> })
@@ -510,8 +546,8 @@ const NetworkDiagramPage: React.FC = () => {
 
     const handleModeChange = useCallback(
         (next: DiagramMode) => {
-            if (next === 'view') enterViewMode();
-            else exitViewMode();
+            if (next === 'view') {enterViewMode();}
+            else {exitViewMode();}
         },
         [enterViewMode, exitViewMode]
     );
@@ -522,10 +558,13 @@ const NetworkDiagramPage: React.FC = () => {
 
     const handleNew = useCallback(() => {
         if (dirty) {
+            // eslint-disable-next-line no-alert -- A synchronous response is required before discarding, deleting, or naming this item.
             const confirm = window.confirm(
                 'Discard unsaved changes and start a new blank diagram?'
             );
-            if (!confirm) return;
+            if (!confirm) {
+                return;
+            }
         }
         const blankPayload = createBlankPayload();
         setDiagramName(null);
@@ -546,10 +585,13 @@ const NetworkDiagramPage: React.FC = () => {
             // mounted), and skip the success toast because the
             // operator didn't initiate the action.
             if (!silent && dirty) {
+                // eslint-disable-next-line no-alert -- A synchronous response is required before discarding, deleting, or naming this item.
                 const confirm = window.confirm(
                     'Discard unsaved changes and load a different diagram?'
                 );
-                if (!confirm) return;
+                if (!confirm) {
+                    return;
+                }
             }
             setBusy(true);
             try {
@@ -609,14 +651,18 @@ const NetworkDiagramPage: React.FC = () => {
                 });
                 refreshDirectory();
             } catch (err) {
+                let saveErrorMessage;
+                if (err instanceof InvalidDiagramNameError) {
+                  saveErrorMessage = err.message;
+                } else if (err instanceof Error) {
+                  saveErrorMessage = `Save failed: ${err.message}`;
+                } else {
+                  saveErrorMessage = 'Save failed.';
+                }
                 setStatusMessage({
                     kind: 'error',
                     text:
-                        err instanceof InvalidDiagramNameError
-                            ? err.message
-                            : err instanceof Error
-                              ? `Save failed: ${err.message}`
-                              : 'Save failed.',
+                        saveErrorMessage,
                 });
             } finally {
                 setBusy(false);
@@ -626,14 +672,18 @@ const NetworkDiagramPage: React.FC = () => {
     );
 
     const handleSave = useCallback(() => {
-        if (!diagramName) return;
+        if (!diagramName) {
+            return;
+        }
         void persist(diagramName);
     }, [diagramName, persist]);
 
     const handleSaveAs = useCallback(
         (rawName: string) => {
             const name = sanitizeName(rawName);
-            if (!name) return;
+            if (!name) {
+                return;
+            }
             void persist(name);
         },
         [persist]
@@ -652,7 +702,9 @@ const NetworkDiagramPage: React.FC = () => {
      *  Disabled for factory-without-override; the header should
      *  never invoke this in that state. */
     const handleDelete = useCallback(async () => {
-        if (!diagramName) return;
+        if (!diagramName) {
+            return;
+        }
         const isFactory = isFactoryDiagram(diagramName);
         setBusy(true);
         try {
@@ -735,7 +787,7 @@ const NetworkDiagramPage: React.FC = () => {
         activeDiagramSummary?.hasLocalOverride ??
         // For brand-new (never-saved) diagrams we have no row in
         // availableDiagrams yet → behave as "no override".
-        (diagramExistsOnServer ? true : false);
+        (!!diagramExistsOnServer);
 
     const isViewMode = mode === 'view';
 
@@ -759,10 +811,10 @@ const NetworkDiagramPage: React.FC = () => {
                 mode={mode}
                 hasTitle={hasTitle}
                 onNew={handleNew}
-                onOpen={(name) => void handleOpen(name)}
+                onOpen={(name) => { void handleOpen(name); }}
                 onSave={handleSave}
                 onSaveAs={handleSaveAs}
-                onDelete={() => void handleDelete()}
+                onDelete={() => { void handleDelete(); }}
                 onRefreshDirectory={refreshDirectory}
                 onAddOrSelectTitle={handleAddOrSelectTitle}
                 onModeChange={handleModeChange}

@@ -9,9 +9,8 @@
  * don't leave browsers running a stale broken bundle while we're
  * still iterating on the topology canvas spike.
  */
-var scdAssetVersion = Date.now();
 require([
-    '/static/app/splunk-cisco-dashboards/pages/topology_canvas_v1.js?v=' + scdAssetVersion,
-], function () {
+    `/static/app/splunk-cisco-dashboards/pages/topology_canvas_v1.js?v=${Date.now()}`,
+], () => {
     // The React bundle self-initializes on load.
 });

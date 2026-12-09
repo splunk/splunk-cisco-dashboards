@@ -39,6 +39,8 @@ import {
     rectSortingStrategy,
     sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
+import { keySearchResults } from '@/common/lib/searchResultKeys';
+import AskAi from '@/common/components/AskAi';
 import {
     AlertCircle,
     Check,
@@ -89,6 +91,7 @@ import { MetricItem } from '@/common/components/workspace/MetricItem';
 import { PieTile } from '@/common/components/workspace/PieTile';
 import { SingleValueRadialTile } from '@/common/components/workspace/SingleValueRadialTile';
 import { SortableMetricCard } from '@/common/components/workspace/SortableMetricCard';
+import { isTableSparkline, TableSparkline } from '@/common/components/workspace/TableSparkline';
 import { TableTile } from '@/common/components/workspace/TableTile';
 import { InfoTooltip } from '@/common/components/workspace/InfoTooltip';
 import { SplPreviewTooltip } from '@/common/components/workspace/SplPreviewTooltip';
@@ -155,13 +158,22 @@ const CanvasFeedbackMessage = styled(Message)`
     height: 100%;
 `;
 
+const CanvasSearch = styled(ThemeAwareSearch)`
+    && input[role='searchbox'] {
+        border: 0;
+        box-shadow: none;
+    }
+`;
+
 const catalogueAppLabel = (
     app: string,
     labelsByApp: ReadonlyMap<string, string>
 ): string => searchbaseAppLabel(app, labelsByApp);
 
 const isCanvasDebug = (): boolean => {
-    if (typeof window === 'undefined') return false;
+    if (typeof window === 'undefined') {
+        return false;
+    }
     try {
         if (window.localStorage.getItem('searchbase.canvas.debug') === '1') {
             return true;
@@ -174,7 +186,9 @@ const isCanvasDebug = (): boolean => {
 
 /** Gated console debug for Searchbase Canvas (localStorage or ?canvasDebug=1). */
 const canvasDebug = (...args: unknown[]): void => {
-    if (!isCanvasDebug()) return;
+    if (!isCanvasDebug()) {
+        return;
+    }
     // eslint-disable-next-line no-console
     console.debug(...args);
 };
@@ -327,7 +341,9 @@ const seriesColorsFromVizOptions = (
     options: Record<string, unknown> | undefined
 ): string[] | undefined => {
     const colors = options?.seriesColors;
-    if (!Array.isArray(colors)) return undefined;
+    if (!Array.isArray(colors)) {
+        return undefined;
+    }
     return colors.filter((entry): entry is string => typeof entry === 'string');
 };
 
@@ -338,28 +354,46 @@ const isTileSpan = (value: unknown): value is TileSpan =>
     value === 1 || value === 2 || value === 4;
 
 const clampText = (value: unknown, fallback: string, maxLength = 80): string => {
-    if (typeof value !== 'string') return fallback;
+    if (typeof value !== 'string') {
+        return fallback;
+    }
     const trimmed = value.trim();
-    if (!trimmed) return fallback;
+    if (!trimmed) {
+        return fallback;
+    }
     return trimmed.slice(0, maxLength);
 };
 
 const normalizeTileVizOverride = (value: unknown): string | undefined => {
-    if (typeof value !== 'string') return undefined;
+    if (typeof value !== 'string') {
+        return undefined;
+    }
     const trimmed = value.trim().toLowerCase();
-    if (!trimmed || trimmed === DEFAULT_TILE_VIZ) return undefined;
-    if (!trimmed.startsWith('splunk.')) return undefined;
+    if (!trimmed || trimmed === DEFAULT_TILE_VIZ) {
+        return undefined;
+    }
+    if (!trimmed.startsWith('splunk.')) {
+        return undefined;
+    }
     return trimmed.slice(0, 64);
 };
 
 const SAFE_OVERLAY_FIELD_PATTERN = /^[A-Za-z_][A-Za-z0-9_.:]{0,127}$/;
 
 const normalizeTileOverlayField = (value: unknown): string | null | undefined => {
-    if (value === null) return null;
-    if (typeof value !== 'string') return undefined;
+    if (value === null) {
+        return null;
+    }
+    if (typeof value !== 'string') {
+        return undefined;
+    }
     const trimmed = value.trim();
-    if (!trimmed || trimmed === DEFAULT_OVERLAY_FIELD) return undefined;
-    if (trimmed === NO_OVERLAY_FIELD) return null;
+    if (!trimmed || trimmed === DEFAULT_OVERLAY_FIELD) {
+        return undefined;
+    }
+    if (trimmed === NO_OVERLAY_FIELD) {
+        return null;
+    }
     return SAFE_OVERLAY_FIELD_PATTERN.test(trimmed) ? trimmed : undefined;
 };
 
@@ -369,14 +403,20 @@ const readPersistedState = (): PersistedCanvasState => {
         pageSize: 25,
         tiles: [],
     };
-    if (typeof window === 'undefined') return fallback;
+    if (typeof window === 'undefined') {
+        return fallback;
+    }
     try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
-        if (!raw) return fallback;
+        if (!raw) {
+            return fallback;
+        }
         const parsed = JSON.parse(raw) as Partial<PersistedCanvasState>;
         const tiles = Array.isArray(parsed.tiles)
             ? parsed.tiles.flatMap((tile): CanvasTile[] => {
-                  if (!tile || typeof tile !== 'object') return [];
+                  if (!tile || typeof tile !== 'object') {
+                    return [];
+                  }
                   const candidate = tile as Partial<CanvasTile>;
                   if (
                       typeof candidate.id !== 'string' ||
@@ -414,7 +454,9 @@ const readPersistedState = (): PersistedCanvasState => {
 };
 
 const persistState = (state: PersistedCanvasState): void => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {
+        return;
+    }
     try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -453,7 +495,9 @@ const applyCanvasPayload = (
             : DEFAULT_TIME_RANGE_LABEL,
     tiles: Array.isArray(payload.tiles)
         ? payload.tiles.flatMap((tile): CanvasTile[] => {
-              if (!tile || typeof tile !== 'object') return [];
+              if (!tile || typeof tile !== 'object') {
+                return [];
+              }
               const candidate = tile as Partial<CanvasTile>;
               if (
                   typeof candidate.id !== 'string' ||
@@ -486,9 +530,11 @@ const canvasPayloadSignature = (payload: SavedSearchbaseCanvasPayload): string =
 const hashString = (value: string): number => {
     let hash = 2166136261;
     for (let i = 0; i < value.length; i += 1) {
+        // eslint-disable-next-line no-bitwise -- The hash mixes each character with XOR.
         hash ^= value.charCodeAt(i);
         hash = Math.imul(hash, 16777619);
     }
+    // eslint-disable-next-line no-bitwise -- The calculation requires unsigned 32-bit arithmetic.
     return Math.abs(hash >>> 0);
 };
 
@@ -502,8 +548,12 @@ const createTile = (searchName: string, span: TileSpan = 1): CanvasTile => ({
 });
 
 const cycleTileSpan = (span: TileSpan): TileSpan => {
-    if (span === 1) return 2;
-    if (span === 2) return 4;
+    if (span === 1) {
+        return 2;
+    }
+    if (span === 2) {
+        return 4;
+    }
     return 1;
 };
 
@@ -512,7 +562,9 @@ const firstSeriesColor = (
     fallback = C3_VISUALIZATION_COLORS.cyan
 ): string => {
     const colors = options?.seriesColors;
-    if (!Array.isArray(colors)) return fallback;
+    if (!Array.isArray(colors)) {
+        return fallback;
+    }
     const first = colors.find((value) => typeof value === 'string') as
         | string
         | undefined;
@@ -520,7 +572,9 @@ const firstSeriesColor = (
 };
 
 const formatVizLabel = (viz: string | undefined): string => {
-    if (!viz) return 'auto';
+    if (!viz) {
+        return 'auto';
+    }
     return viz.replace(/^splunk\./i, '');
 };
 
@@ -548,9 +602,9 @@ const searchbaseTileBodyKey = (
     tileId: string,
     viz: string | undefined
 ): string => {
-    if (isTableViz(viz)) return `${tileId}:table`;
-    if (isBarBreakdownViz(viz)) return `${tileId}:bar`;
-    if (isPieViz(viz)) return `${tileId}:pie`;
+    if (isTableViz(viz)) {return `${tileId}:table`;}
+    if (isBarBreakdownViz(viz)) {return `${tileId}:bar`;}
+    if (isPieViz(viz)) {return `${tileId}:pie`;}
     return `${tileId}:metric`;
 };
 
@@ -560,7 +614,9 @@ const isTableBackedTileViz = (viz: string | undefined): boolean =>
 const tileResultStatusFromResult = (
     result: CachedTileResult | undefined
 ): TileResultStatus => {
-    if (!result || result.source !== 'live') return 'unobserved';
+    if (!result || result.source !== 'live') {
+        return 'unobserved';
+    }
     if (result.noDataReason) {
         return tileResultStatusForNoDataReason(result.noDataReason);
     }
@@ -631,14 +687,18 @@ const TileOverlaySelect: React.FC<{
         return null;
     }
 
-    const selectedValue =
-        tile.overlayField === undefined
-            ? defaultOverlayField
-                ? DEFAULT_OVERLAY_FIELD
-                : NO_OVERLAY_FIELD
-            : tile.overlayField === null
-            ? NO_OVERLAY_FIELD
-            : tile.overlayField;
+    let selectedValue;
+    if (tile.overlayField === undefined) {
+        if (defaultOverlayField) {
+            selectedValue = DEFAULT_OVERLAY_FIELD;
+        } else {
+            selectedValue = NO_OVERLAY_FIELD;
+        }
+    } else if (tile.overlayField === null) {
+        selectedValue = NO_OVERLAY_FIELD;
+    } else {
+        selectedValue = tile.overlayField;
+    }
 
     return (
         <label
@@ -696,13 +756,25 @@ const splunkStringLiteral = (value: string): string => {
 };
 
 const noDataReasonLabel = (reason: NoDataReason): string => {
-    if (reason === 'empty_rows') return '0 rows';
+    if (reason === 'empty_rows') {
+        return '0 rows';
+    }
     if (reason === 'capacity_limited') { return 'search slots busy'; }
-    if (reason === 'dispatch_failed') return 'dispatch failed';
-    if (reason === 'job_failed') return 'search job failed';
-    if (reason === 'error') return 'search failed';
-    if (reason === 'column_missing') return 'configured field missing';
-    if (reason === 'no_numeric_column') return 'no numeric value';
+    if (reason === 'dispatch_failed') {
+        return 'dispatch failed';
+    }
+    if (reason === 'job_failed') {
+        return 'search job failed';
+    }
+    if (reason === 'error') {
+        return 'search failed';
+    }
+    if (reason === 'column_missing') {
+        return 'configured field missing';
+    }
+    if (reason === 'no_numeric_column') {
+        return 'no numeric value';
+    }
     return 'no displayable data';
 };
 
@@ -771,7 +843,9 @@ const recordPlainText = (record: SearchbaseRecord): string =>
  */
 const recordMeaningSubtitle = (record: SearchbaseRecord): string => {
     const source = record.explanation || record.description;
-    if (!source) return '';
+    if (!source) {
+        return '';
+    }
     return plainTextFromHtml(source).slice(0, 160);
 };
 
@@ -801,7 +875,9 @@ const readDetailStringOption = (
     key: string
 ): string | undefined => {
     const raw = options?.[key];
-    if (typeof raw !== 'string') return undefined;
+    if (typeof raw !== 'string') {
+        return undefined;
+    }
     const trimmed = raw.trim();
     return trimmed.length > 0 && trimmed.length <= 256 ? trimmed : undefined;
 };
@@ -809,16 +885,22 @@ const readDetailStringOption = (
 const parseDetailTableColumns = (
     raw: unknown
 ): SearchbaseDetailTableColumn[] => {
-    if (!Array.isArray(raw)) return [];
+    if (!Array.isArray(raw)) {
+        return [];
+    }
     const columns: SearchbaseDetailTableColumn[] = [];
     for (const item of raw) {
-        if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+            continue;
+        }
         const candidate = item as Record<string, unknown>;
         const field =
             typeof candidate.field === 'string' ? candidate.field.trim() : '';
         const label =
             typeof candidate.label === 'string' ? candidate.label.trim() : field;
-        if (!field || !label || field.length > 96 || label.length > 96) continue;
+        if (!field || !label || field.length > 96 || label.length > 96) {
+            continue;
+        }
         columns.push({
             field,
             label,
@@ -832,7 +914,9 @@ const parseDetailTableColumns = (
                     : undefined,
             truncate: candidate.truncate === true,
         });
-        if (columns.length >= 12) break;
+        if (columns.length >= 12) {
+            break;
+        }
     }
     return columns;
 };
@@ -853,8 +937,12 @@ const humanizeDetailFieldLabel = (field: string): string =>
         .replace(/\b\w/g, (char) => char.toUpperCase());
 
 const isNumericLike = (value: unknown): boolean => {
-    if (typeof value === 'number') return Number.isFinite(value);
-    if (typeof value !== 'string') return false;
+    if (typeof value === 'number') {
+        return Number.isFinite(value);
+    }
+    if (typeof value !== 'string') {
+        return false;
+    }
     return /^-?\d+(?:\.\d+)?%?$/.test(value.trim());
 };
 
@@ -865,14 +953,24 @@ const inferDetailTableColumns = (
     const seen = new Set<string>();
     for (const row of rows) {
         for (const field of Object.keys(row)) {
-            if (seen.has(field)) continue;
-            if (DETAIL_TABLE_SKIP_FIELDS.has(field)) continue;
-            if (field.startsWith('_') && field !== '_time') continue;
+            if (seen.has(field)) {
+                continue;
+            }
+            if (DETAIL_TABLE_SKIP_FIELDS.has(field)) {
+                continue;
+            }
+            if (field.startsWith('_') && field !== '_time') {
+                continue;
+            }
             seen.add(field);
             fields.push(field);
-            if (fields.length >= 12) break;
+            if (fields.length >= 12) {
+                break;
+            }
         }
-        if (fields.length >= 12) break;
+        if (fields.length >= 12) {
+            break;
+        }
     }
     return fields.map((field) => {
         const sample = rows.find((row) => row[field] !== undefined)?.[field];
@@ -903,9 +1001,13 @@ const buildSearchbaseDetailTableConfig = (
     entryById: Map<string, SearchbaseRecord>
 ): SearchbaseDetailTableConfig | null => {
     const drilldownName = source.drilldownSearchName?.trim();
-    if (!drilldownName) return null;
+    if (!drilldownName) {
+        return null;
+    }
     const detail = entryById.get(drilldownName) ?? entryByName.get(drilldownName);
-    if (!detail?.search) return null;
+    if (!detail?.search) {
+        return null;
+    }
     const options = detail.vizOptions;
     const columns = parseDetailTableColumns(options?.columns);
     const subtitleTemplate =
@@ -946,10 +1048,16 @@ const readRowString = (
     fallback = ''
 ): string => {
     const raw = row[field];
-    if (raw === null || raw === undefined) return fallback;
-    if (Array.isArray(raw)) return raw.map(String).join(', ');
+    if (raw === null || raw === undefined) {
+        return fallback;
+    }
+    if (Array.isArray(raw)) {
+        return raw.map(String).join(', ');
+    }
     const text = String(raw).trim();
-    if (text.toLowerCase() === 'null') return fallback;
+    if (text.toLowerCase() === 'null') {
+        return fallback;
+    }
     return text || fallback;
 };
 
@@ -1079,6 +1187,12 @@ const noDataCopy = (
         };
     }
     if (reason === 'dispatch_failed') {
+        if (failureHttpStatus === 401) {
+            return {
+                title: 'Splunk session rejected (HTTP 401)',
+                detail: 'Once signed in to Splunk, retry the tile. If the error persists, refresh Canvas and sign in if prompted.',
+            };
+        }
         const statusSuffix =
             typeof failureHttpStatus === 'number' ? ` (HTTP ${failureHttpStatus})` : '';
         return {
@@ -1308,21 +1422,7 @@ const SearchbaseMetricTileBody: React.FC<SearchbaseTileBodyProps> = ({
                 change: 0,
             },
         }),
-        [
-            color,
-            deltaFieldOverride,
-            description,
-            overlayLabel,
-            record.category,
-            record.id,
-            record.search,
-            record.searchName,
-            record.subCategory,
-            selectedOverlayField,
-            sparkDataFieldOverride,
-            tile.id,
-            valueFieldOverride,
-        ]
+        [color, deltaFieldOverride, description, overlayLabel, record.category, record.dispatchContext, record.search, record.searchName, record.subCategory, selectedOverlayField, sparkDataFieldOverride, tile.id, valueFieldOverride]
     );
 
     const metricCacheKey = useMemo(
@@ -1391,7 +1491,9 @@ const SearchbaseMetricTileBody: React.FC<SearchbaseTileBodyProps> = ({
     ]);
 
     useEffect(() => {
-        if (metric.source !== 'live') return;
+        if (metric.source !== 'live') {
+            return;
+        }
         if (metric.noDataReason) {
             onNoDataObservation(
                 observedNoDataEntry(tile, record, metric.noDataReason, metric.rangeLabel)
@@ -1592,7 +1694,9 @@ const SearchbaseTableTileBody: React.FC<
     });
 
     useEffect(() => {
-        if (table.source !== 'live') return;
+        if (table.source !== 'live') {
+            return;
+        }
         if (table.noDataReason) {
             onNoDataObservation(
                 observedNoDataEntry(tile, record, table.noDataReason, table.rangeLabel)
@@ -1743,10 +1847,9 @@ const ResolvedSearchbaseCanvasTile: React.FC<ResolvedSearchbaseCanvasTileProps> 
         range,
     ]);
 
-    return (
-        <div className="group/tile flex min-h-[248px] flex-col rounded-md border   transition-shadow hover:shadow-md sui-border-default sui-bg-popup ring-1 sui-focus-ring">
-            <div className="flex h-full min-h-0 flex-1 flex-col p-2">
-                {isTableViz(viz) ? (
+    const renderTileBody = () => {
+      if (isTableViz(viz)) {
+        return (
                     <SearchbaseTableTileBody
                         key={tileBodyKey}
                         tile={tile}
@@ -1772,7 +1875,10 @@ const ResolvedSearchbaseCanvasTile: React.FC<ResolvedSearchbaseCanvasTileProps> 
                         onTableDataCacheChange={onTableDataCacheChange}
                         onSearchSettled={onSearchSettled}
                     />
-                ) : isBarBreakdownViz(viz) ? (
+                );
+      }
+      if (isBarBreakdownViz(viz)) {
+        return (
                     <SearchbaseTableTileBody
                         key={tileBodyKey}
                         tile={tile}
@@ -1798,7 +1904,10 @@ const ResolvedSearchbaseCanvasTile: React.FC<ResolvedSearchbaseCanvasTileProps> 
                         onTableDataCacheChange={onTableDataCacheChange}
                         onSearchSettled={onSearchSettled}
                     />
-                ) : isPieViz(viz) ? (
+                );
+      }
+      if (isPieViz(viz)) {
+        return (
                     <SearchbaseTableTileBody
                         key={tileBodyKey}
                         tile={tile}
@@ -1824,7 +1933,9 @@ const ResolvedSearchbaseCanvasTile: React.FC<ResolvedSearchbaseCanvasTileProps> 
                         onTableDataCacheChange={onTableDataCacheChange}
                         onSearchSettled={onSearchSettled}
                     />
-                ) : (
+                );
+      }
+      return (
                     <SearchbaseMetricTileBody
                         key={tileBodyKey}
                         tile={tile}
@@ -1850,7 +1961,12 @@ const ResolvedSearchbaseCanvasTile: React.FC<ResolvedSearchbaseCanvasTileProps> 
                         onTableDataCacheChange={onTableDataCacheChange}
                         onSearchSettled={onSearchSettled}
                     />
-                )}
+                );
+    };
+    return (
+        <div className="group/tile flex min-h-[248px] flex-col rounded-md border   transition-shadow hover:shadow-md sui-border-default sui-bg-popup ring-1 sui-focus-ring">
+            <div className="flex h-full min-h-0 flex-1 flex-col p-2">
+                {renderTileBody()}
             </div>
             {!presentationMode && (
                 <div className="flex items-center gap-2 border-t  px-2 py-1.5 text-xs font-semibold  sui-border-default sui-color-default">
@@ -1946,7 +2062,7 @@ const SearchbasePreviewTile: React.FC<ResolvedSearchbaseCanvasTileProps> = ({
         [entryById, entryByName, record]
     );
     const openDrilldown = () => {
-        if (detailTableConfig) onOpenDetailTable(detailTableConfig);
+        if (detailTableConfig) {onOpenDetailTable(detailTableConfig);}
     };
 
     return (
@@ -2122,7 +2238,7 @@ const SearchbaseDetailTableModal: React.FC<{
     refreshToken: number;
     onClose: () => void;
 }> = ({ config, range, refreshToken, onClose }) => {
-    const [rows, setRows] = useState<Array<Record<string, string>>>([]);
+    const [rows, setRows] = useState<Array<Record<string, string | unknown[]>>>([]);
     const [columns, setColumns] = useState<SearchbaseDetailTableColumn[]>(
         config.columns
     );
@@ -2131,7 +2247,7 @@ const SearchbaseDetailTableModal: React.FC<{
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') onClose();
+            if (event.key === 'Escape') {onClose();}
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
@@ -2152,7 +2268,9 @@ const SearchbaseDetailTableModal: React.FC<{
             appContext: config.dispatchContext,
         })
             .then((response) => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 const rawRows = (response?.results ?? []) as Array<
                     Record<string, unknown>
                 >;
@@ -2161,13 +2279,12 @@ const SearchbaseDetailTableModal: React.FC<{
                         ? config.columns
                         : inferDetailTableColumns(rawRows);
                 const nextRows = rawRows.map((row) => {
-                    const detailRow: Record<string, string> = {};
+                    const detailRow: Record<string, string | unknown[]> = {};
                     for (const column of nextColumns) {
-                        detailRow[column.field] = readRowString(
-                            row,
-                            column.field,
-                            column.fallback ?? ''
-                        );
+                        const value = row[column.field];
+                        detailRow[column.field] = Array.isArray(value) && isTableSparkline(value)
+                            ? value
+                            : readRowString(row, column.field, column.fallback);
                     }
                     return detailRow;
                 });
@@ -2175,7 +2292,9 @@ const SearchbaseDetailTableModal: React.FC<{
                 setRows(nextRows);
             })
             .catch((err) => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 const failure = classifySearchDispatchError(err);
                 console.error('[searchbase_canvas] detail dispatch failed', {
                     tag: config.tag,
@@ -2188,7 +2307,7 @@ const SearchbaseDetailTableModal: React.FC<{
                 setErrorMessage(failure.message || config.errorMessage);
             })
             .finally(() => {
-                if (!cancelled) setLoading(false);
+                if (!cancelled) {setLoading(false);}
             });
 
         return () => {
@@ -2201,17 +2320,82 @@ const SearchbaseDetailTableModal: React.FC<{
     const columnCount = Math.max(displayColumns.length, 1);
     const searchUrl = splunkSearchAppUrl(config.spl, range, config.dispatchContext);
 
+    const renderSearchResults = () => {
+      if (loading) {
+        return (
+                                <tr>
+                                    <td
+                                        colSpan={columnCount}
+                                        className="px-5 py-10 text-center text-sm  sui-color-default"
+                                    >
+                                        Loading {config.title.toLowerCase()}...
+                                    </td>
+                                </tr>
+                            );
+      }
+      if (errorMessage) {
+        return (
+                                <tr>
+                                    <td
+                                        colSpan={columnCount}
+                                        className="px-5 py-10 text-center text-sm  sui-color-negative"
+                                    >
+                                        {errorMessage}
+                                    </td>
+                                </tr>
+                            );
+      }
+      if (rows.length === 0) {
+        return (
+                                <tr>
+                                    <td
+                                        colSpan={columnCount}
+                                        className="px-5 py-10 text-center text-sm  sui-color-default"
+                                    >
+                                        {config.emptyMessage}
+                                    </td>
+                                </tr>
+                            );
+      }
+      return (
+                                keySearchResults(rows, row => (config.rowKeyField && row[config.rowKeyField]) || row).map(({ key, row }) => {
+                                    return (
+                                        <tr
+                                            key={key}
+                                            className="transition-colors  sui-hover-bg-section"
+                                        >
+                                            {displayColumns.map((column, index) => (
+                                                <td
+                                                    key={column.field}
+                                                    className={cn(
+                                                        index === 0
+                                                            ? 'px-5 font-medium  sui-color-active'
+                                                            : 'px-4  sui-color-default',
+                                                        'py-3',
+                                                        column.align === 'right' &&
+                                                            'text-right tabular-nums',
+                                                        column.truncate &&
+                                                            'max-w-xs truncate'
+                                                    )}
+                                                >
+                                                    {isTableSparkline(row[column.field]) ? (
+                                                        <TableSparkline value={row[column.field]} />
+                                                    ) : String(row[column.field] ?? '')}
+                                                </td>
+                                            ))}
+                                        </tr>
+                                    );
+                                })
+                            );
+    };
     return (
         <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
             className="fixed inset-0 z-[2200] flex items-center justify-center p-4"
-            onClick={(event) => {
-                if (event.target === event.currentTarget) onClose();
-            }}
         >
-            <div className="absolute inset-0 sui-bg-page backdrop-blur-sm" />
+            <button type="button" tabIndex={-1} aria-label="Close dialog" onClick={onClose} className="absolute inset-0 sui-bg-page backdrop-blur-sm" />
             <div className="relative w-full max-w-6xl max-h-[88vh] overflow-hidden rounded-lg border   shadow-2xl sui-border-default sui-bg-page">
                 <div className="flex items-start justify-between gap-4 border-b  px-5 py-4 sui-border-weak">
                     <div>
@@ -2270,68 +2454,7 @@ const SearchbaseDetailTableModal: React.FC<{
                             </tr>
                         </thead>
                         <tbody className="divide-y sui-divide-weak">
-                            {loading ? (
-                                <tr>
-                                    <td
-                                        colSpan={columnCount}
-                                        className="px-5 py-10 text-center text-sm  sui-color-default"
-                                    >
-                                        Loading {config.title.toLowerCase()}...
-                                    </td>
-                                </tr>
-                            ) : errorMessage ? (
-                                <tr>
-                                    <td
-                                        colSpan={columnCount}
-                                        className="px-5 py-10 text-center text-sm  sui-color-negative"
-                                    >
-                                        {errorMessage}
-                                    </td>
-                                </tr>
-                            ) : rows.length === 0 ? (
-                                <tr>
-                                    <td
-                                        colSpan={columnCount}
-                                        className="px-5 py-10 text-center text-sm  sui-color-default"
-                                    >
-                                        {config.emptyMessage}
-                                    </td>
-                                </tr>
-                            ) : (
-                                rows.map((row, rowIndex) => {
-                                    const rowKey =
-                                        (config.rowKeyField &&
-                                            row[config.rowKeyField]) ||
-                                        displayColumns
-                                            .map((column) => row[column.field])
-                                            .join('|') ||
-                                        'detail-row';
-                                    return (
-                                        <tr
-                                            key={`${rowKey}-${rowIndex}`}
-                                            className="transition-colors  sui-hover-bg-section"
-                                        >
-                                            {displayColumns.map((column, index) => (
-                                                <td
-                                                    key={column.field}
-                                                    className={cn(
-                                                        index === 0
-                                                            ? 'px-5 font-medium  sui-color-active'
-                                                            : 'px-4  sui-color-default',
-                                                        'py-3',
-                                                        column.align === 'right' &&
-                                                            'text-right tabular-nums',
-                                                        column.truncate &&
-                                                            'max-w-xs truncate'
-                                                    )}
-                                                >
-                                                    {row[column.field]}
-                                                </td>
-                                            ))}
-                                        </tr>
-                                    );
-                                })
-                            )}
+                            {renderSearchResults()}
                         </tbody>
                     </table>
                 </div>
@@ -2360,7 +2483,7 @@ const NoDataReportModal: React.FC<{
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') onClose();
+            if (event.key === 'Escape') {onClose();}
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
@@ -2368,7 +2491,9 @@ const NoDataReportModal: React.FC<{
 
     useEffect(() => {
         const updateDialogPixels = () => {
-            if (!dialogRef.current) return;
+            if (!dialogRef.current) {
+                return;
+            }
             const rect = dialogRef.current.getBoundingClientRect();
             setDialogPixels((current) =>
                 Math.abs(current.width - rect.width) < 1 &&
@@ -2386,14 +2511,16 @@ const NoDataReportModal: React.FC<{
         }
 
         const observer = new ResizeObserver(updateDialogPixels);
-        if (dialogRef.current) observer.observe(dialogRef.current);
+        if (dialogRef.current) {observer.observe(dialogRef.current);}
         return () => observer.disconnect();
     }, []);
 
     useEffect(() => {
         const onPointerMove = (event: PointerEvent) => {
             const drag = resizeDragRef.current;
-            if (!drag) return;
+            if (!drag) {
+                return;
+            }
 
             const maxWidth = Math.max(320, window.innerWidth - 32);
             const maxHeight = Math.max(320, window.innerHeight - 32);
@@ -2423,7 +2550,9 @@ const NoDataReportModal: React.FC<{
         };
 
         const onPointerUp = () => {
-            if (!resizeDragRef.current) return;
+            if (!resizeDragRef.current) {
+                return;
+            }
             resizeDragRef.current = null;
             document.body.style.cursor = '';
             document.body.style.userSelect = '';
@@ -2448,7 +2577,9 @@ const NoDataReportModal: React.FC<{
             horizontalMultiplier: number,
             verticalMultiplier: number
         ) => {
-            if (!dialogRef.current) return;
+            if (!dialogRef.current) {
+                return;
+            }
             event.preventDefault();
             event.stopPropagation();
 
@@ -2463,11 +2594,7 @@ const NoDataReportModal: React.FC<{
                 verticalMultiplier,
             };
             document.body.style.cursor =
-                axis === 'both'
-                    ? 'nwse-resize'
-                    : axis === 'width'
-                      ? 'ew-resize'
-                      : 'ns-resize';
+                { both: 'nwse-resize', width: 'ew-resize', height: 'ns-resize' }[axis];
             document.body.style.userSelect = 'none';
         },
         []
@@ -2540,11 +2667,16 @@ const NoDataReportModal: React.FC<{
     );
     const renderSortHeader = (column: (typeof NO_DATA_REPORT_SORT_COLUMNS)[number]) => {
         const active = sortConfig.key === column.key;
-        const ariaSort = active
-            ? sortConfig.direction === 'asc'
-                ? 'ascending'
-                : 'descending'
-            : 'none';
+        let ariaSort: 'ascending' | 'descending' | 'none';
+        if (active) {
+            if (sortConfig.direction === 'asc') {
+                ariaSort = 'ascending';
+            } else {
+                ariaSort = 'descending';
+            }
+        } else {
+            ariaSort = 'none';
+        }
 
         return (
             <th key={column.key} className={column.thClassName} aria-sort={ariaSort}>
@@ -2576,11 +2708,8 @@ const NoDataReportModal: React.FC<{
             aria-modal="true"
             aria-labelledby="searchbase-no-data-report-title"
             className="fixed inset-0 z-[1700] flex items-center justify-center p-4"
-            onClick={(event) => {
-                if (event.target === event.currentTarget) onClose();
-            }}
         >
-            <div className="absolute inset-0 sui-bg-page backdrop-blur-sm" />
+            <button type="button" tabIndex={-1} aria-label="Close dialog" onClick={onClose} className="absolute inset-0 sui-bg-page backdrop-blur-sm" />
             <div
                 ref={dialogRef}
                 className="relative flex overflow-hidden rounded-lg border   shadow-2xl sui-border-default sui-bg-page"
@@ -2814,9 +2943,13 @@ const appSelectionsEqual = (
     left: ReadonlySet<string>,
     right: ReadonlySet<string>
 ): boolean => {
-    if (left.size !== right.size) return false;
+    if (left.size !== right.size) {
+        return false;
+    }
     for (const value of left) {
-        if (!right.has(value)) return false;
+        if (!right.has(value)) {
+            return false;
+        }
     }
     return true;
 };
@@ -2946,7 +3079,9 @@ const SearchbaseBrowser: React.FC<SearchbaseBrowserProps> = ({
     }, [open]);
 
     useEffect(() => {
-        if (!open) return undefined;
+        if (!open) {
+            return undefined;
+        }
         const frame = window.requestAnimationFrame(() => {
             searchInputElementRef.current?.focus();
         });
@@ -2991,7 +3126,9 @@ const SearchbaseBrowser: React.FC<SearchbaseBrowserProps> = ({
 
     useEffect(() => {
         setSelectedApps((current) => {
-            if (appSelectionsEqual(current, defaultAppSelection)) return current;
+            if (appSelectionsEqual(current, defaultAppSelection)) {
+                return current;
+            }
             return isDefaultAppSelection(current)
                 ? new Set(defaultAppSelection)
                 : current;
@@ -3001,7 +3138,9 @@ const SearchbaseBrowser: React.FC<SearchbaseBrowserProps> = ({
     const blockedSearchNames = useMemo(() => {
         const names = new Set<string>();
         for (const tile of canvasTiles) {
-            if (replaceTileId && tile.id === replaceTileId) continue;
+            if (replaceTileId && tile.id === replaceTileId) {
+                continue;
+            }
             names.add(tile.searchName);
         }
         return names;
@@ -3047,10 +3186,10 @@ const SearchbaseBrowser: React.FC<SearchbaseBrowserProps> = ({
         let cancelled = false;
         getSplunkAppLabels(new Set(appOptions))
             .then((labels) => {
-                if (!cancelled) setAppLabelsById(labels);
+                if (!cancelled) {setAppLabelsById(labels);}
             })
             .catch(() => {
-                if (!cancelled) setAppLabelsById(new Map());
+                if (!cancelled) {setAppLabelsById(new Map());}
             });
         return () => {
             cancelled = true;
@@ -3059,7 +3198,9 @@ const SearchbaseBrowser: React.FC<SearchbaseBrowserProps> = ({
 
     useEffect(() => {
         setSelectedApps((current) => {
-            if (current.size === 0) return current;
+            if (current.size === 0) {
+                return current;
+            }
 
             const availableApps = new Set(appOptions);
             for (const defaultApp of defaultAppSelection) {
@@ -3076,7 +3217,9 @@ const SearchbaseBrowser: React.FC<SearchbaseBrowserProps> = ({
                 }
             }
 
-            if (!changed) return current;
+            if (!changed) {
+                return current;
+            }
             return next.size > 0 ? next : new Set(defaultAppSelection);
         });
     }, [appOptions, defaultAppSelection]);
@@ -3159,8 +3302,12 @@ const SearchbaseBrowser: React.FC<SearchbaseBrowserProps> = ({
                 label: vizFilterLabel(value),
             }))
             .sort((a, b) => {
-                if (a.value === UNSET_VIZ) return 1;
-                if (b.value === UNSET_VIZ) return -1;
+                if (a.value === UNSET_VIZ) {
+                    return 1;
+                }
+                if (b.value === UNSET_VIZ) {
+                    return -1;
+                }
                 return a.label.localeCompare(b.label);
             });
     }, [subCategoryScopedRecords]);
@@ -3269,18 +3416,20 @@ const SearchbaseBrowser: React.FC<SearchbaseBrowserProps> = ({
             const selectedAppLabels = Array.from(selectedApps)
                 .map((app) => catalogueAppLabel(app, appLabelsById))
                 .sort((left, right) => left.localeCompare(right));
-            const label =
-                selectedAppLabels.length === 0
-                    ? 'All apps'
-                    : selectedAppLabels.length === 1
-                      ? `App: ${selectedAppLabels[0]}`
-                      : `Apps: ${selectedAppLabels
+            let label;
+            if (selectedAppLabels.length === 0) {
+                label = 'All apps';
+            } else if (selectedAppLabels.length === 1) {
+                label = `App: ${selectedAppLabels[0]}`;
+            } else {
+                label = `Apps: ${selectedAppLabels
                             .slice(0, 2)
                             .join(', ')}${
                             selectedAppLabels.length > 2
                                 ? ` +${selectedAppLabels.length - 2}`
                                 : ''
                         }`;
+            }
             chips.push({
                 id: 'app-selection',
                 label,
@@ -3295,26 +3444,16 @@ const SearchbaseBrowser: React.FC<SearchbaseBrowserProps> = ({
         if (includeTableSearches) {
             chips.push({ id: 'tables', label: 'Tables included' });
         }
-        if (category !== ALL) chips.push({ id: `category-${category}`, label: category });
+        if (category !== ALL) {chips.push({ id: `category-${category}`, label: category });}
         if (subCategory !== ALL) {
             chips.push({ id: `sub-category-${subCategory}`, label: subCategory });
         }
         if (vizType !== ALL) {
             chips.push({ id: `viz-${vizType}`, label: vizFilterLabel(vizType) });
         }
-        for (const tag of selectedTags) chips.push({ id: `tag-${tag}`, label: tag });
+        for (const tag of selectedTags) {chips.push({ id: `tag-${tag}`, label: tag });}
         return chips;
-    }, [
-        category,
-        defaultAppSelection,
-        includeDrilldownSearches,
-        includeHiddenSearches,
-        includeTableSearches,
-        selectedApps,
-        selectedTags,
-        subCategory,
-        vizType,
-    ]);
+    }, [appLabelsById, category, defaultAppSelection, includeDrilldownSearches, includeHiddenSearches, includeTableSearches, selectedApps, selectedTags, subCategory, vizType]);
 
     const activeFilterCount = activeFilterChips.length;
     const facetsActive = activeFilterCount > 0;
@@ -3331,11 +3470,13 @@ const SearchbaseBrowser: React.FC<SearchbaseBrowserProps> = ({
     };
 
     const toggleSelected = (searchName: string) => {
-        if (blockedSearchNames.has(searchName)) return;
+        if (blockedSearchNames.has(searchName)) {
+            return;
+        }
         setSelectedNames((current) => {
             const next = new Set(current);
-            if (next.has(searchName)) next.delete(searchName);
-            else next.add(searchName);
+            if (next.has(searchName)) {next.delete(searchName);}
+            else {next.add(searchName);}
             return next;
         });
     };
@@ -3368,10 +3509,10 @@ const SearchbaseBrowser: React.FC<SearchbaseBrowserProps> = ({
             <Drawer.Body>
                 <div>
                     <ControlGroup hideLabel label="Search">
-                        <ThemeAwareSearch
+                        <CanvasSearch
                             inputRef={searchInputRef}
                             onChange={(_event, { value }) => setQuery(value)}
-                            placeholder="Search by name, description, or tag"
+                            placeholder="Search by name, description, or SPL"
                             value={query}
                         />
                     </ControlGroup>
@@ -3832,13 +3973,17 @@ const SearchbaseCanvasPage: React.FC = () => {
     const canvasNameDisplay = canvasName.trim() || 'Untitled canvas';
 
     useEffect(() => {
-        if (!editingCanvasName) return;
+        if (!editingCanvasName) {
+            return;
+        }
         canvasNameInputRef.current?.focus();
         canvasNameInputRef.current?.select();
     }, [editingCanvasName]);
 
     useEffect(() => {
-        if (!presentationMode) return undefined;
+        if (!presentationMode) {
+            return undefined;
+        }
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key === 'Escape') {
                 setPresentationMode(false);
@@ -3853,16 +3998,20 @@ const SearchbaseCanvasPage: React.FC = () => {
         setLoadingCatalogue(true);
         getSearchbaseCatalogue({ allApps: true, includeHidden: true })
             .then((list) => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 setRecords(list);
                 setCatalogueError(null);
             })
             .catch((error) => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
                 setCatalogueError(error instanceof Error ? error.message : String(error));
             })
             .finally(() => {
-                if (!cancelled) setLoadingCatalogue(false);
+                if (!cancelled) {setLoadingCatalogue(false);}
             });
         return () => {
             cancelled = true;
@@ -3903,14 +4052,14 @@ const SearchbaseCanvasPage: React.FC = () => {
     const entryByName = useMemo(() => {
         const map = new Map<string, SearchbaseRecord>();
         for (const record of records) {
-            if (record.searchName) map.set(record.searchName, record);
+            if (record.searchName) {map.set(record.searchName, record);}
         }
         return map;
     }, [records]);
     const entryById = useMemo(() => {
         const map = new Map<string, SearchbaseRecord>();
         for (const record of records) {
-            if (record.id) map.set(record.id, record);
+            if (record.id) {map.set(record.id, record);}
         }
         return map;
     }, [records]);
@@ -3918,7 +4067,9 @@ const SearchbaseCanvasPage: React.FC = () => {
     const cachedResultForTile = useCallback(
         (tile: CanvasTile): CachedTileResult | undefined => {
             const record = entryByName.get(tile.searchName);
-            if (!record) return undefined;
+            if (!record) {
+                return undefined;
+            }
             const viz = effectiveTileViz(tile, record);
             if (isTableBackedTileViz(viz)) {
                 return tableDataCacheByTile.get(tile.id)?.result;
@@ -3950,7 +4101,9 @@ const SearchbaseCanvasPage: React.FC = () => {
     );
     const hasTileSearch = tileSearchTerms.length > 0;
     const searchedTiles = useMemo(() => {
-        if (!hasTileSearch) return tiles;
+        if (!hasTileSearch) {
+            return tiles;
+        }
         return tiles.filter((tile) => {
             const record = entryByName.get(tile.searchName);
             const searchableText = [
@@ -3973,7 +4126,9 @@ const SearchbaseCanvasPage: React.FC = () => {
     // chosen app itself. That keeps the menu useful for switching apps while
     // making unavailable apps disappear when the result state changes.
     const tileAppFilterBaseTiles = useMemo(() => {
-        if (tileResultFilter === 'all') return searchedTiles;
+        if (tileResultFilter === 'all') {
+            return searchedTiles;
+        }
         return searchedTiles.filter(
             (tile) => resultStatusForTile(tile) === tileResultFilter
         );
@@ -3982,7 +4137,9 @@ const SearchbaseCanvasPage: React.FC = () => {
         const counts = new Map<string, number>();
         for (const tile of tileAppFilterBaseTiles) {
             const record = entryByName.get(tile.searchName);
-            if (!record) continue;
+            if (!record) {
+                continue;
+            }
             const app = recordCatalogueApp(record);
             counts.set(app, (counts.get(app) ?? 0) + 1);
         }
@@ -4000,10 +4157,10 @@ const SearchbaseCanvasPage: React.FC = () => {
         let cancelled = false;
         getSplunkAppLabels(new Set(tileAppCounts.keys()))
             .then((labels) => {
-                if (!cancelled) setTileAppLabelsById(labels);
+                if (!cancelled) {setTileAppLabelsById(labels);}
             })
             .catch(() => {
-                if (!cancelled) setTileAppLabelsById(new Map());
+                if (!cancelled) {setTileAppLabelsById(new Map());}
             });
         return () => {
             cancelled = true;
@@ -4017,7 +4174,9 @@ const SearchbaseCanvasPage: React.FC = () => {
     }, [tileAppCounts, tileAppFilter]);
 
     const appFilteredTiles = useMemo(() => {
-        if (tileAppFilter === ALL) return searchedTiles;
+        if (tileAppFilter === ALL) {
+            return searchedTiles;
+        }
         return searchedTiles.filter((tile) => {
             const record = entryByName.get(tile.searchName);
             return record
@@ -4038,7 +4197,9 @@ const SearchbaseCanvasPage: React.FC = () => {
         return counts;
     }, [appFilteredTiles, resultStatusForTile]);
     const filteredTiles = useMemo(() => {
-        if (tileResultFilter === 'all') return appFilteredTiles;
+        if (tileResultFilter === 'all') {
+            return appFilteredTiles;
+        }
         return appFilteredTiles.filter(
             (tile) => resultStatusForTile(tile) === tileResultFilter
         );
@@ -4056,14 +4217,14 @@ const SearchbaseCanvasPage: React.FC = () => {
                 .filter((tile) => entryByName.has(tile.searchName))
                 .map((tile) => tile.id)
                 .join('\u0001'),
-        [clampedPageIndex, entryByName, filteredTiles, pageSize, pageStart]
+        [entryByName, filteredTiles, pageSize, pageStart]
     );
     const runnableVisibleTiles = useMemo(
         () =>
             filteredTiles
                 .slice(pageStart, pageStart + pageSize)
                 .filter((tile) => entryByName.has(tile.searchName)),
-        [clampedPageIndex, entryByName, filteredTiles, pageSize, pageStart]
+        [entryByName, filteredTiles, pageSize, pageStart]
     );
     const idleVisibleTileCount = runnableVisibleTiles.filter(
         (tile) => !runningTileIds.has(tile.id)
@@ -4097,7 +4258,9 @@ const SearchbaseCanvasPage: React.FC = () => {
     const runNewTiles = useCallback(
         (newTiles: CanvasTile[], limit = MAX_BATCH_RUNS) => {
             const tileIds = newTiles.slice(0, limit).map((tile) => tile.id);
-            if (tileIds.length === 0) return;
+            if (tileIds.length === 0) {
+                return;
+            }
             setRunningTileIds((current) => {
                 const next = new Set(current);
                 for (const tileId of tileIds) {
@@ -4110,24 +4273,28 @@ const SearchbaseCanvasPage: React.FC = () => {
     );
 
     const clearObservedNoData = useCallback((tileIds: string[]) => {
-        if (tileIds.length === 0) return;
+        if (tileIds.length === 0) {
+            return;
+        }
         setObservedNoDataByTile((current) => {
             let changed = false;
             const next = new Map(current);
             for (const tileId of tileIds) {
-                if (next.delete(tileId)) changed = true;
+                if (next.delete(tileId)) {changed = true;}
             }
             return changed ? next : current;
         });
     }, []);
 
     const clearTileResultCache = useCallback((tileIds: string[]) => {
-        if (tileIds.length === 0) return;
+        if (tileIds.length === 0) {
+            return;
+        }
         setMetricResultCacheByTile((current) => {
             let changed = false;
             const next = new Map(current);
             for (const tileId of tileIds) {
-                if (next.delete(tileId)) changed = true;
+                if (next.delete(tileId)) {changed = true;}
             }
             return changed ? next : current;
         });
@@ -4135,7 +4302,7 @@ const SearchbaseCanvasPage: React.FC = () => {
             let changed = false;
             const next = new Map(current);
             for (const tileId of tileIds) {
-                if (next.delete(tileId)) changed = true;
+                if (next.delete(tileId)) {changed = true;}
             }
             return changed ? next : current;
         });
@@ -4176,7 +4343,9 @@ const SearchbaseCanvasPage: React.FC = () => {
             setObservedNoDataByTile((current) => {
                 const previous = current.get(tileId);
                 if (!entry) {
-                    if (!previous) return current;
+                    if (!previous) {
+                        return current;
+                    }
                     const next = new Map(current);
                     next.delete(tileId);
                     return next;
@@ -4220,7 +4389,9 @@ const SearchbaseCanvasPage: React.FC = () => {
     const saveCanvasWithName = useCallback(
         async (name: string) => {
             const trimmed = name.trim();
-            if (!trimmed) return;
+            if (!trimmed) {
+                return;
+            }
             setSavingCanvas(true);
             setSaveStatus('Saving canvas...');
             try {
@@ -4254,18 +4425,26 @@ const SearchbaseCanvasPage: React.FC = () => {
     }, [canvasName, saveCanvasWithName]);
 
     const saveCanvasAs = useCallback(() => {
-        if (typeof window === 'undefined') return;
+        if (typeof window === 'undefined') {
+            return;
+        }
+        // eslint-disable-next-line no-alert -- A synchronous response is required before discarding, deleting, or naming this item.
         const name = window.prompt('Save canvas as', canvasName);
-        if (!name) return;
+        if (!name) {
+            return;
+        }
         void saveCanvasWithName(name);
     }, [canvasName, saveCanvasWithName]);
 
     const loadCanvasByName = useCallback(
         async (name: string) => {
-            if (!name) return;
+            if (!name) {
+                return;
+            }
             if (
                 (canvasDirty || hasUnsavedCurrentCanvas) &&
                 typeof window !== 'undefined' &&
+                // eslint-disable-next-line no-alert -- A synchronous response is required before discarding, deleting, or naming this item.
                 !window.confirm('Discard unsaved canvas changes?')
             ) {
                 return;
@@ -4319,7 +4498,10 @@ const SearchbaseCanvasPage: React.FC = () => {
     );
 
     const deleteActiveCanvas = useCallback(async () => {
-        if (!activeSavedCanvasName || typeof window === 'undefined') return;
+        if (!activeSavedCanvasName || typeof window === 'undefined') {
+            return;
+        }
+        // eslint-disable-next-line no-alert -- A synchronous response is required before discarding, deleting, or naming this item.
         if (!window.confirm(`Delete saved canvas "${activeSavedCanvasName}"?`)) {
             return;
         }
@@ -4366,11 +4548,15 @@ const SearchbaseCanvasPage: React.FC = () => {
                             : tile
                     );
                 });
-                if (!replaced) return;
+                if (!replaced) {
+                    return;
+                }
                 clearObservedNoData([replaceTileId]);
                 clearTileResultCache([replaceTileId]);
                 setOverlayFieldsByTile((current) => {
-                    if (!current.has(replaceTileId)) return current;
+                    if (!current.has(replaceTileId)) {
+                        return current;
+                    }
                     const next = new Map(current);
                     next.delete(replaceTileId);
                     return next;
@@ -4411,19 +4597,27 @@ const SearchbaseCanvasPage: React.FC = () => {
 
     const addRecords = useCallback(
         (selected: SearchbaseRecord[]) => {
-            if (selected.length === 0 || replaceTileId) return;
+            if (selected.length === 0 || replaceTileId) {
+                return;
+            }
             const seen = new Set(tiles.map((tile) => tile.searchName));
             const additions: CanvasTile[] = [];
             for (const record of selected) {
-                if (seen.has(record.searchName)) continue;
+                if (seen.has(record.searchName)) {
+                    continue;
+                }
                 seen.add(record.searchName);
                 additions.push(createTile(record.searchName));
             }
-            if (additions.length === 0) return;
+            if (additions.length === 0) {
+                return;
+            }
             setTiles((current) => {
                 const currentNames = new Set(current.map((tile) => tile.searchName));
                 const currentAdditions = additions.filter((tile) => {
-                    if (currentNames.has(tile.searchName)) return false;
+                    if (currentNames.has(tile.searchName)) {
+                        return false;
+                    }
                     currentNames.add(tile.searchName);
                     return true;
                 });
@@ -4447,19 +4641,25 @@ const SearchbaseCanvasPage: React.FC = () => {
     const removeTile = useCallback((tileId: string) => {
         setTiles((current) => current.filter((tile) => tile.id !== tileId));
         setRunningTileIds((current) => {
-            if (!current.has(tileId)) return current;
+            if (!current.has(tileId)) {
+                return current;
+            }
             const next = new Set(current);
             next.delete(tileId);
             return next;
         });
         setTileRefreshCounts((current) => {
-            if (!(tileId in current)) return current;
+            if (!(tileId in current)) {
+                return current;
+            }
             const next = { ...current };
             delete next[tileId];
             return next;
         });
         setOverlayFieldsByTile((current) => {
-            if (!current.has(tileId)) return current;
+            if (!current.has(tileId)) {
+                return current;
+            }
             const next = new Map(current);
             next.delete(tileId);
             return next;
@@ -4470,7 +4670,9 @@ const SearchbaseCanvasPage: React.FC = () => {
 
     const runTile = useCallback((tileId: string) => {
         setRunningTileIds((current) => {
-            if (current.has(tileId)) return current;
+            if (current.has(tileId)) {
+                return current;
+            }
             const next = new Set(current);
             next.add(tileId);
             return next;
@@ -4478,11 +4680,13 @@ const SearchbaseCanvasPage: React.FC = () => {
     }, []);
 
     const cancelAutoAdvance = useCallback((message?: string) => {
-        if (!autoAdvanceRunRef.current) return;
+        if (!autoAdvanceRunRef.current) {
+            return;
+        }
         autoAdvanceExpectedTokensRef.current.clear();
         autoAdvanceRunRef.current = null;
         setAutoAdvanceRun(null);
-        if (message) setSaveStatus(message);
+        if (message) {setSaveStatus(message);}
     }, []);
 
     const stopTile = useCallback(
@@ -4491,7 +4695,9 @@ const SearchbaseCanvasPage: React.FC = () => {
                 'Auto advance stopped because a running tile was stopped.'
             );
             setRunningTileIds((current) => {
-                if (!current.has(tileId)) return current;
+                if (!current.has(tileId)) {
+                    return current;
+                }
                 const next = new Set(current);
                 next.delete(tileId);
                 return next;
@@ -4531,7 +4737,7 @@ const SearchbaseCanvasPage: React.FC = () => {
             userStoppedRef.current = false;
             setRunningTileIds((current) => {
                 const next = new Set(current);
-                for (const tileId of pageTileIds) next.add(tileId);
+                for (const tileId of pageTileIds) {next.add(tileId);}
                 return next;
             });
             setSaveStatus(
@@ -4553,10 +4759,14 @@ const SearchbaseCanvasPage: React.FC = () => {
         (tileId: string, settledRefreshToken: number) => {
             const expectedRefreshToken =
                 autoAdvanceExpectedTokensRef.current.get(tileId);
-            if (expectedRefreshToken !== settledRefreshToken) return;
+            if (expectedRefreshToken !== settledRefreshToken) {
+                return;
+            }
 
-            const current = autoAdvanceRunRef.current;
-            if (!current || !current.pendingTileIds.includes(tileId)) return;
+            const {current} = autoAdvanceRunRef;
+            if (!current || !current.pendingTileIds.includes(tileId)) {
+                return;
+            }
 
             autoAdvanceExpectedTokensRef.current.delete(tileId);
             const pendingTileIds = settleAutoAdvanceTile(
@@ -4635,7 +4845,7 @@ const SearchbaseCanvasPage: React.FC = () => {
         }
 
         const timeoutId = window.setTimeout(() => {
-            const current = autoAdvanceRunRef.current;
+            const {current} = autoAdvanceRunRef;
             if (
                 !current ||
                 current.sessionId !== autoAdvanceRun.sessionId ||
@@ -4670,7 +4880,7 @@ const SearchbaseCanvasPage: React.FC = () => {
     }, [autoAdvanceRun, beginAutoAdvancePage]);
 
     useEffect(() => {
-        const current = autoAdvanceRunRef.current;
+        const {current} = autoAdvanceRunRef;
         if (
             current &&
             current.canvasSignature !== currentCanvasSignature
@@ -4683,14 +4893,14 @@ const SearchbaseCanvasPage: React.FC = () => {
 
     const runVisibleTiles = useCallback(() => {
         userStoppedRef.current = false;
-        const tiles = runnableVisibleTilesRef.current.filter(
+        const runnableTiles = runnableVisibleTilesRef.current.filter(
             (tile) => !runningTileIdsRef.current.has(tile.id)
         );
-        const tileIds = tiles.map((tile) => tile.id);
+        const tileIds = runnableTiles.map((tile) => tile.id);
         canvasDebug('[canvas/run-visible] entry', {
             tileIds,
             userStopped: userStoppedRef.current,
-            runnableCount: tiles.length,
+            runnableCount: runnableTiles.length,
         });
         if (tileIds.length === 0) {
             canvasDebug('[canvas/run-visible] bail-out', { reason: 'no_runnable_tiles' });
@@ -4737,14 +4947,14 @@ const SearchbaseCanvasPage: React.FC = () => {
                 canvasDebug('[canvas/auto-run] bail-out', { reason: 'user_stopped' });
                 return;
             }
-            const tiles = runnableVisibleTilesRef.current;
-            const hasIdleVisible = tiles.some(
+            const runnableTiles = runnableVisibleTilesRef.current;
+            const hasIdleVisible = runnableTiles.some(
                 (tile) => !runningTileIdsRef.current.has(tile.id)
             );
             if (!hasIdleVisible) {
                 canvasDebug('[canvas/auto-run] bail-out', {
                     reason: 'no_idle_visible',
-                    runnableCount: tiles.length,
+                    runnableCount: runnableTiles.length,
                     runningCount: runningTileIdsRef.current.size,
                 });
                 return;
@@ -4752,8 +4962,8 @@ const SearchbaseCanvasPage: React.FC = () => {
             canvasDebug('[canvas/auto-run] firing', {
                 page: clampedPageIndex + 1,
                 pageSize,
-                runnableCount: tiles.length,
-                tileIds: tiles.map((tile) => tile.id),
+                runnableCount: runnableTiles.length,
+                tileIds: runnableTiles.map((tile) => tile.id),
                 userStopped: userStoppedRef.current,
             });
             runVisibleTilesRef.current();
@@ -4869,11 +5079,15 @@ const SearchbaseCanvasPage: React.FC = () => {
 
     const handleDragEnd = useCallback((event: DragEndEvent) => {
         const { active, over } = event;
-        if (!over || active.id === over.id) return;
+        if (!over || active.id === over.id) {
+            return;
+        }
         setTiles((current) => {
             const oldIndex = current.findIndex((tile) => tile.id === active.id);
             const newIndex = current.findIndex((tile) => tile.id === over.id);
-            if (oldIndex < 0 || newIndex < 0) return current;
+            if (oldIndex < 0 || newIndex < 0) {
+                return current;
+            }
             return arrayMove(current, oldIndex, newIndex);
         });
     }, []);
@@ -4899,6 +5113,7 @@ const SearchbaseCanvasPage: React.FC = () => {
         if (
             (canvasDirty || hasUnsavedCurrentCanvas) &&
             typeof window !== 'undefined' &&
+            // eslint-disable-next-line no-alert -- A synchronous response is required before discarding, deleting, or naming this item.
             !window.confirm('Discard unsaved canvas changes?')
         ) {
             return;
@@ -5003,6 +5218,85 @@ const SearchbaseCanvasPage: React.FC = () => {
         );
     };
 
+    const renderCanvasContents = () => {
+      if (tiles.length === 0) {
+        return (
+                        <div className="flex min-h-[calc(100vh-280px)] items-center justify-center rounded-md border border-dashed   shadow-sm sui-border-weak sui-bg-transparent">
+                            <div className="mx-auto max-w-sm px-6 text-center">
+                                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-md ring-1 sui-bg-notification-info sui-color-active sui-focus-ring">
+                                    <Plus className="h-7 w-7" />
+                                </div>
+                                <h2 className="mt-4 text-2xl font-black  sui-color-active">
+                                    No tiles yet
+                                </h2>
+                                <p className="mt-2 text-sm font-medium leading-6  sui-color-default">
+                                    Start with the catalogue, add the searches you want, then run or present the canvas.
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setReplaceTileId(null);
+                                        setBrowserOpen(true);
+                                    }}
+                                    className="mt-5 inline-flex items-center gap-2 rounded-md sui-bg-accent px-4 py-2 text-sm font-black sui-color-active transition sui-hover-bg-accent focus:outline-none focus:ring-2 sui-focus-ring"
+                                >
+                                    <PanelRightOpen className="h-4 w-4" />
+                                    Open catalogue
+                                </button>
+                            </div>
+                        </div>
+                    );
+      }
+      if (filteredTiles.length === 0) {
+        return (
+                        <div className="flex min-h-[360px] items-center justify-center rounded-md border border-dashed   shadow-sm sui-border-weak sui-bg-transparent">
+                            <div className="mx-auto max-w-sm px-6 text-center">
+                                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-md   sui-bg-popup sui-color-default">
+                                    <Search className="h-7 w-7" />
+                                </div>
+                                <h2 className="mt-4 text-xl font-black  sui-color-active">
+                                    {hasTileResultFilter
+                                        ? 'No tiles in this result state'
+                                        : 'No matching tiles'}
+                                </h2>
+                                <p className="mt-2 text-sm font-medium leading-6  sui-color-default">
+                                    {hasTileResultFilter
+                                        ? 'Run searches from the All view, or switch result filters after results come back.'
+                                        : 'Try a different app, tile name, tag, category, or SPL fragment.'}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setTileSearchQuery('');
+                                        setTileResultFilter('all');
+                                        setTileAppFilter(ALL);
+                                    }}
+                                    className="mt-5 inline-flex items-center gap-2 rounded-md  px-4 py-2 text-sm font-black  transition  focus:outline-none focus:ring-2 sui-focus-ring sui-bg-section sui-color-active sui-hover-bg-section"
+                                >
+                                    <X className="h-4 w-4" />
+                                    {hasTileResultFilter ? 'Clear filters' : 'Clear search'}
+                                </button>
+                            </div>
+                        </div>
+                    );
+      }
+      return (
+                        <DndContext
+                            sensors={sensors}
+                            collisionDetection={closestCenter}
+                            onDragEnd={handleDragEnd}
+                        >
+                            <SortableContext
+                                items={visibleTiles.map((tile) => tile.id)}
+                                strategy={rectSortingStrategy}
+                            >
+                                <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
+                                    {visibleTiles.map((tile) => renderCanvasTile(tile))}
+                                </div>
+                            </SortableContext>
+                        </DndContext>
+                    );
+    };
     return (
         <div
             className="relative min-h-screen overflow-x-hidden font-sans sui-bg-page sui-color-default"
@@ -5086,15 +5380,14 @@ const SearchbaseCanvasPage: React.FC = () => {
                         </div>
 
                         <span className="sr-only" aria-live="polite">
-                            {catalogueError
-                                ? catalogueError
-                                : loadingCatalogue
+                            {catalogueError || (loadingCatalogue
                                 ? 'Loading catalogue'
                                 : autoAdvanceStatusText ||
                                   saveStatus ||
-                                  (canvasDirty ? 'Unsaved changes' : '')}
+                                  (canvasDirty ? 'Unsaved changes' : ''))}
                         </span>
                         <div className="flex flex-wrap items-center justify-end gap-2">
+                            <AskAi context={canvasNameDisplay} range={range} />
                             <Button
                                 appearance="secondary"
                                 disabled={savingCanvas || tiles.length === 0}
@@ -5297,7 +5590,7 @@ const SearchbaseCanvasPage: React.FC = () => {
                                 value={activeSavedCanvasName ?? ''}
                                 onChange={(event) => {
                                     const name = event.target.value;
-                                    if (name) void loadCanvasByName(name);
+                                    if (name) {void loadCanvasByName(name);}
                                 }}
                                 disabled={savingCanvas || autoAdvanceActive}
                                 className="h-9 w-[250px] shrink-0 rounded-md border   px-3 text-sm font-semibold  outline-none transition sui-focus-border-info focus:ring-2 sui-focus-ring disabled:cursor-not-allowed disabled:opacity-50 sui-border-default sui-bg-page sui-color-active sui-focus-ring"
@@ -5339,13 +5632,11 @@ const SearchbaseCanvasPage: React.FC = () => {
                             </select>
                         </div>
                         <div className="min-w-0 flex-1 truncate text-xs font-semibold  sui-color-default">
-                            {catalogueError
-                                ? catalogueError
-                                : loadingCatalogue
+                            {catalogueError || (loadingCatalogue
                                 ? 'Loading catalogue...'
                                 : autoAdvanceStatusText ||
                                   saveStatus ||
-                                  (canvasDirty ? 'Unsaved changes' : 'Ready')}
+                                  (canvasDirty ? 'Unsaved changes' : 'Ready'))}
                         </div>
                     </div>
                 </header>
@@ -5356,12 +5647,12 @@ const SearchbaseCanvasPage: React.FC = () => {
                             <span id="searchbase-tile-search-label" className="sr-only">
                                 Search tiles by name or query
                             </span>
-                            <ThemeAwareSearch
+                            <CanvasSearch
                                 value={tileSearchQuery}
                                 onChange={(_event, { value }) =>
                                     setTileSearchQuery(value)
                                 }
-                                placeholder="Search tiles by name or query..."
+                                placeholder="Search tiles by name or SPL"
                                 disabled={tiles.length === 0 || autoAdvanceActive}
                                 labelledBy="searchbase-tile-search-label"
                             />
@@ -5369,7 +5660,7 @@ const SearchbaseCanvasPage: React.FC = () => {
                         <div
                             role="group"
                             aria-label="Filter tiles by last observed search result"
-                            className="inline-flex h-11 max-w-full overflow-hidden rounded-md border   p-1 sui-border-default sui-bg-page"
+                            className="inline-flex min-h-11 max-w-full flex-wrap gap-1 rounded-md border p-1 sui-border-default sui-bg-page"
                         >
                             {TILE_RESULT_FILTER_OPTIONS.filter((option) =>
                                 tileResultFilterIsVisible(
@@ -5382,14 +5673,28 @@ const SearchbaseCanvasPage: React.FC = () => {
                                     option.value === 'all'
                                         ? appFilteredTiles.length
                                         : resultFilterCounts[option.value];
-                                const Icon =
-                                    option.value === 'failed'
-                                        ? CircleX
-                                        : option.value === 'needs_attention'
-                                        ? AlertCircle
-                                        : option.value === 'working'
-                                        ? Check
-                                        : SlidersHorizontal;
+                                let Icon;
+                                if (option.value === 'failed') {
+                                    Icon = CircleX;
+                                } else if (option.value === 'needs_attention') {
+                                    Icon = AlertCircle;
+                                } else if (option.value === 'working') {
+                                    Icon = Check;
+                                } else {
+                                    Icon = SlidersHorizontal;
+                                }
+                                let filterButtonClass;
+                                if (selected) {
+                                  if (option.value === 'failed') {
+                                    filterButtonClass = 'sui-bg-notification-negative shadow-sm sui-color-active';
+                                  } else {
+                                    filterButtonClass = 'sui-bg-section shadow-sm sui-color-active';
+                                  }
+                                } else if (option.value === 'failed') {
+                                  filterButtonClass = 'sui-color-negative sui-hover-bg-notification-negative sui-hover-color-active';
+                                } else {
+                                  filterButtonClass = 'sui-color-default sui-hover-bg-overlay sui-hover-color-active';
+                                }
                                 return (
                                     <button
                                         key={option.value}
@@ -5399,14 +5704,8 @@ const SearchbaseCanvasPage: React.FC = () => {
                                         title={option.title}
                                         aria-pressed={selected}
                                         className={cn(
-                                            'inline-flex min-w-0 items-center gap-1.5 rounded px-2.5 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-55 focus:outline-none focus:ring-2 sui-focus-ring sm:px-3',
-                                            selected
-                                                ? option.value === 'failed'
-                                                    ? 'sui-bg-notification-negative shadow-sm sui-color-active'
-                                                    : 'sui-bg-section  shadow-sm sui-bg-section sui-color-active'
-                                                : option.value === 'failed'
-                                                ? 'sui-color-negative sui-hover-bg-negative sui-hover-color-negative'
-                                                : 'sui-color-muted   sui-color-default sui-hover-bg-overlay sui-hover-color-active'
+                                            'inline-flex min-h-8 items-center gap-1.5 rounded px-2.5 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-55 focus:outline-none focus:ring-2 sui-focus-ring sm:px-3',
+                                            filterButtonClass
                                         )}
                                     >
                                         <Icon className="h-3.5 w-3.5 flex-shrink-0" />
@@ -5415,8 +5714,8 @@ const SearchbaseCanvasPage: React.FC = () => {
                                             className={cn(
                                                 'rounded-full px-1.5 py-0.5 text-xs leading-none',
                                                 selected
-                                                    ? 'sui-bg-section sui-color-current sui-bg-page'
-                                                    : 'sui-bg-section  sui-bg-popup sui-color-default'
+                                                    ? 'sui-bg-page sui-color-active'
+                                                    : 'sui-bg-popup sui-color-default'
                                             )}
                                         >
                                             {count.toLocaleString()}
@@ -5501,77 +5800,7 @@ const SearchbaseCanvasPage: React.FC = () => {
                         )}
                     </div>
 
-                    {tiles.length === 0 ? (
-                        <div className="flex min-h-[calc(100vh-280px)] items-center justify-center rounded-md border border-dashed   shadow-sm sui-border-weak sui-bg-transparent">
-                            <div className="mx-auto max-w-sm px-6 text-center">
-                                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-md ring-1 sui-bg-notification-info sui-color-active sui-focus-ring">
-                                    <Plus className="h-7 w-7" />
-                                </div>
-                                <h2 className="mt-4 text-2xl font-black  sui-color-active">
-                                    No tiles yet
-                                </h2>
-                                <p className="mt-2 text-sm font-medium leading-6  sui-color-default">
-                                    Start with the catalogue, add the searches you want, then run or present the canvas.
-                                </p>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setReplaceTileId(null);
-                                        setBrowserOpen(true);
-                                    }}
-                                    className="mt-5 inline-flex items-center gap-2 rounded-md sui-bg-accent px-4 py-2 text-sm font-black sui-color-active transition sui-hover-bg-accent focus:outline-none focus:ring-2 sui-focus-ring"
-                                >
-                                    <PanelRightOpen className="h-4 w-4" />
-                                    Open catalogue
-                                </button>
-                            </div>
-                        </div>
-                    ) : filteredTiles.length === 0 ? (
-                        <div className="flex min-h-[360px] items-center justify-center rounded-md border border-dashed   shadow-sm sui-border-weak sui-bg-transparent">
-                            <div className="mx-auto max-w-sm px-6 text-center">
-                                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-md   sui-bg-popup sui-color-default">
-                                    <Search className="h-7 w-7" />
-                                </div>
-                                <h2 className="mt-4 text-xl font-black  sui-color-active">
-                                    {hasTileResultFilter
-                                        ? 'No tiles in this result state'
-                                        : 'No matching tiles'}
-                                </h2>
-                                <p className="mt-2 text-sm font-medium leading-6  sui-color-default">
-                                    {hasTileResultFilter
-                                        ? 'Run searches from the All view, or switch result filters after results come back.'
-                                        : 'Try a different app, tile name, tag, category, or SPL fragment.'}
-                                </p>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setTileSearchQuery('');
-                                        setTileResultFilter('all');
-                                        setTileAppFilter(ALL);
-                                    }}
-                                    className="mt-5 inline-flex items-center gap-2 rounded-md  px-4 py-2 text-sm font-black  transition  focus:outline-none focus:ring-2 sui-focus-ring sui-bg-section sui-color-active sui-hover-bg-section"
-                                >
-                                    <X className="h-4 w-4" />
-                                    {hasTileResultFilter ? 'Clear filters' : 'Clear search'}
-                                </button>
-                            </div>
-                        </div>
-                    ) : (
-                        <DndContext
-                            sensors={sensors}
-                            collisionDetection={closestCenter}
-                            onDragEnd={handleDragEnd}
-                        >
-                            <SortableContext
-                                items={visibleTiles.map((tile) => tile.id)}
-                                strategy={rectSortingStrategy}
-                            >
-                                <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
-                                    {visibleTiles.map((tile) => renderCanvasTile(tile))}
-                                </div>
-                            </SortableContext>
-                        </DndContext>
-                    )}
+                    {renderCanvasContents()}
                 </main>
             </div>
 

@@ -14,8 +14,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value && typeof value === "object" && !Array.isArray(value));
 
 const hasBoundedAliases = (site: unknown): boolean => {
-  if (!isRecord(site)) return false;
-  const aliases = site.aliases;
+  if (!isRecord(site)) {
+    return false;
+  }
+  const {aliases} = site;
   return (
     aliases === undefined ||
     (Array.isArray(aliases) && aliases.length <= MAX_CUSTOMER_TOPOLOGY_SITE_ALIASES)
@@ -24,10 +26,14 @@ const hasBoundedAliases = (site: unknown): boolean => {
 
 /** Return whether a persisted topology has a bounded, renderable collection shape. */
 export const hasBoundedCustomerTopology = (topology: unknown): boolean => {
-  if (!isRecord(topology)) return false;
-  const sites = topology.sites;
-  const links = topology.links;
-  if (!Array.isArray(sites) || !Array.isArray(links)) return false;
+  if (!isRecord(topology)) {
+    return false;
+  }
+  const {sites} = topology;
+  const {links} = topology;
+  if (!Array.isArray(sites) || !Array.isArray(links)) {
+    return false;
+  }
   if (
     sites.length > MAX_CUSTOMER_TOPOLOGY_SITES ||
     links.length > MAX_CUSTOMER_TOPOLOGY_LINKS

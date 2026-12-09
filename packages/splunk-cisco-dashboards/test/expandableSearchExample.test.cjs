@@ -27,7 +27,7 @@ test('opening dispatches once; closing aborts and suppresses late results; reope
 test('closed sections never mount the component that owns the search effect',()=>{
  let open=false;
  const hooks={...React,useState:initial=>[typeof initial==='boolean'?open:initial,next=>{open=typeof next==='function'?next(open):next;}],useEffect(){assert.fail('Closed section must not execute an effect');}};
- const page=load('index.tsx',{react:hooks,'@/common/services/splunkSearchService':{runManagedSearch(){assert.fail('Closed section must not search');}},'./config':{EXAMPLE_TABS},'./lifecycle':{startSectionSearch}});
+ const page=load('index.tsx',{react:hooks,'@/common/services/splunkSearchService':{runManagedSearch(){assert.fail('Closed section must not search');}},'./config':{EXAMPLE_TABS},'./lifecycle':{startSectionSearch},'@/common/lib/searchResultKeys':load('../../common/lib/searchResultKeys.ts')});
  const props={section:EXAMPLE_TABS[0].sections[0],earliest:'-4h',onStart(){}};
  const walk=(node,fn)=>{if(!node||typeof node!=='object')return;fn(node);React.Children.forEach(node.props?.children,c=>walk(c,fn));};
  let tree=page.ExpandableSection(props),owned=[];walk(tree,n=>{if(n.type===page.SectionResults)owned.push(n);});assert.equal(owned.length,0);

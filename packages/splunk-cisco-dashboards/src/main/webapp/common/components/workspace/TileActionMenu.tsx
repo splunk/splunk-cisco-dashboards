@@ -12,7 +12,7 @@ import {
   EyeOff,
   Trash2,
 } from "@/common/icons/SuiIcon";
-import { splunkSearchbaseEditUrl } from "@/common/lib/splunkSearchUrl";
+import { splunkSearchbaseUrl } from "@/common/lib/splunkSearchUrl";
 
 export interface TileRemovalAction {
   kind: "hide" | "remove";
@@ -108,9 +108,11 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
   };
 
   const openInSearchbase = () => {
-    if (!searchbaseId) return;
+    if (!searchbaseId) {
+        return;
+    }
     window.open(
-      splunkSearchbaseEditUrl(searchbaseId),
+      splunkSearchbaseUrl(searchbaseId),
       "_blank",
       "noopener,noreferrer",
     );
@@ -121,15 +123,51 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
   const expand = () => onExpand?.(toggleRef.current);
 
   const removeOrHide = () => {
-    if (!removalAction) return;
+    if (!removalAction) {
+        return;
+    }
     removalAction.onClick();
     actionEnvironment?.announce(`${removalAction.label}.`);
     window.requestAnimationFrame(() => actionEnvironment?.returnFocus());
   };
 
-  return (
-    <>
-      {openInSearchHref ? (
+  const renderSearchMenuItem = () => {
+    if (openInSearchHref) {
+      return (
+            <Menu.Item
+              description="Opens new window"
+              openInNewContext
+              startAdornment={
+                <ActionIcon>
+                  <ExternalLink />
+                </ActionIcon>
+              }
+              to={openInSearchHref}
+            >
+              Open in Search
+            </Menu.Item>
+          );
+    }
+    if (onOpenInSearch) {
+      return (
+            <Menu.Item
+              description="Opens new window"
+              onClick={openInSearch}
+              startAdornment={
+                <ActionIcon>
+                  <ExternalLink />
+                </ActionIcon>
+              }
+            >
+              Open in Search
+            </Menu.Item>
+          );
+    }
+    return null;
+  };
+  const renderSearchButton = () => {
+    if (openInSearchHref) {
+      return (
         <Button
           appearance="subtle"
           data-tile-control="true"
@@ -140,7 +178,10 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
           target="_blank"
           to={openInSearchHref}
         />
-      ) : onOpenInSearch ? (
+      );
+    }
+    if (onOpenInSearch) {
+      return (
         <Button
           appearance="subtle"
           data-tile-control="true"
@@ -149,7 +190,13 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
           label={`Open ${label} in Search`}
           onClick={onOpenInSearch}
         />
-      ) : null}
+      );
+    }
+    return null;
+  };
+  return (
+    <>
+      {renderSearchButton()}
       <Dropdown
         focusToggleReasons={["escapeKey", "tabKey", "toggleClick"]}
         toggle={
@@ -165,32 +212,7 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
       >
         <Menu>
           <Menu.Heading title>Tile actions</Menu.Heading>
-          {openInSearchHref ? (
-            <Menu.Item
-              description="Opens new window"
-              openInNewContext
-              startAdornment={
-                <ActionIcon>
-                  <ExternalLink />
-                </ActionIcon>
-              }
-              to={openInSearchHref}
-            >
-              Open in Search
-            </Menu.Item>
-          ) : onOpenInSearch ? (
-            <Menu.Item
-              description="Opens new window"
-              onClick={openInSearch}
-              startAdornment={
-                <ActionIcon>
-                  <ExternalLink />
-                </ActionIcon>
-              }
-            >
-              Open in Search
-            </Menu.Item>
-          ) : null}
+          {renderSearchMenuItem()}
           {searchbaseId && (
             <Menu.Item
               description="Opens new window"

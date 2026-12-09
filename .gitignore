@@ -34,6 +34,8 @@
 !/packages/splunk-cisco-dashboards/test/operationsQualification.test.cjs
 !/packages/splunk-cisco-dashboards/test/expandableSearchExample.test.cjs
 !/packages/splunk-cisco-dashboards/test/refinedSignalRail.test.cjs
+!/packages/splunk-cisco-dashboards/test/factoryReset.test.cjs
+!/packages/splunk-cisco-dashboards/test/askSearchbase.test.cjs
 /tests/
 
 # Operating-system, editor, and document artifacts.

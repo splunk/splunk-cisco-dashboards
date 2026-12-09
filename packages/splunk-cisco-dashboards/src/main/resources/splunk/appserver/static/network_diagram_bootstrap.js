@@ -10,9 +10,8 @@
  * don't leave browsers running a stale broken bundle while we're
  * still iterating on the diagram authoring experience.
  */
-var scdAssetVersion = Date.now();
 require([
-    '/static/app/splunk-cisco-dashboards/pages/network_diagram.js?v=' + scdAssetVersion,
-], function () {
+    `/static/app/splunk-cisco-dashboards/pages/network_diagram.js?v=${Date.now()}`,
+], () => {
     // The React bundle self-initializes on load.
 });

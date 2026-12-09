@@ -10,7 +10,9 @@ export const THOUSAND_EYES_APP_URL = `https://${THOUSAND_EYES_APP_HOST}/`;
 export const normalizeThousandEyesLink = (
   value: unknown,
 ): string | undefined => {
-  if (typeof value !== "string" || !value.trim()) return undefined;
+  if (typeof value !== "string" || !value.trim()) {
+    return undefined;
+  }
 
   try {
     const url = new URL(value.trim());
@@ -29,7 +31,9 @@ export const normalizeThousandEyesLink = (
 export const buildThousandEyesTestLink = (
   teTestId?: string,
 ): string | undefined => {
-  if (!teTestId) return undefined;
+  if (!teTestId) {
+    return undefined;
+  }
   return `${THOUSAND_EYES_APP_URL}network-app-synthetics/views/?testId=${encodeURIComponent(
     teTestId,
   )}`;

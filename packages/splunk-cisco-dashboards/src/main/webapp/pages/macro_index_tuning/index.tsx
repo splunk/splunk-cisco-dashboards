@@ -29,6 +29,8 @@ import Text from '@splunk/react-ui/Text';
 import Typography from '@splunk/react-ui/Typography';
 import { variables } from '@splunk/themes';
 import styled from 'styled-components';
+import { SplSyntax } from '@/common/components/SplSyntax';
+import AskAiSetup from "@/common/components/AskAiSetup";
 
 import { useAppThemeControls } from '@/common/theme/AppThemeProvider';
 
@@ -755,7 +757,9 @@ export const selectApplicableDataModelRequirements = (
   requirements: readonly DataModelRequirement[],
   detectedCapabilityIds: ReadonlySet<string> | null,
 ): readonly DataModelRequirement[] => {
-  if (detectedCapabilityIds === null) return requirements;
+  if (detectedCapabilityIds === null) {
+    return requirements;
+  }
   return requirements.filter(
     (requirement) =>
       !requirement.applicableCapabilities?.length ||
@@ -941,11 +945,15 @@ const CimModelEditorPath = styled.p`
 `;
 
 const normalizeText = (value: unknown): string =>
-  Array.isArray(value)
-    ? value.map((item) => String(item)).join(", ")
-    : value == null
-      ? ""
-      : String(value);
+  {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item)).join(", ");
+  } if (value == null) {
+    return "";
+  }
+    return String(value);
+
+};
 
 const normalizeMultiValue = (value: unknown): string[] => {
   if (Array.isArray(value)) {
@@ -1003,7 +1011,9 @@ const groupSetupChangesByTargetApp = (
 
 const normalizeDefinitionFormat = (value: unknown): DefinitionFormat => {
   const normalized = normalizeText(value).trim();
-  if (normalized === "indexOr") return "indexOr";
+  if (normalized === "indexOr") {
+    return "indexOr";
+  }
   return "indexIn";
 };
 
@@ -1015,7 +1025,9 @@ const parseSearchResult = (
   > = DEFAULT_TUNING_MACRO_CATALOG.macroConfigByName,
 ): MacroRow | null => {
   const macro = normalizeText(row.macro).trim();
-  if (!macro) return null;
+  if (!macro) {
+    return null;
+  }
   const config = getMacroConfig(macro, macroConfigByName);
   const rowTargetApp = normalizeText(row.target_app ?? row.app).trim();
   return {
@@ -1038,7 +1050,9 @@ const formatNumber = (value: number): string =>
   new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value);
 
 const getSplunkLocale = (): string => {
-  if (typeof window === "undefined") return "en-US";
+  if (typeof window === "undefined") {
+    return "en-US";
+  }
   const localeMatch = window.location.pathname.match(
     /^\/([a-z]{2}-[A-Z]{2})\//,
   );
@@ -1077,9 +1091,13 @@ const isIntegratedSetupView = (): boolean =>
   typeof window !== "undefined" && /\/setup\/?$/.test(window.location.pathname);
 
 const readDetectedSetupCapabilityIds = (): ReadonlySet<string> | null => {
-  if (typeof document === "undefined") return null;
+  if (typeof document === "undefined") {
+    return null;
+  }
   const setupRoot = document.getElementById("scd-setup-root");
-  if (setupRoot?.dataset.scdSetupDiscoveryState !== "ready") return null;
+  if (setupRoot?.dataset.scdSetupDiscoveryState !== "ready") {
+    return null;
+  }
   return new Set(
     (setupRoot.dataset.scdSetupDetectedCapabilities || "")
       .split(",")
@@ -1119,7 +1137,7 @@ const extractIndexTokens = (definition: string): string[] => {
   let match = equalityPattern.exec(definition);
   while (match) {
     const token = cleanIndexToken(match[1]);
-    if (token) tokens.add(token);
+    if (token) {tokens.add(token);}
     match = equalityPattern.exec(definition);
   }
 
@@ -1332,7 +1350,9 @@ export const buildAdditiveCimDraftDefinition = (
   const normalizedDiscoveredIndexes = Array.from(
     new Set(discoveredIndexes.map(cleanIndexToken).filter(Boolean)),
   );
-  if (!normalizedDiscoveredIndexes.length) return currentDefinition;
+  if (!normalizedDiscoveredIndexes.length) {
+    return currentDefinition;
+  }
 
   const currentIndexes = extractIndexTokens(currentDefinition);
   const isEmptyAllowlistPlaceholder = currentDefinition.trim() === "()";
@@ -1353,7 +1373,9 @@ export const buildAdditiveCimDraftDefinition = (
   const newIndexes = normalizedDiscoveredIndexes.filter(
     (index) => !currentIndexSet.has(index),
   );
-  if (!newIndexes.length) return currentDefinition;
+  if (!newIndexes.length) {
+    return currentDefinition;
+  }
 
   return formatMacroDefinition(
     [...currentIndexes, ...newIndexes],
@@ -1438,7 +1460,9 @@ const groupRowsByTargetApp = (rows: EditableMacroRow[]): RowGroup[] => {
 };
 
 const rowMatchesFilter = (row: EditableMacroRow, terms: string[]): boolean => {
-  if (!terms.length) return true;
+  if (!terms.length) {
+    return true;
+  }
   const haystack = [
     row.macro,
     row.description,
@@ -1455,16 +1479,24 @@ const rowMatchesFilter = (row: EditableMacroRow, terms: string[]): boolean => {
 };
 
 const extractSplunkError = (payload: unknown): string | null => {
-  if (!payload || typeof payload !== "object") return null;
-  const messages = (payload as { messages?: unknown }).messages;
-  if (!Array.isArray(messages)) return null;
+  if (!payload || typeof payload !== "object") {
+    return null;
+  }
+  const {messages} = (payload as { messages?: unknown });
+  if (!Array.isArray(messages)) {
+    return null;
+  }
   const match = messages.find((message) => {
-    if (!message || typeof message !== "object") return false;
+    if (!message || typeof message !== "object") {
+        return false;
+    }
     const type = String((message as { type?: unknown }).type ?? "");
     return /error|fatal/i.test(type);
   });
-  if (!match || typeof match !== "object") return null;
-  const text = (match as { text?: unknown }).text;
+  if (!match || typeof match !== "object") {
+    return null;
+  }
+  const {text} = (match as { text?: unknown });
   return typeof text === "string" && text.trim() ? text.trim() : null;
 };
 
@@ -1707,23 +1739,31 @@ const parseDataModelAcceleration = (
 ): DataModelAcceleration | null => {
   const app = normalizeText(row.app).trim();
   const model = normalizeText(row.title).trim();
-  if (!app || !model) return null;
+  if (!app || !model) {
+    return null;
+  }
 
   const id = `${app}:${model}`;
   const requirement = requirementsById.get(id);
-  if (!requirement) return null;
+  if (!requirement) {
+    return null;
+  }
   const disabled = isTrueConfigValue(row.disabled);
   const enabled = isTrueConfigValue(row.acceleration) && !disabled;
+  let accelerationStatus;
+  if (disabled) {
+    accelerationStatus = "Data model is disabled";
+  } else if (enabled) {
+    accelerationStatus = "Acceleration enabled";
+  } else {
+    accelerationStatus = "Acceleration is not enabled";
+  }
   return {
     ...requirement,
     state: enabled ? "enabled" : "disabled",
     earliestTime: normalizeText(row.earliest_time).trim(),
     allowOldSummaries: isTrueConfigValue(row.allow_old_summaries),
-    message: disabled
-      ? "Data model is disabled"
-      : enabled
-        ? "Acceleration enabled"
-        : "Acceleration is not enabled",
+    message: accelerationStatus,
   };
 };
 
@@ -1741,12 +1781,14 @@ const buildDataModelAccelerationInventory = (
   const inventoryById = new Map<string, DataModelAcceleration>();
   rows.forEach((row) => {
     const item = parseDataModelAcceleration(row, requirementsById);
-    if (item) inventoryById.set(dataModelRequirementId(item), item);
+    if (item) {inventoryById.set(dataModelRequirementId(item), item);}
   });
 
   requirements.forEach((requirement) => {
     const id = dataModelRequirementId(requirement);
-    if (inventoryById.has(id)) return;
+    if (inventoryById.has(id)) {
+        return;
+    }
     inventoryById.set(id, {
       ...requirement,
       state: "missing",
@@ -1891,7 +1933,9 @@ function CopyButton({
   const [copyState, setCopyState] = useState<CopyState>("idle");
 
   const onCopy = useCallback(() => {
-    if (!text) return;
+    if (!text) {
+        return;
+    }
     copyTextToClipboard(text)
       .then(() => {
         setCopyState("copied");
@@ -1914,26 +1958,32 @@ function CopyButton({
 
   const icon =
     copyState === "copied" ? <Check size={16} /> : <ClipboardCopy size={16} />;
-  const buttonLabel =
-    copyState === "copied"
-      ? "Copied"
-      : copyState === "selected"
-        ? "Selected"
-        : copyState === "error"
-          ? "Copy failed"
-          : label;
+  let buttonLabel;
+  if (copyState === "copied") {
+    buttonLabel = "Copied";
+  } else if (copyState === "selected") {
+    buttonLabel = "Selected";
+  } else if (copyState === "error") {
+    buttonLabel = "Copy failed";
+  } else {
+    buttonLabel = label;
+  }
 
+  let clipboardMessage;
+  if (copyState === "selected") {
+    clipboardMessage = "Clipboard access was blocked, so the preview text was selected. Press Command-C or Ctrl-C.";
+  } else if (copyState === "error") {
+    clipboardMessage = "Clipboard access was blocked by the browser.";
+  } else {
+    clipboardMessage = undefined;
+  }
   return (
     <button
       type="button"
       onClick={onCopy}
       disabled={!text}
       title={
-        copyState === "selected"
-          ? "Clipboard access was blocked, so the preview text was selected. Press Command-C or Ctrl-C."
-          : copyState === "error"
-            ? "Clipboard access was blocked by the browser."
-            : undefined
+        clipboardMessage
       }
       className={`${lightButtonBase} sui-border-default sui-bg-section sui-color-default sui-hover-border-info sui-hover-color-info`}
     >
@@ -2148,6 +2198,12 @@ type SetupEndpointProps = {
   complete?: boolean;
 };
 
+function AccelerationGroupIcon({ checking, needsAttention }: { checking: boolean; needsAttention: boolean }) {
+  if (checking) {return <Loader2 size={14} className="shrink-0 animate-spin sui-color-info" />;}
+  if (needsAttention) {return <AlertTriangle size={14} className="shrink-0 sui-color-warning" />;}
+  return <Check size={14} className="shrink-0 sui-color-positive" />;
+}
+
 const SetupEndpointMarker = styled.span`
   display: inline-grid;
   inline-size: 30px;
@@ -2334,12 +2390,13 @@ function SetupEndpoint({
   } else if (complete) {
     endpointStatus = "Setup complete";
   }
+  const endpointLetter = isStart ? "S" : "F";
   return (
     <SetupEndpointContainer
       className={`scd-setup__endpoint is-${kind}${complete ? " is-complete" : ""}`}
     >
       <SetupEndpointMarker aria-hidden="true" className="scd-setup__endpoint-marker">
-        {complete ? <Check size={13} /> : isStart ? "S" : "F"}
+        {complete ? <Check size={13} /> : endpointLetter}
       </SetupEndpointMarker>
       <SetupEndpointCopy className="scd-setup__endpoint-copy">
         <strong>{isStart ? "START" : "FINISH"}</strong>
@@ -2632,6 +2689,10 @@ function SetupFlowShell({
 }
 
 export default function MacroIndexTuningPage(): JSX.Element {
+  return window.location.hash === "#ask-ai" ? <AskAiSetup /> : <MacroIndexTuning />;
+}
+
+function MacroIndexTuning(): JSX.Element {
   const setupMode = isInitialSetupMode();
   const integratedSetupView = isIntegratedSetupView();
   const { colorScheme, setColorScheme } = useAppThemeControls();
@@ -2859,7 +2920,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
   );
 
   useEffect(() => {
-    if (!setupMode || !setupSurfaceRef.current) return undefined;
+    if (!setupMode || !setupSurfaceRef.current) {
+        return undefined;
+    }
     const surface = setupSurfaceRef.current;
     const updateFooterInset = () => {
       surface.style.setProperty(
@@ -2885,7 +2948,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
     let disposed = false;
     void loadInstalledAppIds()
       .then((appIds) => {
-        if (disposed) return;
+        if (disposed) {
+            return;
+        }
         hasVerifiedAppInventoryRef.current = true;
         setInstalledAppIds((currentAppIds) => {
           const inventoryUnchanged =
@@ -2897,7 +2962,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
         setAppInventoryState("ready");
       })
       .catch(() => {
-        if (disposed) return;
+        if (disposed) {
+            return;
+        }
         const hasVerifiedInventory = hasVerifiedAppInventoryRef.current;
         if (!hasVerifiedInventory) {
           setInstalledAppIds(new Set([APP_NAME]));
@@ -2926,12 +2993,16 @@ export default function MacroIndexTuningPage(): JSX.Element {
     setIndexInventoryError("");
     void loadAvailableIndexNames()
       .then((indexNames) => {
-        if (disposed) return;
+        if (disposed) {
+            return;
+        }
         setAvailableIndexNames(indexNames);
         setIndexInventoryState("ready");
       })
       .catch((inventoryError: unknown) => {
-        if (disposed) return;
+        if (disposed) {
+            return;
+        }
         setAvailableIndexNames([]);
         setIndexInventoryState("error");
         setIndexInventoryError(
@@ -3169,6 +3240,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
     }
     const preventDraftLoss = (event: BeforeUnloadEvent) => {
       event.preventDefault();
+      // eslint-disable-next-line no-param-reassign -- The browser reads returnValue from this BeforeUnloadEvent to confirm leaving unsaved changes.
       event.returnValue = "";
     };
     window.addEventListener("beforeunload", preventDraftLoss);
@@ -3310,7 +3382,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
 
     return DATA_MODEL_APP_ORDER.flatMap((app) => {
       const items = groupsByApp.get(app);
-      if (!items?.length) return [];
+      if (!items?.length) {
+        return [];
+      }
       return [
         {
           app,
@@ -3396,7 +3470,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
   );
 
   const loadTuningSearch = useCallback(async (): Promise<string> => {
-    if (searchSplRef.current) return searchSplRef.current;
+    if (searchSplRef.current) {
+        return searchSplRef.current;
+    }
     const catalogue = await getSearchbaseCatalogue({ includeHidden: true });
     const record = catalogue.find(
       (item) =>
@@ -3459,7 +3535,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
           ...row,
           draftDefinition: row.definition,
         }));
-      if (abortRef.current !== controller) return;
+      if (abortRef.current !== controller) {
+        return;
+      }
       setRows([...expectedRows, ...extraRows]);
       setScanState("ready");
       abortRef.current = null;
@@ -3471,7 +3549,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
         }
         return;
       }
-      if (abortRef.current !== controller) return;
+      if (abortRef.current !== controller) {
+        return;
+      }
       abortRef.current = null;
       setScanState("error");
       setRows([]);
@@ -3498,7 +3578,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
   }, [appInventoryState, runScan, setupMode, setupRoute]);
 
   useEffect(() => {
-    if (!setupMode || setupRoute === "tune-indexes") return;
+    if (!setupMode || setupRoute === "tune-indexes") {
+        return;
+    }
     const controller = abortRef.current;
     abortRef.current = null;
     controller?.abort();
@@ -3515,7 +3597,8 @@ export default function MacroIndexTuningPage(): JSX.Element {
   );
 
   const loadCimMacroRows = useCallback(async () => {
-    const requestId = ++cimRowLoadRequestRef.current;
+    cimRowLoadRequestRef.current += 1;
+    const requestId = cimRowLoadRequestRef.current;
     if (!isTargetAppInstalled(CIM_APP_NAME)) {
       setCimRows((currentRows) =>
         currentRows.some((row) =>
@@ -3533,7 +3616,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
         CIM_MACRO_CONFIGS,
         { requireDefinitions: true },
       );
-      if (cimRowLoadRequestRef.current !== requestId) return;
+      if (cimRowLoadRequestRef.current !== requestId) {
+        return;
+      }
       const loadedRows = buildExpectedEditableRows(
         CIM_MACRO_CONFIGS,
         [],
@@ -3549,7 +3634,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
       setCimError("");
       setCimBulkSaveStatus({ state: "idle" });
     } catch (err) {
-      if (cimRowLoadRequestRef.current !== requestId) return;
+      if (cimRowLoadRequestRef.current !== requestId) {
+        return;
+      }
       setCimError(
         err instanceof Error
           ? err.message
@@ -3559,7 +3646,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
   }, [isTargetAppInstalled]);
 
   const runCimDiscovery = useCallback(async () => {
-    if (isCimBulkSaving || !isTargetAppInstalled(CIM_APP_NAME)) return;
+    if (isCimBulkSaving || !isTargetAppInstalled(CIM_APP_NAME)) {
+        return;
+    }
     cimRowLoadRequestRef.current += 1;
     cimAbortRef.current?.abort();
     const controller = new AbortController();
@@ -3624,7 +3713,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
         while (!controller.signal.aborted) {
           const configIndex = nextConfigIndex;
           nextConfigIndex += 1;
-          if (configIndex >= CIM_DATA_MODEL_DISCOVERY_CONFIGS.length) return;
+          if (configIndex >= CIM_DATA_MODEL_DISCOVERY_CONFIGS.length) {
+            return;
+          }
           const config = CIM_DATA_MODEL_DISCOVERY_CONFIGS[configIndex];
           updateModelState(config.macro, "running");
           try {
@@ -3674,7 +3765,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
         clearTimeout(deadlineTimer);
         deadlineTimer = null;
       }
-      if (cimAbortRef.current !== controller) return;
+      if (cimAbortRef.current !== controller) {
+        return;
+      }
 
       const currentDetails = await loadMacroDetailsByConfig(
         CIM_MACRO_CONFIGS,
@@ -3683,7 +3776,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
       const parsed = resultRows
         .map((row) => parseSearchResult(row, macroConfigByName))
         .filter((row): row is MacroRow => Boolean(row));
-      if (cimAbortRef.current !== controller) return;
+      if (cimAbortRef.current !== controller) {
+        return;
+      }
       const discoveredRows = buildExpectedEditableRows(
         CIM_MACRO_CONFIGS,
         parsed,
@@ -3710,12 +3805,14 @@ export default function MacroIndexTuningPage(): JSX.Element {
         }
         return;
       }
-      if (cimAbortRef.current !== controller) return;
+      if (cimAbortRef.current !== controller) {
+        return;
+      }
       cimAbortRef.current = null;
       setCimScanState("error");
       setCimError(err instanceof Error ? err.message : String(err));
     } finally {
-      if (deadlineTimer) clearTimeout(deadlineTimer);
+      if (deadlineTimer) {clearTimeout(deadlineTimer);}
       if (deadlineReached) {
         setCimDiscoveryProgress((current) => ({
           ...current,
@@ -3733,7 +3830,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
   ]);
 
   const cancelCimDiscovery = useCallback(() => {
-    if (!cimAbortRef.current) return;
+    if (!cimAbortRef.current) {
+        return;
+    }
     setCimDiscoveryProgress((current) => ({
       ...current,
       cancelled: true,
@@ -3788,7 +3887,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
   }, [loadCimMacroRows]);
 
   useEffect(() => {
-    if (!setupMode || setupRoute === "tune-cim") return;
+    if (!setupMode || setupRoute === "tune-cim") {
+        return;
+    }
     const controller = cimAbortRef.current;
     cimAbortRef.current = null;
     controller?.abort();
@@ -3900,9 +4001,13 @@ export default function MacroIndexTuningPage(): JSX.Element {
   );
 
   const saveOne = useCallback(async (row: EditableMacroRow): Promise<boolean> => {
-    if (row.macro === "unknown") return false;
+    if (row.macro === "unknown") {
+        return false;
+    }
     const definition = row.draftDefinition.trim();
-    if (!definition) return false;
+    if (!definition) {
+        return false;
+    }
     setSaveStatuses((current) => ({
       ...current,
       [macroStatusKey(row)]: { state: "saving" },
@@ -3940,14 +4045,16 @@ export default function MacroIndexTuningPage(): JSX.Element {
   }, [rowsToSave, saveOne]);
 
   const saveAllCim = useCallback(async () => {
-    if (isCimBulkSaving) return;
-    const rowsToSave = [...cimRowsToSave];
+    if (isCimBulkSaving) {
+        return;
+    }
+    const pendingCimRows = [...cimRowsToSave];
     const failedModels: string[] = [];
     setCimBulkSaveStatus({
       state: "saving",
-      message: `Saving ${rowsToSave.length} model allowlists…`,
+      message: `Saving ${pendingCimRows.length} model allowlists…`,
     });
-    for (const row of rowsToSave) {
+    for (const row of pendingCimRows) {
       // Keep macros.conf writes ordered; at most 25 CIM macros are supported.
       // eslint-disable-next-line no-await-in-loop
       const saved = await saveOne(row);
@@ -3963,7 +4070,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
     } else {
       setCimBulkSaveStatus({
         state: "saved",
-        message: `Saved ${rowsToSave.length} model allowlists.`,
+        message: `Saved ${pendingCimRows.length} model allowlists.`,
       });
     }
   }, [cimRowsToSave, isCimBulkSaving, saveOne]);
@@ -4008,8 +4115,8 @@ export default function MacroIndexTuningPage(): JSX.Element {
                 }
               : candidate,
           );
-        if (cim) setCimRows(updateRows);
-        else setRows(updateRows);
+        if (cim) {setCimRows(updateRows);}
+        else {setRows(updateRows);}
       };
 
       const failureDetail = (row: EditableMacroRow, saveError: unknown) => {
@@ -4089,8 +4196,11 @@ export default function MacroIndexTuningPage(): JSX.Element {
             },
           }));
           const detail = failureDetail(row, saveError);
-          if (row.targetApp === APP_NAME) requiredFailures.push(detail);
-          else optionalFailures.push(detail);
+          if (row.targetApp === APP_NAME) {
+            requiredFailures.push(detail);
+          } else {
+            optionalFailures.push(detail);
+          }
         }
       }
 
@@ -4218,7 +4328,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
   }, [scanState, setupMode, setupRoute]);
 
   useEffect(() => {
-    if (scanState !== "ready") return;
+    if (scanState !== "ready") {
+        return;
+    }
     setSetupStatus((current) =>
       current.state === "error" &&
       current.message === SETUP_ROUTE_GUARD_MESSAGE
@@ -4229,7 +4341,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
 
   const saveAdhocMacro = useCallback(async () => {
     const definition = adhocDefinition.trim();
-    if (!definition) return;
+    if (!definition) {
+        return;
+    }
     if (summariesOnlyBlocked) {
       setAdhocStatus({
         state: "error",
@@ -4336,8 +4450,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
         </th>
         <td className="px-4 py-3">
           {usesIndexPicker ? (
-            <>
-              <ControlGroup
+            <ControlGroup
                 controlsLayout="fill"
                 error={saveError}
                 help={(
@@ -4410,7 +4523,6 @@ export default function MacroIndexTuningPage(): JSX.Element {
                   ))}
                 </Multiselect>
               </ControlGroup>
-            </>
           ) : (
             <Text
               inline={false}
@@ -4524,6 +4636,14 @@ export default function MacroIndexTuningPage(): JSX.Element {
       saveStatusText = "Saving allowlist…";
     }
 
+    let indexInventoryLabel;
+    if (indexInventoryState === "loading") {
+        indexInventoryLabel = "Loading available indexes…";
+    } else if (indexInventoryState === "ready") {
+        indexInventoryLabel = `${availableIndexNames.length} available indexes loaded.`;
+    } else {
+        indexInventoryLabel = "";
+    }
     return (
       <CimModelEditor>
         <CimModelEditorHeader className="border-b sui-border-weak">
@@ -4609,11 +4729,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
           </CimControlGroup>
 
           <ScreenReaderContent role="status">
-            {indexInventoryState === "loading"
-              ? "Loading available indexes…"
-              : indexInventoryState === "ready"
-                ? `${availableIndexNames.length} available indexes loaded.`
-                : ""}
+            {indexInventoryLabel}
           </ScreenReaderContent>
 
           {indexInventoryState === "error" ? (
@@ -4909,15 +5025,20 @@ export default function MacroIndexTuningPage(): JSX.Element {
       ? getCimModelLabel(setupEditorRow.macro)
       : setupEditorRow.macro;
     const inputId = `setup-editor-${setupEditor.rowKey.replace(/[^a-z0-9_-]/gi, "-")}`;
-    const proposedDefinition = usesIndexPicker
-      ? selectedIndexes.length
-        ? formatMacroDefinition(
+    let proposedDefinition;
+    if (usesIndexPicker) {
+      if (selectedIndexes.length) {
+        proposedDefinition = formatMacroDefinition(
             selectedIndexes,
             setupEditorRow.definitionFormat,
             setupEditorRow.definitionSuffix,
-          )
-        : ""
-      : setupEditorRow.draftDefinition.trim();
+          );
+      } else {
+        proposedDefinition = "";
+      }
+    } else {
+      proposedDefinition = setupEditorRow.draftDefinition.trim();
+    }
 
     return (
       <Modal
@@ -5325,6 +5446,40 @@ export default function MacroIndexTuningPage(): JSX.Element {
       navigateSetupRoute("tune-cim");
     };
 
+    let performanceMessageType : "error" | "info" | "success";
+    if (summariesOnlyBlocked) {
+        performanceMessageType = "error";
+    } else if (shouldSaveAdhocDefinition) {
+        performanceMessageType = "info";
+    } else {
+        performanceMessageType = "success";
+    }
+    let scanTitle;
+    let scanDescription;
+    if (setupScanPreparing) {
+      scanTitle = "Preparing routing scan…";
+      scanDescription = "Loading the installed app inventory before Cisco routing data is scanned.";
+    } else if (setupScanInProgress) {
+      scanTitle = "Scanning routing data…";
+      scanDescription = "This can take several minutes. Routing proposals below will update when the scan finishes.";
+    } else if (scanState === "error") {
+      scanTitle = "Routing scan did not complete";
+      scanDescription = "Review the error below and run the scan again before continuing.";
+    } else if (setupScanReady) {
+      scanTitle = "Routing scan complete";
+      scanDescription = "Rerun the scan whenever you need fresh routing proposals.";
+    } else {
+      scanTitle = "Routing scan ready";
+      scanDescription = "Run the scan to build routing proposals for this environment.";
+    }
+    let scanMessageType : "warning" | "info" | "success";
+    if (scanState === "error") {
+        scanMessageType = "warning";
+    } else if (setupScanInProgress) {
+        scanMessageType = "info";
+    } else {
+        scanMessageType = "success";
+    }
     return (
       <SetupFlowShell
         activeStep={4}
@@ -5364,36 +5519,16 @@ export default function MacroIndexTuningPage(): JSX.Element {
             <div role="status" aria-live="polite" aria-atomic="true">
               <Message
                 type={
-                  scanState === "error"
-                    ? "warning"
-                    : setupScanInProgress
-                      ? "info"
-                      : "success"
+                  scanMessageType
                 }
               >
-                {setupScanPreparing
-                  ? "Preparing routing scan…"
-                  : setupScanInProgress
-                    ? "Scanning routing data…"
-                    : scanState === "error"
-                      ? "Routing scan did not complete"
-                      : setupScanReady
-                        ? "Routing scan complete"
-                        : "Routing scan ready"}
+                {scanTitle}
               </Message>
               <p
                 id="scd-routing-scan-guidance"
                 className="mt-1 max-w-3xl text-xs leading-5 sui-color-default"
               >
-                {setupScanPreparing
-                  ? "Loading the installed app inventory before Cisco routing data is scanned."
-                  : setupScanInProgress
-                    ? "This can take several minutes. Routing proposals below will update when the scan finishes."
-                    : scanState === "error"
-                      ? "Review the error below and run the scan again before continuing."
-                      : setupScanReady
-                        ? "Rerun the scan whenever you need fresh routing proposals."
-                        : "Run the scan to build routing proposals for this environment."}
+                {scanDescription}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -5518,11 +5653,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
             <Message
               appearance="fill"
               type={
-                summariesOnlyBlocked
-                  ? "error"
-                  : shouldSaveAdhocDefinition
-                    ? "info"
-                    : "success"
+                performanceMessageType
               }
             >
               {shouldSaveAdhocDefinition
@@ -6008,6 +6139,14 @@ export default function MacroIndexTuningPage(): JSX.Element {
         "CIM tuning was skipped; current allowlists will be preserved";
     }
 
+    let performanceChange;
+    if (summariesOnlyBlocked) {
+        performanceChange = "Needs attention — acceleration missing";
+    } else if (shouldSaveAdhocDefinition) {
+        performanceChange = `Will change: ${initialPerformanceLabel} → ${performanceLabel}`;
+    } else {
+        performanceChange = `Unchanged: ${performanceLabel}`;
+    }
     const reviewRows = [
       {
         label: "Index routing",
@@ -6026,11 +6165,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
       },
       {
         label: "Search performance",
-        value: summariesOnlyBlocked
-          ? "Needs attention — acceleration missing"
-          : shouldSaveAdhocDefinition
-            ? `Will change: ${initialPerformanceLabel} → ${performanceLabel}`
-            : `Unchanged: ${performanceLabel}`,
+        value: performanceChange,
         detail: summariesOnlyEnabled
           ? "Queries will use accelerated summaries only"
           : "Queries may fall back to raw events",
@@ -6293,6 +6428,14 @@ export default function MacroIndexTuningPage(): JSX.Element {
       filteredCimRows.find((row) => row.macro === selectedCimMacro) ||
       filteredCimRows[0];
 
+    let bulkSaveMessageId;
+    if (cimBulkSaveStatus.state === "idle") {
+        bulkSaveMessageId = undefined;
+    } else if (cimBulkSaveStatus.state === "error") {
+        bulkSaveMessageId = "cim-bulk-save-error";
+    } else {
+        bulkSaveMessageId = "cim-bulk-save-summary";
+    }
     return (
       <main
         ref={setupSurfaceRef}
@@ -6385,11 +6528,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
                   appearance="secondary"
                   aria-busy={isCimBulkSaving}
                   aria-describedby={
-                    cimBulkSaveStatus.state === "idle"
-                      ? undefined
-                      : cimBulkSaveStatus.state === "error"
-                        ? "cim-bulk-save-error"
-                        : "cim-bulk-save-summary"
+                    bulkSaveMessageId
                   }
                   disabled={
                     !cimRowsToSave.length || isCimLoading || isSavingCim
@@ -6595,6 +6734,30 @@ export default function MacroIndexTuningPage(): JSX.Element {
         "The index scan did not complete. Finish setup now and retry Tune indexes later from Setup.";
     }
 
+    let completionLabel;
+    if (setupScanReady) {
+        completionLabel = "Ready to finish";
+    } else if (scanState === "error") {
+        completionLabel = "Ready to finish without automatic tuning";
+    } else {
+        completionLabel = "Scanning";
+    }
+    let accelerationProgressLabel;
+    if (accelerationCheckInProgress) {
+        accelerationProgressLabel = "Checking recommended data models…";
+    } else if (dataModelsNeedingAttention.length) {
+        accelerationProgressLabel = `${acceleratedDataModelCount} of ${dataModelReadiness.length} accelerated · ${dataModelsNeedingAttention.length} need attention`;
+    } else {
+        accelerationProgressLabel = `All ${dataModelReadiness.length} recommended data models are accelerated.`;
+    }
+    let accelerationBannerClass;
+    if (accelerationCheckInProgress) {
+        accelerationBannerClass = "border sui-border-notification-info sui-bg-notification-info sui-color-default";
+    } else if (dataModelsNeedingAttention.length) {
+        accelerationBannerClass = "border sui-border-notification-warning sui-bg-notification-warning sui-color-default";
+    } else {
+        accelerationBannerClass = "border sui-border-notification-positive sui-bg-notification-positive sui-color-default";
+    }
     return (
       <main
         ref={setupSurfaceRef}
@@ -7064,19 +7227,11 @@ export default function MacroIndexTuningPage(): JSX.Element {
 
                 <div
                   className={`mt-3 rounded-md px-3 py-2 text-xs font-semibold ${
-                    accelerationCheckInProgress
-                      ? "border sui-border-notification-info sui-bg-notification-info sui-color-default"
-                      : dataModelsNeedingAttention.length
-                        ? "border sui-border-notification-warning sui-bg-notification-warning sui-color-default"
-                        : "border sui-border-notification-positive sui-bg-notification-positive sui-color-default"
+                    accelerationBannerClass
                   }`}
                   role="status"
                 >
-                  {accelerationCheckInProgress
-                    ? "Checking recommended data models…"
-                    : dataModelsNeedingAttention.length
-                      ? `${acceleratedDataModelCount} of ${dataModelReadiness.length} accelerated · ${dataModelsNeedingAttention.length} need attention`
-                      : `All ${dataModelReadiness.length} recommended data models are accelerated.`}
+                  {accelerationProgressLabel}
                 </div>
                 <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs sui-color-muted">
                   <p>
@@ -7108,22 +7263,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
                       className="group overflow-hidden rounded-md border sui-border-weak"
                     >
                       <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-xs [&::-webkit-details-marker]:hidden">
-                        {group.checkingCount ? (
-                          <Loader2
-                            size={14}
-                            className="shrink-0 animate-spin sui-color-info"
-                          />
-                        ) : group.attentionCount ? (
-                          <AlertTriangle
-                            size={14}
-                            className="shrink-0 sui-color-warning"
-                          />
-                        ) : (
-                          <Check
-                            size={14}
-                            className="shrink-0 sui-color-positive"
-                          />
-                        )}
+                        <AccelerationGroupIcon checking={group.checkingCount > 0} needsAttention={group.attentionCount > 0} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-bold sui-color-active">
                             {group.label}
@@ -7143,6 +7283,38 @@ export default function MacroIndexTuningPage(): JSX.Element {
                         {group.items.map((item) => {
                           const enabled = item.state === "enabled";
                           const checking = item.state === "checking";
+                          let modelStatusClass;
+                          if (enabled) {
+                            modelStatusClass = "sui-color-positive";
+                          } else if (checking) {
+                            modelStatusClass = "sui-color-muted";
+                          } else {
+                            modelStatusClass = "sui-color-warning";
+                          }
+                          const renderModelStatus = () => {
+                            if (checking) {
+                              return (
+                                    <Loader2
+                                      size={12}
+                                      className="shrink-0 animate-spin sui-color-info"
+                                    />
+                                  );
+                            }
+                            if (enabled) {
+                              return (
+                                    <Check
+                                      size={12}
+                                      className="shrink-0 sui-color-positive"
+                                    />
+                                  );
+                            }
+                            return (
+                                    <AlertTriangle
+                                      size={12}
+                                      className="shrink-0 sui-color-warning"
+                                    />
+                                  );
+                          };
                           return (
                             <div
                               key={item.key}
@@ -7150,22 +7322,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
-                                  {checking ? (
-                                    <Loader2
-                                      size={12}
-                                      className="shrink-0 animate-spin sui-color-info"
-                                    />
-                                  ) : enabled ? (
-                                    <Check
-                                      size={12}
-                                      className="shrink-0 sui-color-positive"
-                                    />
-                                  ) : (
-                                    <AlertTriangle
-                                      size={12}
-                                      className="shrink-0 sui-color-warning"
-                                    />
-                                  )}
+                                  {renderModelStatus()}
                                   <span className="truncate font-bold sui-color-active">
                                     {item.label}
                                   </span>
@@ -7175,11 +7332,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
                                 </code>
                                 <div
                                   className={`mt-0.5 text-xs ${
-                                    enabled
-                                      ? "sui-color-positive"
-                                      : checking
-                                        ? "sui-color-muted"
-                                        : "sui-color-warning"
+                                    modelStatusClass
                                   }`}
                                 >
                                   {item.message}
@@ -7264,11 +7417,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
           <div>
             <div className="text-xs font-bold uppercase tracking-wide sui-color-info">
               Step 3 of 3 ·{" "}
-              {setupScanReady
-                ? "Ready to finish"
-                : scanState === "error"
-                  ? "Ready to finish without automatic tuning"
-                  : "Scanning"}
+              {completionLabel}
             </div>
             <div className="mt-0.5 text-sm sui-color-default">
               {setupActionMessage}
@@ -7309,6 +7458,242 @@ export default function MacroIndexTuningPage(): JSX.Element {
     );
   }
 
+  const renderCimSettings = () => {
+    if (isCimLoading && cimRows.length === 0) {
+      return (
+              <div className="grid min-h-[180px] content-center gap-3 px-6 text-sm sui-color-default">
+                <Progress
+                  appearance="accent"
+                  percentage={Math.round(
+                    (cimDiscoveryProgress.completed /
+                      Math.max(1, cimDiscoveryProgress.total)) *
+                      100,
+                  )}
+                  tooltip={`${cimDiscoveryProgress.completed} of ${cimDiscoveryProgress.total} models checked`}
+                />
+                <p className="text-center">
+                  {cimDiscoveryProgress.completed} of {cimDiscoveryProgress.total}{" "}
+                  CIM data models checked
+                </p>
+              </div>
+            );
+    }
+    if (cimRows.length === 0) {
+      return (
+              <div className="min-h-[160px] px-4 py-12 text-center text-sm sui-color-muted">
+                No CIM macro rows loaded.
+              </div>
+            );
+    }
+    if (filteredCimRows.length === 0) {
+      return (
+              <div className="min-h-[160px] px-4 py-12 text-center text-sm sui-color-muted">
+                No CIM macro rows match the current search.
+              </div>
+            );
+    }
+    return (
+              <div className="overflow-x-auto">
+                <table className="min-w-full border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b sui-border-weak sui-bg-page text-xs uppercase tracking-wide sui-color-muted">
+                      <th className="w-[190px] px-4 py-3 font-bold">Macro</th>
+                      <th className="min-w-[330px] px-4 py-3 font-bold">
+                        Definition
+                      </th>
+                      <th className="min-w-[220px] px-4 py-3 font-bold">
+                        Indexes
+                      </th>
+                      <th className="min-w-[260px] px-4 py-3 font-bold">
+                        Sourcetypes
+                      </th>
+                      <th className="w-[110px] px-4 py-3 text-right font-bold">
+                        Events
+                      </th>
+                      <th className="w-[130px] px-4 py-3 text-right font-bold">
+                        Action
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>{filteredCimRows.map(renderEditableRow)}</tbody>
+                </table>
+              </div>
+            );
+  };
+  const renderExternalMacros = () => {
+    if (isLoading && externalAppMacroRows.length === 0) {
+      return (
+          <div className="flex min-h-[220px] items-center justify-center gap-3 text-sm sui-color-default">
+            <Loader2 size={18} className="animate-spin sui-color-info" />
+            Scanning app-owned macros...
+          </div>
+        );
+    }
+    if (externalAppMacroRows.length === 0) {
+      return (
+          <div className="min-h-[180px] px-4 py-12 text-center text-sm sui-color-muted">
+            No supported Cisco app macro definitions are available.
+          </div>
+        );
+    }
+    if (filteredExternalAppMacroRows.length === 0) {
+      return (
+          <div className="min-h-[180px] px-4 py-12 text-center text-sm sui-color-muted">
+            No Cisco app macro rows match the current search.
+          </div>
+        );
+    }
+    return (
+          <div className="overflow-x-auto">
+            <table className="min-w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b sui-border-weak sui-bg-page text-xs uppercase tracking-wide sui-color-muted">
+                  <th className="w-[190px] px-4 py-3 font-bold">Macro</th>
+                  <th className="min-w-[330px] px-4 py-3 font-bold">
+                    Definition
+                  </th>
+                  <th className="min-w-[220px] px-4 py-3 font-bold">Indexes</th>
+                  <th className="min-w-[260px] px-4 py-3 font-bold">
+                    Sourcetypes
+                  </th>
+                  <th className="w-[110px] px-4 py-3 text-right font-bold">
+                    Events
+                  </th>
+                  <th className="w-[130px] px-4 py-3 text-right font-bold">
+                    Action
+                  </th>
+                </tr>
+              </thead>
+              <tbody>{renderTableRows(filteredExternalAppMacroGroups)}</tbody>
+            </table>
+          </div>
+        );
+  };
+  const renderDashboardMacros = () => {
+    if (isLoading && dashboardMacroRows.length === 0) {
+      return (
+          <div className="flex min-h-[260px] items-center justify-center gap-3 text-sm sui-color-default">
+            <Loader2 size={18} className="animate-spin sui-color-info" />
+            Scanning indexes and sourcetypes...
+          </div>
+        );
+    }
+    if (dashboardMacroRows.length === 0) {
+      return (
+          <div className="min-h-[220px] px-4 py-12 text-center text-sm sui-color-muted">
+            No dashboard macro rows returned for the selected range.
+          </div>
+        );
+    }
+    if (filteredDashboardMacroRows.length === 0) {
+      return (
+          <div className="min-h-[220px] px-4 py-12 text-center text-sm sui-color-muted">
+            No dashboard macro rows match the current search.
+          </div>
+        );
+    }
+    return (
+          <div className="overflow-x-auto">
+            <table className="min-w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b sui-border-weak sui-bg-page text-xs uppercase tracking-wide sui-color-muted">
+                  <th className="w-[190px] px-4 py-3 font-bold">Macro</th>
+                  <th className="min-w-[330px] px-4 py-3 font-bold">
+                    Definition
+                  </th>
+                  <th className="min-w-[220px] px-4 py-3 font-bold">Indexes</th>
+                  <th className="min-w-[260px] px-4 py-3 font-bold">
+                    Sourcetypes
+                  </th>
+                  <th className="w-[110px] px-4 py-3 text-right font-bold">
+                    Events
+                  </th>
+                  <th className="w-[130px] px-4 py-3 text-right font-bold">
+                    Action
+                  </th>
+                </tr>
+              </thead>
+              <tbody>{renderTableRows(filteredDashboardMacroGroups)}</tbody>
+            </table>
+          </div>
+        );
+  };
+  const renderAccelerationNotice = () => {
+    if (summariesOnlyEnabled && accelerationCheckInProgress) {
+      return (
+            <div
+              role="status"
+              className="mt-3 flex items-start gap-2 border sui-border-notification-info sui-bg-notification-info px-3 py-2 text-sm sui-color-default"
+            >
+              <Loader2 className="mt-0.5 shrink-0 animate-spin sui-color-info" size={16} />
+              Checking the required data-model acceleration settings.
+            </div>
+          );
+    }
+    if (summariesOnlyBlocked) {
+      return (
+            <div
+              role="alert"
+              className="mt-3 flex items-start gap-2 border sui-border-notification-negative sui-bg-notification-negative px-3 py-2 text-sm sui-color-default"
+            >
+              <AlertTriangle className="mt-0.5 shrink-0 sui-color-negative" size={16} />
+              <span>
+                <code className="font-mono">summariesonly=true</code> cannot be
+                saved yet. Enable acceleration for every required Cisco data
+                model, then check again.
+              </span>
+            </div>
+          );
+    }
+    if (summariesOnlyEnabled) {
+      return (
+            <div
+              role="status"
+              className="mt-3 flex items-start gap-2 border sui-border-notification-positive sui-bg-notification-positive px-3 py-2 text-sm sui-color-default"
+            >
+              <Check className="mt-0.5 shrink-0 sui-color-positive" size={16} />
+              All required Cisco data models have acceleration enabled.
+            </div>
+          );
+    }
+    return (
+            <div className="mt-3 flex items-start gap-2 border sui-border-weak sui-bg-section px-3 py-2 text-sm sui-color-default">
+              <Info className="mt-0.5 shrink-0 sui-color-info" size={16} />
+              <span>
+                <code className="font-mono">summariesonly=false</code> may fall
+                back to raw events while acceleration is being prepared.
+              </span>
+            </div>
+          );
+  };
+  let accelerationSummary;
+  if (accelerationCheckInProgress) {
+    accelerationSummary = "Checking recommended data models…";
+  } else if (dataModelsNeedingAttention.length) {
+    accelerationSummary = `${acceleratedDataModelCount} of ${dataModelReadiness.length} accelerated · ${dataModelsNeedingAttention.length} need attention`;
+  } else {
+    accelerationSummary = `All ${dataModelReadiness.length} recommended data models are accelerated.`;
+  }
+  let accelerationStatusClass;
+  if (accelerationCheckInProgress) {
+    accelerationStatusClass = "border sui-border-info sui-bg-section sui-color-info";
+  } else if (dataModelsNeedingAttention.length) {
+    accelerationStatusClass = "border sui-border-warning sui-bg-section sui-color-warning";
+  } else {
+    accelerationStatusClass = "border sui-border-positive sui-bg-section sui-color-positive";
+  }
+  let completionDescription;
+  if (summariesOnlyBlocked) {
+    completionDescription = "Enable acceleration for the required Cisco data models before finishing.";
+  } else if (scanState === "loading") {
+    completionDescription = "Waiting for the automatic index scan to finish.";
+  } else if (scanState === "error") {
+    completionDescription = "The index scan did not complete. Finish setup now and retry macro tuning later.";
+  } else {
+    completionDescription = `${setupRowsToSave.length} detected routing macro${
+                      setupRowsToSave.length === 1 ? "" : "s"
+                    } will be saved when setup finishes.`;
+  }
   return (
     <main
       className={`scd-admin-dark scd-c3-atmosphere min-h-screen sui-bg-section px-6 py-5 sui-color-active ${
@@ -7372,15 +7757,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
               Step 3 of 3 · Tune indexes
             </div>
             <div className="mt-0.5 text-sm sui-color-default">
-              {summariesOnlyBlocked
-                ? "Enable acceleration for the required Cisco data models before finishing."
-                : scanState === "loading"
-                  ? "Waiting for the automatic index scan to finish."
-                  : scanState === "error"
-                    ? "The index scan did not complete. Finish setup now and retry macro tuning later."
-                  : `${setupRowsToSave.length} detected routing macro${
-                      setupRowsToSave.length === 1 ? "" : "s"
-                    } will be saved when setup finishes.`}
+              {completionDescription}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -7836,19 +8213,11 @@ export default function MacroIndexTuningPage(): JSX.Element {
             <div id="data-model-acceleration-content">
           <div
             className={`mt-3 rounded-md px-3 py-2 text-xs font-semibold ${
-              accelerationCheckInProgress
-                ? "border sui-border-info sui-bg-section sui-color-info"
-                : dataModelsNeedingAttention.length
-                  ? "border sui-border-warning sui-bg-section sui-color-warning"
-                  : "border sui-border-positive sui-bg-section sui-color-positive"
+              accelerationStatusClass
             }`}
             role="status"
           >
-            {accelerationCheckInProgress
-              ? "Checking recommended data models…"
-              : dataModelsNeedingAttention.length
-                ? `${acceleratedDataModelCount} of ${dataModelReadiness.length} accelerated · ${dataModelsNeedingAttention.length} need attention`
-                : `All ${dataModelReadiness.length} recommended data models are accelerated.`}
+            {accelerationSummary}
           </div>
 
           <div
@@ -7862,13 +8231,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
                 className="group overflow-hidden rounded-md border sui-border-weak sui-bg-section"
               >
                 <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-xs [&::-webkit-details-marker]:hidden">
-                  {group.checkingCount ? (
-                    <Loader2 size={14} className="shrink-0 animate-spin sui-color-info" />
-                  ) : group.attentionCount ? (
-                    <AlertTriangle size={14} className="shrink-0 sui-color-warning" />
-                  ) : (
-                    <Check size={14} className="shrink-0 sui-color-positive" />
-                  )}
+                  <AccelerationGroupIcon checking={group.checkingCount > 0} needsAttention={group.attentionCount > 0} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold sui-color-active">
                       {group.label}
@@ -7888,6 +8251,29 @@ export default function MacroIndexTuningPage(): JSX.Element {
                   {group.items.map((item) => {
                     const enabled = item.state === "enabled";
                     const checking = item.state === "checking";
+                    let modelStatusClass;
+                    if (enabled) {
+                        modelStatusClass = "sui-color-positive";
+                    } else if (checking) {
+                        modelStatusClass = "sui-color-muted";
+                    } else {
+                        modelStatusClass = "sui-color-warning";
+                    }
+                    const renderModelStatus = () => {
+                        if (checking) {
+                            return (
+                              <Loader2 size={12} className="shrink-0 animate-spin sui-color-info" />
+                            );
+                        }
+                        if (enabled) {
+                            return (
+                              <Check size={12} className="shrink-0 sui-color-positive" />
+                            );
+                        }
+                        return (
+                              <AlertTriangle size={12} className="shrink-0 sui-color-warning" />
+                            );
+                    };
                     return (
                       <div
                         key={item.key}
@@ -7895,13 +8281,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            {checking ? (
-                              <Loader2 size={12} className="shrink-0 animate-spin sui-color-info" />
-                            ) : enabled ? (
-                              <Check size={12} className="shrink-0 sui-color-positive" />
-                            ) : (
-                              <AlertTriangle size={12} className="shrink-0 sui-color-warning" />
-                            )}
+                            {renderModelStatus()}
                             <span className="truncate font-bold sui-color-active">
                               {item.label}
                             </span>
@@ -7911,11 +8291,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
                           </code>
                           <div
                             className={`mt-0.5 text-xs ${
-                              enabled
-                                ? "sui-color-positive"
-                                : checking
-                                  ? "sui-color-muted"
-                                  : "sui-color-warning"
+                              modelStatusClass
                             }`}
                           >
                             {item.message}
@@ -7941,43 +8317,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
             ))}
           </div>
 
-          {summariesOnlyEnabled && accelerationCheckInProgress ? (
-            <div
-              role="status"
-              className="mt-3 flex items-start gap-2 border sui-border-notification-info sui-bg-notification-info px-3 py-2 text-sm sui-color-default"
-            >
-              <Loader2 className="mt-0.5 shrink-0 animate-spin sui-color-info" size={16} />
-              Checking the required data-model acceleration settings.
-            </div>
-          ) : summariesOnlyBlocked ? (
-            <div
-              role="alert"
-              className="mt-3 flex items-start gap-2 border sui-border-notification-negative sui-bg-notification-negative px-3 py-2 text-sm sui-color-default"
-            >
-              <AlertTriangle className="mt-0.5 shrink-0 sui-color-negative" size={16} />
-              <span>
-                <code className="font-mono">summariesonly=true</code> cannot be
-                saved yet. Enable acceleration for every required Cisco data
-                model, then check again.
-              </span>
-            </div>
-          ) : summariesOnlyEnabled ? (
-            <div
-              role="status"
-              className="mt-3 flex items-start gap-2 border sui-border-notification-positive sui-bg-notification-positive px-3 py-2 text-sm sui-color-default"
-            >
-              <Check className="mt-0.5 shrink-0 sui-color-positive" size={16} />
-              All required Cisco data models have acceleration enabled.
-            </div>
-          ) : (
-            <div className="mt-3 flex items-start gap-2 border sui-border-weak sui-bg-section px-3 py-2 text-sm sui-color-default">
-              <Info className="mt-0.5 shrink-0 sui-color-info" size={16} />
-              <span>
-                <code className="font-mono">summariesonly=false</code> may fall
-                back to raw events while acceleration is being prepared.
-              </span>
-            </div>
-          )}
+          {renderAccelerationNotice()}
             </div>
           )}
         </div>
@@ -8084,44 +8424,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
 
         {expandedDashboardSections.dashboardMacros && (
           <div id="dashboard-macro-definitions-content">
-        {isLoading && dashboardMacroRows.length === 0 ? (
-          <div className="flex min-h-[260px] items-center justify-center gap-3 text-sm sui-color-default">
-            <Loader2 size={18} className="animate-spin sui-color-info" />
-            Scanning indexes and sourcetypes...
-          </div>
-        ) : dashboardMacroRows.length === 0 ? (
-          <div className="min-h-[220px] px-4 py-12 text-center text-sm sui-color-muted">
-            No dashboard macro rows returned for the selected range.
-          </div>
-        ) : filteredDashboardMacroRows.length === 0 ? (
-          <div className="min-h-[220px] px-4 py-12 text-center text-sm sui-color-muted">
-            No dashboard macro rows match the current search.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b sui-border-weak sui-bg-page text-xs uppercase tracking-wide sui-color-muted">
-                  <th className="w-[190px] px-4 py-3 font-bold">Macro</th>
-                  <th className="min-w-[330px] px-4 py-3 font-bold">
-                    Definition
-                  </th>
-                  <th className="min-w-[220px] px-4 py-3 font-bold">Indexes</th>
-                  <th className="min-w-[260px] px-4 py-3 font-bold">
-                    Sourcetypes
-                  </th>
-                  <th className="w-[110px] px-4 py-3 text-right font-bold">
-                    Events
-                  </th>
-                  <th className="w-[130px] px-4 py-3 text-right font-bold">
-                    Action
-                  </th>
-                </tr>
-              </thead>
-              <tbody>{renderTableRows(filteredDashboardMacroGroups)}</tbody>
-            </table>
-          </div>
-        )}
+        {renderDashboardMacros()}
           </div>
         )}
       </section>
@@ -8167,44 +8470,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
 
         {expandedDashboardSections.externalMacros && (
           <div id="external-app-macro-definitions-content">
-        {isLoading && externalAppMacroRows.length === 0 ? (
-          <div className="flex min-h-[220px] items-center justify-center gap-3 text-sm sui-color-default">
-            <Loader2 size={18} className="animate-spin sui-color-info" />
-            Scanning app-owned macros...
-          </div>
-        ) : externalAppMacroRows.length === 0 ? (
-          <div className="min-h-[180px] px-4 py-12 text-center text-sm sui-color-muted">
-            No supported Cisco app macro definitions are available.
-          </div>
-        ) : filteredExternalAppMacroRows.length === 0 ? (
-          <div className="min-h-[180px] px-4 py-12 text-center text-sm sui-color-muted">
-            No Cisco app macro rows match the current search.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b sui-border-weak sui-bg-page text-xs uppercase tracking-wide sui-color-muted">
-                  <th className="w-[190px] px-4 py-3 font-bold">Macro</th>
-                  <th className="min-w-[330px] px-4 py-3 font-bold">
-                    Definition
-                  </th>
-                  <th className="min-w-[220px] px-4 py-3 font-bold">Indexes</th>
-                  <th className="min-w-[260px] px-4 py-3 font-bold">
-                    Sourcetypes
-                  </th>
-                  <th className="w-[110px] px-4 py-3 text-right font-bold">
-                    Events
-                  </th>
-                  <th className="w-[130px] px-4 py-3 text-right font-bold">
-                    Action
-                  </th>
-                </tr>
-              </thead>
-              <tbody>{renderTableRows(filteredExternalAppMacroGroups)}</tbody>
-            </table>
-          </div>
-        )}
+        {renderExternalMacros()}
           </div>
         )}
       </section>
@@ -8352,57 +8618,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
               </div>
             )}
 
-            {isCimLoading && cimRows.length === 0 ? (
-              <div className="grid min-h-[180px] content-center gap-3 px-6 text-sm sui-color-default">
-                <Progress
-                  appearance="accent"
-                  percentage={Math.round(
-                    (cimDiscoveryProgress.completed /
-                      Math.max(1, cimDiscoveryProgress.total)) *
-                      100,
-                  )}
-                  tooltip={`${cimDiscoveryProgress.completed} of ${cimDiscoveryProgress.total} models checked`}
-                />
-                <p className="text-center">
-                  {cimDiscoveryProgress.completed} of {cimDiscoveryProgress.total}{" "}
-                  CIM data models checked
-                </p>
-              </div>
-            ) : cimRows.length === 0 ? (
-              <div className="min-h-[160px] px-4 py-12 text-center text-sm sui-color-muted">
-                No CIM macro rows loaded.
-              </div>
-            ) : filteredCimRows.length === 0 ? (
-              <div className="min-h-[160px] px-4 py-12 text-center text-sm sui-color-muted">
-                No CIM macro rows match the current search.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b sui-border-weak sui-bg-page text-xs uppercase tracking-wide sui-color-muted">
-                      <th className="w-[190px] px-4 py-3 font-bold">Macro</th>
-                      <th className="min-w-[330px] px-4 py-3 font-bold">
-                        Definition
-                      </th>
-                      <th className="min-w-[220px] px-4 py-3 font-bold">
-                        Indexes
-                      </th>
-                      <th className="min-w-[260px] px-4 py-3 font-bold">
-                        Sourcetypes
-                      </th>
-                      <th className="w-[110px] px-4 py-3 text-right font-bold">
-                        Events
-                      </th>
-                      <th className="w-[130px] px-4 py-3 text-right font-bold">
-                        Action
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>{filteredCimRows.map(renderEditableRow)}</tbody>
-                </table>
-              </div>
-            )}
+            {renderCimSettings()}
           </>
         )}
         </section>
@@ -8456,7 +8672,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
               Fast scan SPL
             </summary>
             <pre className="m-0 max-h-[220px] overflow-auto whitespace-pre-wrap break-words p-4 font-mono text-xs leading-relaxed sui-color-active">
-              {searchSpl || "# Loading searchbase SPL..."}
+              <SplSyntax spl={searchSpl || "# Loading searchbase SPL..."} />
             </pre>
           </details>
 
@@ -8465,7 +8681,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
               CIM discovery SPL
             </summary>
             <pre className="m-0 max-h-[220px] overflow-auto whitespace-pre-wrap break-words p-4 font-mono text-xs leading-relaxed sui-color-active">
-              {resolvedCimSearchSpl}
+              <SplSyntax spl={resolvedCimSearchSpl} />
             </pre>
           </details>
         </div>

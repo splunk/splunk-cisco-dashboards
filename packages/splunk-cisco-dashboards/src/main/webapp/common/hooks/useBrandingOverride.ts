@@ -93,29 +93,39 @@ interface PersistedShape {
 const EMPTY_OVERRIDE: BrandingOverride = Object.freeze({});
 
 const sanitizeString = (raw: unknown): string | undefined => {
-  if (typeof raw !== "string") return undefined;
+  if (typeof raw !== "string") {
+    return undefined;
+  }
   const trimmed = raw.trim();
   return trimmed.length === 0 ? undefined : trimmed;
 };
 
 const sanitizeLogoDataUri = (raw: unknown): string | undefined => {
-  if (typeof raw !== "string") return undefined;
-  if (!raw.startsWith("data:image/")) return undefined;
-  if (raw.length > BRANDING_LOGO_DATA_URI_MAX_BYTES) return undefined;
+  if (typeof raw !== "string") {
+    return undefined;
+  }
+  if (!raw.startsWith("data:image/")) {
+    return undefined;
+  }
+  if (raw.length > BRANDING_LOGO_DATA_URI_MAX_BYTES) {
+    return undefined;
+  }
   return raw;
 };
 
 const normalize = (
   raw: BrandingOverride | undefined | null,
 ): BrandingOverride => {
-  if (!raw) return EMPTY_OVERRIDE;
+  if (!raw) {
+    return EMPTY_OVERRIDE;
+  }
   const out: BrandingOverride = {};
   const t = sanitizeString(raw.title);
-  if (t) out.title = t;
+  if (t) {out.title = t;}
   const s = sanitizeString(raw.subtitle);
-  if (s) out.subtitle = s;
+  if (s) {out.subtitle = s;}
   const l = sanitizeLogoDataUri(raw.logoDataUri);
-  if (l) out.logoDataUri = l;
+  if (l) {out.logoDataUri = l;}
   return out;
 };
 
@@ -124,12 +134,16 @@ const storageKeyForWorkspace = (workspaceId?: WorkspaceId): string =>
 
 const readFromStorage = (storageKey: string): BrandingOverride => {
   if (typeof window === "undefined" || !window.localStorage)
-    return EMPTY_OVERRIDE;
+    {return EMPTY_OVERRIDE;}
   try {
     const raw = readUserScopedStorageItem(storageKey);
-    if (!raw) return EMPTY_OVERRIDE;
+    if (!raw) {
+        return EMPTY_OVERRIDE;
+    }
     const parsed = JSON.parse(raw) as Partial<PersistedShape>;
-    if (!parsed || parsed.v !== STORAGE_VERSION) return EMPTY_OVERRIDE;
+    if (!parsed || parsed.v !== STORAGE_VERSION) {
+        return EMPTY_OVERRIDE;
+    }
     return normalize({
       title: parsed.title,
       subtitle: parsed.subtitle,
@@ -144,7 +158,9 @@ const writeToStorage = (
   storageKey: string,
   override: BrandingOverride,
 ): void => {
-  if (typeof window === "undefined" || !window.localStorage) return;
+  if (typeof window === "undefined" || !window.localStorage) {
+    return;
+  }
   try {
     if (!override.title && !override.subtitle && !override.logoDataUri) {
       // Nothing to persist — wipe the key so a future migration
@@ -192,9 +208,13 @@ export const useBrandingOverride = (
   // standard `storage` event so the header stays consistent across
   // multiple Splunk Web tabs the user may have open.
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
+    if (typeof window === "undefined") {
+        return undefined;
+    }
     const onStorage = (e: StorageEvent) => {
-      if (e.key !== storageKey) return;
+      if (e.key !== storageKey) {
+        return;
+      }
       setOverrideState(readFromStorage(storageKey));
     };
     window.addEventListener("storage", onStorage);
@@ -256,7 +276,7 @@ export const readImageAsDataUri = (file: File): Promise<string> =>
     }
     const reader = new FileReader();
     reader.onload = () => {
-      const result = reader.result;
+      const {result} = reader;
       if (typeof result !== "string") {
         reject(new Error("Failed to read image (unexpected result type)."));
         return;

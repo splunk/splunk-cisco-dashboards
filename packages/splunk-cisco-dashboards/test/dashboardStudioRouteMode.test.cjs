@@ -150,7 +150,7 @@ assert.match(
 );
 assert.match(
   editor,
-  /readOnly \? "view" : openID \? "edit" : requestedRouteMode/,
+  /if \(readOnly\) \{\s*initialDashboardMode = "view";\s*\} else if \(openID\) \{\s*initialDashboardMode = "edit";\s*\} else \{\s*initialDashboardMode = requestedRouteMode;\s*\}[\s\S]*?useState\(\s*initialDashboardMode,?\s*\)/,
   "Cold /edit loads must initialize Dashboard Studio in edit mode",
 );
 assert.match(
@@ -1329,7 +1329,7 @@ assert.match(
 );
 assert.match(
   editor,
-  /<Link[\s\S]*?to=\{splunkSearchbaseEditUrl\(search\.name\)\}[\s\S]*?Edit in Searchbase/,
+  /<Link[\s\S]*?to=\{splunkSearchbaseUrl\(search\.name, "edit"\)\}[\s\S]*?Edit in Searchbase/,
   "The Searchbase data-source action must use the locale-aware editor URL helper",
 );
 assert.doesNotMatch(

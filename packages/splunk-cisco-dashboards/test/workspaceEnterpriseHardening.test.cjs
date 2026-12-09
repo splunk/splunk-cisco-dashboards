@@ -387,9 +387,12 @@ assert.ok(
 );
 assert.match(
   profile.slice(versionLink, headerEnd),
-  /label=\{appVersionLabel\}[\s\S]*?openInNewContext[\s\S]*?to=\{appCatalogUrl\}/,
+  /label=\{APP_VERSION_LABEL\}[\s\S]*?openInNewContext[\s\S]*?to=\{appCatalogUrl\}/,
 );
-assert.doesNotMatch(profile, /description=\{appVersionLabel\}/);
+assert.doesNotMatch(profile, /description=\{APP_VERSION_LABEL\}/);
+// A filesystem deployment can serve the new bundle while splunkd still
+// reports the prior app.conf. Server metadata must not override the badge.
+assert.doesNotMatch(profile, /\/services\/apps\/local\//);
 const updateBootstrap = require(
   "../src/main/resources/splunk/appserver/static/executive_insights_bootstrap.js",
 );
@@ -555,7 +558,7 @@ assert.match(
 );
 assert.match(
   topologyPersistenceService,
-  /if \(!row\) return null;[\s\S]*?shared topology configuration exists but has no payload/,
+  /if \(!row\)\s*\{\s*return null;\s*\}[\s\S]*?shared topology configuration exists but has no payload/,
   "An invalid existing topology stanza must not be treated as an absent stanza",
 );
 assert.match(
@@ -1039,9 +1042,52 @@ assert.match(profile, /aria-live="polite" role="status"/);
 assert.match(profile, /previousAction\?\.isConnected/);
 assert.match(
   profile,
-  /<Paginator\.Compact[\s\S]*?aria-label="Drill-down search navigation"[\s\S]*?current=\{activeIndex \+ 1\}[\s\S]*?totalPages=\{config\.targets\.length\}/,
-  "Multi-target drill-downs must use the native paginated search navigation",
+  /<TabBar[\s\S]*?aria-label="Drilldown views"[\s\S]*?<TabBar\.Tab[\s\S]*?ariaControls=\{resultsRegionId\}[\s\S]*?label=\{target\.label\}/,
+  "Multi-target drilldowns must name each view and connect the tabs to the results",
 );
+const drilldownContent = profile.slice(
+  profile.indexOf("const MetricDrilldownContent:"),
+  profile.indexOf("interface SectionTitlesEditorModalProps"),
+);
+assert.match(profile, /\{activeDetailTable && \(\s*<section\s+aria-label=\{activeDetailTable.title\}[\s\S]*?<MetricDrilldownContent/);
+assert.match(profile, /label="Back to workspace"\s+onClick=\{\(\) => setActiveDetailTable\(null\)\}/);
+assert.match(profile, /hideLabel\s+icon=\{<X aria-hidden="true" \/>\}\s+label="Close drilldown"\s+onClick=\{\(\) => setActiveDetailTable\(null\)\}/);
+assert.match(globalStyles, /\.scd-overview-drilldown-stage\[data-workspace-drilldown-open="true"\]\s*> \.scd-overview-drilldown-workspace\s*\{\s*display: none;/);
+assert.match(drilldownContent, /<div[^>]*min-h-0 flex-1 flex-col overflow-hidden" data-drilldown-body>/);
+assert.match(drilldownContent, /activeTabId=\{showGuidance \? "guidance" : "results"\}/);
+assert.match(drilldownContent, /id=\{resultsPanelId\}[\s\S]*?hidden=\{showGuidance\}/);
+assert.match(drilldownContent, /data-drilldown-actions[\s\S]*?label="Open in Search"[\s\S]*?to=\{searchUrl\}[\s\S]*?label="Open in Searchbase"[\s\S]*?to=\{searchbaseUrl\}/);
+assert.match(profile, /record\.tags\.filter\([\s\S]*?tag !== record\.catalogueApp && tag !== record\.ownerApp/);
+assert.match(profile, /resultsRef\.current\?\.scrollTo\(resultsScroll\.current\)/);
+const detailOptionsSource = profile.slice(
+  profile.indexOf("const readDetailStringOption ="),
+  profile.indexOf("const parseDetailTableColumns ="),
+);
+const detailConfigSource = profile.slice(
+  profile.indexOf("const interpolateDetailSubtitle ="),
+  profile.indexOf("const resolveSearchbaseRecordForConfig ="),
+);
+const detailConfigJs = ts.transpileModule(
+  `${detailOptionsSource}\n${detailConfigSource}\nreturn buildMetricDetailTableConfig;`,
+  { compilerOptions: { target: ts.ScriptTarget.ES2020 } },
+).outputText;
+const buildDetail = new Function(
+  "searchbaseRecordReferenceFromParts", "searchbaseRecordNameReference", "parseDetailTableColumns", detailConfigJs,
+)((owner, name) => `${owner}:${name}`, (owner, name) => `${owner}:${name}`, () => []);
+const drilldownRecord = (id, searchName, vizOptions) => ({ id, ownerApp: "test", searchName, search: "| metadata type=hosts", vizOptions });
+const drilldownSource = { ...drilldownRecord("parent", "Legacy parent title"), drilldownSearchNames: ["first", "second"] };
+const relatedTargets = new Map([
+  ["first", drilldownRecord("first", "WAN - Tunnel activity")],
+  ["second", drilldownRecord("second", "WAN - Path health")],
+]);
+const wanDetail = buildDetail(drilldownSource, "WAN health", null, relatedTargets, {});
+assert.equal(wanDetail.title, "WAN health");
+assert.deepEqual(wanDetail.targets.map((target) => target.label), ["Tunnel activity", "Path health"]);
+assert.equal(wanDetail.targets[0].subtitle({ label: "Last 24 hours" }), "Last 24 hours");
+relatedTargets.set("second", drilldownRecord("second", "Endpoint - Policy status"));
+assert.deepEqual(buildDetail(drilldownSource, "Coverage", null, relatedTargets, {}).targets.map((target) => target.label), ["WAN - Tunnel activity", "Endpoint - Policy status"]);
+relatedTargets.set("first", drilldownRecord("first", "Inventory - Device status", { modalTitle: "Device roster" }));
+assert.equal(buildDetail({ ...drilldownSource, drilldownSearchNames: ["first"] }, "Device health", null, relatedTargets, {}).title, "Device roster");
 assert.match(
   profile,
   /<ScreenReaderContent aria-live="polite">[\s\S]*?Showing \{activeConfig\.metadata\.title\}/,
@@ -1078,12 +1124,12 @@ assert.match(
 );
 assert.match(
   read("src/main/webapp/common/components/workspace/SignalTickerRail.tsx"),
-  /const DEFAULT_APP = 'splunk-cisco-dashboards'[\s\S]*?useState\(DEFAULT_APP\)[\s\S]*?if \(!open \|\| catalogueLoading\) return;[\s\S]*?setSelectedApp\(DEFAULT_APP\)[\s\S]*?setSelectedApp\(apps\.includes\(DEFAULT_APP\) \? DEFAULT_APP : ALL_APPS\)/,
+  /const DEFAULT_APP = 'splunk-cisco-dashboards'[\s\S]*?useState\(DEFAULT_APP\)[\s\S]*?if \(!open \|\| catalogueLoading\)\s*\{\s*return;\s*\}[\s\S]*?setSelectedApp\(DEFAULT_APP\)[\s\S]*?setSelectedApp\(apps\.includes\(DEFAULT_APP\) \? DEFAULT_APP : ALL_APPS\)/,
   "Signal Rail search filters must default and reset to this app when available",
 );
 assert.match(
   topology,
-  /\{canManageTopology && \([\s\S]*?: "Edit topology"/,
+  /editTopologyLabel = "Edit topology";[\s\S]*?\{canManageTopology && \([\s\S]*?label=\{\s*editTopologyLabel\s*\}[\s\S]*?onClick=\{openEditor\}/,
 );
 assert.match(
   picker,
@@ -1105,6 +1151,16 @@ assert.match(
 );
 assert.match(workspaceService, /class InsightsWorkspaceConflictError/);
 assert.match(workspaceService, /assertLayoutIsCurrent/);
+assert.match(
+  profile,
+  /const handleAddSearchToSection[\s\S]*?new Set\(orderedIds\.slice\(0, currentVisibleCount\)\)[\s\S]*?const existingMetric[\s\S]*?existingMetric\?\.id/,
+  "A search on a later page must be promoted using its existing tile ID",
+);
+assert.match(
+  profile,
+  /setAddDestination\(canManageWorkspace \? "workspace" : "personal"\)/,
+  "Opening Add search restores the permitted default visibility",
+);
 assert.match(workspaceService, /resetBuiltInInsightsWorkspace/);
 assert.match(
   profile,
@@ -1113,12 +1169,12 @@ assert.match(
 );
 assert.match(
   profile,
-  /permanently removes app-local insights_workspaces\.conf and [\s\S]*?searchbase\.conf overrides/,
-  "Factory reset must warn before removing shared local overrides",
+  /Tile defaults also\s+apply to other workspaces that use the same tiles/,
+  "Factory reset must warn about changes to shared tile defaults",
 );
 assert.match(
   profile,
-  /resetInsightsWorkspaceTileConfig\([\s\S]*?resetBuiltInInsightsWorkspace\([\s\S]*?handleResetAllCustomizations\(\)/,
+  /await resetSignalTickerConfig\(\);\s*await resetInsightsWorkspaceTileConfig\([\s\S]*?resetBuiltInInsightsWorkspace\([\s\S]*?handleResetAllCustomizations\(\)/,
   "Full reset must clear Searchbase, workspace conf, and personal preferences",
 );
 assert.match(
@@ -1263,8 +1319,8 @@ assert.doesNotMatch(
 );
 assert.match(
   profile,
-  /contentClassName="scd-workspace-modal-content flex min-h-0 flex-1 flex-col overflow-hidden"/,
-  "Insights drill-down dialogs must use the atmospheric workspace surface",
+  /<section\s+aria-label=\{activeDetailTable.title\}[\s\S]*?sui-bg-popup/,
+  "Full-width drilldowns must render on a solid theme surface",
 );
 assert.match(
   dashboardBuilderDrilldown,
@@ -1388,7 +1444,7 @@ assert.match(
   /previouslyFocused\?\.isConnected[\s\S]*?focus\(\{ preventScroll: true \}\)/,
   "Shared workspace dialogs must restore the invoking control without scrolling",
 );
-assert.match(profile, /returnFocus=\{pickerReturnFocusRef\}/);
+assert.match(profile, /returnFocus=\{\(\) => \{\s*const trigger = pickerReturnFocusRef\.current;\s*\(trigger\?\.isConnected \? trigger : headerActionsToggleRef\.current\)\?\.focus\(\)/);
 assert.match(profile, /returnFocus=\{addTileReturnFocusRef\}/);
 assert.match(
   profile,

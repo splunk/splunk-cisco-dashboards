@@ -94,6 +94,8 @@ export interface SearchbaseRecord {
     dispatchContext: string;
     /** True when the stanza is marked `search_hidden = 1` in searchbase.conf. */
     searchHidden?: boolean;
+    /** True for runtime-only entries excluded from workspace discovery. */
+    searchInternal?: boolean;
     /** HTML description (carries inline tags from the conf). */
     description: string;
     /**
@@ -163,6 +165,7 @@ interface SearchbaseEntry {
         drilldown_button_title?: string;
         disabled?: string;
         search_hidden?: string;
+        search_internal?: string;
         default_viz?: string;
         viz_options?: string;
     };
@@ -175,9 +178,13 @@ interface SearchbaseEntry {
  * Returns undefined on non-string / parse failure / non-object result.
  */
 const parseVizOptions = (raw: string | undefined): Record<string, unknown> | undefined => {
-    if (typeof raw !== 'string') return undefined;
+    if (typeof raw !== 'string') {
+        return undefined;
+    }
     const trimmed = raw.trim();
-    if (trimmed.length === 0) return undefined;
+    if (trimmed.length === 0) {
+        return undefined;
+    }
     try {
         const parsed = JSON.parse(trimmed) as unknown;
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -192,9 +199,13 @@ const parseVizOptions = (raw: string | undefined): Record<string, unknown> | und
 const SPLUNK_VIZ_PATTERN = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/i;
 
 const sanitizeDefaultViz = (raw: string | undefined): string | undefined => {
-    if (typeof raw !== 'string') return undefined;
+    if (typeof raw !== 'string') {
+        return undefined;
+    }
     const trimmed = raw.trim();
-    if (trimmed.length === 0 || trimmed.length > 64) return undefined;
+    if (trimmed.length === 0 || trimmed.length > 64) {
+        return undefined;
+    }
     return SPLUNK_VIZ_PATTERN.test(trimmed) ? trimmed : undefined;
 };
 
@@ -214,7 +225,9 @@ interface SplunkAppsResponse {
 const APP_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_\-.]{0,127}$/;
 
 const sanitizeAppName = (raw: string | undefined): string | undefined => {
-    if (typeof raw !== 'string') return undefined;
+    if (typeof raw !== 'string') {
+        return undefined;
+    }
     const trimmed = raw.trim();
     return APP_NAME_PATTERN.test(trimmed) ? trimmed : undefined;
 };
@@ -241,19 +254,27 @@ const buildUrl = (appName?: string): string => {
         output_mode: 'json',
         count: '0',
     });
-    if (appName) params.set('search', `eai:acl.app=${appName}`);
+    if (appName) {params.set('search', `eai:acl.app=${appName}`);}
     return `/en-US/splunkd/__raw/servicesNS/-/-/configs/conf-searchbase?${params.toString()}`;
 };
 
 const isInSplunkRuntime = (): boolean => {
-    if (typeof window === 'undefined') return false;
-    if ((window as unknown as { __SPLUNK_RUNTIME__?: boolean }).__SPLUNK_RUNTIME__ === false) return false;
-    if ((window as unknown as { __SPLUNK_RUNTIME__?: boolean }).__SPLUNK_RUNTIME__ === true) return true;
+    if (typeof window === 'undefined') {
+        return false;
+    }
+    if ((window as unknown as { __SPLUNK_RUNTIME__?: boolean }).__SPLUNK_RUNTIME__ === false) {
+        return false;
+    }
+    if ((window as unknown as { __SPLUNK_RUNTIME__?: boolean }).__SPLUNK_RUNTIME__ === true) {
+        return true;
+    }
     return Boolean((window as unknown as { $C?: unknown }).$C);
 };
 
 const getCsrfToken = (): string | null => {
-    if (typeof document === 'undefined') return null;
+    if (typeof document === 'undefined') {
+        return null;
+    }
     const match = document.cookie.match(/(?:^|;\s*)splunkweb_csrf_token_\w+=([^;]+)/);
     return match ? decodeURIComponent(match[1]) : null;
 };
@@ -262,28 +283,34 @@ const getCsrfToken = (): string | null => {
 export const getSplunkAppLabels = async (
     appIds: ReadonlySet<string>
 ): Promise<Map<string, string>> => {
-    if (!isInSplunkRuntime() || appIds.size === 0) return new Map();
+    if (!isInSplunkRuntime() || appIds.size === 0) {
+        return new Map();
+    }
     const headers: Record<string, string> = { Accept: 'application/json' };
     const csrf = getCsrfToken();
-    if (csrf) headers['X-Splunk-Form-Key'] = csrf;
+    if (csrf) {headers['X-Splunk-Form-Key'] = csrf;}
     const params = new URLSearchParams({ output_mode: 'json', count: '0' });
     const response = await fetch(
         `/en-US/splunkd/__raw/services/apps/local?${params.toString()}`,
         { method: 'GET', credentials: 'include', headers }
     );
-    if (!response.ok) return new Map();
+    if (!response.ok) {
+        return new Map();
+    }
     const payload = (await response.json()) as SplunkAppsResponse;
     const labels = new Map<string, string>();
     for (const entry of payload.entry ?? []) {
         const name = sanitizeAppName(entry.name);
         const label = entry.content?.label?.trim();
-        if (name && appIds.has(name) && label) labels.set(name, label);
+        if (name && appIds.has(name) && label) {labels.set(name, label);}
     }
     return labels;
 };
 
 const splitTags = (raw: string | undefined): string[] => {
-    if (typeof raw !== 'string' || raw.length === 0) return [];
+    if (typeof raw !== 'string' || raw.length === 0) {
+        return [];
+    }
     return raw
         .split(',')
         .map((t) => t.trim())
@@ -300,8 +327,12 @@ export const isSearchbaseStanzaExcluded = (
     options?: SearchbaseCatalogueOptions
 ): boolean => {
     const stanza = content ?? {};
-    if (isTruthyConfValue(stanza.disabled)) return true;
-    if (!options?.includeHidden && isTruthyConfValue(stanza.search_hidden)) return true;
+    if (isTruthyConfValue(stanza.disabled)) {
+        return true;
+    }
+    if (!options?.includeHidden && isTruthyConfValue(stanza.search_hidden)) {
+        return true;
+    }
     return false;
 };
 
@@ -309,7 +340,9 @@ const sanitizeConfText = (
     raw: string | undefined,
     maxLength: number
 ): string | undefined => {
-    if (typeof raw !== 'string') return undefined;
+    if (typeof raw !== 'string') {
+        return undefined;
+    }
     const trimmed = raw.trim();
     return trimmed.length > 0 && trimmed.length <= maxLength ? trimmed : undefined;
 };
@@ -325,7 +358,9 @@ const SEARCHBASE_DRILLDOWN_TARGET_LENGTH_LIMIT = 256;
 const splitConfiguredDrilldownIdentities = (raw: string | undefined): string[] => {
     const identities: string[] = [];
     const seen = new Set<string>();
-    if (typeof raw !== 'string') return identities;
+    if (typeof raw !== 'string') {
+        return identities;
+    }
 
     raw.split(',').some((candidate) => {
         const identity = candidate.trim();
@@ -352,9 +387,13 @@ export const resolveConfiguredDrilldownIdentities = (content: {
     // shipped defaults. Plural stanza ids are the new canonical form; the
     // singular key remains the fallback for every existing configuration.
     const legacyName = sanitizeConfText(content.drilldown_search_name, 256);
-    if (legacyName) return [legacyName];
+    if (legacyName) {
+        return [legacyName];
+    }
     const pluralIds = sanitizeConfText(content.drilldown_stanza_ids, 6144);
-    if (pluralIds) return splitConfiguredDrilldownIdentities(pluralIds);
+    if (pluralIds) {
+        return splitConfiguredDrilldownIdentities(pluralIds);
+    }
     const singularId = sanitizeConfText(content.drilldown_stanza_id, 256);
     return singularId ? [singularId] : [];
 };
@@ -410,12 +449,14 @@ const stripHtmlTagsForPlainText = (html: string): string => {
 const fetchSearchbase = async (
     options?: SearchbaseCatalogueOptions
 ): Promise<SearchbaseRecord[]> => {
-    if (!isInSplunkRuntime()) return [];
+    if (!isInSplunkRuntime()) {
+        return [];
+    }
     const appName = getSearchAppContext();
     const scopedAppName = options?.allApps ? undefined : appName;
     const headers: Record<string, string> = { Accept: 'application/json' };
     const csrf = getCsrfToken();
-    if (csrf) headers['X-Splunk-Form-Key'] = csrf;
+    if (csrf) {headers['X-Splunk-Form-Key'] = csrf;}
     const res = await fetch(buildUrl(scopedAppName), {
         method: 'GET',
         credentials: 'include',
@@ -436,9 +477,11 @@ const fetchSearchbase = async (
         // Belt-and-suspenders for default current-app callers: the URL
         // already applies the ACL filter, but the response is still the
         // source of truth on older Splunk versions.
-        if (scopedAppName && aclApp && aclApp !== scopedAppName) continue;
+        if (scopedAppName && aclApp && aclApp !== scopedAppName) {
+            continue;
+        }
         const searchName = typeof content.search_name === 'string' ? content.search_name.trim() : '';
-        if (searchName.length === 0) continue; // Without a join key we can't enrich anything.
+        if (searchName.length === 0) {continue;} // Without a join key we can't enrich anything.
         const ownerApp = sanitizeAppName(aclApp) || appName;
         const dispatchContextForce = isTruthyConfValue(
             content.dispatch_context_force
@@ -459,6 +502,7 @@ const fetchSearchbase = async (
             // executing in the stanza-owning app namespace.
             ...appContexts,
             searchHidden: isTruthyConfValue(content.search_hidden),
+            searchInternal: isTruthyConfValue(content.search_internal),
             description: typeof content.description === 'string' ? content.description : '',
             explanation: typeof content.explanation === 'string' ? content.explanation : '',
             solution: typeof content.solution === 'string' ? content.solution : '',

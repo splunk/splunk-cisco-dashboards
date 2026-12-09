@@ -1,6 +1,9 @@
 import React from 'react';
 import Badge from '@splunk/react-ui/Badge';
+import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
+import { variables } from '@splunk/themes';
 import DOMPurify from 'dompurify';
+import styled from 'styled-components';
 
 import { ChevronDown } from '@/common/icons/SuiIcon';
 import { cn } from '@/common/lib/utils';
@@ -16,9 +19,11 @@ export interface SearchbaseDrilldownMetadata {
     executionPlan: string;
 }
 
+type GuidanceAppearance = 'manager' | 'workspace' | 'inline';
+
 interface SearchbaseDrilldownGuidanceProps {
     metadata: SearchbaseDrilldownMetadata;
-    appearance?: 'manager' | 'workspace';
+    appearance?: GuidanceAppearance;
     defaultExpanded?: boolean;
     heading?: string;
     summary?: string;
@@ -27,8 +32,35 @@ interface SearchbaseDrilldownGuidanceProps {
 interface MetadataBlockProps {
     title: string;
     html: string;
-    appearance: 'manager' | 'workspace';
+    appearance: GuidanceAppearance;
 }
+
+const InlineGuidance = styled.div`
+    display: grid;
+    gap: ${variables.spacingMedium};
+`;
+
+const InlineMetadataBody = styled.div`
+    line-height: ${variables.lineHeightNormal};
+
+    p + p, li + li { margin-block-start: ${variables.spacingSmall}; }
+    ul, ol {
+        margin-block: ${variables.spacingSmall};
+        padding-inline-start: ${variables.spacingLarge};
+    }
+    ul { list-style: disc; }
+    ol { list-style: decimal; }
+    a {
+        color: ${variables.contentColorLink};
+        text-decoration: underline;
+    }
+`;
+
+const InlineMetadataHeading = styled.h4`
+    color: ${variables.contentColorDefault};
+    font-weight: ${variables.fontWeightSemiBold};
+    margin: 0 0 ${variables.spacingXSmall};
+`;
 
 const openMetadataLinksInNewTabs = (html: string): string => {
     if (!html || typeof document === 'undefined') {return html;}
@@ -53,6 +85,16 @@ const sanitizeMetadataHtml = (value: string): string => {
 const MetadataBlock: React.FC<MetadataBlockProps> = ({ title, html, appearance }) => {
     if (!html) {return null;}
 
+    if (appearance === 'inline') {
+        return (
+            <section>
+                <InlineMetadataHeading>{title}</InlineMetadataHeading>
+                {/* eslint-disable-next-line react/no-danger */}
+                <InlineMetadataBody dangerouslySetInnerHTML={{ __html: html }} />
+            </section>
+        );
+    }
+
     if (appearance === 'manager') {
         return (
             <section className="dashboard-builder-drilldown-metadata-block">
@@ -70,9 +112,9 @@ const MetadataBlock: React.FC<MetadataBlockProps> = ({ title, html, appearance }
                 {title}
             </h4>
             {/* Searchbase metadata is sanitized before it reaches this renderer. */}
-            {/* eslint-disable-next-line react/no-danger */}
             <div
                 className="sui-guidance-content text-sm leading-6 sui-color-default [&_a]:font-semibold [&_a]:underline [&_code]:rounded [&_code]:border [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_li]:mb-1.5 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:my-1.5 [&_ul]:ml-5 [&_ul]:list-disc"
+                // eslint-disable-next-line react/no-danger -- The metadata parser sanitizes the Searchbase HTML before rendering.
                 dangerouslySetInnerHTML={{ __html: html }}
             />
         </section>
@@ -106,6 +148,31 @@ export const SearchbaseDrilldownGuidance: React.FC<SearchbaseDrilldownGuidancePr
     const sectionCount = Object.values(sanitized).filter(Boolean).length;
 
     if (sectionCount === 0) {return null;}
+
+    if (appearance === 'inline') {
+        const sections = [
+            ['Description', sanitized.description],
+            ['Explanation', sanitized.explanation],
+            ['Solution', sanitized.solution],
+        ];
+        const supplementary = [
+            ['Related information', sanitized.relatedInfo],
+            ['Execution plan', sanitized.executionPlan],
+        ];
+        return (
+            <InlineGuidance>
+                {sections.map(([title, html]) => (
+                    <MetadataBlock key={title} title={title} html={html} appearance={appearance} />
+                ))}
+                {supplementary.filter(([, html]) => html).map(([title, html]) => (
+                    <CollapsiblePanel key={title} title={title} appearance="subtle" inset={false}>
+                        {/* eslint-disable-next-line react/no-danger */}
+                        <InlineMetadataBody dangerouslySetInnerHTML={{ __html: html }} />
+                    </CollapsiblePanel>
+                ))}
+            </InlineGuidance>
+        );
+    }
 
     const columns = (
         <>

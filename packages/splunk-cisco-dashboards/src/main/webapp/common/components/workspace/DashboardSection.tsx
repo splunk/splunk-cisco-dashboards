@@ -217,6 +217,10 @@ export const DashboardSection: React.FC<DashboardSectionProps> = ({
 }) => {
   const actionToggleRef = React.useRef<HTMLAnchorElement | HTMLButtonElement>(null);
   const [tileActionAnnouncement, setTileActionAnnouncement] = React.useState("");
+  const tileActionEnvironment = React.useMemo(() => ({
+    announce: setTileActionAnnouncement,
+    returnFocus: () => actionToggleRef.current?.focus(),
+  }), []);
   const runMenuAction = (action: () => void) => () => {
     action();
     window.requestAnimationFrame(() => actionToggleRef.current?.focus());
@@ -488,10 +492,7 @@ export const DashboardSection: React.FC<DashboardSectionProps> = ({
         )}
       >
         <TileActionEnvironmentContext.Provider
-          value={{
-            announce: setTileActionAnnouncement,
-            returnFocus: () => actionToggleRef.current?.focus(),
-          }}
+          value={tileActionEnvironment}
         >
           {children}
         </TileActionEnvironmentContext.Provider>

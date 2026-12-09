@@ -47,13 +47,19 @@ const isSectionId = (
     (availableSections as readonly string[]).includes(raw);
 
 const cleanSearchbaseIds = (ids: unknown): string[] => {
-    if (!Array.isArray(ids)) return [];
+    if (!Array.isArray(ids)) {
+        return [];
+    }
     const cleaned: string[] = [];
     const seen = new Set<string>();
     for (const id of ids) {
-        if (typeof id !== 'string') continue;
+        if (typeof id !== 'string') {
+            continue;
+        }
         const trimmed = id.trim();
-        if (!SEARCHBASE_ID_PATTERN.test(trimmed) || seen.has(trimmed)) continue;
+        if (!SEARCHBASE_ID_PATTERN.test(trimmed) || seen.has(trimmed)) {
+            continue;
+        }
         seen.add(trimmed);
         cleaned.push(trimmed);
     }
@@ -64,17 +70,19 @@ const readFromStorage = (
     storageKey: string,
     availableSections: readonly SectionId[]
 ): SectionTileAdditionMap => {
-    if (typeof window === 'undefined' || !window.localStorage) return {};
+    if (typeof window === 'undefined' || !window.localStorage) {return {};}
     try {
         const raw = readUserScopedStorageItem(storageKey);
-        if (!raw) return {};
+        if (!raw) {return {};}
         const parsed = JSON.parse(raw) as Partial<PersistedShape>;
-        if (!parsed || parsed.v !== STORAGE_VERSION || !parsed.additions) return {};
+        if (!parsed || parsed.v !== STORAGE_VERSION || !parsed.additions) {return {};}
         const out: SectionTileAdditionMap = {};
         for (const [section, ids] of Object.entries(parsed.additions)) {
-            if (!isSectionId(section, availableSections)) continue;
+            if (!isSectionId(section, availableSections)) {
+                continue;
+            }
             const cleaned = cleanSearchbaseIds(ids);
-            if (cleaned.length > 0) out[section] = cleaned;
+            if (cleaned.length > 0) {out[section] = cleaned;}
         }
         return out;
     } catch {
@@ -86,7 +94,9 @@ const writeToStorage = (
     storageKey: string,
     additions: SectionTileAdditionMap
 ): void => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
     try {
         const payload: PersistedShape = { v: STORAGE_VERSION, additions };
         window.localStorage.setItem(storageKey, JSON.stringify(payload));
@@ -110,39 +120,47 @@ export const usePersistedSectionTileAdditions = (
 ): UsePersistedSectionTileAdditionsResult => {
     const storageKey = storageKeyForWorkspace(options.workspaceId);
     const availableSections = options.availableSections ?? ALL_SECTION_IDS;
-    const optionsSignature = JSON.stringify({
-        storageKey,
-        availableSections,
-    });
     const [additions, setAdditions] = useState<SectionTileAdditionMap>(() =>
         readFromStorage(storageKey, availableSections)
     );
 
     useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
+        if (typeof window === 'undefined') {
+            return undefined;
+        }
         const onStorage = (e: StorageEvent) => {
-            if (e.key !== storageKey) return;
+            if (e.key !== storageKey) {
+                return;
+            }
             setAdditions(readFromStorage(storageKey, availableSections));
         };
         window.addEventListener('storage', onStorage);
         return () => window.removeEventListener('storage', onStorage);
-    }, [optionsSignature, storageKey]);
+    }, [availableSections, storageKey]);
 
     const getAdditions = useCallback(
         (section: SectionId): string[] => {
-            if (!isSectionId(section, availableSections)) return [];
+            if (!isSectionId(section, availableSections)) {
+                return [];
+            }
             return additions[section] ?? [];
         },
-        [additions, optionsSignature]
+        [additions, availableSections]
     );
 
     const addTile = useCallback((section: SectionId, searchbaseId: string) => {
-        if (!isSectionId(section, availableSections)) return;
+        if (!isSectionId(section, availableSections)) {
+            return;
+        }
         const stanzaId = searchbaseId.trim();
-        if (!SEARCHBASE_ID_PATTERN.test(stanzaId)) return;
+        if (!SEARCHBASE_ID_PATTERN.test(stanzaId)) {
+            return;
+        }
         setAdditions((prev) => {
             const current = prev[section] ?? [];
-            if (current.includes(stanzaId)) return prev;
+            if (current.includes(stanzaId)) {
+                return prev;
+            }
             const next: SectionTileAdditionMap = {
                 ...prev,
                 [section]: [...current, stanzaId],
@@ -150,16 +168,22 @@ export const usePersistedSectionTileAdditions = (
             writeToStorage(storageKey, next);
             return next;
         });
-    }, [optionsSignature, storageKey]);
+    }, [availableSections, storageKey]);
 
     const removeTile = useCallback((section: SectionId, searchbaseId: string) => {
-        if (!isSectionId(section, availableSections)) return;
+        if (!isSectionId(section, availableSections)) {
+            return;
+        }
         const stanzaId = searchbaseId.trim();
-        if (!SEARCHBASE_ID_PATTERN.test(stanzaId)) return;
+        if (!SEARCHBASE_ID_PATTERN.test(stanzaId)) {
+            return;
+        }
         setAdditions((prev) => {
             const current = prev[section] ?? [];
             const filtered = current.filter((id) => id !== stanzaId);
-            if (filtered.length === current.length) return prev;
+            if (filtered.length === current.length) {
+                return prev;
+            }
             const next: SectionTileAdditionMap = { ...prev };
             if (filtered.length > 0) {
                 next[section] = filtered;
@@ -169,7 +193,7 @@ export const usePersistedSectionTileAdditions = (
             writeToStorage(storageKey, next);
             return next;
         });
-    }, [optionsSignature, storageKey]);
+    }, [availableSections, storageKey]);
 
     const resetAll = useCallback(() => {
         writeToStorage(storageKey, {});

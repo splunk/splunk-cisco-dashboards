@@ -8,14 +8,22 @@ networking pillars and workplace scenarios.
 
 ## Release notes
 
-### Unreleased
+### 1.1.0
 
+- **Find searches and Ask AI (Preview):** Describe what you want to monitor to find existing Searchbase searches. Review the top five matches first and select **Show more results** to see the next five. Expand **Search details** for available explanations and solutions, or **View SPL** for color-coded SPL. Use **Open in Search** to run a match or **Open in Searchbase** to view its saved entry. If Searchbase is unavailable, use the Splunkbase listing for installation instructions. In a workspace, choose a section to enable **Add for me** and, if you manage the workspace, **Add for everyone**. Hover over or focus either button for details. When an administrator enables an AI Toolkit model connection, authorized users can also draft and explain SPL. Review the draft SPL, then select **Open in Search** to run it with the workspace time range. For a single-aggregation `timechart` split by a field, the results have one column per returned series. The column names depend on the data.
+- **Save a draft to Searchbase:** Users with write access can select **Add to Searchbase**, review the prefilled draft, save it and reopen their records at **Basic Information**. Syntax validation does not verify that a draft measures the requested metric.
+- **Workspace drilldowns:** Open a tile’s drilldown to view full-height results. Switch between named views when there are related searches, or open **Search guidance** for the active view. Returning to results restores your table sort and scroll position.
+- **Workspace resets:** Reset your personal workspace to its published defaults, or restore a built-in workspace’s published settings and shared tile defaults as an administrator. Redundant Searchbase tile overrides are removed so future packaged defaults can take effect.
+- **Ask AI explanations:** For a search with a single supported `stats` aggregation, Ask AI describes the event filters, grouping and result fields directly from the SPL. When you edit the draft, review its updated description before saving to Searchbase.
+- **Workspace feedback:** If a shared workspace change or reset fails, the workspace shows a dismissible error with the reason. Fixed a startup error that could prevent a workspace from opening when Splunk loaded its page scripts twice.
+
+### 1.0.90
 - **New dashboards:** DC Networking Operations, Catalyst Operations (Preview), and Security Operations Overview (Preview).
 - **Better workspaces:** Cleaner Signal Rails, maps, charts, and layouts, with shared visualization defaults.
 - **More reliable metrics:** Corrected client-health totals, filters, and missing-data handling.
 - **Improved investigations:** More accurate DNS, VPN, firewall, SGT, syslog, and transfer-data results and drill-downs.
 - **Easier configuration:** Smoother dashboard creation and improved Infoblox index discovery.
-- **Better usability:** Readable User Guide formatting, clearer chart labels, and improved keyboard and theme support.
+- **Better usability:** Readable User Guide formatting, clearer chart labels, and improved keyboard and theme support. The Workspace header shows the build loaded in the browser so you can verify an update after refreshing.
 
 See the in-app **User Guide** for earlier releases, upgrade actions, and configuration instructions.
 
@@ -24,6 +32,11 @@ See the in-app **User Guide** for earlier releases, upgrade actions, and configu
 - Cisco Enterprise Networking Add-on for Splunk 3.2.44 or later. This version
   is required for the current and retained sourcetype coverage used by the
   packaged searches and accelerated data-model constraints.
+
+When choosing a data source, use CIM when it preserves the required semantics,
+use Cisco app or add-on models for vendor-specific fields, and retain raw searches
+when the available data models cannot represent the search accurately. Review
+data-model readiness in **Setup > Tune CIM models**.
 
 The Insights Workspace uses the shared components in
 `common/components/workspace/`, including KPI tiles, workspace dialogs,

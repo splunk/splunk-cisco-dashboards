@@ -8,7 +8,7 @@
  * can reinterpret the levels without migrating localStorage.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SectionId } from '@/common/hooks/useMetric';
 import { ALL_SECTION_IDS } from '@/common/hooks/usePersistedSectionLayout';
 import {
@@ -65,16 +65,26 @@ const storageKeyForBounds = (bounds: SectionHeightBounds): string =>
 
 const readFromStorage = (bounds: SectionHeightBounds): SectionHeightMap => {
     const fallback = buildDefaults(bounds);
-    if (typeof window === 'undefined' || !window.localStorage) return fallback;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return fallback;
+    }
     try {
         const raw = readUserScopedStorageItem(storageKeyForBounds(bounds));
-        if (!raw) return fallback;
+        if (!raw) {
+            return fallback;
+        }
         const parsed = JSON.parse(raw) as Partial<PersistedShape>;
-        if (!parsed || parsed.v !== STORAGE_VERSION || !parsed.heights) return fallback;
+        if (!parsed || parsed.v !== STORAGE_VERSION || !parsed.heights) {
+            return fallback;
+        }
         const out: SectionHeightMap = { ...fallback };
         for (const [key, value] of Object.entries(parsed.heights)) {
-            if (!isSectionId(key, bounds.availableSections ?? ALL_SECTION_IDS)) continue;
-            if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+            if (!isSectionId(key, bounds.availableSections ?? ALL_SECTION_IDS)) {
+                continue;
+            }
+            if (typeof value !== 'number' || !Number.isFinite(value)) {
+                continue;
+            }
             out[key] = clamp(value, bounds.minLevel, bounds.maxLevel);
         }
         return out;
@@ -87,7 +97,9 @@ const writeToStorage = (
     heights: SectionHeightMap,
     bounds: SectionHeightBounds
 ): void => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
     try {
         const payload: PersistedShape = { v: STORAGE_VERSION, heights };
         window.localStorage.setItem(storageKeyForBounds(bounds), JSON.stringify(payload));
@@ -105,51 +117,57 @@ export interface UsePersistedSectionHeightsResult {
 }
 
 export const usePersistedSectionHeights = (
-    bounds: SectionHeightBounds = {
+    input: SectionHeightBounds = {
         minLevel: 1,
         maxLevel: 4,
         defaultLevel: 2,
     }
 ): UsePersistedSectionHeightsResult => {
+    const { minLevel, maxLevel, defaultLevel, workspaceId, availableSections } = input;
+    const bounds = useMemo<SectionHeightBounds>(
+        () => ({ minLevel, maxLevel, defaultLevel, workspaceId, availableSections }),
+        [minLevel, maxLevel, defaultLevel, workspaceId, availableSections]
+    );
     const [heights, setHeights] = useState<SectionHeightMap>(() => readFromStorage(bounds));
     const storageKey = storageKeyForBounds(bounds);
-    const boundsSignature = JSON.stringify({
-        minLevel: bounds.minLevel,
-        maxLevel: bounds.maxLevel,
-        defaultLevel: bounds.defaultLevel,
-        workspaceId: bounds.workspaceId ?? EXECUTIVE_WORKSPACE_SOURCE_ID,
-        availableSections: bounds.availableSections ?? ALL_SECTION_IDS,
-    });
 
     useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
+        if (typeof window === 'undefined') {
+            return undefined;
+        }
         const onStorage = (e: StorageEvent) => {
-            if (e.key !== storageKey) return;
+            if (e.key !== storageKey) {
+                return;
+            }
             setHeights(readFromStorage(bounds));
         };
         window.addEventListener('storage', onStorage);
         return () => window.removeEventListener('storage', onStorage);
-    }, [boundsSignature, storageKey]);
+    }, [bounds, storageKey]);
 
     const setHeight = useCallback(
         (section: SectionId, level: number) => {
-            if (!isSectionId(section, bounds.availableSections ?? ALL_SECTION_IDS)) return;
+            if (!isSectionId(section, bounds.availableSections ?? ALL_SECTION_IDS)) {
+                return;
+            }
             const clamped = clamp(level, bounds.minLevel, bounds.maxLevel);
             setHeights((prev) => {
-                if (prev[section] === clamped) return prev;
+                if (prev[section] === clamped) {
+                    return prev;
+                }
                 const next = { ...prev, [section]: clamped };
                 writeToStorage(next, bounds);
                 return next;
             });
         },
-        [boundsSignature]
+        [bounds]
     );
 
     const resetAll = useCallback(() => {
         const fresh = buildDefaults(bounds);
         writeToStorage(fresh, bounds);
         setHeights(fresh);
-    }, [boundsSignature]);
+    }, [bounds]);
 
     return { heights, bounds, setHeight, resetAll };
 };

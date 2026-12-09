@@ -17,55 +17,226 @@ const Showcase = styled.div`
     width: 100%; min-width: 0; color: #edf5ff;
     background-color: #060d17; border: 1px solid #3d556b; border-radius: 9px;
     background-position: center; background-size: 100% 100%;
-    &[data-showcase="prism-pulse"] { display: flex; align-items: stretch; container-type: inline-size; background-size: 100% 200%; background-color: transparent; border: 0; border-radius: 0; }
-    .showcase-scroll { overflow-x: auto; scrollbar-width: thin; padding: 6px 8px; }
-    .showcase-grid { display: grid; width: 100%; gap: 0; align-items: stretch; }
-    .showcase-grid[data-moving="true"] { display: flex; width: max-content; }
-    .showcase-grid[data-moving="true"] > article { width: 190px; flex: 0 0 auto; }
+    &[data-showcase="prism-pulse"] {
+        display: flex;
+        align-items: stretch;
+        container-type: inline-size;
+        background-size: 100% 200%;
+        background-color: transparent;
+        border: 0;
+        border-radius: 0;
+    }
+    .showcase-scroll {
+        overflow-x: auto;
+        scrollbar-width: thin;
+        padding: 6px 8px;
+    }
+    .showcase-grid {
+        display: grid;
+        width: 100%;
+        gap: 0;
+        align-items: stretch;
+    }
+    .showcase-grid[data-moving="true"] {
+        display: flex;
+        width: max-content;
+    }
+    .showcase-grid[data-moving="true"] > article {
+        width: 190px;
+        flex: 0 0 auto;
+    }
     .showcase-grid[data-moving="true"] > article[data-featured="true"] { width: 230px; }
-    article { min-width: 0; padding: 4px 8px; border-inline-end: 1px solid #334153; }
+    article {
+        min-width: 0;
+        padding: 4px 8px;
+        border-inline-end: 1px solid #334153;
+    }
     article:last-child { border: 0; }
-    .showcase-label-row { display: flex; align-items: start; gap: 4px; min-height: 32px; }
-    .showcase-label { flex: 1; min-width: 0; font-size: var(--rail-label-size); line-height: 1.2; font-weight: 650; overflow-wrap: anywhere; }
-    a { color: #c7deec; flex: 0 0 auto; padding: 2px; border-radius: 3px; }
-    a:hover { color: #fff; } a:focus-visible { outline: 2px solid #7bddff; outline-offset: 3px; }
-    .showcase-readout { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
-    .showcase-value { display: block; min-width: 0; font-size: var(--rail-value-size); font-weight: 750; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .showcase-label-row {
+        display: flex;
+        align-items: start;
+        gap: 4px;
+        min-height: 32px;
+    }
+    .showcase-label {
+        flex: 1;
+        min-width: 0;
+        font-size: var(--rail-label-size);
+        line-height: 1.2;
+        font-weight: 650;
+        overflow-wrap: anywhere;
+    }
+    a {
+        color: #c7deec;
+        flex: 0 0 auto;
+        padding: 2px;
+        border-radius: 3px;
+    }
+    a:hover {
+        color: #fff;
+    }
+    a:focus-visible {
+        outline: 2px solid #7bddff;
+        outline-offset: 3px;
+    }
+    .showcase-readout {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 3px 6px;
+    }
+    .showcase-value {
+        display: block;
+        min-width: 0;
+        font-size: var(--rail-value-size);
+        font-weight: 750;
+        line-height: 1.1;
+        letter-spacing: -.03em;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+    }
     .showcase-value[data-loading="true"] { font-size: 16px; }
     [data-featured="true"] .showcase-value { font-size: calc(var(--rail-value-size) * 1.1); }
     [data-featured="true"] .showcase-value[data-loading="true"] { font-size: 16px; }
     [data-featured="true"] { box-shadow: inset 3px 0 0 var(--signal-color); }
-    .showcase-status { display: inline-flex; flex: 0 0 auto; white-space: nowrap; color: var(--signal-color); border: 1px solid currentColor; border-radius: 12px; padding: 1px 5px; font-size: 10px; line-height: 1.4; font-weight: 750; letter-spacing: .02em; text-transform: uppercase; }
-    .showcase-trend { height: 12px; width: 100%; min-width: 0; }
-    &[data-showcase="prism-pulse"] .showcase-scroll { flex: 1; min-width: 0; padding: 4px 0 6px; }
-    &[data-showcase="prism-pulse"] article { position: relative; display: flex; flex-direction: column; min-height: 80px; padding: 4px; padding-inline: 1.49cqw .68cqw; }
+    .showcase-status {
+        display: inline-flex;
+        flex: 0 0 auto;
+        white-space: nowrap;
+        color: var(--signal-color);
+        border: 1px solid currentColor;
+        border-radius: 12px;
+        padding: 1px 5px;
+        font-size: 10px;
+        line-height: 1.4;
+        font-weight: 750;
+        letter-spacing: .02em;
+        text-transform: uppercase;
+    }
+    .showcase-trend {
+        height: 12px;
+        width: 100%;
+        min-width: 0;
+    }
+    &[data-showcase="prism-pulse"] .showcase-scroll {
+        flex: 1;
+        min-width: 0;
+        padding: 4px 0 6px;
+    }
+    &[data-showcase="prism-pulse"] article {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        min-height: 80px;
+        padding: 4px;
+        padding-inline: 1.49cqw .68cqw;
+    }
     &[data-showcase="prism-pulse"] .showcase-label-row { min-height: clamp(28px, calc(30px + (100cqw - 1254px) * .018), 38px); }
-    &[data-showcase="prism-pulse"] .showcase-label { font-size: clamp(12px, calc(var(--rail-label-size) + .5px + (100cqw - 1254px) * .006), 17px); line-height: 1.1; text-transform: capitalize; text-wrap: balance; }
-    &[data-showcase="prism-pulse"] .showcase-readout { flex-direction: row; align-items: center; gap: 6px; }
+    &[data-showcase="prism-pulse"] .showcase-label {
+        font-size: clamp(12px, calc(var(--rail-label-size) + .5px + (100cqw - 1254px) * .006), 17px);
+        line-height: 1.1;
+        text-transform: capitalize;
+        text-wrap: balance;
+    }
+    &[data-showcase="prism-pulse"] .showcase-readout {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+    }
     &[data-showcase="prism-pulse"] .showcase-value { font-size: clamp(24px, calc(var(--rail-value-size) + (100cqw - 1254px) * .02), 40px); }
     &[data-showcase="prism-pulse"] .showcase-value[data-loading="true"] { font-size: 16px; }
-    &[data-showcase="prism-pulse"] .showcase-status { color: #f3f8ff; border: 1px solid var(--signal-color); border-radius: 12px; padding: 1px 6px; font-size: 10px; background: #16382c; }
+    &[data-showcase="prism-pulse"] .showcase-status {
+        color: #f3f8ff;
+        border: 1px solid var(--signal-color);
+        border-radius: 12px;
+        padding: 1px 6px;
+        font-size: 10px;
+        background: #16382c;
+    }
     &[data-showcase="prism-pulse"] [data-status="warning"] .showcase-status { background: #493611; }
     &[data-showcase="prism-pulse"] [data-status="critical"] .showcase-status { background: #4d1c2d; }
     &[data-showcase="prism-pulse"] [data-status="unknown"] .showcase-status { background: #273343; }
-    &[data-showcase="prism-pulse"] .showcase-trend { height: clamp(12px, calc(14px + (100cqw - 1254px) * .013), 20px); margin-top: auto; }
-    &[data-showcase="prism-pulse"] [data-featured="true"] { position: relative; isolation: isolate; padding-inline: 2.65cqw 1.63cqw; box-shadow: none; }
-    &[data-showcase="prism-pulse"] [data-featured="true"][data-status="critical"]::before { content: ""; position: absolute; inset: -4px 0 -6px 0; z-index: -1; background-image: var(--featured-image); background-size: 100% 100%; background-repeat: no-repeat; pointer-events: none; }
+    &[data-showcase="prism-pulse"] .showcase-trend {
+        height: clamp(12px, calc(14px + (100cqw - 1254px) * .013), 20px);
+        margin-top: auto;
+    }
+    &[data-showcase="prism-pulse"] [data-featured="true"] {
+        position: relative;
+        isolation: isolate;
+        padding-inline: 2.65cqw 1.63cqw;
+        box-shadow: none;
+    }
+    &[data-showcase="prism-pulse"] [data-featured="true"][data-status="critical"]::before {
+        content: "";
+        position: absolute;
+        inset: -4px 0 -6px 0;
+        z-index: -1;
+        background-image: var(--featured-image);
+        background-size: 100% 100%;
+        background-repeat: no-repeat;
+        pointer-events: none;
+    }
     &[data-showcase="prism-pulse"] [data-featured="true"] .showcase-label-row { align-items: center; }
-    &[data-showcase="prism-pulse"] article a { position: absolute; top: 4px; right: 4px; opacity: 0; }
+    &[data-showcase="prism-pulse"] article a {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        opacity: 0;
+    }
     &[data-showcase="prism-pulse"] article:hover a, &[data-showcase="prism-pulse"] article:focus-within a { opacity: 1; }
     &[data-showcase="prism-pulse"] [data-featured="true"] .showcase-label { font-size: clamp(13px, calc(var(--rail-label-size) + 2px + (100cqw - 1254px) * .012), 19px); }
     &[data-showcase="prism-pulse"] [data-featured="true"] .showcase-value { font-size: clamp(28px, calc(var(--rail-value-size) * 1.2 + (100cqw - 1254px) * .03), 46px); }
     &[data-showcase="prism-pulse"] [data-featured="true"] .showcase-value[data-loading="true"] { font-size: 16px; }
     &[data-showcase="prism-pulse"] .showcase-grid[data-moving="true"] > article { width: 180px; }
     &[data-showcase="prism-pulse"] .showcase-grid[data-moving="true"] > article[data-featured="true"] { width: 254px; }
-    .showcase-integrated-controls { display: flex; flex: 0 0 13%; min-width: 160px; align-items: center; justify-content: center; padding: 8px; }
-    .showcase-no-trend { display: flex; align-items: center; height: 100%; font-size: 10px; line-height: 1; white-space: nowrap; color: #b6c5d4; }
-    .showcase-orb { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; width: var(--rail-orbit-size); height: var(--rail-orbit-size); background-size: contain; background-position: center; background-repeat: no-repeat; padding: 5px; }
-    .showcase-orbit-copy { flex: 1; min-width: 0; }
-    &[data-showcase="signal-orbit"] article { display: flex; align-items: center; gap: 4px; padding-inline: 5px; }
-    &[data-showcase="signal-orbit"] .showcase-label-row { min-height: 0; gap: 2px; }
-    &[data-showcase="signal-orbit"] .showcase-value { font-size: min(calc(var(--rail-value-size) * .8), calc((var(--rail-orbit-size) - 10px) / var(--rail-value-chars) * 1.3)); white-space: nowrap; text-align: center; }
+    .showcase-integrated-controls {
+        display: flex;
+        flex: 0 0 13%;
+        min-width: 160px;
+        align-items: center;
+        justify-content: center;
+        padding: 8px;
+    }
+    .showcase-no-trend {
+        display: flex;
+        align-items: center;
+        height: 100%;
+        font-size: 10px;
+        line-height: 1;
+        white-space: nowrap;
+        color: #b6c5d4;
+    }
+    .showcase-orb {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        width: var(--rail-orbit-size);
+        height: var(--rail-orbit-size);
+        background-size: contain;
+        background-position: center;
+        background-repeat: no-repeat;
+        padding: 5px;
+    }
+    .showcase-orbit-copy {
+        flex: 1;
+        min-width: 0;
+    }
+    &[data-showcase="signal-orbit"] article {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding-inline: 5px;
+    }
+    &[data-showcase="signal-orbit"] .showcase-label-row {
+        min-height: 0;
+        gap: 2px;
+    }
+    &[data-showcase="signal-orbit"] .showcase-value {
+        font-size: min(calc(var(--rail-value-size) * .8), calc((var(--rail-orbit-size) - 10px) / var(--rail-value-chars) * 1.3));
+        white-space: nowrap;
+        text-align: center;
+    }
     &[data-showcase="signal-orbit"] .showcase-value[data-loading="true"] { font-size: 11px; }
     &[data-showcase="signal-orbit"] .showcase-status { margin: 2px 0; }
     &[data-showcase="event-horizon"] .showcase-trend { filter: drop-shadow(0 0 2px var(--signal-color)); }
@@ -79,6 +250,13 @@ const TrendTooltip = styled.div<{ $themeAware: boolean }>`
     border: 1px solid ${({ $themeAware }) => $themeAware ? variables.borderColor : '#637588'};
 `;
 
+function LatestSampleDot({ lastIndex, index, color, cx, cy }: {
+    lastIndex: number; index?: number; color: string; cx?: number; cy?: number;
+}) {
+    if (index !== lastIndex) {return null;}
+    return <Dot cx={cx} cy={cy} r={3} fill={color} style={{ filter: `drop-shadow(0 0 3px ${color})` }} />;
+}
+
 export function SignalRailTrend({ kpi, stroke, themeAware = false, compact = false, emphasizeLatest = false }: { kpi: SignalRailKpi; stroke?: string; themeAware?: boolean; compact?: boolean; emphasizeLatest?: boolean }) {
     const anchor = useRef<HTMLDivElement>(null);
     const points = kpi.series ?? [];
@@ -88,7 +266,9 @@ export function SignalRailTrend({ kpi, stroke, themeAware = false, compact = fal
                 <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} hide />
                 <YAxis domain={['auto', 'auto']} hide />
                 <Tooltip content={({ active, payload, label }) => {
-                    if (!active || !payload?.length || !anchor.current || typeof document === 'undefined') return null;
+                    if (!active || !payload?.length || !anchor.current || typeof document === 'undefined') {
+                        return null;
+                    }
                     const rect = anchor.current.getBoundingClientRect();
                     return createPortal(<TrendTooltip $themeAware={themeAware} role="tooltip" style={{
                         position: 'fixed', zIndex: 100000, pointerEvents: 'none', width: 'min(240px, calc(100vw - 16px))',
@@ -97,7 +277,7 @@ export function SignalRailTrend({ kpi, stroke, themeAware = false, compact = fal
                         fontSize: 12, lineHeight: 1.4, overflowWrap: 'anywhere',
                     }}><div>{formatSignalRailTime(Number(label))}</div><div>{kpi.label}: <strong>{String(payload[0].value)}{kpi.unit ?? ''}</strong></div></TrendTooltip>, document.body);
                 }} />
-                <Line type="linear" dataKey="value" stroke={stroke ?? colors[kpi.status]} strokeWidth={2} dot={emphasizeLatest ? (props) => props.index === points.length - 1 ? <Dot {...props} r={3} fill={stroke ?? colors[kpi.status]} style={{ filter: `drop-shadow(0 0 3px ${stroke ?? colors[kpi.status]})` }} /> : <></> : false} activeDot={{ r: 3 }} isAnimationActive={false} />
+                <Line type="linear" dataKey="value" stroke={stroke ?? colors[kpi.status]} strokeWidth={2} dot={emphasizeLatest && <LatestSampleDot lastIndex={points.length - 1} color={stroke ?? colors[kpi.status]} />} activeDot={{ r: 3 }} isAnimationActive={false} />
             </LineChart>
         </ResponsiveContainer> : <span className="showcase-no-trend">{compact ? 'No trend' : 'Trend unavailable'}</span>}
     </div>;
@@ -130,20 +310,35 @@ export default function SignalRailShowcase({ kpis, variant, fontSize, density, r
     const scrollArea = useRef<HTMLDivElement>(null);
     const [hasOverflow, setHasOverflow] = useState(false);
     const ordered = useMemo(() => {
-        if (variant !== 'prism-pulse') return kpis;
+        if (variant !== 'prism-pulse') {
+            return kpis;
+        }
         const i = kpis.findIndex(k => k.status === 'critical');
-        if (i <= 0) return kpis;
+        if (i <= 0) {
+            return kpis;
+        }
         return [kpis[i], ...kpis.slice(0, i), ...kpis.slice(i + 1)];
     }, [kpis, variant]);
     const groups = rows === 2 && ordered.length > 3
         ? [ordered.filter((_, i) => i % 2 === 0), ordered.filter((_, i) => i % 2 === 1)] : [ordered];
-    const cardMin = variant === 'signal-orbit' ? 176 : variant === 'prism-pulse' ? 148 : density === 'compact' ? 154 : 160;
+    let cardMin;
+    if (variant === 'signal-orbit') {
+        cardMin = 176;
+    } else if (variant === 'prism-pulse') {
+        cardMin = 148;
+    } else if (density === 'compact') {
+        cardMin = 154;
+    } else {
+        cardMin = 160;
+    }
     const requiredWidth = Math.max(...groups.map((g, r) => variant === 'prism-pulse' && r === 0 && g.length === 6
         ? 254 + 4 * 148 + 136
         : g.length * cardMin + (variant === 'prism-pulse' && r === 0 ? 254 - cardMin : 0))) + (variant === 'prism-pulse' ? 0 : 18);
     useEffect(() => {
         const node = scrollArea.current;
-        if (!node) return;
+        if (!node) {
+            return undefined;
+        }
         const measure = () => {
             const overflow = requiredWidth > node.clientWidth;
             setHasOverflow(overflow); onOverflowChange?.(overflow);
@@ -154,20 +349,33 @@ export default function SignalRailShowcase({ kpis, variant, fontSize, density, r
         return () => observer.disconnect();
     }, [requiredWidth, onOverflowChange]);
     const moving = durationSeconds > 0 && hasOverflow;
-    const size = fontSize === 'large' ? [14, 32, 64] : fontSize === 'small' ? [12, 24, 52] : [13, 28, 60];
+    let size;
+    if (fontSize === 'large') {
+        size = [14, 32, 64];
+    } else if (fontSize === 'small') {
+        size = [12, 24, 52];
+    } else {
+        size = [13, 28, 60];
+    }
     const background = variant === 'signal-orbit' ? undefined : `url("${imageURL(variant)}")`;
     return <Showcase data-showcase={variant} style={{ backgroundImage: background, '--rail-label-size': `${size[0]}px`, '--rail-value-size': `${size[1]}px`, '--rail-orbit-size': `${size[2]}px` } as React.CSSProperties}>
         <div ref={scrollArea} className="showcase-scroll" tabIndex={0} role="region" aria-label="Signal cards; scroll horizontally for more signals">
             {groups.map((group, r) => {
                 // Preserve the selected slim concept's six-column proportions; other counts use the general layout.
                 const referenceRow = variant === 'prism-pulse' && r === 0 && group.length === 6;
-                const columns = group.map((_, i) => referenceRow
-                    ? `minmax(${i === 0 ? 254 : i === 5 ? 136 : 148}px,${[304, 209, 189, 207, 207, 167][i]}fr)`
-                    : variant === 'prism-pulse' && r === 0 && i === 0 ? 'minmax(254px,1.6fr)' : `minmax(${cardMin}px,1fr)`).join(' ');
+                const columns = group.map((_, i) => {
+                    if (referenceRow) {
+                        return `minmax(${[254, 148, 148, 148, 148, 136][i]}px,${[304, 209, 189, 207, 207, 167][i]}fr)`;
+                    } if (variant === 'prism-pulse' && r === 0 && i === 0) {
+                        return 'minmax(254px,1.6fr)';
+                    }
+                        return `minmax(${cardMin}px,1fr)`;
+
+                }).join(' ');
                 const pass = (duplicate: boolean) => <div key={String(duplicate)} className="showcase-grid" data-moving={moving} aria-hidden={duplicate || undefined} style={{ gridTemplateColumns: columns }}>
                     {group.map((kpi, i) => <ShowcaseItem key={kpi.id} kpi={kpi} variant={variant} featured={variant === 'prism-pulse' && i === 0 && r === 0} duplicate={duplicate} />)}
                 </div>;
-                return <div key={r} className={moving ? 'scd-signal-rail-marquee-track flex' : ''} data-paused={paused} style={{ animationDuration: `${durationSeconds}s` }}>
+                return <div key={group[0]?.id ?? "empty"} className={moving ? 'scd-signal-rail-marquee-track flex' : ''} data-paused={paused} style={{ animationDuration: `${durationSeconds}s` }}>
                     {pass(false)}{moving && pass(true)}
                 </div>;
             })}

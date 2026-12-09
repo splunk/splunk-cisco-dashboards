@@ -28,7 +28,9 @@ interface PersistedShape {
 
 const clampConcurrency = (value: unknown): number => {
     const parsed = Number(value);
-    if (!Number.isFinite(parsed)) return DEFAULT_CONCURRENT_TILE_SEARCHES;
+    if (!Number.isFinite(parsed)) {
+        return DEFAULT_CONCURRENT_TILE_SEARCHES;
+    }
     return Math.max(
         MIN_CONCURRENT_TILE_SEARCHES,
         Math.min(MAX_CONCURRENT_TILE_SEARCHES, Math.round(parsed))
@@ -47,9 +49,13 @@ const readFromStorage = (storageKey: string): number => {
     }
     try {
         const raw = readUserScopedStorageItem(storageKey);
-        if (!raw) return DEFAULT_CONCURRENT_TILE_SEARCHES;
+        if (!raw) {
+            return DEFAULT_CONCURRENT_TILE_SEARCHES;
+        }
         const parsed = JSON.parse(raw) as Partial<PersistedShape>;
-        if (parsed.v !== STORAGE_VERSION) return DEFAULT_CONCURRENT_TILE_SEARCHES;
+        if (parsed.v !== STORAGE_VERSION) {
+            return DEFAULT_CONCURRENT_TILE_SEARCHES;
+        }
         return clampConcurrency(parsed.concurrency);
     } catch {
         return DEFAULT_CONCURRENT_TILE_SEARCHES;
@@ -57,7 +63,9 @@ const readFromStorage = (storageKey: string): number => {
 };
 
 const writeToStorage = (storageKey: string, concurrency: number): void => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
     try {
         const payload: PersistedShape = {
             v: STORAGE_VERSION,
@@ -94,9 +102,13 @@ export const usePersistedSearchConcurrency = (
     }, [concurrency]);
 
     useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
+        if (typeof window === 'undefined') {
+            return undefined;
+        }
         const onStorage = (event: StorageEvent) => {
-            if (event.key !== storageKey) return;
+            if (event.key !== storageKey) {
+                return;
+            }
             setConcurrencyState(readFromStorage(storageKey));
         };
         window.addEventListener('storage', onStorage);

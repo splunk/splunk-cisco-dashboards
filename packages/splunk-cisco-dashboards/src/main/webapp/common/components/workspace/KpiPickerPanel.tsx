@@ -57,6 +57,7 @@ import Text from "@splunk/react-ui/Text";
 import Tooltip from "@splunk/react-ui/Tooltip";
 import WaitSpinner from "@splunk/react-ui/WaitSpinner";
 import { variables } from "@splunk/themes";
+import { splunkSearchbaseUrl } from "@/common/lib/splunkSearchUrl";
 import {
   Eye,
   Info,
@@ -441,7 +442,7 @@ export interface DisplaySectionPatch {
 export interface KpiPickerPanelProps {
   open: boolean;
   context: KpiPickerContext | null;
-  returnFocus: React.MutableRefObject<HTMLElement | null>;
+  returnFocus: () => void;
   onClose: () => void;
   onApply: (tileId: string, override: MetricOverride) => void;
   onClearOverride: (tileId: string) => void;
@@ -492,6 +493,7 @@ export interface KpiPickerPanelProps {
    * reset and (typically) closing the picker after.
    */
   onResetAllCustomizations?: () => void;
+  resettingPersonalWorkspace?: boolean;
   /**
    * Optional workspace-layout publish handler. Insights uses this to
    * write the current section tile order/counts to the active workspace's
@@ -519,7 +521,6 @@ export interface KpiPickerPanelProps {
   onSaveFactoryTileConfig?: (
     patch: FactoryTileConfigApplyPatch,
   ) => void | Promise<void>;
-  factoryTileConfigStatus?: "idle" | "saving" | "saved" | "error";
 }
 
 /** What the picker hands the page on Apply for the admin-gated fields. */
@@ -562,14 +563,22 @@ const escapeRegex = (s: string): string =>
  * pick up the trailing parenthesis of an aggregator.
  */
 const extractSplFieldNames = (spl: string): string[] => {
-  if (!spl || typeof spl !== "string") return [];
+  if (!spl || typeof spl !== "string") {
+    return [];
+  }
   const out: string[] = [];
   const seen = new Set<string>();
   const push = (name: string | undefined): void => {
-    if (!name) return;
+    if (!name) {
+        return;
+    }
     const trimmed = name.trim();
-    if (!trimmed || trimmed.length > 64) return;
-    if (seen.has(trimmed)) return;
+    if (!trimmed || trimmed.length > 64) {
+        return;
+    }
+    if (seen.has(trimmed)) {
+        return;
+    }
     seen.add(trimmed);
     out.push(trimmed);
   };
@@ -577,15 +586,14 @@ const extractSplFieldNames = (spl: string): string[] => {
   // `as <alias>` — three flavours captured in a single regex; only
   // one of the three groups will be non-empty per match.
   const aliasRe = /\bas\s+(?:"([^"]+)"|'([^']+)'|([A-Za-z_][\w.]*))/gi;
-  let m: RegExpExecArray | null;
-  while ((m = aliasRe.exec(spl)) !== null) {
+  for (const m of spl.matchAll(aliasRe)) {
     push(m[1] || m[2] || m[3]);
   }
 
   // `eval <name> = …` — the user can read the eval'd field as the
   // headline if the pipeline ends right after the eval.
   const evalRe = /\beval\s+([A-Za-z_][\w.]*)\s*=/gi;
-  while ((m = evalRe.exec(spl)) !== null) {
+  for (const m of spl.matchAll(evalRe)) {
     push(m[1]);
   }
 
@@ -599,26 +607,31 @@ const extractSplFieldNames = (spl: string): string[] => {
 
 const highlightMatch = (text: string, query: string): React.ReactNode => {
   const trimmed = query.trim();
-  if (!trimmed) return text;
-  const re = new RegExp(`(${escapeRegex(trimmed)})`, "ig");
-  const parts = text.split(re);
-  return parts.map((part, idx) =>
-    re.test(part) ? (
-      <mark
-        key={idx}
-        className="sui-bg-notification-info text-inherit rounded-sm px-0.5"
-      >
-        {part}
-      </mark>
-    ) : (
-      <React.Fragment key={idx}>{part}</React.Fragment>
-    ),
-  );
+  if (!trimmed) {
+    return text;
+  }
+  const expression = new RegExp(escapeRegex(trimmed), "ig");
+  const parts: React.ReactNode[] = [];
+  let offset = 0;
+  for (const match of text.matchAll(expression)) {
+    const start = match.index ?? 0;
+    parts.push(text.slice(offset, start));
+    parts.push(
+      <mark key={start} className="sui-bg-notification-info text-inherit rounded-sm px-0.5">
+        {match[0]}
+      </mark>,
+    );
+    offset = start + match[0].length;
+  }
+  parts.push(text.slice(offset));
+  return parts;
 };
 
 const matchesQuery = (entry: SearchbaseRecord, query: string): boolean => {
   const trimmed = query.trim().toLowerCase();
-  if (!trimmed) return true;
+  if (!trimmed) {
+    return true;
+  }
   const plainDescription = plainTextFromHtml(entry.description);
   return (
     entry.searchName.toLowerCase().includes(trimmed) ||
@@ -634,7 +647,9 @@ const entryMatchesKey = (
   key: string | null | undefined,
 ): boolean => {
   const trimmed = key?.trim();
-  if (!trimmed) return false;
+  if (!trimmed) {
+    return false;
+  }
   return entry.id === trimmed || entry.searchName === trimmed;
 };
 
@@ -655,7 +670,9 @@ const entryMatchesFacetSelection = (
     return false;
   }
   for (const tag of tags) {
-    if (!entry.tags.includes(tag)) return false;
+    if (!entry.tags.includes(tag)) {
+        return false;
+    }
   }
   return true;
 };
@@ -674,7 +691,7 @@ const entryMatchesBrowseVisibility = (
   includeDrilldownSearches: boolean,
   includeTableSearches: boolean,
 ): boolean => {
-  if (!includeHiddenSearches && entry.searchHidden) {
+  if (entry.searchInternal || (!includeHiddenSearches && entry.searchHidden)) {
     return false;
   }
   if (
@@ -693,7 +710,9 @@ const entryIsUsed = (
   entry: SearchbaseRecord,
   used: Set<string> | undefined,
 ): boolean => {
-  if (!used) return false;
+  if (!used) {
+    return false;
+  }
   return used.has(entry.id) || used.has(entry.searchName);
 };
 
@@ -702,17 +721,13 @@ const labelFromSearchName = (searchName: string): string => {
   return (parts[parts.length - 1] || searchName).slice(0, 80);
 };
 
-const getSplunkWebLocalePrefix = (): string => {
-  if (typeof window === "undefined") return "/en-US";
-  const match = window.location.pathname.match(/^\/([^/]+)\/app\//);
-  return match ? `/${match[1]}` : "/en-US";
-};
-
 const buildSearchbaseEditUrl = (entry: SearchbaseRecord): string | null => {
   const stanza = entry.id.trim();
-  if (!stanza) return null;
+  if (!stanza) {
+    return null;
+  }
   const origin = typeof window === "undefined" ? "" : window.location.origin;
-  return `${origin}${getSplunkWebLocalePrefix()}/app/searchbase/start#/edit/${encodeURIComponent(stanza)}#search-spl`;
+  return `${origin}${splunkSearchbaseUrl(stanza)}`;
 };
 
 const configuredDrilldownNamesFor = (
@@ -726,7 +741,9 @@ const configuredDrilldownNamesFor = (
     const legacyOverride = bindings[entry.searchName]?.trim();
     return legacyOverride ? [legacyOverride] : [];
   }
-  if (entry.drilldownSearchNames?.length) return entry.drilldownSearchNames;
+  if (entry.drilldownSearchNames?.length) {
+    return entry.drilldownSearchNames;
+  }
   const legacyTarget = entry.drilldownSearchName?.trim();
   return legacyTarget ? [legacyTarget] : [];
 };
@@ -748,6 +765,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   drilldownBindings,
   onTestInSearch,
   onResetAllCustomizations,
+  resettingPersonalWorkspace = false,
   onPublishWorkspaceLayout,
   onSaveSharedVisualization,
   sharedVisualizationStatus = "idle",
@@ -755,10 +773,10 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   onApplyDisplayToSection,
   canManageFactoryConfig = false,
   onSaveFactoryTileConfig,
-  factoryTileConfigStatus = "idle",
+
 }) => {
   const lastContextRef = useRef<KpiPickerContext | null>(contextProp);
-  if (contextProp) lastContextRef.current = contextProp;
+  if (contextProp) {lastContextRef.current = contextProp;}
   const context = contextProp ?? lastContextRef.current;
   const [confirmation, setConfirmation] = useState<{
     body: React.ReactNode;
@@ -941,7 +959,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   // is bounded to one extra fetch per panel-open so a genuinely
   // missing entry doesn't cause an infinite refresh loop.
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) {
+        return undefined;
+    }
     let cancelled = false;
     setLoadState("loading");
     setErrorMsg("");
@@ -959,13 +979,17 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
       );
 
     const applyList = (list: SearchbaseRecord[]) => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       setCatalogue(sortAlphabetical(list));
       setLoadState("idle");
     };
 
     const handleError = (err: unknown) => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       setCatalogue([]);
       setLoadState("error");
       setErrorMsg(
@@ -979,7 +1003,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
       : { allApps: true };
     getSearchbaseCatalogue(catalogueOptions)
       .then((list) => {
-        if (cancelled) return;
+        if (cancelled) {
+            return;
+        }
         const sorted = sortAlphabetical(list);
         // Cache-staleness check operates on the full catalogue,
         // not a dispatch-filtered slice — that way a binding
@@ -1019,7 +1045,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   // relevant searches. Filters block collapses so the user lands on a
   // clean result list.
   useEffect(() => {
-    if (!open || !context) return;
+    if (!open || !context) {
+        return;
+    }
     setQuery("");
     setSelectedCategory(ALL_CATEGORIES);
     setSelectedSubCategory(ALL_SUB_CATEGORIES);
@@ -1086,7 +1114,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
     setChartStyleOpen(Boolean(context.currentVizOverride));
     setDisplayOpen(hidePeakActive || hideDeltaActive || hideOverlayActive);
     setDetailsCollapsed(false);
-    const defaultThresholds = context.defaultThresholds;
+    const {defaultThresholds} = context;
     const currentDirection = cur?.direction ?? "higher_is_better";
     const defaultDirection = defaultThresholds?.direction ?? "higher_is_better";
     setThresholdsOpen(
@@ -1179,7 +1207,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   // Clearing tells `applyOverride` to leave `valueField` undefined,
   // which lets `useMetric` auto-detect the column from live rows.
   useEffect(() => {
-    if (!context) return;
+    if (!context) {
+        return;
+    }
     const selectedIsCurrent =
       selectedId === context.currentSavedSearch ||
       catalogue.some(
@@ -1206,10 +1236,10 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
     for (const entry of catalogue) {
       for (const rawName of entry.drilldownSearchNames ?? []) {
         const name = rawName.trim();
-        if (name) names.add(name.toLowerCase());
+        if (name) {names.add(name.toLowerCase());}
       }
       const compatibilityName = entry.drilldownSearchName?.trim();
-      if (compatibilityName) names.add(compatibilityName.toLowerCase());
+      if (compatibilityName) {names.add(compatibilityName.toLowerCase());}
     }
     return names;
   }, [catalogue]);
@@ -1255,7 +1285,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   const categories = useMemo(() => {
     const set = new Set<string>();
     for (const e of browseVisibleEntries) {
-      if (e.category) set.add(e.category);
+      if (e.category) {set.add(e.category);}
     }
     return Array.from(set).sort((a, b) =>
       a.localeCompare(b, undefined, { sensitivity: "base" }),
@@ -1266,11 +1296,15 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   // and Visibility facets. Empty array when no category is picked —
   // that hides the dropdown.
   const subCategories = useMemo(() => {
-    if (selectedCategory === ALL_CATEGORIES) return [];
+    if (selectedCategory === ALL_CATEGORIES) {
+        return [];
+    }
     const set = new Set<string>();
     for (const e of browseVisibleEntries) {
-      if (e.category !== selectedCategory) continue;
-      if (e.subCategory) set.add(e.subCategory);
+      if (e.category !== selectedCategory) {
+        continue;
+      }
+      if (e.subCategory) {set.add(e.subCategory);}
     }
     return Array.from(set).sort((a, b) =>
       a.localeCompare(b, undefined, { sensitivity: "base" }),
@@ -1300,7 +1334,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   const apps = useMemo(() => {
     const set = new Set<string>();
     for (const e of visibilityEligibleEntries) {
-      if (e.catalogueApp) set.add(e.catalogueApp);
+      if (e.catalogueApp) {set.add(e.catalogueApp);}
     }
     return Array.from(set).sort((a, b) =>
       a.localeCompare(b, undefined, { sensitivity: "base" }),
@@ -1319,7 +1353,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
 
   useEffect(() => {
     setSelectedApps((current) => {
-      if (current.size === 0) return current;
+      if (current.size === 0) {
+        return current;
+      }
       const next = new Set([...current].filter((app) => apps.includes(app)));
       return next.size === current.size ? current : next;
     });
@@ -1333,10 +1369,10 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
     let cancelled = false;
     getSplunkAppLabels(new Set(apps))
       .then((labels) => {
-        if (!cancelled) setAppLabelsById(labels);
+        if (!cancelled) {setAppLabelsById(labels);}
       })
       .catch(() => {
-        if (!cancelled) setAppLabelsById(new Map());
+        if (!cancelled) {setAppLabelsById(new Map());}
       });
     return () => {
       cancelled = true;
@@ -1346,8 +1382,12 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   const drilldownBaseEntries = useMemo(
     () =>
       catalogue.filter((entry) => {
-        if (!entry.search?.trim()) return false;
-        if (!selectedId) return true;
+        if (entry.searchInternal || !entry.search?.trim()) {
+            return false;
+        }
+        if (!selectedId) {
+            return true;
+        }
         return !entryMatchesKey(entry, selectedId);
       }),
     [catalogue, selectedId],
@@ -1356,7 +1396,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   const drilldownApps = useMemo(() => {
     const set = new Set<string>();
     for (const entry of drilldownBaseEntries) {
-      if (entry.catalogueApp) set.add(entry.catalogueApp);
+      if (entry.catalogueApp) {set.add(entry.catalogueApp);}
     }
     return Array.from(set).sort((a, b) =>
       a.localeCompare(b, undefined, { sensitivity: "base" }),
@@ -1379,7 +1419,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
       if (!entryMatchesAppSelection(entry, drilldownSelectedApps)) {
         continue;
       }
-      if (entry.category) set.add(entry.category);
+      if (entry.category) {set.add(entry.category);}
     }
     return Array.from(set).sort((a, b) =>
       a.localeCompare(b, undefined, { sensitivity: "base" }),
@@ -1387,14 +1427,18 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   }, [drilldownBaseEntries, drilldownSelectedApps]);
 
   const drilldownSubCategories = useMemo(() => {
-    if (drilldownSelectedCategory === ALL_CATEGORIES) return [];
+    if (drilldownSelectedCategory === ALL_CATEGORIES) {
+        return [];
+    }
     const set = new Set<string>();
     for (const entry of drilldownBaseEntries) {
       if (!entryMatchesAppSelection(entry, drilldownSelectedApps)) {
         continue;
       }
-      if (entry.category !== drilldownSelectedCategory) continue;
-      if (entry.subCategory) set.add(entry.subCategory);
+      if (entry.category !== drilldownSelectedCategory) {
+        continue;
+      }
+      if (entry.subCategory) {set.add(entry.subCategory);}
     }
     return Array.from(set).sort((a, b) =>
       a.localeCompare(b, undefined, { sensitivity: "base" }),
@@ -1421,7 +1465,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
       }
       if (activeTags.size > 0) {
         for (const tag of activeTags) {
-          if (!entry.tags.includes(tag)) return false;
+          if (!entry.tags.includes(tag)) {
+            return false;
+          }
         }
       }
       return matchesQuery(entry, query);
@@ -1439,7 +1485,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   const allTagsWithCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const entry of tagFacetEntries) {
-      for (const tag of entry.tags) map.set(tag, (map.get(tag) ?? 0) + 1);
+      for (const tag of entry.tags) {map.set(tag, (map.get(tag) ?? 0) + 1);}
     }
     return Array.from(map.entries()).sort(
       (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
@@ -1473,7 +1519,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   const drilldownAllTagsWithCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const entry of drilldownTagFacetEntries) {
-      for (const tag of entry.tags) map.set(tag, (map.get(tag) ?? 0) + 1);
+      for (const tag of entry.tags) {map.set(tag, (map.get(tag) ?? 0) + 1);}
     }
     return Array.from(map.entries()).sort(
       (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
@@ -1498,7 +1544,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
         // AND across selected tags so executives can compose
         // narrower filters (e.g. Network + Catalyst_Center).
         for (const t of activeTags) {
-          if (!entry.tags.includes(t)) return false;
+          if (!entry.tags.includes(t)) {
+            return false;
+          }
         }
       }
       return matchesQuery(entry, query);
@@ -1551,13 +1599,21 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
     [catalogue, drilldownDraftSearchNames],
   );
   const drilldownCandidates = useMemo(() => {
-    if (!selectedEntry) return [];
+    if (!selectedEntry) {
+        return [];
+    }
     const q = drilldownQuery.trim();
     return catalogue
       .filter((entry) => {
-        if (!entry.search?.trim()) return false;
-        if (entry.id === selectedEntry.id) return false;
-        if (entry.searchName === selectedEntry.searchName) return false;
+        if (!entry.search?.trim()) {
+            return false;
+        }
+        if (entry.id === selectedEntry.id) {
+            return false;
+        }
+        if (entry.searchName === selectedEntry.searchName) {
+            return false;
+        }
         if (
           !entryMatchesFacetSelection(
             entry,
@@ -1582,10 +1638,14 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
         )
           ? 1
           : 0;
-        if (aSelected !== bSelected) return bSelected - aSelected;
+        if (aSelected !== bSelected) {
+            return bSelected - aSelected;
+        }
         const aTable = a.defaultViz === "splunk.table" ? 1 : 0;
         const bTable = b.defaultViz === "splunk.table" ? 1 : 0;
-        if (aTable !== bTable) return bTable - aTable;
+        if (aTable !== bTable) {
+            return bTable - aTable;
+        }
         return a.searchName.localeCompare(b.searchName, undefined, {
           sensitivity: "base",
         });
@@ -1600,10 +1660,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
     drilldownSelectedSubCategory,
     drilldownActiveTags,
   ]);
-  const selectedDescriptionPlain = useMemo(
-    () => (selectedEntry ? plainTextFromHtml(selectedEntry.description) : ""),
-    [selectedEntry],
-  );
+
 
   useEffect(() => {
     if (!open || !selectedEntry) {
@@ -1613,11 +1670,13 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
       return;
     }
     const resetKey = `${selectedEntry.id}:${selectedConfiguredDrilldownNames.join("\u0000")}`;
-    if (drilldownDraftResetKeyRef.current === resetKey) return;
+    if (drilldownDraftResetKeyRef.current === resetKey) {
+        return;
+    }
     drilldownDraftResetKeyRef.current = resetKey;
     setDrilldownDraftSearchNames(selectedConfiguredDrilldownNames);
     setDrilldownQuery("");
-  }, [open, selectedEntry?.id, selectedConfiguredDrilldownNames]);
+  }, [open, selectedEntry, selectedConfiguredDrilldownNames]);
 
   // Output column names parsed from the selected entry's SPL — drives
   // the clickable chip list under the Value Field input. Empty array
@@ -1637,7 +1696,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   // searchbase saved search) — in which case there's no banner to
   // show because there's no entry to jump to.
   const currentBoundEntry = useMemo(() => {
-    if (!context?.currentSavedSearch) return null;
+    if (!context?.currentSavedSearch) {
+        return null;
+    }
     return (
       catalogue.find((e) => entryMatchesKey(e, context.currentSavedSearch)) ??
       null
@@ -1656,11 +1717,13 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   const listScrollRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<Map<string, HTMLElement>>(new Map());
   const setItemRef = (id: string) => (el: HTMLElement | null) => {
-    if (el) itemRefs.current.set(id, el);
-    else itemRefs.current.delete(id);
+    if (el) {itemRefs.current.set(id, el);}
+    else {itemRefs.current.delete(id);}
   };
   const jumpToCurrent = () => {
-    if (!currentBoundEntry) return;
+    if (!currentBoundEntry) {
+        return;
+    }
     const el = itemRefs.current.get(currentBoundEntry.id);
     if (el) {
       el.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -1678,7 +1741,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   // catalogue and recreate every record, but must not replay this
   // one-time opening jump while the user is working in the filters.
   useEffect(() => {
-    if (!open || !currentBoundEntryId) return undefined;
+    if (!open || !currentBoundEntryId) {
+        return undefined;
+    }
     const id = window.setTimeout(() => {
       const el = itemRefs.current.get(currentBoundEntryId);
       if (el && listScrollRef.current) {
@@ -1688,7 +1753,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
     return () => window.clearTimeout(id);
   }, [open, currentBoundEntryId]);
 
-  if (!context) return null;
+  if (!context) {
+    return null;
+  }
 
   const fieldNameValid =
     valueField === "" || FIELD_NAME_PATTERN.test(valueField);
@@ -1704,7 +1771,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   // any chance of a UI/runtime drift.
   const parseThresholdInput = (raw: string): number | undefined => {
     const trimmed = raw.trim();
-    if (trimmed === "") return undefined;
+    if (trimmed === "") {
+        return undefined;
+    }
     const n = Number(trimmed);
     return Number.isFinite(n) ? n : undefined;
   };
@@ -1723,7 +1792,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   // suppress the warning band entirely).
   const thresholdRelationshipWarning: string | null = (() => {
     if (warningParsed === undefined || criticalParsed === undefined)
-      return null;
+      {return null;}
     if (
       thresholdDirection === "higher_is_better" &&
       criticalParsed >= warningParsed
@@ -1817,7 +1886,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   const drilldownFacetsActive = drilldownActiveFilterCount > 0;
 
   const handleApply = () => {
-    if (!selectedEntry || !canApply || !context) return;
+    if (!selectedEntry || !canApply || !context) {
+        return;
+    }
 
     // ---- Personal display taste: applies only to surfaces that render it. ----
     // Viz override (Build 1174) and the three display toggles are
@@ -1829,9 +1900,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
       if (vizOverrideInput) {
         displayPayload.vizOverride = vizOverrideInput;
       }
-      if (hidePeakInput) displayPayload.hidePeak = true;
-      if (hideDeltaInput) displayPayload.hideDelta = true;
-      if (hideOverlayInput) displayPayload.hideOverlay = true;
+      if (hidePeakInput) {displayPayload.hidePeak = true;}
+      if (hideDeltaInput) {displayPayload.hideDelta = true;}
+      if (hideOverlayInput) {displayPayload.hideOverlay = true;}
       onApply(context.tileId, displayPayload);
     }
 
@@ -1910,7 +1981,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
           </>
         ),
         confirmLabel: "Replace search",
-        onConfirm: () => void onSaveFactoryTileConfig(patch),
+        onConfirm: () => { void onSaveFactoryTileConfig(patch); },
       });
       return;
     }
@@ -1969,7 +2040,9 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
    * having to also click Apply.
    */
   const handleApplyDisplayToSection = () => {
-    if (!context?.sectionId || !onApplyDisplayToSection) return;
+    if (resettingPersonalWorkspace || !context?.sectionId || !onApplyDisplayToSection) {
+        return;
+    }
     onApplyDisplayToSection(context.sectionId, {
       hidePeak: hidePeakInput,
       hideDelta: hideDeltaInput,
@@ -1991,23 +2064,28 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
   };
 
   const handleResetAllCustomizations = () => {
-    if (!onResetAllCustomizations) return;
+    if (!onResetAllCustomizations) {
+        return;
+    }
     setConfirmation({
-      title: "Reset all dashboard customizations?",
+      title: "Reset personal workspace settings?",
       body: (
         <Paragraph>
-          This removes personal tile, section, map, and layout customizations.
-          Published workspace configuration is kept. This cannot be undone.
+          This restores the published defaults for your tiles, sections, layout,
+          map height, and Signal Rail. It also resets search concurrency.
+          This cannot be undone.
         </Paragraph>
       ),
-      confirmLabel: "Factory reset",
+      confirmLabel: "Reset personal settings",
       destructive: true,
       onConfirm: onResetAllCustomizations,
     });
   };
 
   const handlePublishWorkspaceLayout = () => {
-    if (!onPublishWorkspaceLayout) return;
+    if (!onPublishWorkspaceLayout) {
+        return;
+    }
     setConfirmation({
       title: "Publish workspace layout?",
       body: (
@@ -2017,7 +2095,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
         </Paragraph>
       ),
       confirmLabel: "Publish layout",
-      onConfirm: () => void onPublishWorkspaceLayout(),
+      onConfirm: () => { void onPublishWorkspaceLayout(); },
     });
   };
 
@@ -2056,13 +2134,24 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
     }
   };
 
+  const thresholdSummary = thresholdsCustomised ? "Custom" : "Default";
+  const defaultStyleSummary = context.currentSharedVizOverride
+    ? `Workspace default: ${CHART_STYLE_OPTIONS.find(option => option.v === context.currentSharedVizOverride)?.label ?? context.currentSharedVizOverride}`
+    : `Default: ${selectedEntry ? resolveVizMapping(selectedEntry.defaultViz).label : ""}`;
+  let publishButtonLabel = "Publish workspace layout";
+  if (workspaceLayoutStatus === "saving") {
+    publishButtonLabel = "Publishing layout";
+  } else if (workspaceLayoutStatus === "saved") {
+    publishButtonLabel = "Layout published";
+  }
+
   return (
     <>
       <StyledDrawer
         divider="both"
         material="glass"
         onRequestClose={() => {
-          if (!confirmation && sharedVisualizationStatus !== "saving") onClose();
+          if (!confirmation && !resettingPersonalWorkspace && sharedVisualizationStatus !== "saving") {onClose();}
         }}
         open={open}
         position="page"
@@ -2256,14 +2345,16 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                 aria-live="polite"
                 role="status"
               >
-                {loadState === "loading" ? (
+                {loadState === "loading" && (
                   "Loading searches"
-                ) : loadState === "idle" ? (
+                )}
+                {loadState === "idle" && (
                   <>
                     <strong>{availableSearchCountText}</strong>{" "}
                     {availableSearchNoun} {searchResultQualifier}
                   </>
-                ) : (
+                )}
+                {loadState !== "idle" && loadState !== "loading" && (
                   "Searches could not be loaded"
                 )}
               </SearchResultSummary>
@@ -2311,7 +2402,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                 <Message type="info">
                   Search replacement is organization-wide and requires an
                   administrator. You can still test the current search and change
-                  this browser's chart style or display options.
+                  this browser&apos;s chart style or display options.
                 </Message>
               )}
 
@@ -2329,7 +2420,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
 
                 {loadState === "error" && (
                   <Message role="alert" type="error">
-                    <Message.Title>Couldn't load searchbase.conf</Message.Title>
+                    <Message.Title>Couldn&apos;t load searchbase.conf</Message.Title>
                     {errorMsg}
                   </Message>
                 )}
@@ -2433,8 +2524,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                 : "px-4 py-3 space-y-2.5 overflow-visible",
             )}
           >
-            {selectedEntry ? (
-              detailsCollapsed ? (
+            {selectedEntry && detailsCollapsed && (
                 <Layout>
                   <VizIcon
                     splunkViz={selectedEntry.defaultViz}
@@ -2482,7 +2572,8 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                     </Layout>
                   </div>
                 </Layout>
-              ) : (
+              )}
+            {selectedEntry && !detailsCollapsed && (
                 <>
                   <div>
                     {/* Build 96: chips moved inline with the
@@ -2629,7 +2720,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                         splFieldSuggestions.length > 0 &&
                         !splFieldSuggestions.includes(valueField) && (
                           <Message type="warning">
-                            "{valueField}" doesn't match any column emitted by
+                            &quot;{valueField}&quot; doesn&apos;t match any column emitted by
                             this SPL.
                           </Message>
                         )}
@@ -2943,18 +3034,22 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                                           onChange={() =>
                                             setDrilldownDraftSearchNames(
                                               (current) =>
-                                                isPicked
-                                                  ? current.filter(
+                                                {
+                                                if (isPicked) {
+                                                  return current.filter(
                                                       (target) =>
                                                         !entryMatchesKey(
                                                           entry,
                                                           target,
                                                         ),
-                                                    )
-                                                  : current.length <
-                                                      DRILLDOWN_TARGET_LIMIT
-                                                    ? [...current, entry.id]
-                                                    : current,
+                                                    );
+                                                } if (current.length <
+                                                      DRILLDOWN_TARGET_LIMIT) {
+                                                  return [...current, entry.id];
+                                                }
+                                                  return current;
+
+                                              },
                                             )
                                           }
                                         />
@@ -3007,11 +3102,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                       <OptionPanelActions
                         help={OPTION_HELP.chartStyle}
                         summary={
-                          vizOverrideInput
-                            ? "Custom"
-                            : context.currentSharedVizOverride
-                              ? `Workspace default: ${CHART_STYLE_OPTIONS.find(option => option.v === context.currentSharedVizOverride)?.label ?? context.currentSharedVizOverride}`
-                              : `Default: ${resolveVizMapping(selectedEntry.defaultViz).label}`
+                          vizOverrideInput ? "Custom" : defaultStyleSummary
                         }
                       >
                         {vizOverrideInput ? (
@@ -3071,15 +3162,17 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                         <Paragraph>Shared default: {CHART_STYLE_OPTIONS.find(option => option.v === context.currentSharedVizOverride)?.label ?? "Search default"}. Publishing affects this tile in this workspace only. Existing personal choices still take precedence.</Paragraph>
                         <Button
                           label={sharedVisualizationStatus === "saving" ? "Saving…" : "Save as workspace default for all users"}
-                          aria-disabled={sharedVisualizationStatus === "saving"}
+                          aria-disabled={resettingPersonalWorkspace || sharedVisualizationStatus === "saving"}
                           onClick={(event) => {
-                            if (sharedVisualizationStatus === "saving") return;
+                            if (resettingPersonalWorkspace || sharedVisualizationStatus === "saving") {
+                                return;
+                            }
                             confirmationReturnFocusRef.current = event.currentTarget;
                             setConfirmation({
                             title: "Save shared visualization default?",
                             body: <Paragraph>{vizOverrideInput ? `Use ${vizOverrideInput}` : "Restore the search visualization"} for this tile in the current workspace. Personal visualization choices are kept. Your own visualization preference will be cleared so you see the shared default.</Paragraph>,
                             confirmLabel: "Save workspace default",
-                            onConfirm: () => void onSaveSharedVisualization(vizOverrideInput),
+                            onConfirm: () => { void onSaveSharedVisualization(vizOverrideInput); },
                           });
                           }}
                         />
@@ -3193,6 +3286,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                             appearance="standalone"
                             icon={<Eye aria-hidden="true" />}
                             label={`Apply to all tiles in ${context.sectionLabel || "section"}`}
+                            disabled={resettingPersonalWorkspace}
                             onClick={handleApplyDisplayToSection}
                           />
                         </Layout>
@@ -3206,11 +3300,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                       <OptionPanelActions
                         help={OPTION_HELP.thresholds}
                         summary={
-                          !thresholdsEnabled
-                            ? "Off"
-                            : thresholdsCustomised
-                              ? "Custom"
-                              : "Default"
+                          thresholdsEnabled ? thresholdSummary : "Off"
                         }
                       >
                         {thresholdsCustomised ? (
@@ -3365,11 +3455,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                           {previewLines.map((row) => (
                             <Chip
                               appearance={
-                                row.tone === "healthy"
-                                  ? "success"
-                                  : row.tone === "critical"
-                                    ? "error"
-                                    : "warning"
+                                ({ healthy: "success", critical: "error", warning: "warning", unknown: "warning" } as const)[row.tone]
                               }
                               key={row.tone}
                             >
@@ -3388,26 +3474,28 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                                             tile to a numeric search), but we
                                             tell them what the runtime
                                             behaviour will be. */}
-                    {!thresholdsEnabled ? (
+                    {!thresholdsEnabled && (
                       <Message type="info">
                         Threshold status is off — the headline uses its neutral
                         colour and no status icon.
                       </Message>
-                    ) : !previewLines ? (
+                    )}
+                    {thresholdsEnabled && !previewLines && (
                       <Message type="info">
                         No thresholds set — the headline will render in the
                         neutral colour with no status icon.
                       </Message>
-                    ) : null}
+                    )}
                   </CollapsiblePanel>
                 </>
-              )
-            ) : loadState === "loading" ? (
+              )}
+            {!selectedEntry && loadState === "loading" && (
               <Layout aria-live="polite" role="status">
                 <WaitSpinner screenReaderText={null} size="medium" />
                 <span>Loading tile options</span>
               </Layout>
-            ) : (
+            )}
+            {!selectedEntry && loadState !== "loading" && (
               <Paragraph>Choose Search to select a tile data source.</Paragraph>
             )}
           </div>
@@ -3419,15 +3507,18 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
               appearance="subtle"
               icon={<RotateCcw aria-hidden="true" />}
               label="Reset tile"
-              disabled={sharedVisualizationStatus === "saving"}
+              disabled={resettingPersonalWorkspace || sharedVisualizationStatus === "saving"}
               onClick={handleResetThisTile}
             />
+            <span role="status" className={resettingPersonalWorkspace ? undefined : "sr-only"}>
+              {resettingPersonalWorkspace ? "Resetting personal settings…" : ""}
+            </span>
             {onResetAllCustomizations && (
               <Button
                 appearance="destructiveSecondary"
                 icon={<RotateCcw aria-hidden="true" />}
-                label="Factory reset"
-                disabled={sharedVisualizationStatus === "saving"}
+                label="Reset personal workspace"
+                disabled={resettingPersonalWorkspace || sharedVisualizationStatus === "saving"}
                 onClick={(event) => {
                   confirmationReturnFocusRef.current = event.currentTarget;
                   handleResetAllCustomizations();
@@ -3437,7 +3528,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
             {onPublishWorkspaceLayout && (
               <Button
                 appearance="standalone"
-                disabled={workspaceLayoutStatus === "saving" || sharedVisualizationStatus === "saving"}
+                disabled={resettingPersonalWorkspace || workspaceLayoutStatus === "saving" || sharedVisualizationStatus === "saving"}
                 icon={
                   workspaceLayoutStatus === "saving" ? (
                     <WaitSpinner screenReaderText={null} />
@@ -3446,11 +3537,7 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                   )
                 }
                 label={
-                  workspaceLayoutStatus === "saving"
-                    ? "Publishing layout"
-                    : workspaceLayoutStatus === "saved"
-                      ? "Layout published"
-                      : "Publish workspace layout"
+                  publishButtonLabel
                 }
                 onClick={(event) => {
                   confirmationReturnFocusRef.current = event.currentTarget;
@@ -3458,14 +3545,14 @@ export const KpiPickerPanel: React.FC<KpiPickerPanelProps> = ({
                 }}
               />
             )}
-            <Button appearance="secondary" onClick={onClose} label="Cancel" disabled={sharedVisualizationStatus === "saving"} />
+            <Button appearance="secondary" onClick={onClose} label="Cancel" disabled={resettingPersonalWorkspace || sharedVisualizationStatus === "saving"} />
             <Button
               appearance="primary"
               onClick={(event) => {
                 confirmationReturnFocusRef.current = event.currentTarget;
                 handleApply();
               }}
-              disabled={!canApply || sharedVisualizationStatus === "saving"}
+              disabled={!canApply || resettingPersonalWorkspace || sharedVisualizationStatus === "saving"}
               label="Apply"
             />
           </Layout>

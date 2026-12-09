@@ -19,6 +19,7 @@ const renderInline = (value: string): string => {
   });
   html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*]+)\*/g, "<em>$1</em>");
+  // eslint-disable-next-line no-control-regex -- The escaped null bytes delimit protected inline code spans.
   return html.replace(/\u0000CODE(\d+)\u0000/g, (_match, index) => code[Number(index)] || "");
 };
 
@@ -49,7 +50,10 @@ export function parseGuideMarkdown(markdown: string): {
     const base = slugifyHeading(label);
     let id = base;
     let suffix = 2;
-    while (used.has(id)) id = `${base}-${suffix++}`;
+    while (used.has(id)) {
+      id = `${base}-${suffix}`;
+      suffix += 1;
+    }
     used.add(id);
     return id;
   };
@@ -64,7 +68,10 @@ export function parseGuideMarkdown(markdown: string): {
       if (directive) {
         const body: string[] = [];
         index += 1;
-        while (index < blockLines.length && blockLines[index].trim() !== ":::") body.push(blockLines[index++]);
+        while (index < blockLines.length && blockLines[index].trim() !== ":::") {
+          body.push(blockLines[index]);
+          index += 1;
+        }
         index += 1;
         if (!releaseControlsRendered) {
           out.push('<div class="scd-guide-release-controls scd-guide-no-print" aria-label="Release note controls"><button type="button" data-release-action="expand">Expand all</button><button type="button" data-release-action="collapse">Collapse all</button></div>');
@@ -89,12 +96,12 @@ export function parseGuideMarkdown(markdown: string): {
         used.add(id);
         headings.push({ id, label, level });
         if (wrapSections && level === 2) {
-          if (sectionOpen) out.push("</div></section>");
+          if (sectionOpen) {out.push("</div></section>");}
           out.push(`<section class="scd-guide-section" data-guide-section="${id}"><div class="scd-guide-section-header">`);
           sectionOpen = true;
         }
         out.push(`<h${level} id="${id}">${renderInline(headingText)}</h${level}>`);
-        if (wrapSections && level === 2) out.push('</div><div class="scd-guide-section-body">');
+        if (wrapSections && level === 2) {out.push('</div><div class="scd-guide-section-body">');}
         index += 1;
         continue;
       }
@@ -102,7 +109,10 @@ export function parseGuideMarkdown(markdown: string): {
         const language = line.slice(3).trim() || "text";
         const body: string[] = [];
         index += 1;
-        while (index < blockLines.length && !/^```/.test(blockLines[index])) body.push(blockLines[index++]);
+        while (index < blockLines.length && !/^```/.test(blockLines[index])) {
+          body.push(blockLines[index]);
+          index += 1;
+        }
         index += 1;
         out.push(`<div class="scd-guide-code"><div class="scd-guide-code-label">${escapeHtml(language)}</div><pre><code>${escapeHtml(body.join("\n"))}</code></pre></div>`);
         continue;
@@ -111,7 +121,10 @@ export function parseGuideMarkdown(markdown: string): {
         const header = splitRow(line);
         index += 2;
         const rows: string[][] = [];
-        while (index < blockLines.length && /^\|.+\|$/.test(blockLines[index])) rows.push(splitRow(blockLines[index++]));
+        while (index < blockLines.length && /^\|.+\|$/.test(blockLines[index])) {
+          rows.push(splitRow(blockLines[index]));
+          index += 1;
+        }
         out.push(`<div class="scd-guide-table-wrap"><table><thead><tr>${header.map((cell) => `<th>${renderInline(cell)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${renderInline(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
         continue;
       }
@@ -121,7 +134,9 @@ export function parseGuideMarkdown(markdown: string): {
         const items: string[] = [];
         while (index < blockLines.length) {
           const item = blockLines[index].match(/^\s*([-*]|\d+\.)\s+(.+)$/);
-          if (!item || /\d+\./.test(item[1]) !== ordered) break;
+          if (!item || /\d+\./.test(item[1]) !== ordered) {
+            break;
+          }
           items.push(`<li>${renderInline(item[2])}</li>`);
           index += 1;
         }
@@ -130,18 +145,22 @@ export function parseGuideMarkdown(markdown: string): {
       }
       if (/^>\s?/.test(line)) {
         const quote: string[] = [];
-        while (index < blockLines.length && /^>\s?/.test(blockLines[index])) quote.push(blockLines[index++].replace(/^>\s?/, ""));
+        while (index < blockLines.length && /^>\s?/.test(blockLines[index])) {
+          quote.push(blockLines[index].replace(/^>\s?/, ""));
+          index += 1;
+        }
         out.push(`<blockquote>${renderInline(quote.join(" "))}</blockquote>`);
         continue;
       }
       const paragraph: string[] = [];
       while (index < blockLines.length && blockLines[index].trim()
         && !/^(#{2,6})\s|^```|^:::\s|^\|.+\|$|^\s*([-*]|\d+\.)\s+|^>\s?/.test(blockLines[index])) {
-        paragraph.push(blockLines[index++]);
+        paragraph.push(blockLines[index]);
+        index += 1;
       }
-      if (paragraph.length) out.push(`<p>${renderInline(paragraph.join(" "))}</p>`); else index += 1;
+      if (paragraph.length) {out.push(`<p>${renderInline(paragraph.join(" "))}</p>`);} else {index += 1;}
     }
-    if (sectionOpen) out.push("</div></section>");
+    if (sectionOpen) {out.push("</div></section>");}
     return out.join("\n");
   };
   const rendered = render(lines, true);

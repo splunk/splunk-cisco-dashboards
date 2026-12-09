@@ -6,7 +6,9 @@ export const isolatedFabricLayout = (
     linkCount: number,
     wide: boolean,
 ): { viewBox: string; points: Map<string, { x: number; y: number }> } | null => {
-    if (linkCount || sites.length === 0 || sites.length > 3 || sites.some(site => site.role !== 'fabric')) return null;
+    if (linkCount || sites.length === 0 || sites.length > 3 || sites.some(site => site.role !== 'fabric')) {
+        return null;
+    }
     const points = new Map<string, { x: number; y: number }>();
     sites.forEach((site, index) => {
         const offset = index - (sites.length - 1) / 2;

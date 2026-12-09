@@ -232,10 +232,14 @@ const NodeHandles: React.FC = () => {
  *  an empty string. Real assets surface their `mgmt_ip` or
  *  `device_name` here. */
 const secondaryLine = (node: TopologyDiscoveredNode): string => {
-    const ip = node.raw['mgmt_ip'];
-    if (typeof ip === 'string' && ip.length > 0) return ip;
-    const platform = node.raw['platform_id'];
-    if (typeof platform === 'string' && platform.length > 0) return platform;
+    const ip = node.raw.mgmt_ip;
+    if (typeof ip === 'string' && ip.length > 0) {
+        return ip;
+    }
+    const platform = node.raw.platform_id;
+    if (typeof platform === 'string' && platform.length > 0) {
+        return platform;
+    }
     return 'MGMT-INT';
 };
 

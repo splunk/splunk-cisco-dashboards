@@ -11,6 +11,9 @@ import DropdownWithSearch from './DropdownWithSearch';
 import { getDashboardTimeQueryParameters } from './dashboardTimeUtils';
 import { DC_SCOPE_MARKER } from '../../common/lib/dcNetworkingScope';
 
+const findKeyForDsName = (data, name) =>
+    Object.keys(data).find((key) => data[key].name === name);
+
 const LAYOUT_MARGIN = 24;
 const LAYOUT_GAP = 24;
 const MIN_KPI_WIDTH = 560;
@@ -25,7 +28,7 @@ const LIGHT_TREND_COLOR = '#006d9c';
 const generateRandomString = (length = 10) => {
     const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
     let result = '';
-    for (let i = 0; i < length; i++) {
+    for (let i = 0; i < length; i += 1) {
         result += characters.charAt(Math.floor(Math.random() * characters.length));
     }
     return result;
@@ -68,7 +71,9 @@ const newInsightKpiVizConfig = (
 
 const getActiveLayout = (definition, dashboardApi) => {
     const layout = definition?.layout;
-    if (!layout) return undefined;
+    if (!layout) {
+        return undefined;
+    }
 
     if (layout.layoutDefinitions) {
         const activeTab = dashboardApi.getActiveTab?.();
@@ -84,8 +89,12 @@ const getActiveLayout = (definition, dashboardApi) => {
 };
 
 const getVisualizationHeight = (visualizationType = '') => {
-    if (visualizationType.includes('singlevalue')) return SINGLE_VALUE_KPI_HEIGHT;
-    if (visualizationType.includes('table')) return TABLE_KPI_HEIGHT;
+    if (visualizationType.includes('singlevalue')) {
+        return SINGLE_VALUE_KPI_HEIGHT;
+    }
+    if (visualizationType.includes('table')) {
+        return TABLE_KPI_HEIGHT;
+    }
     return DEFAULT_KPI_HEIGHT;
 };
 
@@ -107,12 +116,16 @@ const getLayoutBounds = (structure = []) =>
     );
 
 const applyKpiLayout = (dashboardApi, visualizationConfigs) => {
-    if (!visualizationConfigs.length) return;
+    if (!visualizationConfigs.length) {
+        return;
+    }
 
     const definition = cloneDeep(dashboardApi.coreApi.getDefinition());
     const activeLayout = getActiveLayout(definition, dashboardApi);
 
-    if (!activeLayout) return;
+    if (!activeLayout) {
+        return;
+    }
 
     const createdVisualizationIds = new Set(
         visualizationConfigs.map((config) => config.visualizationId),
@@ -180,6 +193,7 @@ const applyKpiLayout = (dashboardApi, visualizationConfigs) => {
 };
 
 const InsightKpiButton = (props) => {
+    const { dashboardApi } = props;
     const trendColor =
         props.colorScheme === 'light' ? LIGHT_TREND_COLOR : DARK_TREND_COLOR;
     // get all searches
@@ -188,18 +202,15 @@ const InsightKpiButton = (props) => {
     const helpTextId = useId();
 
     useEffect(() => {
-        if (searches.length == 0) {
-            const getSearchesList = async () => {
-                const data = await getSearchbaseCatalogue({ allApps: true, includeHidden: true });
-                setSearches(data.filter((search) => search.id && search.searchName));
-            };
-            getSearchesList();
-        }
+        const getSearchesList = async () => {
+            const data = await getSearchbaseCatalogue({ allApps: true, includeHidden: true });
+            setSearches(data.filter((search) => search.id && search.searchName));
+        };
+        getSearchesList();
     }, []);
 
     useEffect(() => {
         if (selectedKpis && selectedKpis.length > 0) {
-            const { dashboardApi } = props;
             const visualizationConfigs = [];
             const queryParameters = getDashboardTimeQueryParameters(
                 dashboardApi.coreApi.getDefinition(),
@@ -207,7 +218,7 @@ const InsightKpiButton = (props) => {
 
             selectedKpis.forEach((selectedKpi) => {
                 const searchName = createDataSourceName(selectedKpi);
-                var searchKey = findKeyForDsName(
+                let searchKey = findKeyForDsName(
                     dashboardApi.coreApi.getDefinition().dataSources,
                     searchName,
                 );
@@ -248,16 +259,9 @@ const InsightKpiButton = (props) => {
             applyKpiLayout(dashboardApi, visualizationConfigs);
             setSelectedKpis([]);
         }
-    }, [selectedKpis]);
+    }, [dashboardApi, selectedKpis, trendColor]);
 
-    const findKeyForDsName = (data, targetName) => {
-        for (const key in data) {
-            if (data[key].name === targetName) {
-                return key;
-            }
-        }
-        return undefined; // Return null if no match is found
-    };
+
 
     return (
         <Layout>
@@ -284,7 +288,7 @@ const InsightKpiButton = (props) => {
                     />
                 }
                 style={{ marginLeft: 10 }}
-                searches={searches.filter((s) => s.searchName != undefined && s.id != undefined)}
+                searches={searches.filter((s) => (s.searchName !== undefined && s.searchName !== null) && (s.id !== undefined && s.id !== null))}
             />
             <Typography
                 as="span"
