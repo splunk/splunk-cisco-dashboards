@@ -189,6 +189,9 @@ test("a general introspection request does not inherit the Splunk process memory
   for (const question of ['Count introspection events by component', 'How much memory is Splunk consuming?']) {
     await askModel(question, [], "approved", [], new AbortController().signal);
   }
+  assert.match(prompts[0], /index=_introspection and the component field/);
+  assert.match(prompts[0], /A sourcetype is optional/);
+  assert.match(prompts[0], /ordinary event search with stats/);
   assert.doesNotMatch(prompts[0], /sourcetype=splunk_resource_usage/);
   assert.match(prompts[1], /component=PerProcess/);
 });
@@ -200,14 +203,14 @@ test("a model's overbroad draft description is replaced using the complete retur
   })}]})});
   const answer = await askModel("Count introspection events", [], "approved", [], new AbortController().signal);
   assert.equal(answer.search.spl, spl);
-  assert.equal(answer.explanation, 'Counts events matching index=_introspection sourcetype=splunk_resource_usage. Groups the matching events by component and returns component and event_count.');
+  assert.equal(answer.explanation, 'Counts events matching index=_introspection sourcetype=splunk_resource_usage. Groups the matching events by component and returns component and event_count. Events missing a grouping field are excluded.');
 });
 
 test("revised stats, output aliases, predicates and non-count measurements come from the displayed SPL", async () => {
   const {askModel, explainSimpleStats} = load();
   const selected = 'search index=ops (host=A OR host=B) status!=200 | stats avg(duration) AS mean_duration BY host, status';
   assert.equal((await askModel("Explain this draft", [], "approved", [], new AbortController().signal, selected)).explanation,
-    'Calculates avg(duration) for events matching index=ops (host=A OR host=B) status!=200. Groups the matching events by host, status and returns host, status and mean_duration.');
+    'Calculates avg(duration) for events matching index=ops (host=A OR host=B) status!=200. Groups the matching events by host, status and returns host, status and mean_duration. Events missing a grouping field are excluded.');
   assert.equal(explainSimpleStats('index=_introspection | stats count'), 'Counts events matching index=_introspection. Returns the result in the count field.');
   for (const complex of ['index=a | stats count by x | where count>5', 'index=a | stats count(x) by y',
     'index=a | stats avg(size) max(size) by host', '| inputlookup inventory | stats count', 'index=a | append [search index=b] | stats count']) {
