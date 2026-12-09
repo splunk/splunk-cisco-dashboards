@@ -8,6 +8,10 @@ networking pillars and workplace scenarios.
 
 ## Release notes
 
+### 1.0.10
+
+This version carries forward the dashboard and workspace features documented for 1.1.0.
+
 ### 1.1.0
 
 - **Find searches and Ask AI (Preview):** Describe what you want to monitor to find existing Searchbase searches. Review the top five matches first and select **Show more results** to see the next five. Expand **Search details** for available explanations and solutions, or **View SPL** for color-coded SPL. Use **Open in Search** to run a match or **Open in Searchbase** to view its saved entry. If Searchbase is unavailable, use the Splunkbase listing for installation instructions. In a workspace, choose a section to enable **Add for me** and, if you manage the workspace, **Add for everyone**. Hover over or focus either button for details. When an administrator enables an AI Toolkit model connection, authorized users can also draft and explain SPL. Review the draft SPL, then select **Open in Search** to run it with the workspace time range. For a single-aggregation `timechart` split by a field, the results have one column per returned series. The column names depend on the data.

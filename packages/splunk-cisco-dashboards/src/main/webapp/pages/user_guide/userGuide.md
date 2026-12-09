@@ -1,7 +1,7 @@
 ---
 exportTitle: Splunk Secure Networking Essentials User Guide
 contentOwner: splunk-cisco-dashboards
-version: 1.1.0
+version: 1.0.10
 lastUpdated: December 2026
 ---
 <!-- Single source of truth for the in-product User Guide and release history. -->
@@ -34,6 +34,12 @@ Use the app to:
 ## What’s New / Release Notes {#release-notes}
 
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
+
+::: release Release Notes | December 2026 - Version 1.0.10
+
+This version carries forward the dashboard and workspace features documented for 1.1.0.
+
+:::
 
 ::: release Release Notes | December 2026 - Version 1.1.0
 
