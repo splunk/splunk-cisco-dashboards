@@ -177,7 +177,53 @@ test("explaining an earlier draft uses its exact SPL and returns only an explana
   assert.equal(sent.selectedSpl, selected);
   assert.equal(sent.lastDraft, undefined);
   assert.deepEqual(sent.examples, []);
-  assert.deepEqual(answer, { explanation: "The selected draft counts failures." });
+  assert.deepEqual(answer, { explanation: "The initial event search matches index=devices action=failure. The selected draft counts failures." });
+});
+
+test("a general introspection request does not inherit the Splunk process memory recipe", async () => {
+  const prompts = [];
+  const { askModel } = load({ oneShot: async ({search}) => {
+    prompts.push(decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]));
+    return {results: [{ai_result_1: '{"explanation":"Which component?"}'}]};
+  }});
+  for (const question of ['Count introspection events by component', 'How much memory is Splunk consuming?']) {
+    await askModel(question, [], "approved", [], new AbortController().signal);
+  }
+  assert.doesNotMatch(prompts[0], /sourcetype=splunk_resource_usage/);
+  assert.match(prompts[1], /component=PerProcess/);
+});
+
+test("a model's overbroad draft description is replaced using the complete returned SPL", async () => {
+  const spl = 'index=_introspection sourcetype=splunk_resource_usage | stats count AS event_count BY component';
+  const { askModel } = load({oneShot: async () => ({results: [{ai_result_1: JSON.stringify({
+    explanation: 'Counts all introspection events.', draft: {title: 'Event counts', spl},
+  })}]})});
+  const answer = await askModel("Count introspection events", [], "approved", [], new AbortController().signal);
+  assert.equal(answer.search.spl, spl);
+  assert.equal(answer.explanation, 'Counts events matching index=_introspection sourcetype=splunk_resource_usage. Groups the matching events by component and returns component and event_count.');
+});
+
+test("revised stats, output aliases, predicates and non-count measurements come from the displayed SPL", async () => {
+  const {askModel, explainSimpleStats} = load();
+  const selected = 'search index=ops (host=A OR host=B) status!=200 | stats avg(duration) AS mean_duration BY host, status';
+  assert.equal((await askModel("Explain this draft", [], "approved", [], new AbortController().signal, selected)).explanation,
+    'Calculates avg(duration) for events matching index=ops (host=A OR host=B) status!=200. Groups the matching events by host, status and returns host, status and mean_duration.');
+  assert.equal(explainSimpleStats('index=_introspection | stats count'), 'Counts events matching index=_introspection. Returns the result in the count field.');
+  for (const complex of ['index=a | stats count by x | where count>5', 'index=a | stats count(x) by y',
+    'index=a | stats avg(size) max(size) by host', '| inputlookup inventory | stats count', 'index=a | append [search index=b] | stats count']) {
+    assert.equal(explainSimpleStats(complex), undefined);
+  }
+});
+
+test("a complex query with a missing source restriction cannot repeat an unsupported all-events claim", async () => {
+  const {askModel} = load({oneShot: async () => ({results: [{ai_result_1: JSON.stringify({
+    explanation: 'Reports all introspection events by component.',
+  })}]})});
+  const selected = 'index=_introspection sourcetype=splunk_resource_usage | stats count by component | where count>5';
+  const answer = await askModel("Explain this draft", [], "approved", [], new AbortController().signal, selected);
+  assert.match(answer.explanation, /index=_introspection sourcetype=splunk_resource_usage/);
+  assert.match(answer.explanation, /stats count by component \| where count>5/);
+  assert.doesNotMatch(answer.explanation, /all introspection events/i);
 });
 
 test("split timechart explanations receive the result shape and exact query", async () => {

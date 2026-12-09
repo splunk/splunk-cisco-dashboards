@@ -42,6 +42,7 @@ Browse the current release and recorded historical versions below. The newest re
 - **Workspace drilldowns:** Open a tile’s drilldown to view full-height results. Switch between named views when there are related searches, or open **Search guidance** for the active view. Returning to results restores your table sort and scroll position.
 - **Searchbase links:** Opening a saved search from the app starts at **Basic Information**.
 - **Workspace resets:** Reset personal workspace settings independently of the published workspace. On supported Splunk versions, a workspace factory reset restores packaged layouts and Signal Rail settings even when a packaged stanza has no local override. Adding a tile already on a later page brings it onto the first page.
+- **Ask AI explanations:** For a search with a single supported `stats` aggregation, Ask AI describes the event filters, grouping and result fields directly from the SPL. When you edit the draft, review its updated description before saving to Searchbase.
 - **Workspace feedback:** If a shared workspace change or reset fails, the workspace shows a dismissible error with the reason. Fixed a startup error that could prevent a workspace from opening when Splunk loaded its page scripts twice.
 
 :::

@@ -23,7 +23,7 @@ import { Sparkles } from '@/common/icons/SuiIcon';
 import { isSearchBaseInstalled } from '@/common/lib/searchbase';
 import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import {
-    askModel, canValidateDraft, createAskAiDraftId, draftNexusAccountCount, getAskAiSettings, isNexusAccountCountQuestion,
+    askModel, canValidateDraft, createAskAiDraftId, draftNexusAccountCount, explainSimpleStats, getAskAiSettings, isNexusAccountCountQuestion,
     saveDraftToSearchbase, validateDraft,
     type AskAiSettings, type AssistantTurn,
 } from '@/common/services/askAiToolkit';
@@ -252,11 +252,36 @@ interface ChatTurn extends AssistantTurn {
     draftReview?: DraftReview;
 }
 
+function currentDraftSpl(turn: ChatTurn) {
+    const review = turn.draftReview;
+    return review?.saved?.search ?? review?.validatedSpl ?? review?.editedSpl ?? turn.answer?.search?.spl;
+}
+
+function currentExplanation(turn: ChatTurn) {
+    const original = turn.answer?.search?.spl;
+    const current = currentDraftSpl(turn);
+    if (!original || current === undefined || addLeadingSearchCommand(original.trim()) === addLeadingSearchCommand(current.trim())) {
+        return turn.answer?.explanation ?? '';
+    }
+    return explainSimpleStats(current) ?? '';
+}
+
+function conversationTurn(turn: ChatTurn): AssistantTurn {
+    const draft = turn.answer?.search;
+    if (!turn.answer || !draft) {
+        return turn;
+    }
+    return { question: turn.question, answer: {
+        explanation: currentExplanation(turn),
+        search: { title: turn.draftReview?.title ?? draft.title, spl: currentDraftSpl(turn) ?? draft.spl },
+    } };
+}
+
 function draftMetadata(turn: ChatTurn) {
     const review = turn.draftReview;
     const reference = turn.draftReference;
     return {
-        description: review?.description ?? turn.answer?.explanation ?? '',
+        description: review?.description ?? currentExplanation(turn),
         category: review?.category ?? (reference?.category.trim() || 'Custom'),
         subCategory: review?.subCategory ?? (reference?.subCategory.trim() || 'Search'),
         tags: review?.tags ?? [...new Set(['Ask AI', ...(reference?.tags ?? [])])].join(', '),
@@ -480,7 +505,7 @@ export default function AskAi({
                         }
                         setPhase('model');
                         const response = await askModel(
-                            submitted, examples, modelMode.connection, conversation,
+                            submitted, examples, modelMode.connection, conversation.map(conversationTurn),
                             AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
                             explanationSpl,
                         );
@@ -893,7 +918,7 @@ export default function AskAi({
         const { recommendation, draftReview } = turn;
         const actionsDisabled = loading || adding || draftBusy;
         const editsLocked = actionsDisabled || Boolean(draftReview?.id);
-        const draftSpl = draftReview?.saved?.search ?? draftReview?.validatedSpl ?? draftReview?.editedSpl ?? draft?.spl;
+        const draftSpl = currentDraftSpl(turn);
         const draftTitle = draftReview?.saved?.searchName ?? draftReview?.title ?? draft?.title ?? '';
         const canValidate = draftSpl !== undefined && canValidateDraft(draftSpl);
         const requiresManualReview = !canValidate && !draftReview?.saved;
@@ -1071,7 +1096,7 @@ export default function AskAi({
                         </CollapsiblePanel>
                     </>
                 )}
-                <AnswerText>{reply.explanation}</AnswerText>
+                <AnswerText>{currentExplanation(turn) || 'The SPL has changed. Use the explain action for an updated explanation.'}</AnswerText>
             </ChatReply>
         );
     }
