@@ -13,7 +13,7 @@ spec.loader.exec_module(deps)
 
 
 class DependencyTests(unittest.TestCase):
-    def run_case(self, probe_codes, mutate=False, install_code=0):
+    def run_case(self, probe_codes, mutate=False, install_code=0, node_version="24.11.0"):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'yarn.lock').write_text('locked')
@@ -35,7 +35,7 @@ class DependencyTests(unittest.TestCase):
                 if mutate:
                     (root / '.yarnrc').write_text('unexpected')
                 return subprocess.CompletedProcess(command, install_code)
-            with patch.object(deps, 'ROOT', root), patch.object(deps.shutil, 'which', return_value='/bin/tool'), patch.object(deps.subprocess, 'run', side_effect=run), patch.dict(os.environ, {'NODE_ENV': 'production'}):
+            with patch.object(deps, 'ROOT', root), patch.object(deps.shutil, 'which', return_value='/bin/tool'), patch.object(deps.subprocess, 'check_output', return_value=node_version), patch.object(deps.subprocess, 'run', side_effect=run), patch.dict(os.environ, {'NODE_ENV': 'production'}):
                 deps.ensure()
             return commands
 
@@ -45,6 +45,14 @@ class DependencyTests(unittest.TestCase):
 
     def test_installed_dependencies_do_not_invoke_package_manager(self):
         self.assertEqual(len(self.run_case([0])), 1)
+
+    def test_build_node_engine_boundaries(self):
+        for version in ('20.19.0', '22.17.9', '23.9.0', '24.10.9'):
+            with self.subTest(version=version), self.assertRaisesRegex(RuntimeError, 'unsupported Node.js'):
+                self.run_case([], node_version=version)
+        for version in ('22.18.0', '22.22.2', '24.11.0', '26.0.0'):
+            with self.subTest(version=version):
+                self.assertEqual(len(self.run_case([0], node_version=version)), 1)
 
     def test_failed_install_stops_before_compilation(self):
         with self.assertRaisesRegex(RuntimeError, 'installation failed'):

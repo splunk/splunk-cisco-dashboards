@@ -135,7 +135,7 @@ test('cloud verdict filter restricts source and exact action before top500, with
  for(const value of ['`dangerous_macro`','$token$','x\ny','x'.repeat(257)])assert.throws(()=>api.cloudFirewallDetailSearch(cloudBase,value));
  assert.throws(()=>api.cloudFirewallDetailSearch('| makeresults','Block'));
 });
-test('cloud slice and value controls update only matching event detail and clear correctly',()=>{
+test('cloud slice and value controls update only matching event detail and clear correctly',async (t)=>{
  const React=require('react');const page=fs.readFileSync(path.join(root,'src/main/webapp/pages/secure_operations_glass/index.tsx'),'utf8');
  const component=page.slice(page.indexOf('const CloudFirewallVerdictExplorer ='),page.indexOf('const SectionBand ='));
  let selected=null;const stub=()=>null;const scope={exports:{}};
@@ -151,11 +151,40 @@ test('cloud slice and value controls update only matching event detail and clear
  tree.find(n=>n.type==='cell'&&n.props['aria-pressed']).props.onKeyDown({key:'Enter',preventDefault(){}});assert.equal(selected,null);
  tree=render();tree.find(n=>n.type==='button'&&n.props.title==='Filter event details to Allow').props.onClick();assert.equal(selected,'Allow');
  tree=render();tree.find(n=>n.type==='button-component').props.onClick();assert.equal(selected,null);
- const charts=require('recharts');const {renderToStaticMarkup}=require('react-dom/server');
- const pie=render().find(n=>n.type==='pie');
- const cells=elements(pie.props.children).filter(n=>n.type==='cell').map(n=>React.createElement(charts.Cell,{...n.props,key:n.key}));
- const markup=renderToStaticMarkup(React.createElement(charts.PieChart,{width:480,height:260},React.createElement(charts.Pie,pie.props,cells)));
- assert.match(markup,/aria-label="Filter Allow: 9 events/);assert.match(markup,/role="button"/);assert.match(markup,/>9<\/tspan>/);assert.match(markup,/>1<\/tspan>/);
+ const { Window } = await import('happy-dom');
+ const window = new Window();
+ const originalGlobals = new Map();
+ for (const [name, value] of Object.entries({ window, document: window.document, HTMLElement: window.HTMLElement,
+     ResizeObserver: window.ResizeObserver, requestAnimationFrame: window.requestAnimationFrame.bind(window),
+     cancelAnimationFrame: window.cancelAnimationFrame.bind(window), IS_REACT_ACT_ENVIRONMENT: true })) {
+   originalGlobals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+   Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+ }
+ const container = document.createElement('div');
+ document.body.appendChild(container);
+ const chartRoot = require('react-dom/client').createRoot(container);
+ t.after(async () => {
+   await React.act(() => chartRoot.unmount());
+   for (const [name, descriptor] of originalGlobals) {
+     if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+     else delete globalThis[name];
+   }
+   await window.happyDOM.close();
+ });
+ const charts = require('recharts');
+ const chart = render().find(n => n.type === 'pie-chart');
+ const pie = render().find(n => n.type === 'pie');
+ const cells = elements(pie.props.children).filter(n => n.type === 'cell')
+   .map(n => React.createElement(charts.Cell, { ...n.props, key: n.key }));
+ await React.act(async () => chartRoot.render(React.createElement(charts.PieChart, { ...chart.props, width: 480, height: 260 },
+   React.createElement(charts.Pie, pie.props, cells))));
+ const sector = container.querySelector('[role="button"][aria-label^="Filter Allow: 9 events"]');
+ assert.ok(sector, 'the Allow sector must render as an accessible control');
+ assert.equal(sector.getAttribute('tabindex'), '0');
+ assert.equal(container.querySelector('svg[tabindex="0"], g.recharts-pie[tabindex="0"]'), null);
+ assert.deepEqual(Array.from(container.querySelectorAll('text tspan'), n => n.textContent).sort(), ['1','9']);
+ sector.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+ assert.equal(selected, 'Allow');
 });
 if(process.env.CLOUD_VERDICT_QUERY_EXPORT){
  const actual=process.env.CLOUD_VERDICT_SOURCE ? fs.readFileSync(process.env.CLOUD_VERDICT_SOURCE,'utf8') : cloudBase;
@@ -205,7 +234,7 @@ test('dark operational charts retain contrasting series and active text instead 
 });
 
 test('active Recharts hover text overrides both missing and explicitly black series colors at every tooltip',()=>{
- const React=require('react');const {renderToStaticMarkup}=require('react-dom/server');const {Tooltip}=require('recharts');
+ const React=require('react');const {renderToStaticMarkup}=require('react-dom/server');const {DefaultTooltipContent}=require('recharts');
  const page=fs.readFileSync(path.join(root,'src/main/webapp/pages/secure_operations_glass/index.tsx'),'utf8');
  const ast=ts.createSourceFile('page.tsx',page,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const nodes=[];let wrapperStyle;
@@ -216,7 +245,7 @@ test('active Recharts hover text overrides both missing and explicitly black ser
   ts.forEachChild(node,visit);
  };visit(ast);assert.equal(nodes.length,5);
  const active={active:true,isAnimationActive:false,label:'Allowed'};
- const previous=renderToStaticMarkup(React.createElement(Tooltip,{...active,contentStyle:{backgroundColor:'#131a23',color:'#ecf0f5'},payload:[{name:'Allowed',value:2100,dataKey:'value'}]}));
+ const previous=renderToStaticMarkup(React.createElement(DefaultTooltipContent,{...active,contentStyle:{backgroundColor:'#131a23',color:'#ecf0f5'},payload:[{name:'Allowed',value:2100,dataKey:'value'}]}));
  assert.match(previous,/<li[^>]*color:#000/,'Reproduce why styling only the tooltip wrapper did not fix item text');
  for(const node of nodes){
   const styles={};
@@ -227,8 +256,7 @@ test('active Recharts hover text overrides both missing and explicitly black ser
    styles[name]=ts.isIdentifier(expression)?wrapperStyle:literal(expression);
   }
   for(const color of [undefined,'#000']){
-   const markup=renderToStaticMarkup(React.createElement(Tooltip,{...active,...styles,payload:[{name:'Allowed',value:2100,dataKey:'value',color}]}));
-   assert.match(markup,/visibility:visible/);
+   const markup=renderToStaticMarkup(React.createElement(DefaultTooltipContent,{...active,...styles,payload:[{name:'Allowed',value:2100,dataKey:'value',color}]}));
    assert.match(markup,/<li[^>]*color:var\(--glass-text, #ecf0f5\)/);
    assert.match(markup,/<p[^>]*color:var\(--glass-text, #ecf0f5\)/);
    assert.match(markup,/background-color:var\(--glass-panel-subtle, #131a23\)/);

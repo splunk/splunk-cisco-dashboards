@@ -57,10 +57,10 @@ import {
     MiniMap,
     Background,
     BackgroundVariant,
-    applyNodeChanges,
-    applyEdgeChanges,
+    type NodeChangeset,
+    type EdgeChangeset,
     useReactFlow,
-    useStoreApi,
+    useReactFlowStoreApi,
     getNodesBounds,
     getViewportForBounds,
     type Node as RFNode,
@@ -229,10 +229,10 @@ const parseViewportTransform = (transform: string | undefined): Viewport | null 
     };
 };
 
-type ReactFlowStoreApi = ReturnType<typeof useStoreApi>;
+type ReactFlowStoreApi = ReturnType<typeof useReactFlowStoreApi>;
 
 const getFlowViewportElement = (store: ReactFlowStoreApi): HTMLElement | null => {
-    const state = store.getState();
+    const state = store.optionsStore.getState();
     return (
         state.domNode?.querySelector<HTMLElement>(FLOW_VIEWPORT_SELECTOR) ??
         (typeof document === 'undefined'
@@ -242,8 +242,7 @@ const getFlowViewportElement = (store: ReactFlowStoreApi): HTMLElement | null =>
 };
 
 const readFlowViewport = (store: ReactFlowStoreApi): Viewport => {
-    const state = store.getState();
-    const [x, y, zoom] = state.transform;
+    const [x, y, zoom] = store.viewportStore.getState().transform;
     const domViewport = parseViewportTransform(
         getFlowViewportElement(store)?.style.transform
     );
@@ -255,7 +254,7 @@ const applyFlowViewport = (
     store: ReactFlowStoreApi,
     nextViewport: Viewport
 ): Viewport => {
-    const state = store.getState();
+    const state = store.optionsStore.getState();
     const resolvedViewport: Viewport = {
         x: nextViewport.x,
         y: nextViewport.y,
@@ -265,7 +264,7 @@ const applyFlowViewport = (
     // Splunk's bundle resolves React Flow's d3 selection without
     // d3-transition's interrupt/transition methods. Update the DOM
     // transform directly and mirror it into React Flow's store.
-    store.setState({
+    store.viewportStore.setState({
         transform: [
             resolvedViewport.x,
             resolvedViewport.y,
@@ -283,11 +282,11 @@ const applyFlowViewport = (
 const getFlowCanvasSize = (
     store: ReactFlowStoreApi
 ): { width: number; height: number } => {
-    const state = store.getState();
-    if (state.width > 0 && state.height > 0) {
-        return { width: state.width, height: state.height };
+    const { width, height } = store.viewportStore.getState();
+    if (width > 0 && height > 0) {
+        return { width, height };
     }
-    const rect = state.domNode?.getBoundingClientRect();
+    const rect = store.optionsStore.getState().domNode?.getBoundingClientRect();
     return { width: rect?.width ?? 0, height: rect?.height ?? 0 };
 };
 
@@ -1674,7 +1673,7 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
     const bendDragOriginalEdgeRef = useRef<RFEdge | null>(null);
     const connectStartPointRef = useRef<XYPosition | null>(null);
     const reactFlow = useReactFlow();
-    const store = useStoreApi();
+    const store = useReactFlowStoreApi();
     const initialPayloadRef = useRef<SavedDiagramPayload | null>(initialPayload);
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
@@ -1700,7 +1699,7 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
 
     const fitNodesInViewport = useCallback(
         (targetNodes: RFNode[], padding: number, maxZoom?: number): void => {
-            const state = store.getState();
+            const state = store.optionsStore.getState();
             const { width, height } = getFlowCanvasSize(store);
             if (!targetNodes.length || width <= 0 || height <= 0) {
                 return;
@@ -1711,7 +1710,7 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                 maxZoom ?? state.maxZoom ?? 10
             );
             const bounds = getNodesBounds(targetNodes, {
-                nodeLookup: state.nodeLookup,
+                nodeLookup: store.nodesStore.getState().nodeLookup,
             });
 
             applyViewport(
@@ -2009,7 +2008,8 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
     };
 
     const handleNodesChange = useCallback(
-        (changes: NodeChange[]) => {
+        (changeSet: NodeChangeset<RFNode>) => {
+            const changes = changeSet.toArray();
             const mutates = isMutatingNodeChanges(changes);
             setNodes((current) => {
                 const shouldReconcileRegions = changes.some((change) => {
@@ -2035,7 +2035,7 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
                                 canBelongToRegion(node))
                     );
                 });
-                const applied = applyNodeChanges(changes, current);
+                const applied = changeSet.applyTo(current);
                 const reconciled = shouldReconcileRegions
                     ? reconcileRegionMembership(applied)
                     : applied;
@@ -2048,10 +2048,11 @@ const NetworkDiagramCanvasInner: React.FC<NetworkDiagramCanvasProps> = ({
     );
 
     const handleEdgesChange = useCallback(
-        (changes: EdgeChange[]) => {
+        (changeSet: EdgeChangeset<RFEdge>) => {
+            const changes = changeSet.toArray();
             const mutates = isMutatingEdgeChanges(changes);
             setEdges((current) => {
-                const next = applyEdgeChanges(changes, current);
+                const next = changeSet.applyTo(current);
                 if (mutates) {emitChange(nodes, next);}
                 return next;
             });
@@ -4193,7 +4194,7 @@ const CanvasViewportControls: React.FC<{
     onHelpClose: () => void;
 }> = ({ helpOpen, onHelpToggle, onHelpClose }) => {
     const reactFlow = useReactFlow();
-    const store = useStoreApi();
+    const store = useReactFlowStoreApi();
     const [manualViewport, setManualViewport] = useState<Viewport>({
         x: 0,
         y: 0,
@@ -4219,7 +4220,7 @@ const CanvasViewportControls: React.FC<{
 
     const zoomBy = useCallback(
         (factor: number): void => {
-            const state = store.getState();
+            const state = store.optionsStore.getState();
             const { x, y, zoom } = readViewport();
             const nextZoom = clampNumber(
                 zoom * factor,
@@ -4245,7 +4246,7 @@ const CanvasViewportControls: React.FC<{
     }, [readViewport]);
 
     const fitDiagram = useCallback((): void => {
-        const state = store.getState();
+        const state = store.optionsStore.getState();
         const { width, height } = getCanvasSize();
         const visibleNodes = reactFlow.getNodes().filter((node) => !node.hidden);
 
@@ -4258,7 +4259,7 @@ const CanvasViewportControls: React.FC<{
         }
 
         const bounds = getNodesBounds(visibleNodes, {
-            nodeLookup: state.nodeLookup,
+            nodeLookup: store.nodesStore.getState().nodeLookup,
         });
         applyViewport(
             getViewportForBounds(

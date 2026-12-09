@@ -69,16 +69,19 @@ const definition = (options) => ({
 });
 
 test("repairs vendor literal types without changing the shared schema, renderer, or other preset entries", () => {
-  const before = JSON.stringify(networkGraphOptionsSchema);
-  const { withNetworkGraphSchemaTypes, upstream } = loadPreset();
+  const legacy = JSON.parse(JSON.stringify(networkGraphOptionsSchema));
+  delete legacy.hierarchyDirection.anyOf[0].type;
+  delete legacy.linkStrength.anyOf[0].type;
+  const before = JSON.stringify(legacy);
+  const { withNetworkGraphSchemaTypes, upstream } = loadPreset(legacy);
   const preset = withNetworkGraphSchemaTypes(upstream);
   const graph = preset.visualizations["splunk.networkGraph"];
   const original = upstream.visualizations["splunk.networkGraph"];
   const schema = graph.config.optionsSchema;
   assert.equal(schema.hierarchyDirection.anyOf[0].type, "string");
   assert.equal(schema.linkStrength.anyOf[0].type, "number");
-  assert.equal(schema.hierarchyDirection.anyOf[1], networkGraphOptionsSchema.hierarchyDirection.anyOf[1]);
-  assert.equal(schema.linkStrength.anyOf[1], networkGraphOptionsSchema.linkStrength.anyOf[1]);
+  assert.equal(schema.hierarchyDirection.anyOf[1], legacy.hierarchyDirection.anyOf[1]);
+  assert.equal(schema.linkStrength.anyOf[1], legacy.linkStrength.anyOf[1]);
   assert.equal(graph.config.editorConfig, original.config.editorConfig);
   assert.equal(graph.defaultProps, original.defaultProps);
   assert.equal(preset.visualizations.other, upstream.visualizations.other);
@@ -86,7 +89,7 @@ test("repairs vendor literal types without changing the shared schema, renderer,
   const rendered = graph({ label: "graph" });
   assert.equal(rendered.type, original);
   assert.equal(rendered.props.label, "graph");
-  assert.equal(JSON.stringify(networkGraphOptionsSchema), before);
+  assert.equal(JSON.stringify(legacy), before);
 });
 
 test("compiles editor and serialized worker schemas with strict types and accepts supported values", () => {

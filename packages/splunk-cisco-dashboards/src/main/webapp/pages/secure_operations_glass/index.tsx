@@ -817,13 +817,13 @@ const SearchChartPanel = ({
             return <>
                 <div className="scd-glass-pie-plot">
                     <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                            <Pie data={data} dataKey="value" nameKey="name" innerRadius="52%" outerRadius="78%"
+                        <PieChart accessibilityLayer={false}>
+                            <Pie rootTabIndex={-1} data={data} dataKey="value" nameKey="name" innerRadius="52%" outerRadius="78%"
                                 paddingAngle={2} stroke="var(--glass-panel)" strokeWidth={2}>
                                 {data.map((entry,index) => <Cell key={entry.name} fill={colors[index % colors.length]}/>)}
                             </Pie>
                             <Tooltip itemStyle={{color: 'var(--glass-text, #ecf0f5)'}} labelStyle={{color: 'var(--glass-text, #ecf0f5)'}} contentStyle={tooltipStyle}
-                                formatter={(value: number) => Number(value).toLocaleString(undefined,{maximumFractionDigits:2})}/>
+                                formatter={(value) => Number(value).toLocaleString(undefined,{maximumFractionDigits:2})}/>
                         </PieChart>
                     </ResponsiveContainer>
                 </div>
@@ -1062,11 +1062,11 @@ const CloudFirewallVerdictExplorer = ({context}: {context: PageContext}): JSX.El
         return <>
                     <p>Total cloud firewall events: <strong>{verdicts.reduce((sum, entry) => sum + entry.value, 0).toLocaleString()}</strong></p>
                     <div className="scd-glass-verdict-chart">
-                        <ResponsiveContainer width="100%" height="100%"><PieChart>
-                            <Pie data={verdicts} dataKey="value" nameKey="name" innerRadius="50%" outerRadius="76%" paddingAngle={2}
+                        <ResponsiveContainer width="100%" height="100%"><PieChart accessibilityLayer={false}>
+                            <Pie rootTabIndex={-1} shape={{ tabIndex: 0 }} data={verdicts} dataKey="value" nameKey="name" innerRadius="50%" outerRadius="76%" paddingAngle={2}
                                 isAnimationActive={false} labelLine={false}
                                 label={({percent, value}) => Number(percent) >= 0.06 ? Number(value).toLocaleString() : ''}
-                                onClick={entry => {const action = entry.payload?.action ?? entry.action; if (typeof action === 'string') {select(action);}}}>
+                                onClick={entry => {const action = entry.payload?.action; if (typeof action === 'string') {select(action);}}}>
                                 {verdicts.map((entry,index) => <Cell key={entry.action} fill={CHART_COLORS[index % CHART_COLORS.length]}
                                     fillOpacity={selected === null || selected === entry.action ? 1 : 0.3}
                                     stroke={selected === entry.action ? 'var(--glass-text)' : undefined} strokeWidth={selected === entry.action ? 3 : 1}
@@ -1075,7 +1075,7 @@ const CloudFirewallVerdictExplorer = ({context}: {context: PageContext}): JSX.El
                                     onKeyDown={event => {if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); select(entry.action);}}}/>)}
                             </Pie>
                             <Tooltip itemStyle={{color: 'var(--glass-text, #ecf0f5)'}} labelStyle={{color: 'var(--glass-text, #ecf0f5)'}} contentStyle={{backgroundColor: 'var(--glass-panel-subtle, #131a23)', border: '1px solid var(--glass-border-strong, #66717c)', color: 'var(--glass-text, #ecf0f5)'}}
-                                formatter={(value: number) => [`${Number(value).toLocaleString()  } events`, 'Count']}/>
+                                formatter={(value) => [`${Number(value).toLocaleString()  } events`, 'Count']}/>
                         </PieChart></ResponsiveContainer>
                     </div>
                     <div className="scd-glass-verdict-values" aria-label="Cloud firewall verdict values">

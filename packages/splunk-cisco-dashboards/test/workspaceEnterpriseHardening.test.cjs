@@ -624,7 +624,7 @@ const appThemeProvider = read(
 const semanticThemeStyles = read(
   "src/main/webapp/common/theme/SemanticThemeStyles.tsx",
 );
-const tailwindConfig = read("tailwind.config.js");
+const tailwindScope = read("postcss.config.js");
 const signalTickerEditor = read(
   "src/main/webapp/common/components/workspace/SignalTickerRail.tsx",
 );
@@ -1357,7 +1357,7 @@ assert.doesNotMatch(
   /<div id="scan-root"/,
   "Body-portaled dialogs must not duplicate the React mount ID",
 );
-for (const source of [semanticThemeStyles, globalStyles, tailwindConfig]) {
+for (const source of [semanticThemeStyles, globalStyles, tailwindScope]) {
   assert.match(
     source,
     /\[data-workspace-modal-portal=["\\]document/,

@@ -374,6 +374,7 @@ const ValueMarker: React.FC<ValueMarkerProps> = ({
 // ---------------------------------------------------------------------------
 
 interface SparklineTooltipProps {
+    accessibilityLayer?: boolean;
     active?: boolean;
     payload?: Array<{
         payload?: {
@@ -394,6 +395,7 @@ interface SparklineTooltipProps {
 }
 
 const SparklineTooltip: React.FC<SparklineTooltipProps> = ({
+    accessibilityLayer,
     active,
     payload,
     formatValue,
@@ -411,7 +413,9 @@ const SparklineTooltip: React.FC<SparklineTooltipProps> = ({
     const timeLabel = formatTimestamp(point.time, range);
     return (
         <div
-            role="tooltip"
+            role={accessibilityLayer ? 'status' : 'tooltip'}
+            aria-live={accessibilityLayer ? 'polite' : undefined}
+            aria-atomic={accessibilityLayer || undefined}
             className="pointer-events-none rounded-md border  sui-border-default  sui-bg-section backdrop-blur-sm shadow-lg px-2 py-1 text-xs leading-tight"
         >
             <div className="font-semibold  sui-color-default tabular-nums">
@@ -492,6 +496,11 @@ export const Sparkline: React.FC<SparklineProps> = ({
     const compact =
         density === 'compact' ||
         (density === 'auto' && measuredHeight !== null && measuredHeight < 104);
+    const interactive = density === 'detailed';
+    const chartAccessibility = {
+        accessibilityLayer: interactive,
+        title: interactive ? title ?? 'Trend over the selected time range' : undefined,
+    };
     const hasPrevious = Array.isArray(previousData) && previousData.length > 0;
     const previousAligned = hasPrevious
         ? resampleSeries(previousData as number[], data.length)
@@ -639,7 +648,6 @@ export const Sparkline: React.FC<SparklineProps> = ({
                 key="peak"
                 x={peakPoint.index}
                 y={peakPoint.value}
-                isFront
                 ifOverflow="extendDomain"
                 shape={
                     <ValueMarker
@@ -662,7 +670,6 @@ export const Sparkline: React.FC<SparklineProps> = ({
                     key="trough"
                     x={(troughPoint as NonNullable<typeof troughPoint>).index}
                     y={(troughPoint as NonNullable<typeof troughPoint>).value}
-                    isFront
                     ifOverflow="extendDomain"
                     shape={
                         <ValueMarker
@@ -689,7 +696,6 @@ export const Sparkline: React.FC<SparklineProps> = ({
                 fill={color}
                 stroke="var(--sui-background-section, #1b1c20)"
                 strokeWidth={1}
-                isFront
             />
         ) : null;
     const gradientDefs = (
@@ -715,7 +721,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
         // (Alan flagged on 2026-05-11: "Failed Auth + FW Blocked are
         // hard to read as line-on-line, can we use bars + overlay?").
         chartElement = (
-            <ComposedChart data={chartData} margin={chartMargin}>
+            <ComposedChart {...chartAccessibility} data={chartData} margin={chartMargin}>
                 {hiddenAxesCategorical}
                 {tooltipContent}
                 <Bar
@@ -794,7 +800,6 @@ export const Sparkline: React.FC<SparklineProps> = ({
                     key="peak-bar"
                     x={peakPoint.value}
                     y={peakPoint.index}
-                    isFront
                     ifOverflow="extendDomain"
                     shape={
                         <ValueMarker
@@ -818,7 +823,6 @@ export const Sparkline: React.FC<SparklineProps> = ({
                         key="trough-bar"
                         x={t.value}
                         y={t.index}
-                        isFront
                         ifOverflow="extendDomain"
                         shape={
                             <ValueMarker
@@ -833,7 +837,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
             }
         }
         chartElement = (
-            <ComposedChart data={chartData} layout="vertical" margin={chartMargin}>
+            <ComposedChart {...chartAccessibility} data={chartData} layout="vertical" margin={chartMargin}>
                 <XAxis hide type="number" domain={valueDomain} />
                 <YAxis dataKey="index" type="category" hide />
                 {tooltipContent}
@@ -869,7 +873,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
         );
     } else if (vizType === 'line') {
         chartElement = (
-            <LineChart data={chartData} margin={chartMargin}>
+            <LineChart {...chartAccessibility} data={chartData} margin={chartMargin}>
                 {hiddenAxes}
                 {tooltipContent}
                 {hasPrevious && (
@@ -899,7 +903,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
         );
     } else if (hasPrevious) {
         chartElement = (
-            <ComposedChart data={chartData} margin={chartMargin}>
+            <ComposedChart {...chartAccessibility} data={chartData} margin={chartMargin}>
                 {gradientDefs}
                 {hiddenAxes}
                 {tooltipContent}
@@ -929,7 +933,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
         );
     } else {
         chartElement = (
-            <AreaChart data={chartData} margin={chartMargin}>
+            <AreaChart {...chartAccessibility} data={chartData} margin={chartMargin}>
                 {gradientDefs}
                 {hiddenAxes}
                 {tooltipContent}
@@ -983,7 +987,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
             ref={hostRef}
             data-sparkline-density={compact ? 'compact' : 'detailed'}
             aria-label={`${title ?? 'Trend over the selected time range'}. ${data.map((value, index) => `${Number.isFinite(resolvedTimestamps[index]) ? new Date(resolvedTimestamps[index]).toISOString() : `Observation ${index + 1}`}: ${value == null || !Number.isFinite(value) ? 'unavailable' : value}`).join('; ')}`}
-            role={onClick ? undefined : 'img'}
+            role={interactive ? 'group' : 'img'}
             {...interactiveProps}
         >
             {/* The semantic class supplies the theme's muted-content token to

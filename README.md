@@ -85,7 +85,7 @@ recovered after deletion or corruption. See the
 [maintainer numbering guide](scripts/build-numbering.md) for automatic migration from
 Actions, outage recovery, and the coordinated `SCD_BUILD_NUMBER` override.
 
-Install Node.js >=20, Python 3, Yarn Classic 1.22.22 (or Corepack), and GitHub CLI;
+Install Node.js 22.18 or later on the 22.x line, or Node.js 24.11 or later, Python 3, Yarn Classic 1.22.22 (or Corepack), and GitHub CLI;
 sign in with `gh auth login --hostname github.com` using repository Contents write
 access. `./build.sh` installs missing compilation dependencies, including dev
 packages, with `yarn install --frozen-lockfile --production=false --non-interactive`.

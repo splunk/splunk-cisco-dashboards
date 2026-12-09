@@ -328,7 +328,7 @@ function loadChart(file, extras = {}) {
         './InfoTooltip': { InfoTooltip: () => null },
         './TileActionMenu': { TileActionMenu: () => null, TileDrilldownButton: () => null },
         '@/common/lib/utils': { cn: (...values) => values.filter(Boolean).join(' ') },
-        react: { ...React, lazy: () => props => React.createElement('div', { 'data-native-theme': props.themeKey, 'data-native-background': props.options.backgroundColor }) },
+        react: { ...React, lazy: () => props => React.createElement('div', { 'data-native-theme': require('@splunk/visualizations-shared/themeUtils').getChartingThemeKey(React.useContext(require('styled-components').ThemeContext), props.appearance), 'data-native-background': props.options.backgroundColor }) },
         ...extras,
     };
     const source = fs.readFileSync(path.join(root, file), 'utf8');
@@ -401,7 +401,7 @@ for (const mode of ['dark', 'light']) {
         assert.match(html, /var\(--sui-content-negative/);
         const { PieTile } = loadChart(dir + 'PieTile.tsx');
         const native = render(PieTile, {label:'Composition',rows:[{Product:'ACI',Metric:2}],columns:['Product','Metric']}, mode);
-        assert.match(native.html, new RegExp(`data-native-theme="${mode==='dark'?'enterpriseDark':'enterprise'}"`));
+        assert.match(native.html, new RegExp(`data-native-theme="${mode==='dark'?'prismaDark':'default'}"`));
         assert.ok(native.html.includes(`data-native-background="${native.theme.backgroundColorSection}"`));
     });
 }
