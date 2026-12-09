@@ -1,10 +1,38 @@
 # UI dependency maintenance (maintainers)
 
-Reviewed 2026-11-16. This document describes engineering maintenance, not
-customer release notes. React and React DOM remain 18.3.1, consistent with the
-installed Splunk Dashboard peer requirements.
+## Current compatibility requirements
 
-## Current update
+The dashboard workspace uses React 18.3.1, Dashboard 29.10.0 and Visualization
+28.10.2. Keep the direct visualization packages on the same patch release so
+the renderer, canvas and shared context agree. Match the workspace's Splunk UI,
+icons and themes versions in the root Yarn resolutions.
+
+During installation, patch-package applies the braces mitigation.
+`scripts/patch_charting_bundle.cjs` verifies the SHA-256 of the published
+28.10.2 distribution before adapting its two debug loggers and progressive
+rendering overrides. For a future charting update, inspect the new implementation
+and exercise both drawing paths and the diagnostic switch before updating the
+expected digests.
+
+Recharts 3 mounts interactive SVG after the first client render. Use a mounted
+chart for slice interaction tests. Keep compact sparklines out of the tab order
+and enable keyboard navigation in the detailed view. The verdict donut exposes
+the named slices as its keyboard controls.
+
+Tailwind 4 utilities and theme variables must remain inside the workspace and
+its portals. The PostCSS configuration also isolates generated property and
+animation names from Splunk Web. The compiled-CSS regression test checks these
+boundaries and the transparent outline used in forced-colors mode.
+
+Dashboard Builder and its React wrapper must load the same Monaco instance.
+The wrapper currently supports Monaco 0.52.x. Update the editor and its Find
+contribution together when the wrapper supports the new release. The Splunk lint
+preset currently targets Babel 7. Check its peer requirements before adopting
+the Babel 8 parser.
+
+## November 2026 baseline and migration notes
+
+The following records the baseline and plan used before the December migration.
 
 | Package | Previous locked version | Selected version |
 | --- | --- | --- |

@@ -58,7 +58,7 @@ test("the lockfile retains patched versions for all released Dependabot fixes", 
 
 test("the braces mitigation is pinned and applied automatically on installation", () => {
   assert.equal(rootPackage.resolutions.braces, "3.0.3");
-  assert.equal(rootPackage.scripts.postinstall, "patch-package --error-on-fail");
+  assert.ok(rootPackage.scripts.postinstall.split(" && ").includes("patch-package --error-on-fail"));
   assert.ok(rootPackage.devDependencies["patch-package"]);
   assert.ok(
     fs.existsSync(path.join(repositoryRoot, "patches/braces+3.0.3.patch")),

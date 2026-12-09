@@ -1,18 +1,18 @@
 /*
  * Tailwind entry point for the React-mounted dashboards.
  *
- * Tailwind's Preflight is disabled in tailwind.config.js to avoid
+ * The Tailwind imports omit Preflight to avoid
  * stomping on Splunk Web's base styles; the limited resets we need
  * are reintroduced below, scoped to our mount point and the Configure Tile
  * Drawer's portal root.
  *
- * Utility classes use the same two narrowly scoped roots in
- * tailwind.config.js. This keeps Splunk Web's surrounding chrome unaffected.
+ * The PostCSS configuration scopes utilities and theme variables to the app. This keeps Splunk Web's surrounding chrome unaffected.
  */
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss/theme.css" layer(scd-theme) theme(inline);
+@import "tailwindcss/utilities.css" layer(scd-utilities) source(none);
+@config "../../../../../tailwind.config.js";
+@source "../../";
 
 :is(#scan-root, .scd-insights-layer-content, [data-workspace-modal-portal="document"]),
 :is(#scan-root, .scd-insights-layer-content, [data-workspace-modal-portal="document"]) * {

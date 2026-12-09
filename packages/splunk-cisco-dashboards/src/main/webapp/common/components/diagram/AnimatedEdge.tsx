@@ -61,7 +61,7 @@ import {
     getBezierPath,
     getStraightPath,
     useReactFlow,
-    useStore,
+    useInternalNode,
     type EdgeProps,
     type XYPosition,
 } from '@xyflow/react';
@@ -429,12 +429,10 @@ export const AnimatedEdge: React.FC<EdgeProps> = ({
         ? d.targetAnchor
         : undefined;
     const bendPoint = isFinitePoint(d.bendPoint) ? d.bendPoint : undefined;
-    const sourceAnchorPoint = useStore((s) =>
-        resolveAnchorPoint(s.nodeLookup.get(source), sourceAnchor)
-    );
-    const targetAnchorPoint = useStore((s) =>
-        resolveAnchorPoint(s.nodeLookup.get(target), targetAnchor)
-    );
+    const sourceNode = useInternalNode(source);
+    const targetNode = useInternalNode(target);
+    const sourceAnchorPoint = resolveAnchorPoint(sourceNode, sourceAnchor);
+    const targetAnchorPoint = resolveAnchorPoint(targetNode, targetAnchor);
     const anchoredSourceX = sourceAnchorPoint?.x ?? sourceX;
     const anchoredSourceY = sourceAnchorPoint?.y ?? sourceY;
     const anchoredTargetX = targetAnchorPoint?.x ?? targetX;
@@ -443,22 +441,10 @@ export const AnimatedEdge: React.FC<EdgeProps> = ({
     const targetPoint = { x: anchoredTargetX, y: anchoredTargetY };
     const anchoredSourcePosition = anchorSide(sourceAnchor, sourcePosition);
     const anchoredTargetPosition = anchorSide(targetAnchor, targetPosition);
-    const sourceShape = useStore(
-        (s) =>
-            (
-                s.nodeLookup.get(source)?.data as
-                    | { node?: { shape?: string } }
-                    | undefined
-            )?.node?.shape
-    );
-    const targetShape = useStore(
-        (s) =>
-            (
-                s.nodeLookup.get(target)?.data as
-                    | { node?: { shape?: string } }
-                    | undefined
-            )?.node?.shape
-    );
+    const sourceDevice = sourceNode?.data.node as { shape?: string; status?: HealthStatus } | undefined;
+    const targetDevice = targetNode?.data.node as { shape?: string; status?: HealthStatus } | undefined;
+    const sourceShape = sourceDevice?.shape;
+    const targetShape = targetDevice?.shape;
     const shouldUseStraightPath =
         (sourceAnchor || targetAnchor) &&
         (isStencilShape(sourceShape) || isStencilShape(targetShape));
@@ -516,31 +502,8 @@ export const AnimatedEdge: React.FC<EdgeProps> = ({
     const animationColor =
         d.animationColor ?? DEFAULT_ANIMATION_COLOR_BY_KIND[kind] ?? '#0ea5e9';
 
-    // Build 115.11 — pull endpoint statuses out of the React Flow
-    // store. The store's `nodeLookup` reflects the latest patched
-    // device data (the "patch effect" on the canvas keeps it in
-    // sync with `assetIndex` / `hostVisibility` without a full
-    // re-render), so this selector reactively recolours the edge
-    // whenever a bound host flips between reporting and silent.
-    // We keep two separate selectors so React Flow's shallow
-    // comparison fires only when THIS edge's endpoints change,
-    // not on every status update for unrelated nodes.
-    const sourceStatus = useStore((s) => {
-        const node = s.nodeLookup.get(source);
-        if (!node) {
-            return undefined;
-        }
-        const innerData = node.data as { node?: { status?: HealthStatus } };
-        return innerData?.node?.status;
-    });
-    const targetStatus = useStore((s) => {
-        const node = s.nodeLookup.get(target);
-        if (!node) {
-            return undefined;
-        }
-        const innerData = node.data as { node?: { status?: HealthStatus } };
-        return innerData?.node?.status;
-    });
+    const sourceStatus = sourceDevice?.status;
+    const targetStatus = targetDevice?.status;
     const liveStatusEnabled = d.liveStatus === true;
     const reducedStatus = liveStatusEnabled
         ? reduceEndpointStatus(sourceStatus, targetStatus)

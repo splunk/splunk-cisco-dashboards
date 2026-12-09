@@ -20,7 +20,11 @@ for (const name of ['webpack', 'webpack-cli', 'webpack-merge', '@splunk/webpack-
 
 def ensure():
     if not shutil.which('node'):
-        raise RuntimeError('Dependency failure: Node.js >=20 is required.')
+        raise RuntimeError('Dependency failure: Node.js 22.18+ on the 22.x line or Node.js 24.11+ is required.')
+    version = subprocess.check_output(['node', '-p', 'process.versions.node'], text=True, timeout=10)
+    parts = tuple(map(int, version.strip().split('.')))
+    if not ((22, 18, 0) <= parts < (23, 0, 0) or parts >= (24, 11, 0)):
+        raise RuntimeError(f'Dependency failure: unsupported Node.js {version.strip()}. Use 22.18+ on the 22.x line or 24.11+.')
     env = dict(os.environ, NODE_OPTIONS='--max-old-space-size=4096', COREPACK_ENABLE_AUTO_PIN='0')
     def ready():
         return subprocess.run(['node', '-e', PROBE, str(ROOT)], cwd=ROOT, env=env,

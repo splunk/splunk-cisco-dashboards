@@ -134,7 +134,6 @@ export const PieTile: React.FC<PieTileProps> = ({
 }) => {
     const [isFocusOpen, setIsFocusOpen] = useState(false);
     const theme = useSplunkTheme();
-    const chartThemeKey = theme.colorScheme === 'dark' ? 'enterpriseDark' : 'enterprise';
     const dimensionCol = columns[0];
     const valueCol = columns[1];
 
@@ -301,7 +300,6 @@ export const PieTile: React.FC<PieTileProps> = ({
                         <StudioBar
                             width="100%"
                             height="100%"
-                            themeKey={chartThemeKey}
                             options={studioOptions}
                             dataSources={studioDataSources}
                         />
@@ -341,7 +339,6 @@ export const PieTile: React.FC<PieTileProps> = ({
                         <StudioBar
                             width="100%"
                             height="100%"
-                            themeKey={chartThemeKey}
                             options={focusStudioOptions}
                             dataSources={studioDataSources}
                         />

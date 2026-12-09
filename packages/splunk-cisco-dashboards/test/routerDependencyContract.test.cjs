@@ -58,7 +58,9 @@ assert.deepEqual(
   "the root resolution must pin react-router to the same release line as react-router-dom",
 );
 assert.ok(
-  atLeast(parseVersion(appPackage.engines.node, "Node.js", { allowMinimum: true }), [20, 0, 0]),
+  appPackage.engines.node.split(" || ").every((range) =>
+    atLeast(parseVersion(range, "Node.js", { allowMinimum: true }), [20, 0, 0]),
+  ),
   "the declared Node.js baseline must satisfy React Router 7",
 );
 assert.match(
