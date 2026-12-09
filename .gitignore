@@ -19,8 +19,11 @@
 /.claude/
 /.cursor/
 /.github/*
+!/.github/dependabot.yml
+!/.github/SECURITY.md
 !/.github/workflows/
 /.github/workflows/*
+!/.github/workflows/codeql.yml
 !/.github/workflows/reserve-build-number.yml
 /.vscode/
 /artifacts/
