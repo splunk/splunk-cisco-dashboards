@@ -23,7 +23,10 @@ const SetupSurface = styled.main`
     }
     & code {
         background-color: ${variables.backgroundColorSection};
-        color: ${variables.contentColorActive};
+        color: ${variables.contentColorAccentStrong};
+        border: 0;
+        padding: 0.1em 0.3em;
+        font-weight: 600;
         font-size: 1em;
         overflow-wrap: anywhere;
     }
