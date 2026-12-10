@@ -182,6 +182,7 @@ import {
   sectionIdsForWorkspace,
   toWorkspaceDefinitionInput,
   userScopedStorageKey,
+  workspaceStorageKey,
   type InsightsWorkspace,
   type WorkspaceId,
   type WorkspaceSourceId,
@@ -2632,6 +2633,35 @@ interface InsightsWorkspaceRuntimeProps {
   ) => void;
 }
 
+function useKpiGlow(workspaceId: WorkspaceId, surface: "rail" | "tiles") {
+  const key = workspaceStorageKey(`scd.kpiGlow.${surface}`, workspaceId);
+  const read = useCallback(() => {
+    try {
+      return window.localStorage.getItem(key) === "on";
+    } catch {
+      return false;
+    }
+  }, [key]);
+  const [enabled, setEnabled] = useState(read);
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key === key || event.key === null) {setEnabled(read());}
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [key, read]);
+  const update = useCallback((next: boolean) => {
+    setEnabled(next);
+    try {
+      if (next) {window.localStorage.setItem(key, "on");}
+      else {window.localStorage.removeItem(key);}
+    } catch {
+      // The choice still applies to the current view when storage is unavailable.
+    }
+  }, [key]);
+  return [enabled, update] as const;
+}
+
 const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   workspace: insightsWorkspace,
   workspaces,
@@ -3220,6 +3250,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     setConcurrency: setSearchConcurrency,
     reset: resetSearchConcurrency,
   } = usePersistedSearchConcurrency(insightsWorkspace.id);
+  const [railGlow, setRailGlow] = useKpiGlow(insightsWorkspace.id, "rail");
+  const [tileGlow, setTileGlow] = useKpiGlow(insightsWorkspace.id, "tiles");
   const [focusedSection, setFocusedSection] = useState<SectionId | null>(null);
   const [sectionTilePages, setSectionTilePages] = useState<
     Partial<Record<SectionId, number>>
@@ -4839,6 +4871,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     setSectionTilePages({});
     setShowAllTileSections({});
     resetSearchConcurrency();
+    setRailGlow(false);
+    setTileGlow(false);
     setLeftPct(SPLIT_DEFAULT);
     setMapPosition(insightsWorkspace.mapPosition);
     setMapVisible(insightsWorkspace.mapVisible);
@@ -4871,6 +4905,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     resetAllSectionPresentation,
     resetAllSectionTileOrder,
     resetSearchConcurrency,
+    setRailGlow,
+    setTileGlow,
     SPLIT_KEY,
     SPLIT_DEFAULT,
     setLeftPct,
@@ -5214,6 +5250,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         "scd-one-cisco-spotlight-canvas sui-bg-page sui-color-default",
       )}
       data-color-scheme={colorScheme}
+      data-rail-glow={railGlow || undefined}
+      data-tile-glow={tileGlow || undefined}
     >
       {workspaceError && (
         <Message type="error" role="alert" onRequestRemove={() => setWorkspaceError(undefined)}>
@@ -5555,6 +5593,15 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
               {canChooseColorScheme && (
                 <AppearanceMenuItems onSelect={() => closeHeaderActions()} />
               )}
+              <Menu.Heading>KPI glow</Menu.Heading>
+              <Menu.Item selectable selectableAppearance="checkbox" selected={railGlow}
+                onClick={() => {setRailGlow(!railGlow); closeHeaderActions();}}>
+                Signal Rail glass cards
+              </Menu.Item>
+              <Menu.Item selectable selectableAppearance="checkbox" selected={tileGlow}
+                onClick={() => {setTileGlow(!tileGlow); closeHeaderActions();}}>
+                Section KPI tiles
+              </Menu.Item>
               {overrideCount > 0 && (
                 <Menu.Item
                   description={`${overrideCount} customised`}
