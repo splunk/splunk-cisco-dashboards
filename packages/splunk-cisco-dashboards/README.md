@@ -10,7 +10,7 @@ networking pillars and workplace scenarios.
 
 ### 1.0.10
 
-This version carries forward the dashboard and workspace features documented for 1.1.0.
+Dashboard Manager now preserves added and renamed tabs when you save a dashboard on Splunk Enterprise 9.4 or later.
 
 ### 1.1.0
 

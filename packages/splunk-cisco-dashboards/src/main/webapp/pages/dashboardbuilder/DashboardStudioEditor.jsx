@@ -1450,60 +1450,29 @@ const DashboardStudioEditor = ({
     setOpenBackToManagerModal(true);
   }, []);
 
+  const requiresLegacyLayout = serverInfo?.isSplunkCloud === false &&
+    Boolean(versionLabel) && isVersionLower(versionLabel, "9.4.0");
+
   const handleDefinitionChange = useCallback((newDefinition) => {
-    if (serverInfo?.isSplunkCloud) {
+    const { layout } = newDefinition;
+    const layouts = requiresLegacyLayout && layout?.layoutDefinitions
+      ? Object.values(layout.layoutDefinitions)
+      : [];
+    if (layouts.length === 1) {
+      const [legacyLayout] = layouts;
+      setEditedDefinition({
+        ...newDefinition,
+        layout: {
+          ...legacyLayout,
+          ...(layout.globalInputs && { globalInputs: layout.globalInputs }),
+          ...(layout.options && { options: { ...legacyLayout.options, ...layout.options } }),
+        },
+      });
+    } else {
       setEditedDefinition(newDefinition);
-    } else if (
-      isVersionLower(versionLabel, "15.0.0") &&
-      newDefinition.layout.layoutDefinitions
-    ) {
-      if (newDefinition.layout.globalInputs && newDefinition.layout.options)
-        {setEditedDefinition(() => {
-          return {
-            ...newDefinition,
-            layout: {
-              ...Object.values(newDefinition.layout.layoutDefinitions)[0],
-              globalInputs: newDefinition.layout.globalInputs,
-              options: {
-                ...Object.values(newDefinition.layout.layoutDefinitions)[0]
-                  .options,
-                ...newDefinition.layout.options,
-              },
-            },
-          };
-        });}
-      else if (newDefinition.layout.options)
-        {setEditedDefinition(() => {
-          return {
-            ...newDefinition,
-            layout: {
-              ...Object.values(newDefinition.layout.layoutDefinitions)[0],
-              options: {
-                ...Object.values(newDefinition.layout.layoutDefinitions)[0]
-                  .options,
-                ...newDefinition.layout.options,
-              },
-            },
-          };
-        });}
-      else if (newDefinition.layout.globalInputs)
-        {setEditedDefinition(() => {
-          return {
-            ...newDefinition,
-            layout: {
-              ...Object.values(newDefinition.layout.layoutDefinitions)[0],
-              globalInputs: newDefinition.layout.globalInputs,
-            },
-          };
-        });}
-      else
-        {setEditedDefinition({
-          ...newDefinition,
-          layout: Object.values(newDefinition.layout.layoutDefinitions)[0],
-        });}
-    } else {setEditedDefinition(newDefinition);}
+    }
     setUnsavedDefinition(true);
-  }, [serverInfo?.isSplunkCloud]);
+  }, [requiresLegacyLayout]);
 
   const handleEnterSourceMode = useCallback(() => {
     setDefinitionInSourceEditor(formatJSON(JSON.stringify(editedDefinition)));
@@ -2727,7 +2696,7 @@ const DashboardStudioEditor = ({
       {currentDashboard != null && (
         <div
           className={
-            `dashboardbuilderview dashboardbuilderview-${dashboardColorScheme}${!serverInfo?.isSplunkCloud && isVersionLower(versionLabel, "9.4.0") ? " hidetabs" : ""}`
+            `dashboardbuilderview dashboardbuilderview-${dashboardColorScheme}${requiresLegacyLayout ? " hidetabs" : ""}`
           }
           style={{ minHeight: "100%", ...dashboardBuilderThemeStyle }}
           id="collection_container"
