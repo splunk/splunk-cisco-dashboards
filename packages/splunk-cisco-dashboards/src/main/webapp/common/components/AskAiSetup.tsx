@@ -86,7 +86,7 @@ export default function AskAiSetup() {
 
     return <SetupSurface className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
         <Heading level={1}>Set up Ask AI</Heading>
-        <p>Ask AI is optional. The workspace uses Find searches until a model is enabled for the signed-in user.</p>
+        <p>Ask AI is optional. Find searches is available whether Ask AI is on or off.</p>
         <ol className="list-decimal space-y-2 pl-6">
             <li>Install Splunk AI Toolkit if needed, then create or choose an approved LLM connection in AI Toolkit.</li>
             <li>Grant users who should use Ask AI the <code>apply_ai_commander_command</code> capability and any access required by that connection.</li>
@@ -101,9 +101,15 @@ export default function AskAiSetup() {
         {notice && <Message type="success" role="status">{notice}</Message>}
         {!settings && !error && <p role="status">Loading Ask AI settings…</p>}
         {settings && <form onSubmit={(event) => { event.preventDefault(); void update(true); }} className="flex flex-col gap-3">
-            <p role="status">{settings.enabled ? `Enabled with ${settings.connection}` : 'Ask AI is off.'}</p>
+            <p role="status"><strong>Workspace connection</strong><br />
+                {settings.enabled ? <>Ask AI is enabled with <code>{settings.connection}</code>.</> : 'Ask AI is off for this workspace.'}
+            </p>
+            <p><strong>Your account access</strong><br />
+                {settings.canUseModel
+                    ? 'You have permission to run the AI Toolkit command. To use a model, you also need access to its connection in AI Toolkit.'
+                    : <>Ask your Splunk administrator to grant your role the <code>apply_ai_commander_command</code> capability and read access to the model connection.</>}
+            </p>
             {!settings.writable && <p>Only an app administrator can change these settings.</p>}
-            {settings.writable && !settings.canUseModel && <p>Your account needs permission to run the AI Toolkit command before you can test the connection.</p>}
             <ControlGroup label="AI Toolkit connection name" help="Enter the name as it appears in AI Toolkit Connections.">
                 <Text inputRef={connectionInput} value={connection} onChange={(_, { value }) => setConnection(value)} disabled={busy || !settings.writable} />
             </ControlGroup>
