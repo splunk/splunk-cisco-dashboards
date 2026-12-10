@@ -1507,7 +1507,7 @@ body {
 }
 
 /*
- * Guided six-step setup.
+ * Guided seven-step setup.
  *
  * The progress rail stays stable while each stage presents one decision. Raw
  * evidence, installed packages, and advanced guidance remain collapsed until
@@ -2252,8 +2252,8 @@ body {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    /* Steps 1–3 render before React mounts. Give their compatibility rail the
-     * same container-driven compact layout used by Steps 4–6 so switching
+    /* Steps 1–4 render before React mounts. Give their compatibility rail the
+     * same container-driven compact layout used by Steps 5–7 so switching
      * runtimes never changes the navigation from vertical to horizontal. */
     #scd-setup-root .scd-setup__sidebar:not(.scd-setup__sidebar--react) {
         display: grid;
@@ -2351,14 +2351,14 @@ body {
     }
 }
 
-/* Keep Step 3 navigation in view while the optional connection form scrolls. */
-#scd-setup-root .scd-setup__shell:has(.scd-setup__ask-ai) {
+/* Keep navigation visible while package review or the model form scrolls. */
+#scd-setup-root .scd-setup__shell:has(.scd-setup__package-review, .scd-setup__ask-ai) {
     height: calc(100dvh - 144px);
     min-height: 0;
 }
 
 @container setup-root (max-width: 1280px) {
-    #scd-setup-root .scd-setup__shell:has(.scd-setup__ask-ai) {
+    #scd-setup-root .scd-setup__shell:has(.scd-setup__package-review, .scd-setup__ask-ai) {
         grid-template-rows: auto minmax(0, 1fr);
     }
 }
@@ -2711,23 +2711,11 @@ html.scd-setup-light-page body {
 }
 
 
-#scd-setup-root button.scd-setup__ask-ai {
-    justify-self: start;
-}
-
 #scd-setup-root section.scd-setup__ask-ai {
     width: min(76ch, 100%);
-    margin-inline: auto;
+    margin-inline: 0;
 }
 
 #scd-setup-root .scd-setup__sidebar {
     overflow-y: auto;
-}
-
-/* Show the open optional page under its parent in both rail layouts. */
-#scd-setup-root .scd-setup__step-copy small.scd-setup__current-page {
-    display: block;
-    border-inline-start: 2px solid var(--scd-setup-accent);
-    padding-inline-start: 0.5rem;
-    font-weight: 600;
 }

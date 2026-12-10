@@ -509,16 +509,17 @@ Distributed and Splunk Cloud deployments must use their normal app-management pr
 
 ### Complete initial Setup
 
-Setup contains six stages:
+Setup contains seven stages:
 
 1. **Welcome:** review what Setup changes and start the guided flow.
 2. **Verify readiness:** check the Splunk environment and required capabilities.
 3. **Review packages:** confirm which supporting apps and add-ons are installed and enabled.
-4. **Configure data:** scan a bounded time range, review routing macro proposals, and choose the search-performance mode.
-5. **Tune CIM models:** run one bounded discovery search per CIM data model. Models backed by matching data are selected automatically; clear any allow list that you want to leave unchanged. You can select **Skip CIM tuning** when no model remains selected.
-6. **Review & finish:** compare current and proposed values, then select **Save changes and finish**. Setup persists every reviewed user-tunable app routing macro and matched CIM allow list to the owning app's local configuration, including definitions that currently match a shipped default. TA-owned Cisco DC Networking macros and the Cisco Enterprise Networking sourcetype allow-list macro remain outside this user-driven save path.
+4. **Set up Ask AI (optional):** test and enable a model connection, or select **Continue to Configure data** to skip this step. A successful test saves the connection immediately.
+5. **Configure data:** scan a bounded time range, review routing macro proposals, and choose the search-performance mode.
+6. **Tune CIM models:** run one bounded discovery search per CIM data model. Models backed by matching data are selected automatically; clear any allow list that you want to leave unchanged. You can select **Skip CIM tuning** when no model remains selected.
+7. **Review & finish:** compare current and proposed values, then select **Save changes and finish**. Setup persists every reviewed user-tunable app routing macro and matched CIM allow list to the owning app's local configuration, including definitions that currently match a shipped default. TA-owned Cisco DC Networking macros and the Cisco Enterprise Networking sourcetype allow-list macro remain outside this user-driven save path.
 
-Nothing is written until the final confirmation. Canceling Setup discards the draft plan.
+Routing and CIM changes are saved at final confirmation. Canceling Setup discards that draft.
 
 ### Upgrade the app
 
@@ -592,7 +593,7 @@ Primary app macros use definitions such as `index IN (network, security)`. CIM a
 
 CIM discovery is separate from source-type discovery because it evaluates each model's root CIM tags against the configured indexes before reading or changing saved allowlists. It runs one search per data model, allows two searches in flight, preserves completed results, reports progress, and allows cancellation. A slow or unavailable model therefore does not block all other models.
 
-Every model backed by matching data enters the Step 6 draft automatically. Clear a model only when you want its saved allow list to remain unchanged. Use a short range first; expand the range only when representative tagged data is missing.
+Every model backed by matching data enters the Step 7 draft automatically. Clear a model only when you want its saved allow list to remain unchanged. Use a short range first; expand the range only when representative tagged data is missing.
 
 ### Review acceleration
 
@@ -774,7 +775,7 @@ Workspace managers can publish a tile style from **Configure tile > Chart style 
 
 ### Find, draft, and save a search with Ask AI (Preview)
 
-Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. To enable model-backed conversations, an administrator opens **Setup > Review packages > Set up Ask AI (optional)**, enters the AI Toolkit connection name, and selects **Test and enable**. A successful test saves the connection immediately. Select **Back to Review packages** to return to Step 3. You can continue with Ask AI turned off. In **AI Toolkit > Connections**, open **Edit permissions** for that model connection, set sharing to **App**, grant **Read** to each intended role, and save. In **Splunk Settings > Roles**, grant the same roles the `apply_ai_commander_command` capability. Ask AI uses the named model connection directly. Questions, recent replies, and selected search definitions go to the configured model. Searchbase matches remain available if the model is unavailable.
+Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. To enable model-backed conversations, an administrator opens **Setup > Step 4: Set up Ask AI (optional)**, enters the AI Toolkit connection name, and selects **Test and enable**. A successful test saves the connection immediately. Select **Back to Review packages** to return to Step 3. Select **Continue to Configure data** to skip Step 4. In **AI Toolkit > Connections**, open **Edit permissions** for that model connection, set sharing to **App**, grant **Read** to each intended role, and save. In **Splunk Settings > Roles**, grant the same roles the `apply_ai_commander_command` capability. Ask AI uses the named model connection directly. Questions, recent replies, and selected search definitions go to the configured model. Searchbase matches remain available if the model is unavailable.
 
 Ask a question, then send a follow-up to refine the draft. Expand **View draft SPL** to check the data source, fields, and calculation. **Validate SPL** checks syntax. For example, a host-wide memory metric includes other processes on the host. To measure Splunk itself, verify that the query selects Splunk process telemetry.
 

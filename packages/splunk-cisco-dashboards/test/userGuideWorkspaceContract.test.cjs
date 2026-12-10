@@ -66,7 +66,7 @@ test("keeps accessible release history in Markdown", () => {
 });
 
 test("documents the full setup, dashboard, and workspace operating model", () => {
-  assert.match(markdown, /Setup contains six stages[\s\S]*?Welcome[\s\S]*?Verify readiness[\s\S]*?Review packages[\s\S]*?Configure data[\s\S]*?Tune CIM models[\s\S]*?Review & finish/);
+  assert.match(markdown, /Setup contains seven stages[\s\S]*?Welcome[\s\S]*?Verify readiness[\s\S]*?Review packages[\s\S]*?Set up Ask AI[\s\S]*?Configure data[\s\S]*?Tune CIM models[\s\S]*?Review & finish/);
   assert.match(markdown, /Secure-networking journeys[\s\S]*?Secure Data Center Operations[\s\S]*?Executive Assurance/);
   assert.match(markdown, /Duplicate, edit, and delete a workspace[\s\S]*?Configure the Signal Rail[\s\S]*?Reset behavior/);
   assert.match(markdown, /User-scoped browser local storage[\s\S]*?Memory only/);

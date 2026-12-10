@@ -2187,6 +2187,7 @@ const SETUP_FLOW_STEPS = [
   "Welcome",
   "Verify readiness",
   "Review packages",
+  "Set up Ask AI (optional)",
   "Configure data",
   "Tune CIM models",
   "Review & finish",
@@ -2606,7 +2607,7 @@ function SetupFlowShell({
                     </div>
                     <small>
                       {pendingChangeCount
-                        ? pendingChangeDetail || "Nothing is saved until Step 6 confirmation."
+                        ? pendingChangeDetail || "Nothing is saved until Step 7 confirmation."
                         : "Nothing is queued to save."}
                     </small>
                   </SetupDraftSummary>
@@ -3223,7 +3224,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
       shouldSaveAdhocDefinition ? "1 performance" : "",
     ].filter(Boolean);
     return parts.length
-      ? `${parts.join(" · ")} · Not saved until Step 6 confirmation.`
+      ? `${parts.join(" · ")} · Not saved until Step 7 confirmation.`
       : "Nothing is queued to save.";
   }, [
     setupCimRowsToSave.length,
@@ -3663,7 +3664,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
       );
       if (!discoveryIndexes.length) {
         throw new Error(
-          "No concrete indexes are available from Configure data. Return to Step 4, run the routing scan, and retry CIM discovery.",
+          "No concrete indexes are available from Configure data. Return to Step 5, run the routing scan, and retry CIM discovery.",
         );
       }
 
@@ -4291,14 +4292,14 @@ export default function MacroIndexTuningPage(): JSX.Element {
     summariesOnlyBlocked,
   ]);
 
-  const returnToSetupPackages = useCallback(() => {
+  const returnToSetupStep = useCallback((step: number) => {
     if (integratedSetupView) {
       window.dispatchEvent(
-        new CustomEvent("scd:setup-step", { detail: { step: 3 } }),
+        new CustomEvent("scd:setup-step", { detail: { step } }),
       );
       return;
     }
-    window.location.assign(`${splunkAppViewUrl(APP_SETUP_VIEW)}?setup=1`);
+    window.location.assign(`${splunkAppViewUrl(APP_SETUP_VIEW)}?setup=1&step=${step}`);
   }, [integratedSetupView]);
 
   const navigateSetupRoute = useCallback((route: string) => {
@@ -5283,7 +5284,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
 
     return (
       <SetupFlowShell
-        activeStep={6}
+        activeStep={7}
         complete
         title="Setup complete"
         description={
@@ -5478,7 +5479,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
     }
     return (
       <SetupFlowShell
-        activeStep={4}
+        activeStep={5}
         title="Configure data"
         description="Confirm the detected index routing and choose how dashboard searches should run."
         status={routingStatus}
@@ -5489,10 +5490,10 @@ export default function MacroIndexTuningPage(): JSX.Element {
         actions={(
           <>
             <Button
-              onClick={returnToSetupPackages}
+              onClick={() => returnToSetupStep(4)}
               appearance="secondary"
               icon={<ArrowLeft aria-hidden="true" size={16} />}
-              label="Back to Review packages"
+              label="Back to Set up Ask AI"
             />
             <Button
               onClick={continueToCim}
@@ -5879,9 +5880,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
 
     return (
       <SetupFlowShell
-        activeStep={5}
+        activeStep={6}
         title="Review CIM data models to tune"
-        description="Discovery checks which configured indexes contain events mapped into each CIM data model and automatically selects every match. Clear any allowlist you want to leave unchanged. Nothing is saved until Step 6."
+        description="Discovery checks which configured indexes contain events mapped into each CIM data model and automatically selects every match. Clear any allowlist you want to leave unchanged. Nothing is saved until Step 7."
         status={cimStatus}
         pendingChangeCount={setupChanges.length}
         pendingChangeDetail={setupPendingChangeDetail}
@@ -6181,7 +6182,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
     return (
       <>
         <SetupFlowShell
-        activeStep={6}
+        activeStep={7}
         title="Review & finish"
         description="Confirm the choices below. Nothing is saved until you finish setup."
         status={reviewStatus}
@@ -7422,7 +7423,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={returnToSetupPackages}
+              onClick={() => returnToSetupStep(3)}
               className={`${lightButtonBase} sui-border-default sui-bg-section sui-color-default sui-hover-border-info sui-hover-color-info`}
             >
               <ArrowLeft size={16} />
@@ -7759,7 +7760,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={returnToSetupPackages}
+              onClick={() => returnToSetupStep(3)}
               className={`${lightButtonBase} sui-border-default sui-bg-section sui-color-default sui-hover-border-info sui-hover-color-info`}
             >
               <ArrowLeft size={16} />

@@ -863,6 +863,7 @@ const SCD_SETUP_STEPS = [
   "Welcome",
   "Verify readiness",
   "Review packages",
+  "Set up Ask AI (optional)",
   "Configure data",
   "Tune CIM models",
   "Review & finish",
@@ -994,7 +995,7 @@ function scdSetupCreateEndpoint({ kind, complete = false }) {
   return item;
 }
 
-function scdSetupStepItem({ number, label, state, onSelect, currentPage }) {
+function scdSetupStepItem({ number, label, state, onSelect }) {
   const item = scdSetupElement(
     "li",
     `scd-setup__step-item is-${state}`,
@@ -1024,12 +1025,11 @@ function scdSetupStepItem({ number, label, state, onSelect, currentPage }) {
   if (state === "complete") {
     stateLabel = "Complete — reviewable";
   } else if (state === "current") {
-    stateLabel = currentPage || "Current step";
+    stateLabel = "Current step";
   }
   copy.appendChild(
-    scdSetupElement("small", currentPage ? "scd-setup__current-page" : "", stateLabel),
+    scdSetupElement("small", "", stateLabel),
   );
-  if (currentPage) copy.lastElementChild.setAttribute("aria-current", "page");
   content.appendChild(copy);
   item.appendChild(content);
   return item;
@@ -1039,9 +1039,7 @@ function scdSetupNavigateToStep(root, step) {
   if (!root) {
     return;
   }
-  if (scdSetupIsAskAiLink()) {
-    window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=${step}`);
-  }
+  window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=${step}`);
   if (step === 1) {
     // eslint-disable-next-line no-use-before-define
     scdSetupTransition(root, scdSetupRenderWelcomeStep);
@@ -1054,11 +1052,11 @@ function scdSetupNavigateToStep(root, step) {
   }
 }
 
-function scdSetupRenderStepper(parent, activeStep, currentPage) {
+function scdSetupRenderStepper(parent, activeStep) {
   const steps = scdSetupElement("ol", "scd-setup__steps");
   steps.setAttribute(
     "aria-label",
-    activeStep > 6 ? "Setup progress: complete" : "Setup progress",
+    activeStep > SCD_SETUP_STEPS.length ? "Setup progress: complete" : "Setup progress",
   );
   steps.appendChild(
     scdSetupCreateEndpoint({ kind: "start", complete: activeStep > 1 }),
@@ -1076,7 +1074,6 @@ function scdSetupRenderStepper(parent, activeStep, currentPage) {
         number,
         label,
         state,
-        currentPage: number === activeStep ? currentPage : undefined,
         onSelect:
           state === "complete" && number <= 3
             ? () => scdSetupNavigateToStep(parent.closest(".scd-setup"), number)
@@ -1085,12 +1082,12 @@ function scdSetupRenderStepper(parent, activeStep, currentPage) {
     );
   });
   steps.appendChild(
-    scdSetupCreateEndpoint({ kind: "finish", complete: activeStep > 6 }),
+    scdSetupCreateEndpoint({ kind: "finish", complete: activeStep > SCD_SETUP_STEPS.length }),
   );
   parent.appendChild(steps);
 }
 
-function scdSetupSetActiveStep(root, activeStep, currentPage) {
+function scdSetupSetActiveStep(root, activeStep) {
   const sidebar = root.querySelector(".scd-setup__sidebar");
   const current = sidebar && sidebar.querySelector(".scd-setup__steps");
   if (!sidebar) {
@@ -1099,10 +1096,10 @@ function scdSetupSetActiveStep(root, activeStep, currentPage) {
   if (current) {
     current.remove();
   }
-  scdSetupRenderStepper(sidebar, activeStep, currentPage);
+  scdSetupRenderStepper(sidebar, activeStep);
   root.querySelectorAll(".scd-setup__step-kicker").forEach((element) => {
     const stepLabel = element;
-    stepLabel.textContent = activeStep > 6
+    stepLabel.textContent = activeStep > SCD_SETUP_STEPS.length
       ? "Setup complete"
       : `Step ${activeStep} of ${SCD_SETUP_STEPS.length}`;
   });
@@ -1955,6 +1952,17 @@ function scdSetupRenderPackageStep(root) {
   );
 }
 
+function scdSetupBlockingPackages(prerequisites, errors) {
+  return errors.apps
+    ? []
+    : prerequisites.filter(
+        (item) =>
+          item.always &&
+          ["mandatory", "required"].includes(item.importance) &&
+          ["missing", "disabled"].includes(item.status),
+      );
+}
+
 function scdSetupRenderPackageReviewStep(root) {
   const state = root.scdSetupState;
   const { appEntries, dataRows, errors } = state;
@@ -1974,14 +1982,7 @@ function scdSetupRenderPackageReviewStep(root) {
   const readyPrerequisites = prerequisites.filter(
     (item) => item.status === "installed",
   );
-  const blockingPrerequisites = errors.apps
-    ? []
-    : prerequisites.filter(
-        (item) =>
-          item.always &&
-          ["mandatory", "required"].includes(item.importance) &&
-          ["missing", "disabled"].includes(item.status),
-      );
+  const blockingPrerequisites = scdSetupBlockingPackages(prerequisites, errors);
   const readyCount = prerequisites.length - attentionPrerequisites.length;
   let readinessTone = "positive";
   if (blockingPrerequisites.length) {
@@ -1992,7 +1993,7 @@ function scdSetupRenderPackageReviewStep(root) {
 
   const main = scdSetupElement(
     "main",
-    "scd-setup__main scd-setup__main--compact",
+    "scd-setup__main scd-setup__main--compact scd-setup__package-review",
   );
   const readiness = scdSetupElement(
     "section",
@@ -2248,13 +2249,6 @@ function scdSetupRenderPackageReviewStep(root) {
     skippedDetails.appendChild(skippedList);
     main.appendChild(skippedDetails);
   }
-  const askAi = scdSetupElement("button", "scd-setup__button is-secondary scd-setup__ask-ai", "Set up Ask AI (optional)");
-  askAi.type = "button";
-  askAi.addEventListener("click", () => {
-    window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=3&tool=ask-ai`);
-    scdSetupTransition(root, scdSetupRenderAskAiScreen);
-  });
-  main.appendChild(askAi);
   content.appendChild(main);
 
   let packageActionMessage =
@@ -2264,7 +2258,7 @@ function scdSetupRenderPackageReviewStep(root) {
       .map((item) => item.name)
       .join(" and ")} must be installed and enabled before data configuration.`;
   } else if (attentionPrerequisites.length) {
-    packageActionMessage = `${attentionPrerequisites.length} recommended package${attentionPrerequisites.length === 1 ? "" : "s"} need attention. Package actions happen immediately in Manage Apps; setup draft changes begin in Step 4.`;
+    packageActionMessage = `${attentionPrerequisites.length} recommended package${attentionPrerequisites.length === 1 ? "" : "s"} need attention. Package actions happen immediately in Manage Apps; data configuration begins in Step 5.`;
   }
 
   scdSetupRenderActions(
@@ -2276,10 +2270,10 @@ function scdSetupRenderPackageReviewStep(root) {
         onClick: () => scdSetupTransition(root, scdSetupRenderDiscoveryStep),
       },
       {
-        label: "Configure data",
+        label: "Set up Ask AI (optional)",
         disabled: blockingPrerequisites.length > 0,
         // eslint-disable-next-line no-use-before-define
-        onClick: () => scdSetupShowTuningStep(root),
+        onClick: () => scdSetupTransition(root, scdSetupRenderAskAiScreen),
       },
     ],
     packageActionMessage,
@@ -2287,8 +2281,9 @@ function scdSetupRenderPackageReviewStep(root) {
 }
 
 function scdSetupRenderAskAiScreen(root) {
-  scdSetupSetActiveStep(root, 3, "Set up Ask AI (optional)");
-  scdSetupSetHeaderCopy(root, "Set up Ask AI", "Return to Review packages when you’re ready to continue Step 3.");
+  window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=4`);
+  scdSetupSetActiveStep(root, 4);
+  scdSetupSetHeaderCopy(root, "Set up Ask AI (optional)", "Connect an AI Toolkit model or continue directly to data configuration.");
   const content = root.querySelector(".scd-setup__content");
   const screen = scdSetupElement("section", "scd-setup__ask-ai");
   const status = scdSetupElement("div", "", "Loading Ask AI settings…");
@@ -2296,14 +2291,20 @@ function scdSetupRenderAskAiScreen(root) {
   screen.appendChild(status);
   content.replaceChildren(screen);
   content.scrollTop = 0;
+  const { dataRows, appEntries, errors } = root.scdSetupState;
+  const blocked = scdSetupBlockingPackages(scdSetupResolvePrerequisites(dataRows, appEntries), errors).length > 0;
   scdSetupRenderActions(root, [{
     label: "Back to Review packages",
+    secondary: true,
     onClick: () => {
       window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=3`);
-      scdSetupRenderPackageReviewStep(root);
-      root.querySelector("button.scd-setup__ask-ai").focus();
+      scdSetupTransition(root, scdSetupRenderPackageReviewStep);
     },
-  }], "You can continue setup without enabling Ask AI.");
+  }, {
+    label: "Continue to Configure data",
+    disabled: blocked,
+    onClick: () => scdSetupShowTuningStep(root),
+  }], blocked ? "Return to Review packages to resolve required packages before configuring data." : "You can continue without configuring Ask AI.");
 
   const mountPanel = () => {
     if (!screen.isConnected) return;
@@ -2378,6 +2379,8 @@ function scdSetupRestoreStep(root, step) {
     scdSetupRenderWelcomeStep(setupRoot);
   } else if (step === 2) {
     scdSetupRenderDiscoveryStep(setupRoot);
+  } else if (step === 4) {
+    scdSetupRenderAskAiScreen(setupRoot);
   } else {
     scdSetupRenderPackageReviewStep(setupRoot);
   }
@@ -2407,7 +2410,7 @@ function scdSetupRenderResults(root, dataRows, appEntries, errors, configured) {
   );
   if (requestedStep === 2) {
     scdSetupRenderDiscoveryStep(setupRoot);
-  } else if (scdSetupIsAskAiLink()) {
+  } else if (requestedStep === 4 || scdSetupIsAskAiLink()) {
     scdSetupTransition(setupRoot, scdSetupRenderAskAiScreen);
   } else if (requestedStep === 3) {
     scdSetupRenderPackageReviewStep(setupRoot);
@@ -2486,7 +2489,7 @@ function scdSetupRender(root, configured) {
     scdSetupElement(
       "p",
       "scd-setup__eyebrow scd-setup__step-kicker",
-      "Step 1 of 6",
+      `Step 1 of ${SCD_SETUP_STEPS.length}`,
     ),
   );
   const heading = scdSetupElement(
@@ -2534,6 +2537,8 @@ function scdSetupStart() {
           restoredStep = 1;
         } else if (requestedStep === 2) {
           restoredStep = 2;
+        } else if (requestedStep === 4) {
+          restoredStep = 4;
         }
         scdSetupRestoreStep(root, restoredStep);
       });
