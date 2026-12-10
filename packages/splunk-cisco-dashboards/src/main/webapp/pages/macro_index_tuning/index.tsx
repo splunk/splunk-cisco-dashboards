@@ -2252,11 +2252,6 @@ const SetupEndpointContainer = styled.div`
   background: transparent;
   color: var(--scd-setup-muted);
 
-  &.is-finish:not(.is-complete) ${SetupEndpointMarker} {
-    border-color: var(--scd-setup-warning-muted);
-    color: var(--scd-setup-warning);
-  }
-
   &.is-complete ${SetupEndpointMarker} {
     border-color: var(--scd-setup-positive);
     background: var(--scd-setup-positive-surface);
@@ -2282,6 +2277,12 @@ const SetupProgressDesktop = styled.div`
   display: grid;
   min-inline-size: 0;
   gap: ${variables.spacingMedium};
+`;
+
+const SetupRailLabel = styled.span`
+  font-size: ${variables.fontSizeLarge};
+  line-height: ${variables.lineHeightSnug};
+  font-weight: ${variables.fontWeightSemiBold};
 `;
 
 const SetupVerticalStepBar = styled.div`
@@ -2420,7 +2421,7 @@ function SetupProgressRail({
   );
   const steps = SETUP_FLOW_STEPS.map((label, index) => (
     <StepBar.Step key={label} stepId={index}>
-      {label}
+      <SetupRailLabel>{label}</SetupRailLabel>
     </StepBar.Step>
   ));
   const compactSteps = SETUP_FLOW_STEPS.map((label, index) => (

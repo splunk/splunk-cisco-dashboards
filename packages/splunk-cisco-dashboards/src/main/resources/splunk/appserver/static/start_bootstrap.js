@@ -1038,6 +1038,9 @@ function scdSetupNavigateToStep(root, step) {
   if (!root) {
     return;
   }
+  if (scdSetupIsAskAiLink()) {
+    window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=${step}`);
+  }
   if (step === 1) {
     // eslint-disable-next-line no-use-before-define
     scdSetupTransition(root, scdSetupRenderWelcomeStep);
@@ -2243,45 +2246,12 @@ function scdSetupRenderPackageReviewStep(root) {
     skippedDetails.appendChild(skippedList);
     main.appendChild(skippedDetails);
   }
-  const askAi = scdSetupElement("details", "scd-setup__compact-disclosure scd-setup__ask-ai");
-  askAi.appendChild(scdSetupElement("summary", "", "Ask AI (optional)"));
-  const loadStatus = scdSetupElement("div", "");
-  loadStatus.setAttribute("role", "status");
-  askAi.appendChild(loadStatus);
-  let loading = false;
-  askAi.addEventListener("toggle", () => {
-    if (!askAi.open || loading || askAi.querySelector("scd-ask-ai-setup")) return;
-    const mountPanel = () => {
-      loading = false;
-      loadStatus.textContent = "";
-      if (!askAi.isConnected || !askAi.open) return;
-      const panel = scdSetupElement("scd-ask-ai-setup", "");
-      panel.dataset.colorScheme = root.dataset.colorScheme;
-      askAi.appendChild(panel);
-    };
-    const loadFailed = () => {
-      loading = false;
-      loadStatus.textContent = "Ask AI settings could not be loaded. Close and reopen this section to retry.";
-    };
-    if (window.customElements.get("scd-ask-ai-setup")) {
-      mountPanel();
-    } else if (typeof window.require === "function") {
-      loading = true;
-      loadStatus.textContent = "Loading Ask AI settings…";
-      window.require(
-        [`/static/app/${SCD_SETUP_APP}/pages/ask_ai_setup.js?v=${Date.now()}`],
-        mountPanel,
-        loadFailed,
-      );
-    } else {
-      loadFailed();
-    }
+  const askAi = scdSetupElement("button", "scd-setup__button is-secondary scd-setup__ask-ai", "Set up Ask AI (optional)");
+  askAi.type = "button";
+  askAi.addEventListener("click", () => {
+    window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=3&tool=ask-ai`);
+    scdSetupTransition(root, scdSetupRenderAskAiScreen);
   });
-  if (scdSetupIsAskAiLink()) {
-    askAi.open = true;
-    window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=3`);
-    requestAnimationFrame(() => askAi.querySelector("summary").focus());
-  }
   main.appendChild(askAi);
   content.appendChild(main);
 
@@ -2312,6 +2282,47 @@ function scdSetupRenderPackageReviewStep(root) {
     ],
     packageActionMessage,
   );
+}
+
+function scdSetupRenderAskAiScreen(root) {
+  scdSetupSetActiveStep(root, 3);
+  scdSetupSetHeaderCopy(root, "Set up Ask AI", "Optional · Review packages");
+  const content = root.querySelector(".scd-setup__content");
+  const screen = scdSetupElement("section", "scd-setup__ask-ai");
+  const status = scdSetupElement("div", "", "Loading Ask AI settings…");
+  status.setAttribute("role", "status");
+  screen.appendChild(status);
+  content.replaceChildren(screen);
+  content.scrollTop = 0;
+  scdSetupRenderActions(root, [{
+    label: "Back to Review packages",
+    onClick: () => {
+      window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=3`);
+      scdSetupRenderPackageReviewStep(root);
+      root.querySelector("button.scd-setup__ask-ai").focus();
+    },
+  }], "You can continue setup without enabling Ask AI.");
+
+  const mountPanel = () => {
+    if (!screen.isConnected) return;
+    const panel = scdSetupElement("scd-ask-ai-setup", "");
+    panel.dataset.colorScheme = root.dataset.colorScheme;
+    screen.replaceChildren(panel);
+  };
+  const loadFailed = () => {
+    status.textContent = "Ask AI settings could not be loaded. Return to Review packages and try again.";
+  };
+  if (window.customElements.get("scd-ask-ai-setup")) {
+    mountPanel();
+  } else if (typeof window.require === "function") {
+    window.require(
+      [`/static/app/${SCD_SETUP_APP}/pages/ask_ai_setup.js?v=${Date.now()}`],
+      mountPanel,
+      loadFailed,
+    );
+  } else {
+    loadFailed();
+  }
 }
 
 function scdSetupShowTuningStep(root) {
@@ -2394,7 +2405,9 @@ function scdSetupRenderResults(root, dataRows, appEntries, errors, configured) {
   );
   if (requestedStep === 2) {
     scdSetupRenderDiscoveryStep(setupRoot);
-  } else if (requestedStep === 3 || scdSetupIsAskAiLink()) {
+  } else if (scdSetupIsAskAiLink()) {
+    scdSetupTransition(setupRoot, scdSetupRenderAskAiScreen);
+  } else if (requestedStep === 3) {
     scdSetupRenderPackageReviewStep(setupRoot);
   } else {
     scdSetupRenderWelcomeStep(setupRoot);
