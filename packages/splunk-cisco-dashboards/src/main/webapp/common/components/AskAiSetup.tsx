@@ -89,7 +89,8 @@ export default function AskAiSetup() {
         <p>Ask AI is optional. Find searches is available whether Ask AI is on or off.</p>
         <ol className="list-decimal space-y-2 pl-6">
             <li>Install Splunk AI Toolkit if needed, then create or choose an approved LLM connection in AI Toolkit.</li>
-            <li>Grant users who should use Ask AI the <code>apply_ai_commander_command</code> capability and any access required by that connection.</li>
+            <li>In AI Toolkit Connections, open the model connection’s <strong>Edit permissions</strong> menu item. Set sharing to <strong>App</strong>, select <strong>Read</strong> for each role that will use Ask AI, and save.</li>
+            <li>In Splunk Settings → Roles, grant those roles the <code>apply_ai_commander_command</code> capability.</li>
             <li>Enter the connection name and select Test and enable. The test sends a sample prompt without catalog or customer data.</li>
         </ol>
         <div className="flex flex-wrap items-center gap-3">
@@ -107,7 +108,7 @@ export default function AskAiSetup() {
             <p><strong>Your account access</strong><br />
                 {settings.canUseModel
                     ? 'You have permission to run the AI Toolkit command. To use a model, you also need access to its connection in AI Toolkit.'
-                    : <>Ask your Splunk administrator to grant your role the <code>apply_ai_commander_command</code> capability and read access to the model connection.</>}
+                    : <>Your account is missing the <code>apply_ai_commander_command</code> capability. Ask your administrator to grant it to your role and confirm that your role has Read access to the model connection in AI Toolkit.</>}
             </p>
             {!settings.writable && <p>Only an app administrator can change these settings.</p>}
             <ControlGroup label="AI Toolkit connection name" help="Enter the name as it appears in AI Toolkit Connections.">

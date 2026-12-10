@@ -774,7 +774,7 @@ Workspace managers can publish a tile style from **Configure tile > Chart style 
 
 ### Find, draft, and save a search with Ask AI (Preview)
 
-Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. To enable model-backed conversations, an administrator opens **Setup > Review packages > Set up Ask AI**, enters the AI Toolkit connection name, and selects **Test and enable**. Users need access to that connection and the `apply_ai_commander_command` capability. Questions, recent replies, and selected search definitions go to the configured model. Searchbase matches remain available if the model is unavailable.
+Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. To enable model-backed conversations, an administrator opens **Setup > Review packages > Set up Ask AI**, enters the AI Toolkit connection name, and selects **Test and enable**. In **AI Toolkit > Connections**, open **Edit permissions** for that model connection, set sharing to **App**, grant **Read** to each intended role, and save. In **Splunk Settings > Roles**, grant the same roles the `apply_ai_commander_command` capability. Ask AI uses the named model connection directly. Questions, recent replies, and selected search definitions go to the configured model. Searchbase matches remain available if the model is unavailable.
 
 Ask a question, then send a follow-up to refine the draft. Expand **View draft SPL** to check the data source, fields, and calculation. **Validate SPL** checks syntax. For example, a host-wide memory metric includes other processes on the host. To measure Splunk itself, verify that the query selects Splunk process telemetry.
 
