@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import styled from 'styled-components';
+import { variables } from '@splunk/themes';
 import Button from '@splunk/react-ui/Button';
 import ControlGroup from '@splunk/react-ui/ControlGroup';
 import Heading from '@splunk/react-ui/Heading';
@@ -9,6 +11,25 @@ import {
     aiToolkitUrl, getAskAiSettings, isValidAiConnection, saveAskAiSettings, testAskAiConnection,
     type AskAiSettings,
 } from '../services/askAiToolkit';
+
+const SetupSurface = styled.main`
+    background-color: ${variables.backgroundColorPage};
+    color: ${variables.contentColorDefault};
+
+    & > p, & form > p, & li, & code {
+        color: ${variables.contentColorDefault};
+    }
+    & code {
+        background-color: ${variables.backgroundColorSection};
+    }
+    & input[type="text"] {
+        background-color: transparent;
+        color: ${variables.contentColorActive};
+    }
+    & input[type="text"]:disabled {
+        color: ${variables.contentColorDisabled};
+    }
+`;
 
 export default function AskAiSetup() {
     const [settings, setSettings] = useState<AskAiSettings>();
@@ -63,7 +84,7 @@ export default function AskAiSetup() {
         }
     }
 
-    return <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
+    return <SetupSurface className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
         <Heading level={1}>Set up Ask AI</Heading>
         <p>Ask AI is optional. The workspace uses Find searches until a model is enabled for the signed-in user.</p>
         <ol className="list-decimal space-y-2 pl-6">
@@ -94,5 +115,5 @@ export default function AskAiSetup() {
             </div>
         </form>}
         <div><Link appearance="standalone" to={backUrl}>Back to Review packages</Link></div>
-    </main>;
+    </SetupSurface>;
 }

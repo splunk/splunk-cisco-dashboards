@@ -178,6 +178,14 @@ body {
     line-height: 1.25;
 }
 
+#scd-setup-root .scd-setup__section > h2 {
+    color: var(--scd-setup-text);
+}
+
+#scd-setup-root .scd-setup__section > p:not(.scd-setup__eyebrow) {
+    color: var(--scd-setup-default);
+}
+
 .scd-setup__section-heading {
     display: flex;
     align-items: start;
