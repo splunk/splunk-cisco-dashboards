@@ -10,7 +10,8 @@ networking pillars and workplace scenarios.
 
 ### 1.1.20 (unreleased)
 
-No changes to announce yet.
+- Improved text and input contrast in Ask AI setup when switching between light and dark mode.
+- Ask AI now explains questions such as “What does this SPL return?” using the supplied SPL or the preceding draft.
 
 ### 1.1.10
 

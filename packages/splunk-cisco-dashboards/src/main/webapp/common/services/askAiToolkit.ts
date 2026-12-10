@@ -38,13 +38,23 @@ export interface AssistantAnswer {
 }
 
 export interface AssistantTurn {
+    explanationSpl?: string;
     question: string;
     answer?: AssistantAnswer;
 }
 
+const SPL_OUTPUT_QUESTION = /^what (?:does|will|would) (?:this|the following) (?:spl|search|query|pipeline) (?:return|do|produce|show|output)\b[?\s:]*/i;
+
+function suppliedExplanationSpl(question: string): string | undefined {
+    const text = question.trim();
+    if (!SPL_OUTPUT_QUESTION.test(text)) {return undefined;}
+    const body = text.replace(SPL_OUTPUT_QUESTION, '').trim();
+    return body.match(/^```(?:spl)?\s*\n([\s\S]+?)\s*```$/i)?.[1] ?? (body || undefined);
+}
+
 export function askAiIntent(question: string): 'draft' | 'find' | 'explain' {
     const text = question.trim();
-    if (/^(?:(?:can|could|would) you\s+|please\s+)?explain\b/i.test(text)) {
+    if (SPL_OUTPUT_QUESTION.test(text) || /^(?:(?:can|could|would) you\s+|please\s+)?explain\b/i.test(text)) {
         return 'explain';
     }
     if (/^(?:(?:can|could|would) you\s+|please\s+)?(?:(?:find|list|show)(?:\s+me)?\s+(?:(?:an?|any|the|all|existing|saved|matching)\s+)*(?:[\w-]+\s+){0,3}search(?:es)?\b|what searches\b)/i.test(text)) {
@@ -226,8 +236,19 @@ export async function askModel(
     connection: string,
     conversation: readonly AssistantTurn[],
     signal: AbortSignal,
-    selectedSpl?: string,
+    explicitSpl?: string,
 ): Promise<AssistantAnswer> {
+    let selectedSpl = explicitSpl;
+    if (selectedSpl === undefined && SPL_OUTPUT_QUESTION.test(question.trim())) {
+        selectedSpl = suppliedExplanationSpl(question);
+        for (const turn of [...conversation].reverse()) {
+            if (selectedSpl) {break;}
+            selectedSpl = turn.answer?.search?.spl ?? turn.explanationSpl ?? suppliedExplanationSpl(turn.question);
+        }
+        if (!selectedSpl) {
+            return { explanation: 'Paste the SPL you would like me to explain.' };
+        }
+    }
     const selectedSummary = selectedSpl && explainSimpleStats(selectedSpl);
     if (selectedSummary) {
         return { explanation: selectedSummary };

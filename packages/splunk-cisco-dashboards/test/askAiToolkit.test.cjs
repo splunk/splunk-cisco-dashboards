@@ -386,3 +386,23 @@ test("manual review parses the displayed macro draft before writing and never di
   assert.equal(calls[0].body.get("parse_only"), "true");
   assert.equal(calls[1].body.get("search"), catalogue[0].search);
 });
+
+test("SPL output questions use supplied SPL and preserve it for a repeated question", async () => {
+  const spl = "index=wan | timechart count by site";
+  const question = "What does this SPL return?";
+  const answer = { explanation: "The wan search returns one series per site." };
+  const { askModel, askAiIntent } = load({ oneShot: async ({ search }) => {
+    const prompt = decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]);
+    const payload = JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1));
+    assert.equal(payload.selectedSpl, spl);
+    assert.deepEqual(payload.examples, []);
+    return { results: [{ ai_result_1: JSON.stringify({ ...answer, citation: 1 }) }] };
+  } });
+  const signal = new AbortController().signal;
+  const first = question + "\n```spl\n" + spl + "\n```";
+  assert.equal(askAiIntent(question), "explain");
+  assert.deepEqual(await askModel(first, [], "approved", [], signal), answer);
+  assert.deepEqual(await askModel(question, [], "approved", [{ question: first, answer }], signal), answer);
+  assert.deepEqual(await askModel(question, [], "approved", [], signal),
+    { explanation: "Paste the SPL you would like me to explain." });
+});
