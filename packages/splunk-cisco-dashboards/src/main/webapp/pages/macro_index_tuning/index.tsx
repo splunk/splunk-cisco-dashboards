@@ -30,7 +30,6 @@ import Typography from '@splunk/react-ui/Typography';
 import { variables } from '@splunk/themes';
 import styled from 'styled-components';
 import { SplSyntax } from '@/common/components/SplSyntax';
-import AskAiSetup from "@/common/components/AskAiSetup";
 
 import { useAppThemeControls } from '@/common/theme/AppThemeProvider';
 
@@ -2689,10 +2688,6 @@ function SetupFlowShell({
 }
 
 export default function MacroIndexTuningPage(): JSX.Element {
-  return window.location.hash === "#ask-ai" ? <AskAiSetup /> : <MacroIndexTuning />;
-}
-
-function MacroIndexTuning(): JSX.Element {
   const setupMode = isInitialSetupMode();
   const integratedSetupView = isIntegratedSetupView();
   const { colorScheme, setColorScheme } = useAppThemeControls();

@@ -218,6 +218,7 @@ const commonConfig = webpackMerge(baseConfig, {
             webappRoot,
             'pages/m365_activity_monitoring/render.tsx'
         ),
+        ask_ai_setup: path.join(webappRoot, 'pages/ask_ai_setup/render.tsx'),
         macro_index_tuning: path.join(
             webappRoot,
             'pages/macro_index_tuning/render.tsx'

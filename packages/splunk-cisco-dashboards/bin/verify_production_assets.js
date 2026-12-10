@@ -27,6 +27,7 @@ const ENTRY_NAMES = [
     'searchbase_canvas',
     'm365_activity_monitoring',
     'expandable_search_example',
+    'ask_ai_setup',
     'macro_index_tuning',
     'user_guide',
     'secure_operations_glass',

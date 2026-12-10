@@ -261,7 +261,12 @@ function scdSetupTuningUrl(pathname) {
 
 function scdSetupIsTuningHash(hash) {
   const setupRoute = String(hash || "").replace(/^#/, "");
-  return ["tune-indexes", "tune-cim", "review", "ask-ai"].includes(setupRoute);
+  return ["tune-indexes", "tune-cim", "review"].includes(setupRoute);
+}
+
+function scdSetupIsAskAiLink() {
+  return window.location.hash === "#ask-ai" ||
+    new URLSearchParams(window.location.search).get("tool") === "ask-ai";
 }
 
 function scdSetupManageAppsUrl(pathname, appId) {
@@ -891,6 +896,8 @@ function scdSetupReadColorScheme() {
 function scdSetupApplyColorScheme(root, colorScheme) {
   const surface = root;
   const lightMode = colorScheme === "light";
+  const askAi = surface.querySelector("scd-ask-ai-setup");
+  if (askAi) askAi.dataset.colorScheme = colorScheme;
   surface.dataset.colorScheme = lightMode ? "light" : "dark";
   surface.classList.toggle("scd-setup-theme-light", lightMode);
   document.documentElement.classList.toggle("scd-setup-light-page", lightMode);
@@ -2236,12 +2243,45 @@ function scdSetupRenderPackageReviewStep(root) {
     skippedDetails.appendChild(skippedList);
     main.appendChild(skippedDetails);
   }
-  const askAi = scdSetupElement("section", "scd-setup__section");
-  askAi.appendChild(scdSetupElement("h2", "", "Ask AI (optional)"));
-  askAi.appendChild(scdSetupElement("p", "", "Connect an AI Toolkit model to explain and draft SPL in the workspace."));
-  const askAiLink = scdSetupElement("a", "scd-setup__button is-secondary", "Set up Ask AI");
-  askAiLink.href = `${window.location.pathname}?setup=1&tool=ask-ai#ask-ai`;
-  askAi.appendChild(askAiLink);
+  const askAi = scdSetupElement("details", "scd-setup__compact-disclosure");
+  askAi.appendChild(scdSetupElement("summary", "", "Ask AI (optional)"));
+  const loadStatus = scdSetupElement("div", "");
+  loadStatus.setAttribute("role", "status");
+  askAi.appendChild(loadStatus);
+  let loading = false;
+  askAi.addEventListener("toggle", () => {
+    if (!askAi.open || loading || askAi.querySelector("scd-ask-ai-setup")) return;
+    const mountPanel = () => {
+      loading = false;
+      loadStatus.textContent = "";
+      if (!askAi.isConnected || !askAi.open) return;
+      const panel = scdSetupElement("scd-ask-ai-setup", "");
+      panel.dataset.colorScheme = root.dataset.colorScheme;
+      askAi.appendChild(panel);
+    };
+    const loadFailed = () => {
+      loading = false;
+      loadStatus.textContent = "Ask AI settings could not be loaded. Close and reopen this section to retry.";
+    };
+    if (window.customElements.get("scd-ask-ai-setup")) {
+      mountPanel();
+    } else if (typeof window.require === "function") {
+      loading = true;
+      loadStatus.textContent = "Loading Ask AI settings…";
+      window.require(
+        [`/static/app/${SCD_SETUP_APP}/pages/ask_ai_setup.js?v=${Date.now()}`],
+        mountPanel,
+        loadFailed,
+      );
+    } else {
+      loadFailed();
+    }
+  });
+  if (scdSetupIsAskAiLink()) {
+    askAi.open = true;
+    window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=3`);
+    requestAnimationFrame(() => askAi.querySelector("summary").focus());
+  }
   main.appendChild(askAi);
   content.appendChild(main);
 
@@ -2287,9 +2327,7 @@ function scdSetupShowTuningStep(root) {
   window.history.replaceState(
     null,
     "",
-    window.location.hash === "#ask-ai"
-      ? window.location.href
-      : scdSetupTuningUrl(window.location.pathname),
+    scdSetupTuningUrl(window.location.pathname),
   );
   setupRoot.hidden = true;
   tunerRoot.hidden = false;
@@ -2356,7 +2394,7 @@ function scdSetupRenderResults(root, dataRows, appEntries, errors, configured) {
   );
   if (requestedStep === 2) {
     scdSetupRenderDiscoveryStep(setupRoot);
-  } else if (requestedStep === 3) {
+  } else if (requestedStep === 3 || scdSetupIsAskAiLink()) {
     scdSetupRenderPackageReviewStep(setupRoot);
   } else {
     scdSetupRenderWelcomeStep(setupRoot);

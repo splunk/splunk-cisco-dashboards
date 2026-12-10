@@ -3,7 +3,6 @@ import styled from 'styled-components';
 import { variables } from '@splunk/themes';
 import Button from '@splunk/react-ui/Button';
 import ControlGroup from '@splunk/react-ui/ControlGroup';
-import Heading from '@splunk/react-ui/Heading';
 import Link from '@splunk/react-ui/Link';
 import Message from '@splunk/react-ui/Message';
 import Text from '@splunk/react-ui/Text';
@@ -12,8 +11,15 @@ import {
     type AskAiSettings,
 } from '../services/askAiToolkit';
 
-const SetupSurface = styled.main`
-    background-color: ${variables.backgroundColorPage};
+const SetupSurface = styled.div`
+    display: grid;
+    gap: ${variables.spacingLarge};
+    max-width: 76ch;
+    padding: ${variables.spacingLarge} 0;
+    & form { display: grid; gap: ${variables.spacingMedium}; }
+    & ol { list-style: decimal; padding-inline-start: 1.5rem; }
+    & li + li { margin-top: ${variables.spacingMedium}; }
+    & .ask-ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: ${variables.spacingMedium}; }
     color: ${variables.contentColorDefault};
 
     & > p, & form > p, & li {
@@ -38,7 +44,7 @@ const SetupSurface = styled.main`
         padding: 0;
     }
     /* The Splunk UI Text wrapper draws the field border and focus ring. */
-    & input[type="text"], & input[type="text"]:focus, #scan-root & input[type="text"]:focus-visible {
+    & input[type="text"], & input[type="text"]:focus, #scd-setup-root & input[type="text"]:focus-visible {
         box-shadow: none;
         outline: none;
     }
@@ -56,7 +62,6 @@ export default function AskAiSetup() {
     const disableButton = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
     const [notice, setNotice] = useState('');
     const [error, setError] = useState('');
-    const backUrl = `${window.location.pathname}?setup=1&step=3`;
     useEffect(() => {
         let mounted = true;
         getAskAiSettings().then((current) => {
@@ -100,16 +105,15 @@ export default function AskAiSetup() {
         }
     }
 
-    return <SetupSurface className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
-        <Heading level={1}>Set up Ask AI</Heading>
+    return <SetupSurface>
         <p>Ask AI is optional. Find searches is available whether Ask AI is on or off.</p>
-        <ol className="list-decimal space-y-3 pl-6">
+        <ol>
             <li><strong>Choose a model.</strong> Install Splunk AI Toolkit if needed. In Connections, create or select an approved LLM connection.</li>
             <li><strong>Share the connection.</strong> Open Edit permissions, set sharing to <strong>App</strong>, grant <strong>Read</strong> to each role that needs Ask AI, and save.</li>
             <li><strong>Grant the command capability.</strong> In Splunk Settings → Roles, give those roles <code>apply_ai_commander_command</code>.</li>
             <li><strong>Test the connection.</strong> Enter its name below and select Test and enable. The sample prompt contains no catalog or customer data.</li>
         </ol>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="ask-ai-actions">
             <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext>Open AI Toolkit</Link>
             <Link to="https://splunkbase.splunk.com/app/2890" openInNewContext>Get AI Toolkit on Splunkbase</Link>
         </div>
@@ -117,7 +121,7 @@ export default function AskAiSetup() {
         {error && <Message type="error" role="alert">{error}</Message>}
         {notice && <Message type="success" role="status">{notice}</Message>}
         {!settings && !error && <p role="status">Loading Ask AI settings…</p>}
-        {settings && <form onSubmit={(event) => { event.preventDefault(); void update(true); }} className="flex flex-col gap-3">
+        {settings && <form onSubmit={(event) => { event.preventDefault(); void update(true); }}>
             <p role="status"><strong>Workspace connection</strong><br />
                 {settings.enabled ? <>Ask AI is enabled with <code>{settings.connection}</code>.</> : 'Ask AI is off for this workspace.'}
             </p>
@@ -130,13 +134,13 @@ export default function AskAiSetup() {
             <ControlGroup label="AI Toolkit connection name" help="Enter the name as it appears in AI Toolkit Connections.">
                 <Text inputRef={connectionInput} value={connection} onChange={(_, { value }) => setConnection(value)} disabled={busy || !settings.writable} />
             </ControlGroup>
-            <div className="flex flex-wrap gap-2">
-                <Button appearance="primary" label={busy ? 'Working…' : 'Test and enable'} type="submit"
+            <p id="ask-ai-save-help">Test and enable saves the workspace connection immediately after a successful test. You can continue setup without enabling Ask AI.</p>
+            <div className="ask-ai-actions">
+                <Button appearance="primary" aria-describedby="ask-ai-save-help" label={busy ? 'Working…' : 'Test and enable'} type="submit"
                     disabled={busy || !settings.writable || !settings.canUseModel || !isValidAiConnection(connection.trim())} />
                 {settings.enabled && <Button appearance="secondary" label="Disable Ask AI" elementRef={disableButton} disabled={busy || !settings.writable}
                     onClick={() => { void update(false); }} />}
             </div>
         </form>}
-        <div><Link appearance="standalone" to={backUrl}>Back to Review packages</Link></div>
     </SetupSurface>;
 }
