@@ -254,6 +254,9 @@ const commonConfig = webpackMerge(baseConfig, {
         assetFilter: (assetFilename) => assetFilename.endsWith('.js'),
     },
     module: {
+        // This prebuilt bundle contains a nested module loader. Webpack's
+        // export analysis otherwise strips its internal chart API assignments.
+        noParse: /[\/]@splunk[\/]charting-bundle[\/]index\.js$/,
         rules: [
             {
                 test: /\.(t|j)sx?$/,
@@ -293,8 +296,6 @@ const commonConfig = webpackMerge(baseConfig, {
         extensions: ['.ts', '.tsx', '.js', '.jsx', '.md'],
         alias: {
             '@': webappRoot,
-            // Studio's CommonJS chart consumers expect the API itself.
-            '@splunk/charting-bundle$': path.join(webappRoot, 'common/shims/chartingBundle.cjs'),
             // Splunk visualizations still CJS-require maplibre-gl. 6.x is
             // ESM-only, so point the require at the published module file.
             'maplibre-gl$': path.join(
