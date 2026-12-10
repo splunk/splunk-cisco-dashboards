@@ -293,6 +293,8 @@ const commonConfig = webpackMerge(baseConfig, {
         extensions: ['.ts', '.tsx', '.js', '.jsx', '.md'],
         alias: {
             '@': webappRoot,
+            // Studio's CommonJS chart consumers expect the API itself.
+            '@splunk/charting-bundle$': path.join(webappRoot, 'common/shims/chartingBundle.cjs'),
             // Splunk visualizations still CJS-require maplibre-gl. 6.x is
             // ESM-only, so point the require at the published module file.
             'maplibre-gl$': path.join(
