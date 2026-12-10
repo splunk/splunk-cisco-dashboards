@@ -161,6 +161,7 @@ body.scd-overview-active .panel-body,
 }
 
 .scd-overview-drilldown-stage {
+  position: relative;
   display: grid;
   min-height: 400px;
   grid-template-columns: minmax(0, 1fr);
@@ -173,7 +174,10 @@ body.scd-overview-active .panel-body,
 
 .scd-overview-drilldown-stage[data-workspace-drilldown-open="true"]
   > .scd-overview-drilldown-workspace {
-  display: none;
+  /* Keep mounted charts measurable while the detail view owns the grid. */
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
 }
 
 #scan-root .scd-c3-atmosphere {
