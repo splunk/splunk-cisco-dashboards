@@ -20,6 +20,21 @@ const SetupSurface = styled.div`
     & ol { list-style: decimal; padding-inline-start: 1.5rem; }
     & li + li { margin-top: ${variables.spacingMedium}; }
     & .ask-ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: ${variables.spacingMedium}; }
+    & .ask-ai-links { column-gap: ${variables.spacingLarge}; }
+    & .ask-ai-links a {
+        color: ${variables.contentColorAccentStrong};
+        font-size: max(1rem, 16px);
+        font-weight: 600;
+        padding-block: 0.375em;
+    }
+    & .ask-ai-links a span.link-label {
+        text-decoration: underline;
+        text-underline-offset: 0.18em;
+    }
+    & .ask-ai-links a:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+    }
     color: ${variables.contentColorDefault};
 
     & > p, & form > p, & li {
@@ -113,9 +128,9 @@ export default function AskAiSetup() {
             <li><strong>Grant the command capability.</strong> In Splunk Settings → Roles, give those roles <code>apply_ai_commander_command</code>.</li>
             <li><strong>Test the connection.</strong> Enter its name below and select Test and enable. The sample prompt contains no catalog or customer data.</li>
         </ol>
-        <div className="ask-ai-actions">
-            <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext>Open AI Toolkit</Link>
-            <Link to="https://splunkbase.splunk.com/app/2890" openInNewContext>Get AI Toolkit on Splunkbase</Link>
+        <div className="ask-ai-actions ask-ai-links">
+            <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext><span className="link-label">Open AI Toolkit</span></Link>
+            <Link appearance="standalone" to="https://splunkbase.splunk.com/app/2890" openInNewContext><span className="link-label">Get AI Toolkit on Splunkbase</span></Link>
         </div>
         <p>Ask AI sends the user’s question and selected search definitions to the approved model. Indexed events stay in Splunk.</p>
         {error && <Message type="error" role="alert">{error}</Message>}
