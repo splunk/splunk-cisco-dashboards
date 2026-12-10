@@ -203,7 +203,12 @@
 		},
 		"viz_client_details": {
 			"context": {
+				"healthColorInputs": [
+					{ "match": null, "value": -1 },
+					{ "match": 0, "value": 0 }
+				],
 				"healthColorRange": [
+					{ "to": 0, "value": "#8c98a4" },
 					{
 						"to": 80,
 						"value": "#fa5762"
@@ -240,7 +245,7 @@
 				"backgroundColor": "#131a23",
 				"columnFormat": {
 					"Health %": {
-						"rowColors": "> table | seriesByName(\"Health %\") | rangeValue(healthColorRange)"
+						"rowColors": "> table | seriesByName(\"Health %\") | matchValue(healthColorInputs) | rangeValue(healthColorRange)"
 					},
 					"Traffic (GB)": {
 						"textOverflow": "break-word"
@@ -260,7 +265,12 @@
 		},
 		"viz_client_distribution": {
 			"context": {
+				"healthColorInputs": [
+					{ "match": null, "value": -1 },
+					{ "match": 0, "value": 0 }
+				],
 				"healthColorRange": [
+					{ "to": 0, "value": "#8c98a4" },
 					{
 						"to": 80,
 						"value": "#fa5762"
@@ -282,7 +292,7 @@
 			"description": "Percentage of clients reporting GOOD health.",
 			"options": {
 				"backgroundColor": "#131a23",
-				"majorColor": "> primary | seriesByName('healthy_pct') | lastPoint() | rangeValue(healthColorRange)",
+				"majorColor": "> primary | seriesByName('healthy_pct') | lastPoint() | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"majorValue": "> primary | seriesByName('healthy_pct') | lastPoint()",
 				"sparklineDisplay": "off",
 				"trendDisplay": "off",
@@ -331,7 +341,12 @@
 		},
 		"viz_client_health_score": {
 			"context": {
+				"healthColorInputs": [
+					{ "match": null, "value": -1 },
+					{ "match": 0, "value": 0 }
+				],
 				"healthColorRange": [
+					{ "to": 0, "value": "#8c98a4" },
 					{
 						"to": 80,
 						"value": "#fa5762"
@@ -353,7 +368,7 @@
 			"description": "Latest reported all-site client health score; unavailable readings remain blank.",
 			"options": {
 				"backgroundColor": "#131a23",
-				"majorColor": "> majorValue | rangeValue(healthColorRange)",
+				"majorColor": "> majorValue | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"majorFontSize": 38,
 				"majorValue": "> primary | seriesByName('Client Health Score') | lastPoint()",
 				"shouldAbbreviateMajorValue": true,
@@ -361,10 +376,10 @@
 				"showSparklineAreaGraph": true,
 				"showSparklineTooltip": true,
 				"showTrendIndicator": true,
-				"sparklineAreaColor": "> majorValue | rangeValue(healthColorRange)",
+				"sparklineAreaColor": "> majorValue | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"sparklineDisplay": "below",
 				"sparklineNullValueDisplay": "connect",
-				"sparklineStrokeColor": "> majorValue | rangeValue(healthColorRange)",
+				"sparklineStrokeColor": "> majorValue | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"trendDisplay": "percent",
 				"unit": "%",
 				"trendColor": "#649ef5"
@@ -439,7 +454,12 @@
 		},
 		"viz_ex_ap_health": {
 			"context": {
+				"healthColorInputs": [
+					{ "match": null, "value": -1 },
+					{ "match": 0, "value": 0 }
+				],
 				"healthColorRange": [
+					{ "to": 0, "value": "#8c98a4" },
 					{
 						"to": 80,
 						"value": "#fa5762"
@@ -462,7 +482,7 @@
 			"options": {
 				"backgroundColor": "#131a23",
 				"majorValue": "> primary | seriesByName('health_pct') | lastPoint()",
-				"majorColor": "> majorValue | rangeValue(healthColorRange)",
+				"majorColor": "> majorValue | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"majorFontSize": 38,
 				"unit": "%",
 				"sparklineDisplay": "off",
@@ -540,7 +560,12 @@
 		},
 		"viz_ex_device_total_radial": {
 			"context": {
+				"healthColorInputs": [
+					{ "match": null, "value": -1 },
+					{ "match": 0, "value": 0 }
+				],
 				"healthColorRange": [
+					{ "to": 0, "value": "#8c98a4" },
 					{
 						"to": 80,
 						"value": "#fa5762"
@@ -562,7 +587,7 @@
 			"description": "Total discovered network devices, with radial color based on overall device health.",
 			"options": {
 				"backgroundColor": "#131a23",
-				"majorColor": "> primary | seriesByName('health_pct') | lastPoint() | rangeValue(healthColorRange)",
+				"majorColor": "> primary | seriesByName('health_pct') | lastPoint() | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"majorValue": "> primary | seriesByName('total') | lastPoint()",
 				"shouldAbbreviateMajorValue": true,
 				"sparklineDisplay": "off",
@@ -573,7 +598,12 @@
 		},
 		"viz_ex_firewall_health": {
 			"context": {
+				"healthColorInputs": [
+					{ "match": null, "value": -1 },
+					{ "match": 0, "value": 0 }
+				],
 				"healthColorRange": [
+					{ "to": 0, "value": "#8c98a4" },
 					{
 						"to": 80,
 						"value": "#fa5762"
@@ -596,7 +626,7 @@
 			"options": {
 				"backgroundColor": "#131a23",
 				"majorValue": "> primary | seriesByName('health_pct') | lastPoint()",
-				"majorColor": "> majorValue | rangeValue(healthColorRange)",
+				"majorColor": "> majorValue | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"majorFontSize": 38,
 				"unit": "%",
 				"sparklineDisplay": "off",
@@ -711,7 +741,12 @@
 		},
 		"viz_ex_router_health": {
 			"context": {
+				"healthColorInputs": [
+					{ "match": null, "value": -1 },
+					{ "match": 0, "value": 0 }
+				],
 				"healthColorRange": [
+					{ "to": 0, "value": "#8c98a4" },
 					{
 						"to": 80,
 						"value": "#fa5762"
@@ -734,7 +769,7 @@
 			"options": {
 				"backgroundColor": "#131a23",
 				"majorValue": "> primary | seriesByName('health_pct') | lastPoint()",
-				"majorColor": "> majorValue | rangeValue(healthColorRange)",
+				"majorColor": "> majorValue | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"majorFontSize": 38,
 				"unit": "%",
 				"sparklineDisplay": "off",
@@ -745,7 +780,12 @@
 		},
 		"viz_ex_switch_health": {
 			"context": {
+				"healthColorInputs": [
+					{ "match": null, "value": -1 },
+					{ "match": 0, "value": 0 }
+				],
 				"healthColorRange": [
+					{ "to": 0, "value": "#8c98a4" },
 					{
 						"to": 80,
 						"value": "#fa5762"
@@ -768,7 +808,7 @@
 			"options": {
 				"backgroundColor": "#131a23",
 				"majorValue": "> primary | seriesByName('health_pct') | lastPoint()",
-				"majorColor": "> majorValue | rangeValue(healthColorRange)",
+				"majorColor": "> majorValue | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"majorFontSize": 38,
 				"unit": "%",
 				"sparklineDisplay": "off",
@@ -901,7 +941,12 @@
 		},
 		"viz_ov_wired_health": {
 			"context": {
+				"healthColorInputs": [
+					{ "match": null, "value": -1 },
+					{ "match": 0, "value": 0 }
+				],
 				"healthColorRange": [
+					{ "to": 0, "value": "#8c98a4" },
 					{
 						"to": 80,
 						"value": "#fa5762"
@@ -923,7 +968,7 @@
 			"description": "Wired client health with threshold-colored sparkline.",
 			"options": {
 				"backgroundColor": "#131a23",
-				"majorColor": "> majorValue | rangeValue(healthColorRange)",
+				"majorColor": "> majorValue | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"majorFontSize": 38,
 				"majorValue": "> primary | seriesByName('Wired Health') | lastPoint()",
 				"shouldAbbreviateMajorValue": true,
@@ -931,10 +976,10 @@
 				"showSparklineAreaGraph": true,
 				"showSparklineTooltip": true,
 				"showTrendIndicator": true,
-				"sparklineAreaColor": "> majorValue | rangeValue(healthColorRange)",
+				"sparklineAreaColor": "> majorValue | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"sparklineDisplay": "below",
 				"sparklineNullValueDisplay": "connect",
-				"sparklineStrokeColor": "> majorValue | rangeValue(healthColorRange)",
+				"sparklineStrokeColor": "> majorValue | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"trendDisplay": "percent",
 				"unit": "%",
 				"trendColor": "#649ef5"
@@ -1040,7 +1085,12 @@
 		},
 		"viz_ov_wireless_health": {
 			"context": {
+				"healthColorInputs": [
+					{ "match": null, "value": -1 },
+					{ "match": 0, "value": 0 }
+				],
 				"healthColorRange": [
+					{ "to": 0, "value": "#8c98a4" },
 					{
 						"to": 80,
 						"value": "#fa5762"
@@ -1062,7 +1112,7 @@
 			"description": "Wireless client health with threshold-colored sparkline.",
 			"options": {
 				"backgroundColor": "#131a23",
-				"majorColor": "> majorValue | rangeValue(healthColorRange)",
+				"majorColor": "> majorValue | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"majorFontSize": 38,
 				"majorValue": "> primary | seriesByName('Wireless Health') | lastPoint()",
 				"shouldAbbreviateMajorValue": true,
@@ -1070,10 +1120,10 @@
 				"showSparklineAreaGraph": true,
 				"showSparklineTooltip": true,
 				"showTrendIndicator": true,
-				"sparklineAreaColor": "> majorValue | rangeValue(healthColorRange)",
+				"sparklineAreaColor": "> majorValue | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"sparklineDisplay": "below",
 				"sparklineNullValueDisplay": "connect",
-				"sparklineStrokeColor": "> majorValue | rangeValue(healthColorRange)",
+				"sparklineStrokeColor": "> majorValue | matchValue(healthColorInputs) | rangeValue(healthColorRange)",
 				"trendDisplay": "percent",
 				"unit": "%",
 				"trendColor": "#649ef5"

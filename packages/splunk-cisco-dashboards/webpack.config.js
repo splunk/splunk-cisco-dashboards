@@ -105,7 +105,7 @@ const readPackagedOverviewDefinitions = () => {
 
 const workspaceRoot = path.resolve(__dirname, '..', '..');
 
-const SOURCE_MAP_DIRECTIVE_PATTERN = /^[ \t]*(?:\/\/|\/\*)[#@]\s*sourceMappingURL\s*=[^\r\n]*(?:\*\/)?(?:\r?\n|$)/gm;
+const { stripSourceMapDirectives } = require('./bin/source_map_directives');
 
 class StripSourceMapDirectivesPlugin {
     apply(compiler) {
@@ -122,7 +122,7 @@ class StripSourceMapDirectivesPlugin {
                             const asset = compilation.getAsset(assetName);
                             const source = asset.source.source().toString();
                             if (!source.includes('sourceMappingURL')) return;
-                            const stripped = source.replace(SOURCE_MAP_DIRECTIVE_PATTERN, '');
+                            const stripped = stripSourceMapDirectives(source);
                             if (stripped !== source) {
                                 compilation.updateAsset(assetName, new webpack.sources.RawSource(stripped));
                             }

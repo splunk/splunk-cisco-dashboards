@@ -538,19 +538,19 @@ if [[ "$FROM_STAGE" -eq 1 && "$APP_PROFILE" == "developer" ]]; then
     const fs = require("fs");
     const path = require("path");
     const pagesRoot = process.argv[1];
-    const directive = /^[ \t]*(?:\/\/|\/\*)[#@]\s*sourceMappingURL\s*=[^\r\n]*(?:\*\/)?(?:\r?\n|$)/gm;
+    const { sourceMapDirectives, stripSourceMapDirectives } = require(process.argv[2]);
     let count = 0;
     for (const name of fs.readdirSync(pagesRoot)) {
       if (!name.endsWith(".js")) continue;
       const file = path.join(pagesRoot, name);
       const source = fs.readFileSync(file, "utf8");
-      const matches = source.match(directive);
-      if (!matches) continue;
-      fs.writeFileSync(file, source.replace(directive, ""), "utf8");
+      const matches = sourceMapDirectives(source);
+      if (!matches.length) continue;
+      fs.writeFileSync(file, stripSourceMapDirectives(source, matches), "utf8");
       count += matches.length;
     }
     process.stdout.write(String(count));
-  ' "${TMP_DIR}/${APP_NAME}/appserver/static/pages")"
+  ' "${TMP_DIR}/${APP_NAME}/appserver/static/pages" "${SCRIPT_DIR}/source_map_directives.js")"
   if [[ "$stripped_source_map_directives" =~ ^[0-9]+$ ]] && (( stripped_source_map_directives > 0 )); then
     echo "[package] stripped ${stripped_source_map_directives} stale watcher source-map directive(s) from package staging"
   fi

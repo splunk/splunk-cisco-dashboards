@@ -1,0 +1,36 @@
+diff --git a/node_modules/@splunk/dashboard-core/DashboardCore.js b/node_modules/@splunk/dashboard-core/DashboardCore.js
+--- a/node_modules/@splunk/dashboard-core/DashboardCore.js
++++ b/node_modules/@splunk/dashboard-core/DashboardCore.js
+@@ -3034,7 +3034,7 @@
+         scrollbarWidth
+       },
+       message && /* @__PURE__ */ react_default.createElement(dashboard_ui_exports.Message, { level: "error", message }),
+-      !message && layoutId && /* @__PURE__ */ react_default.createElement(
++      !message && layoutId && containerWidth !== undefined && /* @__PURE__ */ react_default.createElement(
+         ConnectedLayoutContainer_default,
+         {
+           width: containerWidth,
+diff --git a/node_modules/@splunk/dashboard-core/index.js b/node_modules/@splunk/dashboard-core/index.js
+--- a/node_modules/@splunk/dashboard-core/index.js
++++ b/node_modules/@splunk/dashboard-core/index.js
+@@ -3034,7 +3034,7 @@
+         scrollbarWidth
+       },
+       message && /* @__PURE__ */ react_default.createElement(dashboard_ui_exports.Message, { level: "error", message }),
+-      !message && layoutId && /* @__PURE__ */ react_default.createElement(
++      !message && layoutId && containerWidth !== undefined && /* @__PURE__ */ react_default.createElement(
+         ConnectedLayoutContainer_default,
+         {
+           width: containerWidth,
+diff --git a/node_modules/@splunk/dashboard-core/module/chunks/chunk-IMCXHIR4.js b/node_modules/@splunk/dashboard-core/module/chunks/chunk-IMCXHIR4.js
+--- a/node_modules/@splunk/dashboard-core/module/chunks/chunk-IMCXHIR4.js
++++ b/node_modules/@splunk/dashboard-core/module/chunks/chunk-IMCXHIR4.js
+@@ -3209,7 +3209,7 @@
+         scrollbarWidth
+       },
+       message && /* @__PURE__ */ React26.createElement(Message4, { level: "error", message }),
+-      !message && layoutId && /* @__PURE__ */ React26.createElement(
++      !message && layoutId && containerWidth !== undefined && /* @__PURE__ */ React26.createElement(
+         ConnectedLayoutContainer_default,
+         {
+           width: containerWidth,

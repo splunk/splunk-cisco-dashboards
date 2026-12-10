@@ -1371,3 +1371,9 @@ assert.match(
 console.log(
   "Dashboard Studio route, Manager scope, help, and 20-dashboard library checks passed.",
 );
+
+assert.match(editor, /const requiresLegacyLayout = serverInfo\?\.isSplunkCloud === false &&\s*Boolean\(versionLabel\) && isVersionLower\(versionLabel, "9\.4\.0"\)/);
+assert.match(editor, /const layouts = requiresLegacyLayout && layout\?\.layoutDefinitions/);
+assert.match(editor, /if \(layouts.length === 1\)/);
+assert.match(editor, /else \{\s*setEditedDefinition\(newDefinition\);/);
+assert.match(editor, /requiresLegacyLayout \? " hidetabs"/);
