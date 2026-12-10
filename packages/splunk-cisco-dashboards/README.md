@@ -8,6 +8,10 @@ networking pillars and workplace scenarios.
 
 ## Release notes
 
+### 1.1.20 (unreleased)
+
+No changes to announce yet.
+
 ### 1.1.10
 
 Dashboard Manager now preserves added and renamed tabs when you save a dashboard on Splunk Enterprise 9.4 or later.

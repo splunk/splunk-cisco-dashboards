@@ -14,3 +14,7 @@
 - Do not add notes about repository changes, build scripts, branch/commit workflow, build allocation, version stamping, tests, packaging or publication tooling. Maintain those instructions in maintainer documentation outside release notes.
 - Keep the in-app guide version and newest release entry aligned with VERSION. Preserve customer-relevant historical changes, upgrade actions and support version/build identifiers.
 - Review both the package README release-notes section and the in-app User Guide history; run the customer documentation contract before delivery.
+
+## Start the next development cycle
+
+After tagging a release, start the next cycle locally from the tagged commit on `general-fixes-and-enhancements-<version>`. By default, advance the patch number by 10 unless the maintainer specifies another version. Reuse an existing cycle branch and preserve work in progress. Update VERSION, the package README, and the in-app guide together. Mark the new entry unreleased until customer-facing changes are ready. Validate the guide history, commit the rollover locally, and deploy the developer profile to Forge. Push only when requested.
