@@ -387,6 +387,22 @@ test("manual review parses the displayed macro draft before writing and never di
   assert.equal(calls[1].body.get("search"), catalogue[0].search);
 });
 
+test("makeresults explanations ground the initial timestamp and final projection on both turns", async () => {
+  const spl = "| makeresults count=3 | eval sample=42 | table sample";
+  const question = "What does this SPL return?";
+  const first = question + "\n" + spl;
+  const { askModel } = load({ oneShot: async ({ search }) => {
+    const prompt = decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]);
+    assert.match(prompt, /_time set to the search run time/);
+    assert.match(prompt, /table displays only its selected fields/);
+    assert.equal(JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1)).selectedSpl, spl);
+    return { results: [{ ai_result_1: '{"explanation":"Three rows with sample=42."}' }] };
+  } });
+  const signal = new AbortController().signal;
+  const answer = await askModel(first, [], "approved", [], signal);
+  await askModel(question, [], "approved", [{ question: first, answer }], signal);
+});
+
 test("SPL output questions use supplied SPL and preserve it for a repeated question", async () => {
   const spl = "index=wan | timechart count by site";
   const question = "What does this SPL return?";
