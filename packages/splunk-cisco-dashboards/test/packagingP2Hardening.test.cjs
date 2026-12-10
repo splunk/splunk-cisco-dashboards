@@ -648,6 +648,7 @@ function makePackageFixture() {
       "",
     ].join("\n"),
   );
+  fs.symlinkSync(path.join(PACKAGE_ROOT, "bin", "source_map_directives.js"), path.join(packageRoot, "bin", "source_map_directives.js"));
   fs.copyFileSync(STAMP_VERSION_SOURCE, path.join(packageRoot, "bin", "stamp_version.sh"));
   fs.chmodSync(path.join(packageRoot, "bin", "stamp_version.sh"), 0o755);
   writeFile(path.join(packageRoot, "bin", "apply_build_profile.js"), "process.exit(0);\n");
@@ -978,8 +979,8 @@ function exerciseFromStageDefaultsToDeveloperProfile() {
         "-xzOf",
         path.join(fixture.root, "dist", developerArchive),
         `${APP_NAME}/appserver/static/pages/fixture.js`,
-      ]),
-      'var APP_BUILD="8"||0;var APP_VERSION="1.2.3"||0;\n',
+      ]).trimEnd(),
+      'var APP_BUILD="8"||0;var APP_VERSION="1.2.3"||0;',
       "Fast packaging must stamp the allocated build and VERSION into stale watcher bundles",
     );
   } finally {
@@ -2243,7 +2244,7 @@ assert.match(
 );
 assert.match(
   fs.readFileSync(VERIFY_SCRIPT_SOURCE, "utf8"),
-  /SOURCE_MAP_DIRECTIVE_PATTERN[\s\S]*?source-map directives/,
+  /sourceMapDirectives\(bundle\)[\s\S]*?source-map directives/,
   "Final production verification must reject source maps embedded in JavaScript bundles",
 );
 assert.match(

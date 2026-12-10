@@ -75,7 +75,7 @@ const DEVELOPMENT_REACT_MARKERS = [
     'react-dom.development.js',
     'jsxDEV(',
 ];
-const SOURCE_MAP_DIRECTIVE_PATTERN = /^[ \t]*(?:\/\/|\/\*)[#@]\s*sourceMappingURL\s*=/m;
+const { sourceMapDirectives } = require('./source_map_directives');
 
 function walkFiles(directory) {
     return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -192,7 +192,7 @@ REQUIRED_ENTRY_NAMES.forEach((entryName) => {
     if (matchedMarker) {
         developmentEntries.push(`${entryName}.js (${matchedMarker})`);
     }
-    if (SOURCE_MAP_DIRECTIVE_PATTERN.test(bundle)) {
+    if (sourceMapDirectives(bundle).length) {
         sourceMapDirectiveEntries.push(`${entryName}.js`);
     }
 
