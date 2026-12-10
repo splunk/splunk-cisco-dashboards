@@ -16,11 +16,16 @@ const SetupSurface = styled.main`
     background-color: ${variables.backgroundColorPage};
     color: ${variables.contentColorDefault};
 
-    & > p, & form > p, & li, & code {
-        color: ${variables.contentColorDefault};
+    & > p, & form > p, & li {
+        color: ${variables.contentColorActive};
+        font-size: max(1rem, 16px);
+        line-height: 1.55;
     }
     & code {
         background-color: ${variables.backgroundColorSection};
+        color: ${variables.contentColorActive};
+        font-size: 1em;
+        overflow-wrap: anywhere;
     }
     & input[type="text"] {
         background-color: transparent;
@@ -87,11 +92,11 @@ export default function AskAiSetup() {
     return <SetupSurface className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
         <Heading level={1}>Set up Ask AI</Heading>
         <p>Ask AI is optional. Find searches is available whether Ask AI is on or off.</p>
-        <ol className="list-decimal space-y-2 pl-6">
-            <li>Install Splunk AI Toolkit if needed, then create or choose an approved LLM connection in AI Toolkit.</li>
-            <li>In AI Toolkit Connections, open the model connection’s <strong>Edit permissions</strong> menu item. Set sharing to <strong>App</strong>, select <strong>Read</strong> for each role that will use Ask AI, and save.</li>
-            <li>In Splunk Settings → Roles, grant those roles the <code>apply_ai_commander_command</code> capability.</li>
-            <li>Enter the connection name and select Test and enable. The test sends a sample prompt without catalog or customer data.</li>
+        <ol className="list-decimal space-y-3 pl-6">
+            <li><strong>Choose a model.</strong> Install Splunk AI Toolkit if needed. In Connections, create or select an approved LLM connection.</li>
+            <li><strong>Share the connection.</strong> Open Edit permissions, set sharing to <strong>App</strong>, grant <strong>Read</strong> to each role that needs Ask AI, and save.</li>
+            <li><strong>Grant the command capability.</strong> In Splunk Settings → Roles, give those roles <code>apply_ai_commander_command</code>.</li>
+            <li><strong>Test the connection.</strong> Enter its name below and select Test and enable. The sample prompt contains no catalog or customer data.</li>
         </ol>
         <div className="flex flex-wrap items-center gap-3">
             <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext>Open AI Toolkit</Link>
