@@ -422,3 +422,29 @@ test("SPL output questions use supplied SPL and preserve it for a repeated quest
   assert.deepEqual(await askModel(question, [], "approved", [], signal),
     { explanation: "Paste the SPL you would like me to explain." });
 });
+
+test("follow-up time ranges stay in the question and the most recent recommendation supplies exact SPL", async () => {
+  const draft = "index=devices | timechart count by site";
+  const saved = "index=wan | timechart avg(loss) by transport";
+  const payloads = [];
+  const { askModel } = load({ oneShot: async ({ search }) => {
+    const prompt = decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]);
+    payloads.push(JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1)));
+    return { results: [{ ai_result_1: '{"explanation":"One series per group."}' }] };
+  } });
+  const signal = new AbortController().signal;
+  const history = [{ question: "Draft a search", answer: { explanation: "", search: { title: "Device events", spl: draft } } }];
+  const qualified = "What does this SPL return in the last 24 hours?";
+  await askModel(qualified, [], "approved", history, signal);
+  assert.equal(payloads[0].question, qualified);
+  assert.equal(payloads[0].selectedSpl, draft);
+  history.push({ question: "Find a WAN search", recommendation: { search: saved },
+    answer: { explanation: "WAN loss", source: { id: "loss", ownerApp: "network" } } });
+  for (const question of ["What does this SPL return?", "Explain the recommended search"]) {
+    await askModel(question, [], "approved", history, signal);
+    assert.equal(payloads.at(-1).selectedSpl, saved);
+  }
+  await askModel(qualified + "\n" + draft, [], "approved", history, signal);
+  assert.equal(payloads.at(-1).selectedSpl, draft);
+  assert.match((await askModel(qualified, [], "approved", [], signal)).explanation, /Paste the SPL/);
+});

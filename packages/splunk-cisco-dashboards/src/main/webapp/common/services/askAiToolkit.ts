@@ -38,17 +38,30 @@ export interface AssistantAnswer {
 }
 
 export interface AssistantTurn {
+    recommendation?: Pick<SearchbaseRecord, 'search'>;
     explanationSpl?: string;
     question: string;
     answer?: AssistantAnswer;
 }
 
-const SPL_OUTPUT_QUESTION = /^what (?:does|will|would) (?:this|the following) (?:spl|search|query|pipeline) (?:return|do|produce|show|output)\b[?\s:]*/i;
+const SPL_OUTPUT_QUESTION = /^what (?:does|will|would) (?:this|the following) (?:spl|search|query|pipeline) (?:return|do|produce|show|output)\b/i;
+
+const EXPLAIN_REFERENCED_SEARCH = /^(?:please\s+)?explain (?:this|that|the recommended) (?:saved )?(?:search|spl|query)[.!?]?$/i;
 
 function suppliedExplanationSpl(question: string): string | undefined {
     const text = question.trim();
     if (!SPL_OUTPUT_QUESTION.test(text)) {return undefined;}
-    const body = text.replace(SPL_OUTPUT_QUESTION, '').trim();
+    const tail = text.replace(SPL_OUTPUT_QUESTION, '');
+    // Explicit separators allow arbitrary SPL, including bare search terms.
+    // Without one, accept recognizable inline SPL but leave prose in the question.
+    const inlineSpl = /^\s*(?:\||`|(?:search\s+)?[\w.:-]+\s*=)/i.test(tail);
+    const separator = /[?\n]|:(?=\s)|^\s*:/.exec(tail);
+    let body = '';
+    if (inlineSpl) {
+        body = tail.trim();
+    } else if (separator) {
+        body = tail.slice(separator.index + separator[0].length).trim();
+    }
     return body.match(/^```(?:spl)?\s*\n([\s\S]+?)\s*```$/i)?.[1] ?? (body || undefined);
 }
 
@@ -239,11 +252,11 @@ export async function askModel(
     explicitSpl?: string,
 ): Promise<AssistantAnswer> {
     let selectedSpl = explicitSpl;
-    if (selectedSpl === undefined && SPL_OUTPUT_QUESTION.test(question.trim())) {
+    if (selectedSpl === undefined && (SPL_OUTPUT_QUESTION.test(question.trim()) || EXPLAIN_REFERENCED_SEARCH.test(question.trim()))) {
         selectedSpl = suppliedExplanationSpl(question);
         for (const turn of [...conversation].reverse()) {
             if (selectedSpl) {break;}
-            selectedSpl = turn.answer?.search?.spl ?? turn.explanationSpl ?? suppliedExplanationSpl(turn.question);
+            selectedSpl = turn.answer?.search?.spl ?? turn.explanationSpl ?? turn.recommendation?.search ?? suppliedExplanationSpl(turn.question);
         }
         if (!selectedSpl) {
             return { explanation: 'Paste the SPL you would like me to explain.' };

@@ -11,7 +11,7 @@ networking pillars and workplace scenarios.
 ### 1.1.20 (unreleased)
 
 - Improved text and input contrast in Ask AI setup when switching between light and dark mode.
-- Ask AI now explains questions such as “What does this SPL return?” using the supplied SPL or the preceding draft.
+- Ask AI now explains questions such as “What does this SPL return?” using the supplied SPL, the preceding draft, or the Searchbase search it just recommended. You can include a time range in the follow-up question.
 
 ### 1.1.10
 
