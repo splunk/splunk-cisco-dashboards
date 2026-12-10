@@ -1118,7 +1118,7 @@ export const SignalTickerEditor: React.FC<SignalTickerEditorProps> = ({
 
                 <div className="grid min-h-0 flex-1 grid-cols-1 gap-0 overflow-hidden lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
                     <section className="min-h-0 overflow-y-auto border-b  p-4 sui-border-weak lg:border-b-0 lg:border-r">
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
                             <button
                                 type="button"
                                 onClick={() =>
