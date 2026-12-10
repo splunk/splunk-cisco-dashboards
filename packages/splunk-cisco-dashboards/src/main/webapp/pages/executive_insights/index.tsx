@@ -6036,16 +6036,11 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                                         )
                                       : handleHideTileFromSection(cfg),
                                 }}
-                                className={
-                                  wrapTiles
-                                    ? cn(
-                                        "min-w-[240px] md:min-w-[250px]",
-                                        renderCompactHeight
-                                          ? "min-h-[124px]"
-                                          : "min-h-[148px]",
-                                      )
-                                    : undefined
-                                }
+                                className={cn(
+                                  "scd-workspace-kpi-tile",
+                                  wrapTiles && "min-w-[240px] md:min-w-[250px]",
+                                  wrapTiles && (renderCompactHeight ? "min-h-[124px]" : "min-h-[148px]"),
+                                )}
                               >
                                 <MetricCard
                                   cfg={cfg}

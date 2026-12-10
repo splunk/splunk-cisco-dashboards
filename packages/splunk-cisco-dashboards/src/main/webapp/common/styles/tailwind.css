@@ -196,9 +196,8 @@ body.scd-overview-active .panel-body,
   background-image: none !important;
 }
 
-/* Tint the lower edge of the workspace's glass KPI cards. The glass surface
- * supplies the base color; labels and status badges retain their own tokens. */
-#scan-root .scd-overview-page [data-variant='one-cisco-glass'] .scd-signal-rail-item {
+/* Share the lower-edge glow across the glass Signal Rail and section KPI tiles. */
+#scan-root .scd-overview-page :is([data-variant='one-cisco-glass'] .scd-signal-rail-item, .scd-workspace-kpi-tile) {
   --scd-kpi-glow-strength: 60%;
   background-image:
     radial-gradient(ellipse 34% 47% at 26% 112%, color-mix(in srgb, var(--scd-c3-orange) var(--scd-kpi-glow-strength), transparent), transparent),
@@ -206,12 +205,12 @@ body.scd-overview-active .panel-body,
     radial-gradient(ellipse 43% 48% at 86% 110%, color-mix(in srgb, var(--scd-c3-cyan-bright) var(--scd-kpi-glow-strength), transparent), transparent);
 }
 
-#scan-root .scd-overview-page[data-color-scheme='light'] [data-variant='one-cisco-glass'] .scd-signal-rail-item {
+#scan-root .scd-overview-page[data-color-scheme='light'] :is([data-variant='one-cisco-glass'] .scd-signal-rail-item, .scd-workspace-kpi-tile) {
   --scd-kpi-glow-strength: 36%;
 }
 
 @media (forced-colors: active), (prefers-reduced-transparency: reduce) {
-  #scan-root .scd-overview-page [data-variant='one-cisco-glass'] .scd-signal-rail-item {
+  #scan-root .scd-overview-page :is([data-variant='one-cisco-glass'] .scd-signal-rail-item, .scd-workspace-kpi-tile) {
     background-image: none;
   }
 }
