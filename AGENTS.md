@@ -17,4 +17,4 @@
 
 ## Start the next development cycle
 
-After tagging a release, start the next cycle locally from the tagged commit on `general-fixes-and-enhancements-<version>`. By default, advance the patch number by 10 unless the maintainer specifies another version. Reuse an existing cycle branch and preserve work in progress. Update VERSION, the package README, and the in-app guide together. Mark the new entry unreleased until customer-facing changes are ready. Validate the guide history, commit the rollover locally, and deploy the developer profile to Forge. Push only when requested.
+After tagging a release, start the next cycle locally from the tagged commit on `dev/<version>`. By default, advance the patch number by 10 unless the maintainer specifies another version. Reuse an existing cycle branch and preserve work in progress. Update VERSION, the package README, and the in-app guide together. Mark the new entry unreleased until customer-facing changes are ready. Validate the guide history, commit the rollover locally, and deploy the developer profile to Forge. Push only when requested.
