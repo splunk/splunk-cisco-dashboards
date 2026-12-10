@@ -30,6 +30,14 @@ const SetupSurface = styled.main`
     & input[type="text"] {
         background-color: transparent;
         color: ${variables.contentColorActive};
+        border: 0;
+        margin: 0;
+        padding: 0;
+    }
+    /* The Splunk UI Text wrapper draws the field border and focus ring. */
+    & input[type="text"], & input[type="text"]:focus, #scan-root & input[type="text"]:focus-visible {
+        box-shadow: none;
+        outline: none;
     }
     & input[type="text"]:disabled {
         color: ${variables.contentColorDisabled};
