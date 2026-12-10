@@ -994,7 +994,7 @@ function scdSetupCreateEndpoint({ kind, complete = false }) {
   return item;
 }
 
-function scdSetupStepItem({ number, label, state, onSelect }) {
+function scdSetupStepItem({ number, label, state, onSelect, currentPage }) {
   const item = scdSetupElement(
     "li",
     `scd-setup__step-item is-${state}`,
@@ -1024,11 +1024,12 @@ function scdSetupStepItem({ number, label, state, onSelect }) {
   if (state === "complete") {
     stateLabel = "Complete — reviewable";
   } else if (state === "current") {
-    stateLabel = "Current step";
+    stateLabel = currentPage || "Current step";
   }
   copy.appendChild(
-    scdSetupElement("small", "", stateLabel),
+    scdSetupElement("small", currentPage ? "scd-setup__current-page" : "", stateLabel),
   );
+  if (currentPage) copy.lastElementChild.setAttribute("aria-current", "page");
   content.appendChild(copy);
   item.appendChild(content);
   return item;
@@ -1053,7 +1054,7 @@ function scdSetupNavigateToStep(root, step) {
   }
 }
 
-function scdSetupRenderStepper(parent, activeStep) {
+function scdSetupRenderStepper(parent, activeStep, currentPage) {
   const steps = scdSetupElement("ol", "scd-setup__steps");
   steps.setAttribute(
     "aria-label",
@@ -1075,6 +1076,7 @@ function scdSetupRenderStepper(parent, activeStep) {
         number,
         label,
         state,
+        currentPage: number === activeStep ? currentPage : undefined,
         onSelect:
           state === "complete" && number <= 3
             ? () => scdSetupNavigateToStep(parent.closest(".scd-setup"), number)
@@ -1088,7 +1090,7 @@ function scdSetupRenderStepper(parent, activeStep) {
   parent.appendChild(steps);
 }
 
-function scdSetupSetActiveStep(root, activeStep) {
+function scdSetupSetActiveStep(root, activeStep, currentPage) {
   const sidebar = root.querySelector(".scd-setup__sidebar");
   const current = sidebar && sidebar.querySelector(".scd-setup__steps");
   if (!sidebar) {
@@ -1097,7 +1099,7 @@ function scdSetupSetActiveStep(root, activeStep) {
   if (current) {
     current.remove();
   }
-  scdSetupRenderStepper(sidebar, activeStep);
+  scdSetupRenderStepper(sidebar, activeStep, currentPage);
   root.querySelectorAll(".scd-setup__step-kicker").forEach((element) => {
     const stepLabel = element;
     stepLabel.textContent = activeStep > 6
@@ -2285,8 +2287,8 @@ function scdSetupRenderPackageReviewStep(root) {
 }
 
 function scdSetupRenderAskAiScreen(root) {
-  scdSetupSetActiveStep(root, 3);
-  scdSetupSetHeaderCopy(root, "Set up Ask AI", "Optional · Review packages");
+  scdSetupSetActiveStep(root, 3, "Set up Ask AI (optional)");
+  scdSetupSetHeaderCopy(root, "Set up Ask AI", "Return to Review packages when you’re ready to continue Step 3.");
   const content = root.querySelector(".scd-setup__content");
   const screen = scdSetupElement("section", "scd-setup__ask-ai");
   const status = scdSetupElement("div", "", "Loading Ask AI settings…");

@@ -2723,3 +2723,11 @@ html.scd-setup-light-page body {
 #scd-setup-root .scd-setup__sidebar {
     overflow-y: auto;
 }
+
+/* Show the open optional page under its parent in both rail layouts. */
+#scd-setup-root .scd-setup__step-copy small.scd-setup__current-page {
+    display: block;
+    border-inline-start: 2px solid var(--scd-setup-accent);
+    padding-inline-start: 0.5rem;
+    font-weight: 600;
+}
