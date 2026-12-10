@@ -2243,7 +2243,7 @@ function scdSetupRenderPackageReviewStep(root) {
     skippedDetails.appendChild(skippedList);
     main.appendChild(skippedDetails);
   }
-  const askAi = scdSetupElement("details", "scd-setup__compact-disclosure");
+  const askAi = scdSetupElement("details", "scd-setup__compact-disclosure scd-setup__ask-ai");
   askAi.appendChild(scdSetupElement("summary", "", "Ask AI (optional)"));
   const loadStatus = scdSetupElement("div", "");
   loadStatus.setAttribute("role", "status");
