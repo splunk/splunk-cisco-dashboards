@@ -11,6 +11,7 @@ networking pillars and workplace scenarios.
 ### 1.1.20 (unreleased)
 
 - In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.
+- All seven setup steps share a progress rail and footer. In the optional Ask AI step, expand **Setup instructions** to review connection permissions and Toolkit links. The instructions open automatically for first-time setup.
 - Improved text and input contrast in Ask AI setup when switching between light and dark mode.
 - Ask AI now explains questions such as “What does this SPL return?” using the supplied SPL, the preceding draft, or the Searchbase search it just recommended. You can include a time range in the follow-up question.
 

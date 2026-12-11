@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { variables } from '@splunk/themes';
 import Button from '@splunk/react-ui/Button';
+import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
 import ControlGroup from '@splunk/react-ui/ControlGroup';
 import Link from '@splunk/react-ui/Link';
 import Message from '@splunk/react-ui/Message';
@@ -16,10 +17,21 @@ const SetupSurface = styled.div`
     gap: ${variables.spacingLarge};
     max-width: 76ch;
     padding: ${variables.spacingLarge} 0;
-    & form { display: grid; gap: ${variables.spacingMedium}; }
-    & ol { list-style: decimal; padding-inline-start: 1.5rem; }
+    & form {
+        display: grid;
+        gap: ${variables.spacingMedium};
+    }
+    & ol {
+        list-style: decimal;
+        padding-inline-start: 1.5rem;
+    }
     & li + li { margin-top: ${variables.spacingMedium}; }
-    & .ask-ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: ${variables.spacingMedium}; }
+    & .ask-ai-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: ${variables.spacingMedium};
+    }
     & .ask-ai-links { column-gap: ${variables.spacingLarge}; }
     & .ask-ai-links a {
         color: ${variables.contentColorAccentStrong};
@@ -37,7 +49,7 @@ const SetupSurface = styled.div`
     }
     color: ${variables.contentColorDefault};
 
-    & > p, & form > p, & li {
+    & .ask-ai-instructions p, & form > p, & #ask-ai-save-help, & li {
         color: ${variables.contentColorActive};
         font-size: max(1rem, 16px);
         line-height: 1.55;
@@ -58,6 +70,7 @@ const SetupSurface = styled.div`
         margin: 0;
         padding: 0;
     }
+
     /* The Splunk UI Text wrapper draws the field border and focus ring. */
     & input[type="text"], & input[type="text"]:focus, #scd-setup-root & input[type="text"]:focus-visible {
         box-shadow: none;
@@ -121,18 +134,23 @@ export default function AskAiSetup() {
     }
 
     return <SetupSurface>
-        <p>Ask AI is optional. Find searches is available whether Ask AI is on or off.</p>
-        <ol>
-            <li><strong>Choose a model.</strong> Install Splunk AI Toolkit if needed. In Connections, create or select an approved LLM connection.</li>
-            <li><strong>Share the connection.</strong> Open Edit permissions, set sharing to <strong>App</strong>, grant <strong>Read</strong> to each role that needs Ask AI, and save.</li>
-            <li><strong>Grant the command capability.</strong> In Splunk Settings → Roles, give those roles <code>apply_ai_commander_command</code>.</li>
-            <li><strong>Test the connection.</strong> Enter its name below and select Test and enable. The sample prompt contains no catalog or customer data.</li>
-        </ol>
-        <div className="ask-ai-actions ask-ai-links">
-            <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext><span className="link-label">Open AI Toolkit</span></Link>
-            <Link appearance="standalone" to="https://splunkbase.splunk.com/app/2890" openInNewContext><span className="link-label">Get AI Toolkit on Splunkbase</span></Link>
-        </div>
-        <p>Ask AI sends the user’s question and selected search definitions to the approved model. Indexed events stay in Splunk.</p>
+        {(settings || error) && <CollapsiblePanel key={settings?.enabled ? 'configured' : 'first-time'}
+            title="Setup instructions" defaultOpen={!settings?.enabled}>
+            <div className="ask-ai-instructions">
+                <p>Ask AI is optional. Find searches is available whether Ask AI is on or off.</p>
+                <ol>
+                    <li><strong>Choose a model.</strong> Install Splunk AI Toolkit if needed. In Connections, create or select an approved LLM connection.</li>
+                    <li><strong>Share the connection.</strong> Open Edit permissions, set sharing to <strong>App</strong>, grant <strong>Read</strong> to each role that needs Ask AI, and save.</li>
+                    <li><strong>Grant the command capability.</strong> In Splunk Settings → Roles, give those roles <code>apply_ai_commander_command</code>.</li>
+                    <li><strong>Test the connection.</strong> Enter its name below and select Test and enable. The sample prompt contains no catalog or customer data.</li>
+                </ol>
+                <div className="ask-ai-actions ask-ai-links">
+                    <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext><span className="link-label">Open AI Toolkit</span></Link>
+                    <Link appearance="standalone" to="https://splunkbase.splunk.com/app/2890" openInNewContext><span className="link-label">Get AI Toolkit on Splunkbase</span></Link>
+                </div>
+                <p>Ask AI sends the user’s question and selected search definitions to the approved model. Indexed events stay in Splunk.</p>
+            </div>
+        </CollapsiblePanel>}
         {error && <Message type="error" role="alert">{error}</Message>}
         {notice && <Message type="success" role="status">{notice}</Message>}
         {!settings && !error && <p role="status">Loading Ask AI settings…</p>}
@@ -149,13 +167,14 @@ export default function AskAiSetup() {
             <ControlGroup label="AI Toolkit connection name" help="Enter the name as it appears in AI Toolkit Connections.">
                 <Text inputRef={connectionInput} value={connection} onChange={(_, { value }) => setConnection(value)} disabled={busy || !settings.writable} />
             </ControlGroup>
-            <p id="ask-ai-save-help">Test and enable saves the workspace connection immediately after a successful test. You can continue setup without enabling Ask AI.</p>
+
             <div className="ask-ai-actions">
                 <Button appearance="primary" aria-describedby="ask-ai-save-help" label={busy ? 'Working…' : 'Test and enable'} type="submit"
                     disabled={busy || !settings.writable || !settings.canUseModel || !isValidAiConnection(connection.trim())} />
-                {settings.enabled && <Button appearance="secondary" label="Disable Ask AI" elementRef={disableButton} disabled={busy || !settings.writable}
-                    onClick={() => { void update(false); }} />}
+                <span id="ask-ai-save-help">Saves immediately after a successful test.</span>
             </div>
+            {settings.enabled && <div className="ask-ai-actions"><Button appearance="secondary" label="Disable Ask AI" elementRef={disableButton} disabled={busy || !settings.writable}
+                    onClick={() => { void update(false); }} /></div>}
         </form>}
     </SetupSurface>;
 }

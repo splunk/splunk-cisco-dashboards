@@ -6,6 +6,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { getDefaultFetchInit } from "@splunk/splunk-utils/fetch";
 import { versionLabel } from "@splunk/splunk-utils/config";
 import TimeRangeDropdown from "@splunk/react-time-range/Dropdown";
@@ -2561,9 +2562,41 @@ function SetupFlowShell({
     ? "Setup complete"
     : `Step ${activeStep} of ${SETUP_FLOW_STEPS.length}`;
   const darkMode = colorScheme === "dark";
+  const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!isIntegratedSetupView()) { return undefined; }
+    const syncHeading = () => {
+      setFooterSlot(document.getElementById("scd-setup-tuning-footer"));
+      window.dispatchEvent(new CustomEvent("scd:tuning-heading", {
+        detail: { step: complete ? SETUP_FLOW_STEPS.length + 1 : activeStep, title, description },
+      }));
+    };
+    syncHeading();
+    window.addEventListener("scd:tuning-visible", syncHeading);
+    return () => window.removeEventListener("scd:tuning-visible", syncHeading);
+  }, [activeStep, complete, title, description]);
+
   return (
     <>
-      <main
+      {isIntegratedSetupView() ? <>
+        <section ref={surfaceRef} className="grid min-w-0 gap-4 sui-color-active">
+          {typeof pendingChangeCount === "number" && <div className="text-sm sui-color-default">
+            <strong>Draft plan · {pendingChangeCount} pending</strong> {pendingChangeDetail}
+          </div>}
+          {children}
+        </section>
+        {footerSlot && createPortal(<>
+          <div className="scd-setup__action-status">
+            <div className="scd-setup__step-kicker">{progressLabel}</div>
+            <p className="scd-setup__action-note" role="status">{status}</p>
+          </div>
+          <div className="scd-setup__action-buttons">
+            {!complete && <Button appearance="secondary" label="Cancel setup"
+              elementRef={abandonButtonRef} onClick={() => setShowAbandonConfirmation(true)} />}
+            {actions}
+          </div>
+        </>, footerSlot)}
+      </> : <main
         ref={surfaceRef}
         className={`${darkMode ? "scd-admin-dark scd-c3-atmosphere" : ""} sui-bg-page sui-color-active`}
       >
@@ -2660,7 +2693,7 @@ function SetupFlowShell({
           </SetupActionFooter>
           </section>
         </div>
-      </main>
+      </main>}
       <Modal
         open={showAbandonConfirmation}
         onRequestClose={() => setShowAbandonConfirmation(false)}

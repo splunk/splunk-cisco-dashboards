@@ -2170,6 +2170,7 @@ body {
 
 .scd-setup__action-buttons {
     display: flex;
+    min-height: 36px;
     max-width: 100%;
     flex-wrap: wrap;
     align-items: center;
@@ -2351,14 +2352,14 @@ body {
     }
 }
 
-/* Keep navigation visible while package review or the model form scrolls. */
-#scd-setup-root .scd-setup__shell:has(.scd-setup__package-review, .scd-setup__ask-ai) {
+/* Keep the shared wizard frame stable while each step scrolls inside it. */
+#scd-setup-root .scd-setup__shell {
     height: calc(100dvh - 144px);
     min-height: 0;
 }
 
 @container setup-root (max-width: 1280px) {
-    #scd-setup-root .scd-setup__shell:has(.scd-setup__package-review, .scd-setup__ask-ai) {
+    #scd-setup-root .scd-setup__shell {
         grid-template-rows: auto minmax(0, 1fr);
     }
 }
@@ -2713,9 +2714,23 @@ html.scd-setup-light-page body {
 
 #scd-setup-root section.scd-setup__ask-ai {
     width: min(76ch, 100%);
-    margin-inline: 0;
+    margin-inline: auto;
 }
 
 #scd-setup-root .scd-setup__sidebar {
     overflow-y: auto;
+}
+
+#scd-setup-root .scd-setup__tuning-footer {
+    display: contents;
+}
+
+#scd-setup-root #scan-root {
+    min-height: 0;
+    width: min(1080px, 100%);
+    margin-inline: auto;
+}
+
+#scd-setup-root .scd-setup__content {
+    scrollbar-gutter: stable both-edges;
 }

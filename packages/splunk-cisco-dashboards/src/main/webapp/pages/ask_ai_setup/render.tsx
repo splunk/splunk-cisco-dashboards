@@ -1,11 +1,12 @@
 import '@/common/shims/requirejs-emotion-shim';
 import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { SplunkThemeProvider, unstable_splunk1cdThemeCustomizer } from '@splunk/themes';
+import { SplunkThemeProvider, unstable_splunk1cdThemeCustomizer as customizeTheme } from '@splunk/themes';
 import AskAiSetup from '@/common/components/AskAiSetup';
 
 class AskAiSetupElement extends HTMLElement {
     static observedAttributes = ['data-color-scheme'];
+
     private root?: Root;
 
     connectedCallback() {
@@ -26,7 +27,7 @@ class AskAiSetupElement extends HTMLElement {
         this.root?.render(
             <SplunkThemeProvider family="prisma" density="comfortable"
                 colorScheme={this.dataset.colorScheme === 'light' ? 'light' : 'dark'}
-                customizeTheme={unstable_splunk1cdThemeCustomizer}>
+                customizeTheme={customizeTheme}>
                 <AskAiSetup />
             </SplunkThemeProvider>
         );
