@@ -14,6 +14,16 @@ body {
     background: var(--scd-paper);
 }
 
+/* The wizard supplies its own heading from the first step. */
+.dashboard:has(#scd-setup-root) > .dashboard-header {
+    display: none !important;
+}
+
+.dashboard-layout-row-column:has(#scd-setup-root) {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
 .dashboard-body,
 .dashboard-row,
 .dashboard-cell,
