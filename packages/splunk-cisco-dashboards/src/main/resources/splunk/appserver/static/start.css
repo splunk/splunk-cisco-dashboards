@@ -2366,6 +2366,8 @@ body {
 #scd-setup-root .scd-setup__shell {
     height: calc(100dvh - 144px);
     min-height: 0;
+    /* Keep focus-driven scrolling inside the content pane. */
+    overflow: clip;
 }
 
 @container setup-root (max-width: 1280px) {
