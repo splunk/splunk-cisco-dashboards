@@ -85,7 +85,7 @@
         "react-leaflet": "^4.2.1",
         "react-router-dom": "7.18.7",
         "recharts": "^3.11.3",
-        "rxjs": "^5.5.12",
+        "rxjs": "^7.8.2",
         "styled-components": "^5.3.10",
         "tailwind-merge": "^2.5.4",
         "zustand": "^5.1.0"
