@@ -71,6 +71,10 @@ function suppliedExplanationSpl(question: string): string | undefined {
     return body.match(/^```(?:spl)?\s*\n([\s\S]+?)\s*```$/i)?.[1] ?? (body || undefined);
 }
 
+export function isTileExplanation(question: string): boolean {
+    return /^(?:please\s+)?explain (?:this|the selected) (?:tile|panel)\b/i.test(question.trim());
+}
+
 export function askAiIntent(question: string): 'draft' | 'find' | 'explain' {
     const text = question.trim();
     if (SPL_OUTPUT_QUESTION.test(text) || /^(?:(?:can|could|would) you\s+|please\s+)?explain\b/i.test(text)) {
@@ -345,7 +349,7 @@ export async function askModel(
     onText?: (text: string) => void,
 ): Promise<AssistantAnswer> {
     let selectedSpl = explicitSpl;
-    if (!selectedSpl && context?.panel && /^explain (?:this|the selected) (?:tile|panel)\b/i.test(question.trim())) {
+    if (!selectedSpl && context?.panel && isTileExplanation(question)) {
         selectedSpl = context.panel.spl;
     }
     if (selectedSpl === undefined && (SPL_OUTPUT_QUESTION.test(question.trim()) || EXPLAIN_REFERENCED_SEARCH.test(question.trim()))) {
@@ -588,7 +592,13 @@ export interface CheckedAnswer {
 // A syntactic fix must not silently replace the initial event filters, even
 // when the new search would be valid. Leave ambiguous source edits for review.
 function initialSearch(spl: string): string {
-    return spl.trim().replace(/^\|\s*/, '').split('|', 1)[0].trim().replace(/^search\s+/i, '');
+    const text = spl.trim().replace(/^\|\s*/, '').replace(/^search\s+/i, '');
+    // Keep the full text of quoted field names and values in the comparison.
+    // Only a pipe outside them can mark the end of the initial search.
+    for (const token of text.matchAll(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\|/gs)) {
+        if (token[0] === '|') {return text.slice(0, token.index).trimEnd();}
+    }
+    return text;
 }
 
 // Check new drafts only. A permission, configuration, timeout or transport

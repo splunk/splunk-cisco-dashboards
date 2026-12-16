@@ -24,7 +24,7 @@ import { isSearchBaseInstalled } from '@/common/lib/searchbase';
 import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import {
     askModel, canValidateDraft, checkGeneratedDraft, createAskAiDraftId, draftNexusAccountCount, explainSimpleStats, getAskAiSettings, isNexusAccountCountQuestion,
-    saveDraftToSearchbase, validateDraft,
+    isTileExplanation, saveDraftToSearchbase, validateDraft,
     type AskAiSettings, type AssistantTurn, type AssistantPanel, type DraftCheck,
 } from '@/common/services/askAiToolkit';
 import { ASK_SEARCHBASE_QUESTION_LIMIT, rankAssistantSearchMatches, rankSearchbaseMatches } from '@/common/services/askSearchbase';
@@ -277,7 +277,14 @@ function currentExplanation(turn: ChatTurn) {
 function conversationTurn(turn: ChatTurn): AssistantTurn {
     const draft = turn.answer?.search;
     if (!turn.answer || !draft) {
-        return turn;
+        // The active tile is supplied separately. Clearing it must also stop
+        // follow-ups from selecting its SPL through the conversation history.
+        return {
+            question: turn.question,
+            answer: turn.answer,
+            recommendation: turn.recommendation && { search: turn.recommendation.search },
+            explanationSpl: turn.panel ? undefined : turn.explanationSpl,
+        };
     }
     return { question: turn.question, answer: {
         explanation: currentExplanation(turn),
@@ -462,8 +469,11 @@ export default function AskAi({
         }
         const turnId = modelMode ? conversationSequence.current : undefined;
         const retrying = currentTurn?.modelFailed && submitted === currentTurn.question;
-        const explanationSpl = selectedSpl ?? (retrying ? currentTurn.explanationSpl : undefined);
-        const panel = explanationSpl === undefined ? selectedPanel : undefined;
+        const explicitSpl = selectedSpl ?? (retrying && !currentTurn.panel ? currentTurn.explanationSpl : undefined);
+        const panel = explicitSpl === undefined ? selectedPanel : undefined;
+        // Tile explanations already have the exact search. Skip catalog lookup
+        // on the initial request and on retry, just as for an explicit draft.
+        const explanationSpl = explicitSpl ?? (panel && isTileExplanation(submitted) ? panel.spl : undefined);
         if (modelMode && panel && JSON.stringify(panel.spl).length > 9000) {
             setFeedback({ text: 'This tile’s SPL is too long to send in full. Choose another tile or ask without a tile.', error: true });
             pending.current = null;
@@ -1180,7 +1190,7 @@ export default function AskAi({
     if (phase === 'checking') {activity = 'Checking draft syntax in Splunk…';}
     if (phase === 'repairing') {activity = 'Splunk rejected the syntax. Asking the model for one correction…';}
     if (phase === 'model') {
-        if (currentTurn?.explanationSpl !== undefined || currentTurn?.panel && currentTurn.question.startsWith('Explain this tile')) {
+        if (currentTurn?.explanationSpl !== undefined) {
             activity = 'Explaining the selected SPL…';
         } else {
             activity = result?.records.length

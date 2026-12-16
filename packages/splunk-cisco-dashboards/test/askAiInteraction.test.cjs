@@ -42,6 +42,7 @@ async function render(t, file, overrides, props = {}) {
   const service = {
     getAskAiSettings: async () => settings, aiToolkitUrl: () => "/connections",
     isValidAiConnection: (name) => Boolean(name), isNexusAccountCountQuestion: () => false,
+    isTileExplanation: (text) => text.startsWith("Explain this tile"),
     canValidateDraft: () => true, checkGeneratedDraft: async (answer) => ({ answer, check: "valid" }),
     ...overrides,
   };
@@ -56,7 +57,7 @@ async function render(t, file, overrides, props = {}) {
     "@/common/lib/searchbase": { isSearchBaseInstalled: async () => true },
     "@/common/lib/splunkSearchUrl": { splunkSearchAppUrl: (q, range) => "/search?" + new URLSearchParams({ q, ...range }),
       splunkSearchbaseUrl: (id) => "/searchbase/" + id },
-    "@/common/services/searchbaseCatalogue": { getSearchbaseCatalogue: async () => overrides.catalogue || [] },
+    "@/common/services/searchbaseCatalogue": { getSearchbaseCatalogue: overrides.getSearchbaseCatalogue ?? (async () => overrides.catalogue || []) },
     "@/common/services/askSearchbase": { ASK_SEARCHBASE_QUESTION_LIMIT: 500, rankSearchbaseMatches: (rows) => rows,
       rankAssistantSearchMatches: (rows) => ({ matches: rows, examples: rows }) },
     "@/common/services/askAiToolkit": service, "../services/askAiToolkit": service,
@@ -144,12 +145,59 @@ test("workspace tile, Stop, late answer and context switch are isolated from the
   assert.match(ui.text(), /Explaining the selected SPL/);
   await ui.click("Stop");
   assert.equal(invocation[4].aborted, true);
-  assert.match(ui.get("textarea").value, /Explain this tile/);
+  assert.match(ui.get('textarea:not([aria-hidden="true"])').value, /Explain this tile/);
+  assert.doesNotMatch(ui.text(), /Searchbase matches/);
   await act(async () => pending.resolve({ explanation: "stale reply" }));
   assert.doesNotMatch(ui.text(), /stale reply/);
   await ui.mount({ context: "Different workspace" });
-  assert.equal(ui.get("textarea").value, "");
+  assert.equal(ui.get('textarea:not([aria-hidden="true"])').value, "");
   assert.equal(ui.get("select").value, "");
+});
+
+test("Explain this tile and its retry only use the selected SPL, with no unrelated catalog results", async (t) => {
+  let catalogReads = 0;
+  const uses = [];
+  const ui = await render(t, "AskAi", {
+    getSearchbaseCatalogue: async () => { catalogReads++; return []; },
+    askModel: async (...args) => {
+      uses.push([args[5], args[6].panel?.title]);
+      if (uses.length === 1) throw Error("offline");
+      return { explanation: "Counts edge events." };
+    },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.choose(0, "packet");
+  await ui.click("Explain this tile");
+  assert.match(ui.text(), /couldn’t explain this SPL/);
+  await ui.click("Try Ask AI again");
+  assert.equal(catalogReads, 0);
+  assert.deepEqual(uses, Array(2).fill([workspace.panels[0].spl, "Loss"]));
+  assert.match(ui.text(), /Counts edge events/);
+  assert.doesNotMatch(ui.text(), /Searchbase matches/);
+});
+
+test("Clear tile keeps prior replies but drops the tile definition from follow-up context", async (t) => {
+  const inputs = [];
+  const ui = await render(t, "AskAi", {
+    askModel: async (...args) => {
+      inputs.push({ previous: args[3], spl: args[5], panel: args[6].panel });
+      return { explanation: "Counts edge events." };
+    },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.choose(0, "packet");
+  await ui.click("Explain this tile");
+  await ui.click("Clear tile");
+  await act(async () => {
+    const box = ui.get('textarea:not([aria-hidden="true"])');
+    Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value").set.call(box, "What does this SPL return?");
+    box.dispatchEvent(new win.Event("input", { bubbles: true }));
+  });
+  await ui.click("Send");
+  assert.equal(inputs[1].panel, undefined);
+  assert.equal(inputs[1].spl, undefined);
+  assert.equal(inputs[1].previous[0].answer.explanation, "Counts edge events.");
+  assert.doesNotMatch(JSON.stringify(inputs[1].previous), /index=edges/);
 });
 
 test("assistant draft keeps Search and Searchbase actions, range and status, and New chat clears it", async (t) => {
@@ -189,7 +237,7 @@ test("failed model request retains the question, displays catalog matches and al
   await ui.click("Ask AI");
   await ui.click("Find a search for WAN packet loss");
   assert.ok(ui.button("Try Ask AI again"));
-  assert.match(ui.get("textarea").value, /WAN packet loss/);
+  assert.match(ui.get('textarea:not([aria-hidden="true"])').value, /WAN packet loss/);
   assert.match(ui.text(), /Use the Searchbase matches/);
   assert.match(ui.text(), /Loss by transport/);
   assert.doesNotMatch(ui.text(), /private diagnostics/);

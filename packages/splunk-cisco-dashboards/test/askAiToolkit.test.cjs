@@ -634,6 +634,8 @@ test("tile explanation uses exact SPL once, ignores other examples and excludes 
     prompts.push(requestData(prompt));
     return resultRow({ explanation: "Time buckets by site", citation: 1, draft: original.search });
   } });
+  assert.equal(api.isTileExplanation("Please explain the selected panel."), true);
+  assert.equal(api.isTileExplanation("Show this tile by region"), false);
   const answer = await api.askModel("Explain this tile and its output fields.", [{ searchName: "secret" }], toolkit, [], signal(), undefined, context);
   assert.equal(answer.search, undefined);
   assert.deepEqual(prompts[0].examples, []);
@@ -691,6 +693,23 @@ test("unsafe, empty or still invalid corrections preserve the user's draft and n
     assert.deepEqual(result, { answer: original, check: "invalid" });
     assert.equal(calls, 1);
     assert.equal(checks, spl.endsWith(")") ? 2 : 1);
+  }
+});
+
+test("a quoted pipe cannot hide changed filters in a proposed repair", async () => {
+  for (const filter of ['tag="a|b"', 'tag="a\\"|b"', "tag='a|b'"]) {
+    const base = "index=devices " + filter + " site=lab";
+    const broken = { ...original, search: { ...original.search, spl: base + " | stats count(" } };
+    for (const change of [true, false]) {
+      let checks = 0;
+      const spl = (change ? base.replace("site=lab", "site=*") : base) + " | stats count";
+      const api = load({ fetch: async () => (++checks === 1 ? rejectingParser() : new Response()),
+        oneShot: async () => resultRow({ ...corrected, spl }) });
+      const result = await api.checkGeneratedDraft(broken, "count", toolkit, signal(), () => {});
+      assert.equal(result.check, change ? "invalid" : "corrected");
+      assert.equal(result.answer.search.spl, change ? broken.search.spl : spl);
+      assert.equal(checks, change ? 1 : 2);
+    }
   }
 });
 
