@@ -1,24 +1,23 @@
 import { getDefaultFetchInit } from '@splunk/splunk-utils/fetch';
 import { createRESTURL } from '@splunk/splunk-utils/url';
+import { INSIGHTS_APP_ID } from '../lib/constants';
 
-const namespace = { app: 'splunk_insights', owner: 'nobody' };
+const namespace = { app: INSIGHTS_APP_ID, owner: 'nobody' };
 const MAX_RESPONSE = 65536;
 const MAX_WIRE_BYTES = 2 * 1024 * 1024;
 
-export const validInsightsId = (id: string) => /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/.test(id);
+export const validStandaloneId = (id: string) => /^(?:ollama|openai):[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,405}$/.test(id);
 
-export async function insightsAccess(signal: AbortSignal, id = '') {
-    const params = new URLSearchParams({ output_mode: 'json' });
-    if (id) {params.set('llm_id', id);}
-    const response = await fetch(createRESTURL(`ai_access?${params}`, namespace), {
+export async function standaloneAccess(signal: AbortSignal, id = '') {
+    const response = await fetch(createRESTURL(`scd_ask_ai?${id ? 'selected' : 'discover'}=1`, namespace), {
         ...getDefaultFetchInit(), signal, redirect: 'error', cache: 'no-store',
     });
-    if (!response.ok) {throw new Error('Insights AI access is unavailable.');}
+    if (response.status === 403) {throw new DOMException('Standalone AI access denied.', 'AccessDenied');}
+    if (!response.ok) {throw new Error('Standalone AI access is unavailable.');}
     const access = await response.json();
-    const allowed = id ? access?.effective_allowed_llm_ids ?? access?.allowed_llm_ids : access?.allowed_llm_ids;
-    const ids: string[] = access?.allowed === true && Array.isArray(allowed)
-        ? allowed.filter((value): value is string => typeof value === 'string' && validInsightsId(value)) : [];
-    return { ids: [...new Set(ids)], profile: typeof access?.effective_profile_id === 'string' ? access.effective_profile_id : '' };
+    const ids: string[] = Array.isArray(access?.models)
+        ? access.models.filter((value: unknown): value is string => typeof value === 'string' && validStandaloneId(value)) : [];
+    return { ids: [...new Set(ids)] };
 }
 
 interface Completion {
@@ -30,7 +29,7 @@ interface Completion {
 
 function contentOf(payload: Completion): string {
     if (payload?.error || payload?.choices?.[0]?.finish_reason === 'length') {
-        throw new Error('Insights AI could not complete the response.');
+        throw new Error('Standalone AI could not complete the response.');
     }
     const choice = payload?.choices?.[0];
     const value = choice?.delta?.content ?? choice?.message?.content ?? payload?.message?.content ?? payload?.response;
@@ -41,7 +40,7 @@ function contentOf(payload: Completion): string {
 // inside a UTF-8 character. Never publish executable actions from partial JSON.
 async function readCompletion(response: Response, onText?: (text: string) => void): Promise<string> {
     const reader = response.body?.getReader();
-    if (!reader) {throw new Error('Insights AI returned no response.');}
+    if (!reader) {throw new Error('Standalone AI returned no response.');}
     const decoder = new TextDecoder();
     const json = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/json';
     let pending = '';
@@ -58,7 +57,7 @@ async function readCompletion(response: Response, onText?: (text: string) => voi
         }
         const payload = JSON.parse(data);
         text += contentOf(payload);
-        if (text.length > MAX_RESPONSE) {throw new Error('Insights AI response is too large.');}
+        if (text.length > MAX_RESPONSE) {throw new Error('Standalone AI response is too large.');}
         if (payload?.choices?.[0]?.finish_reason === 'stop' || payload?.done === true) {completed = true;}
     };
     try {
@@ -66,7 +65,7 @@ async function readCompletion(response: Response, onText?: (text: string) => voi
             // eslint-disable-next-line no-await-in-loop -- Read the stream in transport order.
             const { value, done } = await reader.read();
             bytes += value?.byteLength ?? 0;
-            if (bytes > MAX_WIRE_BYTES) {throw new Error('Insights AI response is too large.');}
+            if (bytes > MAX_WIRE_BYTES) {throw new Error('Standalone AI response is too large.');}
             pending += decoder.decode(value, { stream: !done });
             if (!json) {
                 const lines = pending.split('\n');
@@ -84,7 +83,7 @@ async function readCompletion(response: Response, onText?: (text: string) => voi
             completed = true;
         }
         if (!completed || !text.trim() || text.length > MAX_RESPONSE) {
-            throw new Error('Insights AI returned an incomplete answer.');
+            throw new Error('Standalone AI returned an incomplete answer.');
         }
         return text.trim();
     } finally {
@@ -92,23 +91,18 @@ async function readCompletion(response: Response, onText?: (text: string) => voi
     }
 }
 
-export async function insightsCompletion(prompt: string, id: string, signal: AbortSignal, onText?: (text: string) => void) {
-    if (!validInsightsId(id)) {throw new Error('Invalid Insights AI connection.');}
-    const access = await insightsAccess(signal, id);
-    if (!access.ids.includes(id)) {throw new Error('Insights AI access denied.');}
+export async function standaloneCompletion(prompt: string, id: string, signal: AbortSignal, onText?: (text: string) => void, test = false) {
+    if (!validStandaloneId(id)) {throw new Error('Invalid standalone connection.');}
+    const access = await standaloneAccess(signal, test ? '' : id);
+    if (!access.ids.includes(id)) {throw new Error('Standalone AI access denied.');}
     const init = getDefaultFetchInit();
     const headers = new Headers(init.headers);
     headers.set('Content-Type', 'application/json; charset=UTF-8');
     signal.throwIfAborted();
-    const response = await fetch(createRESTURL('ai_proxy/chat/completions', namespace), {
+    const response = await fetch(createRESTURL('scd_ask_ai', namespace), {
         ...init, method: 'POST', redirect: 'error', signal, headers,
-        body: JSON.stringify({
-            llm_id: id, preferred_llm_id: id, requested_profile_id: access.profile || undefined,
-            source_feature: 'ask_ai', source_surface: 'splunk_cisco_dashboards',
-            interaction_type: 'chat', temperature: 0, max_tokens: 4096,
-            messages: [{ role: 'user', content: prompt }], stream: Boolean(onText),
-        }),
+        body: JSON.stringify({ model: id, prompt, test }),
     });
-    if (!response.ok) {throw new Error('Insights AI request failed.');}
+    if (!response.ok) {throw new Error('Standalone AI request failed.');}
     return readCompletion(response, onText);
 }

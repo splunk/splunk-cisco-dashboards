@@ -4,11 +4,18 @@ enabled = <boolean>
 * Default: false
 
 provider = <string>
-* toolkit (default) uses Splunk AI Toolkit. insights uses the Insights Suite
-* for Splunk AI gateway on the same Splunk deployment.
+* toolkit (default) uses Splunk AI Toolkit. standalone uses the app's own model connection.
 
-insights_llm_id = <string>
-* Connection ID authorized by Insights AI. Provider credentials stay in Insights Suite.
+standalone_model = <string>
+* Model selected after a successful connection test. Do not enter credentials here.
+
+api_host = <string>
+* Optional approved public HTTPS hostname only, with /v1/chat/completions on port 443.
+* Store its bearer token in Splunk secure storage with realm ssne_ask_ai and this
+* lowercase hostname as the username in the splunk-cisco-dashboards app.
+
+api_model = <string>
+* OpenAI-compatible chat model identifier at api_host.
 
 connection = <string>
 * The name of an existing LLM connection configured in Splunk AI Toolkit.

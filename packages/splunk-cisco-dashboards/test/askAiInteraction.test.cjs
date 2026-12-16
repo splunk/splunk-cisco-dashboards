@@ -38,7 +38,7 @@ async function render(t, file, overrides, props = {}) {
   const Drawer = ({ open, children }) => open ? h("div", null, children) : null;
   Drawer.Header = Drawer.Footer = () => null;
   Drawer.Body = ({ children }) => h("main", null, children);
-  const settings = { enabled: true, writable: true, canUseToolkit: true, canUseModel: true, provider: "toolkit", connection: "approved", insightsId: "" };
+  const settings = { enabled: true, writable: true, canUseToolkit: true, canUseModel: true, provider: "toolkit", connection: "approved", standaloneId: "" };
   const service = {
     getAskAiSettings: async () => settings, aiToolkitUrl: () => "/connections",
     isValidAiConnection: (name) => Boolean(name), isNexusAccountCountQuestion: () => false,
@@ -61,7 +61,7 @@ async function render(t, file, overrides, props = {}) {
     "@/common/services/askSearchbase": { ASK_SEARCHBASE_QUESTION_LIMIT: 500, rankSearchbaseMatches: (rows) => rows,
       rankAssistantSearchMatches: (rows) => ({ matches: rows, examples: rows }) },
     "@/common/services/askAiToolkit": service, "../services/askAiToolkit": service,
-    "../services/insightsGateway": { insightsAccess: overrides.insightsAccess },
+    "../services/standaloneGateway": { standaloneAccess: overrides.standaloneAccess },
   };
   const source = fs.readFileSync(path.join(__dirname, "../src/main/webapp/common/components", file + ".tsx"), "utf8");
   const output = ts.transpileModule(source, { compilerOptions: {
@@ -93,14 +93,14 @@ test("setup tests the explicitly selected connection, saves once on success and 
   const saves = [];
   const tests = [];
   const ui = await render(t, "AskAiSetup", {
-    insightsAccess: async () => ({ ids: ["alpha", "beta"] }),
+    standaloneAccess: async () => ({ ids: ["alpha", "beta"] }),
     testAskAiConnection: async (target) => {
       tests.push(target);
-      if (target.insightsId === "alpha") throw Error("offline");
+      if (target.standaloneId === "alpha") throw Error("offline");
     },
     saveAskAiSettings: async (...args) => saves.push(args),
   });
-  await ui.choose(0, "insights");
+  await ui.choose(0, "standalone");
   assert.match(ui.text(), /2 models are available/);
   assert.equal(ui.disabled(ui.button("Test and enable")), true);
   await ui.choose(1, "alpha");
@@ -110,10 +110,10 @@ test("setup tests the explicitly selected connection, saves once on success and 
   await ui.choose(1, "beta");
   assert.doesNotMatch(ui.text(), /test failed/);
   await ui.click("Test and enable");
-  assert.equal(tests[1].provider, "insights");
-  assert.equal(tests[1].insightsId, "beta");
-  assert.deepEqual(saves, [["insights", "beta", true]]);
-  assert.match(ui.text(), /enabled with Insights AI using beta/);
+  assert.equal(tests[1].provider, "standalone");
+  assert.equal(tests[1].standaloneId, "beta");
+  assert.deepEqual(saves, [["standalone", "beta", true]]);
+  assert.match(ui.text(), /enabled with Standalone AI using beta/);
   await ui.choose(0, "toolkit");
   assert.equal(ui.get("input").value, "approved");
   await ui.click("Disable Ask AI");
@@ -121,9 +121,9 @@ test("setup tests the explicitly selected connection, saves once on success and 
   assert.match(ui.text(), /Find searches remains available/);
 });
 
-test("no Insights models leaves the working Toolkit configuration untouched", async (t) => {
-  const ui = await render(t, "AskAiSetup", { insightsAccess: async () => ({ ids: [] }) });
-  await ui.choose(0, "insights");
+test("no standalone models leaves the working Toolkit configuration untouched", async (t) => {
+  const ui = await render(t, "AskAiSetup", { standaloneAccess: async () => ({ ids: [] }) });
+  await ui.choose(0, "standalone");
   assert.match(ui.text(), /No models are available/);
   assert.match(ui.text(), /enabled with AI Toolkit using approved/);
   assert.equal(ui.disabled(ui.button("Test and enable")), true);
@@ -245,9 +245,19 @@ test("failed model request retains the question, displays catalog matches and al
 
 test("a user without either provider can still find catalog searches", async (t) => {
   const ui = await render(t, "AskAi", {
-    getAskAiSettings: async () => ({ enabled: true, provider: "insights", canUseModel: false, canUseToolkit: true }),
+    getAskAiSettings: async () => ({ enabled: true, provider: "standalone", canUseModel: false, canUseToolkit: true }),
   }, workspace);
   await ui.click("Find searches");
   assert.match(ui.text(), /What are you looking for/);
   assert.doesNotMatch(ui.text(), /Ask AI|Send|Explain this tile/);
+});
+
+test("standalone access denial explains role requirements without suggesting endpoint changes", async (t) => {
+  const ui = await render(t, "AskAiSetup", {
+    standaloneAccess: async () => { throw new DOMException("denied", "AccessDenied"); },
+  });
+  await ui.choose(0, "standalone");
+  assert.match(ui.text(), /Access denied.*ssne_use_ask_ai/);
+  assert.doesNotMatch(ui.text(), /Could not reach/);
+  assert.equal(ui.disabled(ui.button("Test and enable")), true);
 });

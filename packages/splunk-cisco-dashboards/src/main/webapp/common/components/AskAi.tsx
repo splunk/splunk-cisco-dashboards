@@ -370,7 +370,8 @@ export default function AskAi({
     const modelFailed = currentTurn?.modelFailed;
     let modelFailureMessage;
     if (currentTurn?.explanationSpl !== undefined) {
-        modelFailureMessage = 'Ask AI couldn’t explain this SPL. Try Ask AI again.';
+        const providerName = settings?.provider === 'standalone' ? 'standalone model' : 'AI Toolkit model';
+        modelFailureMessage = `Ask AI couldn’t explain this SPL. Check the ${providerName} connection and try again.`;
     } else if (result?.records.length) {
         modelFailureMessage = 'Ask AI couldn’t answer. Use the Searchbase matches below or try Ask AI again.';
     } else {
@@ -861,7 +862,7 @@ export default function AskAi({
             }}
         >
             <ControlGroup label={canAskAi ? 'Message Ask AI' : 'What are you looking for?'} help={canAskAi ? <>
-                {!conversation.length && <>{settings?.provider === 'insights' ? 'Insights AI' : 'AI Toolkit'} receives your question, recent replies, workspace name, time range and selected search definitions.<br /></>}
+                {!conversation.length && <>{settings?.provider === 'standalone' ? 'Standalone AI' : 'AI Toolkit'} receives your question, recent replies, workspace name, time range and selected search definitions.<br /></>}
                 Enter to send. Shift+Enter for a new line.
             </> : 'Results update as you type. Try “WAN packet loss”.'}>
                 {canAskAi ? (
@@ -1186,7 +1187,7 @@ export default function AskAi({
     if (draftOperation === 'save') {activity = 'Saving the search to Searchbase…';}
     if (phase === 'catalogue') {activity = 'Looking for Searchbase matches…';}
     if (phase === 'configuration') {activity = 'Checking configured Nexus Dashboard accounts…';}
-    if (phase === 'receiving') {activity = 'Receiving the answer from Insights AI…';}
+    if (phase === 'receiving') {activity = 'Receiving the answer from Standalone AI…';}
     if (phase === 'checking') {activity = 'Checking draft syntax in Splunk…';}
     if (phase === 'repairing') {activity = 'Splunk rejected the syntax. Asking the model for one correction…';}
     if (phase === 'model') {

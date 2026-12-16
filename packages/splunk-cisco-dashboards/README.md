@@ -14,7 +14,7 @@ networking pillars and workplace scenarios.
 - All seven setup steps share a progress rail and footer. In the optional Ask AI step, expand **Setup instructions** to review connection permissions and Toolkit links. The instructions open automatically for first-time setup.
 - Improved text and input contrast in Ask AI setup when switching between light and dark mode.
 - Ask AI explains time buckets and series columns for simple `timechart` searches with a `by` field. When you request `stats` or `timechart` in a draft, Ask AI omits conflicting aggregations from Searchbase examples.
-- **Ask AI (Preview)** keeps your existing Splunk AI Toolkit connection. Administrators can also select an authorized Insights AI model when Insights Suite for Splunk is available on the same Splunk instance.
+- **Ask AI (Preview)** keeps your existing Splunk AI Toolkit connection. Administrators can also connect directly to local Ollama or an approved OpenAI-compatible service without installing an AI app. Tile explanations distinguish automatic time buckets from fixed intervals.
 - Select a visible workspace tile to explain its SPL directly. You can stop a request and keep editing your question. Ask AI checks supported drafts for syntax and can request one correction. If the correction changes the initial search filters, you keep the original draft.
 - Ask AI now explains questions such as “What does this SPL return?” using the supplied SPL, the preceding draft, or the Searchbase search it just recommended. You can include a time range in the follow-up question.
 

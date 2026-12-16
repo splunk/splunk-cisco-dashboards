@@ -8,7 +8,7 @@ import Link from '@splunk/react-ui/Link';
 import Message from '@splunk/react-ui/Message';
 import Select from '@splunk/react-ui/Select';
 import Text from '@splunk/react-ui/Text';
-import { insightsAccess } from '../services/insightsGateway';
+import { standaloneAccess } from '../services/standaloneGateway';
 import {
     aiToolkitUrl, getAskAiSettings, isValidAiConnection, saveAskAiSettings, testAskAiConnection,
     type AskAiSettings, type AiProvider,
@@ -87,9 +87,9 @@ export default function AskAiSetup() {
     const [settings, setSettings] = useState<AskAiSettings>();
     const [connection, setConnection] = useState('');
     const [provider, setProvider] = useState<AiProvider>('toolkit');
-    const [insightsId, setInsightsId] = useState('');
+    const [standaloneId, setStandaloneId] = useState('');
     const [models, setModels] = useState<string[]>();
-    const [accessError, setAccessError] = useState(false);
+    const [accessError, setAccessError] = useState('');
     const probe = useRef<AbortController>();
     const [busy, setBusy] = useState(false);
     const updating = useRef(false);
@@ -105,7 +105,7 @@ export default function AskAiSetup() {
             }
             setSettings(current);
             setConnection(current.connection);
-            setInsightsId(current.insightsId);
+            setStandaloneId(current.standaloneId);
             setProvider(current.provider);
         }).catch(() => {
             if (mounted) {setError('Ask AI settings could not be loaded. Refresh this page to retry.');}
@@ -118,19 +118,23 @@ export default function AskAiSetup() {
         if (toolkit) {return undefined;}
         const controller = new AbortController();
         setModels(undefined);
-        setAccessError(false);
-        insightsAccess(AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]))
+        setAccessError('');
+        standaloneAccess(AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]))
             .then(({ ids }) => {
                 if (!controller.signal.aborted) {
                     setModels(ids);
-                    setInsightsId((current) => ids.includes(current) ? current : '');
+                    setStandaloneId((current) => ids.includes(current) ? current : '');
                 }
-            }).catch(() => {
-                if (!controller.signal.aborted) {setAccessError(true);}
+            }).catch((reason) => {
+                if (!controller.signal.aborted) {
+                    setAccessError(reason instanceof Error && reason.name === 'AccessDenied'
+                        ? 'Access denied. Ask a Splunk administrator to check your search and ssne_use_ask_ai capabilities.'
+                        : 'Could not reach Standalone AI. Check that Ollama is running on the search head or configure an HTTPS endpoint.');
+                }
             });
         return () => controller.abort();
     }, [toolkit]);
-    const name = toolkit ? connection.trim() : insightsId;
+    const name = toolkit ? connection.trim() : standaloneId;
     const invalidName = toolkit && Boolean(name) && !isValidAiConnection(name);
     const clearMessages = () => {
         setNotice('');
@@ -150,7 +154,7 @@ export default function AskAiSetup() {
         setNotice('');
         try {
             if (enable) {
-                await testAskAiConnection({ provider, connection: connection.trim(), insightsId },
+                await testAskAiConnection({ provider, connection: connection.trim(), standaloneId },
                     AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]));
                 if (controller.signal.aborted) {return;}
                 testing = false;
@@ -159,7 +163,7 @@ export default function AskAiSetup() {
             setSettings(enable ? {
                 ...settings, enabled: true, provider, canUseModel: true,
                 connection: toolkit ? name : settings.connection,
-                insightsId: toolkit ? settings.insightsId : name,
+                standaloneId: toolkit ? settings.standaloneId : name,
             } : { ...settings, enabled: false });
             setNotice(enable ? 'Connection verified. Ask AI is enabled.' : 'Ask AI is disabled. Find searches remains available.');
             if (disablingFromButton) {
@@ -193,8 +197,8 @@ export default function AskAiSetup() {
                     <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext><span className="link-label">Open AI Toolkit</span></Link>
                     <Link appearance="standalone" to="https://splunkbase.splunk.com/app/2890" openInNewContext><span className="link-label">Get AI Toolkit on Splunkbase</span></Link>
                 </div>
-                </> : <p>Use an approved model from Insights Suite for Splunk (iS4S) on this Splunk instance.
-                    Ask your Insights administrator to grant access to the model for each role that needs Ask AI.
+                </> : <p>Use a local Ollama model on the search head or an administrator-configured OpenAI-compatible endpoint.
+                    Grant the <code>ssne_use_ask_ai</code> capability to roles that need access.
                     Select a model below and choose Test and enable.</p>}
                 <p>Ask AI sends your question, recent conversation, workspace name, time range and selected search definitions
                     to the chosen model. A syntax error can trigger one correction request. Indexed events stay in Splunk.</p>
@@ -205,17 +209,18 @@ export default function AskAiSetup() {
         {!settings && !error && <p role="status">Loading Ask AI settings…</p>}
         {settings && <form onSubmit={(event) => { event.preventDefault(); void update(true); }}>
             <p role="status"><strong>Workspace connection</strong><br />
-                {settings.enabled ? <>Ask AI is enabled with {settings.provider === 'toolkit' ? 'AI Toolkit' : 'Insights AI'} using <code>{settings.provider === 'toolkit' ? settings.connection : settings.insightsId}</code>.</> : 'Ask AI is off.'}
+                {settings.enabled ? <>Ask AI is enabled with {settings.provider === 'toolkit' ? 'AI Toolkit' : 'Standalone AI'} using <code>{settings.provider === 'toolkit' ? settings.connection : settings.standaloneId}</code>.</> : 'Ask AI is off.'}
             </p>
             <ControlGroup label="AI provider" help="Only the selected provider receives requests after a successful test.">
                 <Select value={provider} disabled={busy || !settings.writable} elementRef={providerButton}
                     onChange={(_, { value }) => {
                         clearMessages();
                         setModels(undefined);
-                        setProvider(value === 'insights' ? 'insights' : 'toolkit');
+                        setAccessError('');
+                        setProvider(value === 'standalone' ? 'standalone' : 'toolkit');
                     }}>
                     <Select.Option value="toolkit" label="Splunk AI Toolkit" />
-                    <Select.Option value="insights" label="Insights AI (iS4S)" />
+                    <Select.Option value="standalone" label="Standalone AI" />
                 </Select>
             </ControlGroup>
             {toolkit && <p><strong>Your account access</strong><br />
@@ -229,14 +234,14 @@ export default function AskAiSetup() {
                 <Text value={connection} error={invalidName} onChange={(_, { value }) => { clearMessages(); setConnection(value); }} disabled={busy || !settings.writable} />
             </ControlGroup> : <>
                 {!accessError && <p role="status">
-                    {!models && 'Checking Insights AI access…'}
-                    {models?.length === 0 && 'No models are available to your account. Ask your Insights administrator for access.'}
+                    {!models && 'Checking Standalone AI access…'}
+                    {models?.length === 0 && 'No models are available to your account. Check your model configuration and access.'}
                     {models && models.length > 0 && `${models.length} ${models.length === 1 ? 'model is' : 'models are'} available. Choose a model to test.`}
                 </p>}
-                {accessError && <Message role="alert" type="warning">Could not reach Insights AI. Check that iS4S is installed on this Splunk instance and supports AI access.</Message>}
-                {models && models.length > 0 && <ControlGroup label="Insights AI model" help="Only models available to your account are listed.">
-                    <Select value={insightsId} disabled={busy || !settings.writable}
-                        onChange={(_, { value }) => { clearMessages(); setInsightsId(String(value)); }}>
+                {accessError && <Message role="alert" type="warning">{accessError}</Message>}
+                {models && models.length > 0 && <ControlGroup label="Standalone AI model" help="Ollama runs locally on the search head. OpenAI-compatible models use the configured HTTPS host.">
+                    <Select value={standaloneId} disabled={busy || !settings.writable}
+                        onChange={(_, { value }) => { clearMessages(); setStandaloneId(String(value)); }}>
                         <Select.Option value="" label="Choose a model" />
                         {models.map((id) => <Select.Option key={id} value={id} label={id} />)}
                     </Select>

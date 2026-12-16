@@ -20,7 +20,7 @@ function requestData(prompt) {
 }
 
 const gatewayCode = ts.transpileModule(
-  readFileSync(path.resolve(__dirname, "../src/main/webapp/common/services/insightsGateway.ts"), "utf8"),
+  readFileSync(path.resolve(__dirname, "../src/main/webapp/common/services/standaloneGateway.ts"), "utf8"),
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
 ).outputText;
 
@@ -44,7 +44,7 @@ function load({ fetch, oneShot, catalogue = [], username = "codex" } = {}) {
     },
   };
   const gateway = {};
-  imports["./insightsGateway"] = gateway;
+  imports["./standaloneGateway"] = gateway;
   new Function("exports", "require", "fetch", gatewayCode)(gateway, (id) => imports[id], fetch);
   service.gateway = gateway;
   new Function("exports", "require", "fetch", "crypto", outputText)(service, (id) => imports[id], fetch, webcrypto);
@@ -72,7 +72,7 @@ test("model availability requires enabled settings and permission to execute the
     }) });
     assert.deepEqual(await getAskAiSettings(), {
       enabled: true, connection: "approved", writable: true, canUseModel: capabilities.length > 0,
-      provider: "toolkit", insightsId: "", canUseToolkit: capabilities.length > 0,
+      provider: "toolkit", standaloneId: "", canUseToolkit: capabilities.length > 0,
     });
   }
 });
@@ -115,7 +115,7 @@ test("Nexus configuration counts use only the signed-in product account list", a
   }
   const answer = await draftNexusAccountCount(signal);
   assert.match(answer.explanation, /2 configured Nexus Dashboard accounts/);
-  assert.match(answer.search.spl, /splunk_server=local count=0 strict=true\n\| stats count/);
+  assert.match(answer.search.spl, /splunk_server=local count=0 strict=true\n\| eval account=trim\(title\) \| stats dc\(account\)/);
   assert.equal(canValidateDraft(answer.search.spl), true);
   assert.equal(canValidateDraft(answer.search.spl.replace("splunk_server=local", "splunk_server=*")), false);
   await assert.rejects(load({ fetch: async () => ({ ok: false }) }).draftNexusAccountCount(signal), /account list is unavailable/);
@@ -470,10 +470,10 @@ test("follow-up time ranges stay in the question and the most recent recommendat
   assert.match((await askModel(qualified, [], "approved", [], signal)).explanation, /Paste the SPL/);
 });
 
-const toolkit = { provider: "toolkit", connection: "approved", insightsId: "" };
-const insights = { provider: "insights", connection: "do-not-use", insightsId: "team:1" };
+const toolkit = { provider: "toolkit", connection: "approved", standaloneId: "" };
+const standalone = { provider: "standalone", connection: "do-not-use", standaloneId: "ollama:team:1" };
 const signal = () => new AbortController().signal;
-const access = { allowed: true, allowed_llm_ids: ["team:1", "second"], effective_allowed_llm_ids: ["team:1"], effective_profile_id: "ops" };
+const access = { models: ["ollama:team:1"] };
 const completion = (content) => Response.json({ choices: [{ message: { content }, finish_reason: "stop" }] });
 const rejectingParser = () => Response.json({ messages: [{ type: "FATAL", text: "private parser details" }] }, { status: 400 });
 const original = { explanation: "Before", search: { title: "Devices", spl: "index=devices | stats count(" } };
@@ -481,22 +481,22 @@ const corrected = { spl: "index=devices | stats count", explanation: "Counts dev
 const resultRow = (content) => ({ results: [{ ai_result_1: JSON.stringify(content) }] });
 const promptFrom = (search) => decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]);
 
-test("Insights users need a grant for the selected model, independently of the Toolkit capability", async () => {
+test("Standalone users need access for the selected model, independently of the Toolkit capability", async () => {
   for (const [grant, enabled, allowed] of [
-    [access, true, true], [{ ...access, allowed: false }, true, false],
-    [{ ...access, effective_allowed_llm_ids: [] }, true, false], [null, true, false],
+    [access, true, true], [{ models: false }, true, false],
+    [{ models: [] }, true, false], [null, true, false],
     [access, false, false],
   ]) {
     let requests = 0;
     const api = load({ fetch: async (url) => {
-      if (url.startsWith("/splunk_insights/")) {
+      if (url.includes("/scd_ask_ai")) {
         requests += 1;
-        assert.match(url, /llm_id=team%3A1/);
+        assert.match(url, /selected=1/);
         if (!grant) throw new Error("offline");
         return Response.json(grant);
       }
       return Response.json({ entry: [{ content: url.includes("current-context") ? { capabilities: [] }
-        : { provider: "insights", insights_llm_id: "team:1", enabled }, acl: { can_write: false } }] });
+        : { provider: "standalone", standalone_model: "ollama:team:1", enabled }, acl: { can_write: false } }] });
     } });
     const settings = await api.getAskAiSettings();
     assert.equal(settings.canUseModel, allowed);
@@ -514,13 +514,13 @@ test("setup saves only the tested provider and leaves both stored names intact o
     posts.push(Object.fromEntries(init.body));
     return new Response();
   } });
-  await api.saveAskAiSettings("insights", "team:1", true);
+  await api.saveAskAiSettings("standalone", "ollama:team:1", true);
   await api.saveAskAiSettings("toolkit", "old provider", true);
-  await api.saveAskAiSettings("insights", "", false);
-  await assert.rejects(api.saveAskAiSettings("insights", "../bad", true));
+  await api.saveAskAiSettings("standalone", "", false);
+  await assert.rejects(api.saveAskAiSettings("standalone", "../bad", true));
   await assert.rejects(api.saveAskAiSettings("toolkit", 'bad"', true));
   assert.deepEqual(posts, [
-    { enabled: "1", provider: "insights", insights_llm_id: "team:1" },
+    { enabled: "1", provider: "standalone", standalone_model: "ollama:team:1" },
     { enabled: "1", provider: "toolkit", connection: "old provider" },
     { enabled: "0" },
   ]);
@@ -534,43 +534,40 @@ test("unsupported settings and providers never fall through to Toolkit", async (
   assert.equal(calls, 0);
 });
 
-test("Insights connection test uses the grant, same-origin proxy and only a sample prompt", async () => {
+test("Standalone connection test uses model discovery, same-origin proxy and only a sample prompt", async () => {
   const calls = [];
   const api = load({ fetch: async (url, init) => {
     calls.push([url, init]);
     return init.method === "POST" ? completion("OK") : Response.json(access);
   } });
-  await api.testAskAiConnection(insights, signal());
+  await api.testAskAiConnection(standalone, signal());
   assert.equal(calls.length, 2);
-  assert.equal(calls[0][0], "/splunk_insights/ai_access?output_mode=json&llm_id=team%3A1");
+  assert.equal(calls[0][0], "/splunk-cisco-dashboards/scd_ask_ai?discover=1");
   const [url, init] = calls[1];
-  assert.equal(url, "/splunk_insights/ai_proxy/chat/completions");
+  assert.equal(url, "/splunk-cisco-dashboards/scd_ask_ai");
   assert.equal(init.redirect, "error");
   assert.equal(init.credentials, "include");
   assert.match(init.headers.get("content-type"), /application\/json/);
   const body = JSON.parse(init.body);
-  assert.equal(body.llm_id, "team:1");
-  assert.equal(body.requested_profile_id, "ops");
-  assert.equal(body.source_feature, "ask_ai");
-  assert.equal(body.stream, false);
-  assert.equal(body.messages.length, 1);
-  assert.match(body.messages[0].content, /connection test/);
+  assert.equal(body.model, "ollama:team:1");
+  assert.equal(body.test, true);
+  assert.match(body.prompt, /connection test/);
   assert.doesNotMatch(init.body, /do-not-use|question|examples|workspace|password/i);
 });
 
 test("revoked access, invalid grants and proxy failures never send data to another model", async () => {
   let toolkitCalls = 0;
   const requests = [];
-  for (const grant of [{ ...access, allowed: false }, { ...access, effective_allowed_llm_ids: ["second"] },
-    { allowed: "true", allowed_llm_ids: ["team:1"] }, {}, access]) {
+  for (const grant of [{ models: false }, { models: ["ollama:second"] },
+    { models: [null, "bad"] }, {}, access]) {
     const api = load({ oneShot: () => { toolkitCalls++; }, fetch: async (url, init) => {
       if (init.method !== "POST") return Response.json(grant);
       requests.push(url);
       return new Response("private diagnostics", { status: 429 });
     } });
-    await assert.rejects(api.askModel("status", [], insights, [], signal()), /denied|request failed/);
+    await assert.rejects(api.askModel("status", [], standalone, [], signal()), /denied|request failed/);
   }
-  assert.deepEqual(requests, ["/splunk_insights/ai_proxy/chat/completions"]);
+  assert.deepEqual(requests, ["/splunk-cisco-dashboards/scd_ask_ai"]);
   assert.equal(toolkitCalls, 0);
 });
 
@@ -591,11 +588,11 @@ test("split SSE retains UTF-8 and parses a complete draft and its valid citation
   const text = JSON.stringify(packet);
   const events = [];
   const api = streamApi((body) => {
-    assert.equal(body.stream, true);
+    assert.equal(body.test, false);
     return chunked(": start\n\nevent: message\n" + delta(text.slice(0, 18)) + delta(text.slice(18)) + "data: [DONE]");
   });
   const answer = await api.askModel("draft", [{ ownerApp: "test", id: "a", searchName: "orders", description: "", search: "index=orders" }],
-    insights, [], signal(), undefined, undefined, (part) => events.push(part));
+    standalone, [], signal(), undefined, undefined, (part) => events.push(part));
   assert.equal(events[0], text.slice(0, 18));
   assert.equal(events.at(-1), text);
   assert.deepEqual(answer.search, packet.draft);
@@ -608,7 +605,7 @@ test("NDJSON, buffered JSON and full SSE terminate correctly", async () => {
     () => completion("hello!"),
     () => chunked(delta("hello!") + 'data: {"choices":[{"finish_reason":"stop"}]}\n'),
   ]) {
-    assert.equal(await streamApi(respond).invokeModel("check", insights, signal(), () => {}), "hello!");
+    assert.equal(await streamApi(respond).invokeModel("check", standalone, signal(), () => {}), "hello!");
   }
 });
 
@@ -619,7 +616,7 @@ test("partial, oversized, error, truncated and empty responses never become acti
     () => Response.json({ choices: [{ finish_reason: "length", message: { content: "truncated" } }] }),
     () => new Response("x".repeat(2 * 1024 * 1024 + 1)), () => new Response(null),
   ]) {
-    await assert.rejects(streamApi(respond).invokeModel("check", insights, signal()), /Insights AI/);
+    await assert.rejects(streamApi(respond).invokeModel("check", standalone, signal()), /Standalone AI/);
   }
 });
 
@@ -761,3 +758,33 @@ test("explicit stats and timechart requests retain filters but omit conflicting 
     assert.equal(Boolean(sent.truncated), request !== example);
   }
 });
+
+test("retired preview connections are disabled until an administrator selects a provider", async () => {
+  const api = load({fetch: async (url) => {
+    assert.doesNotMatch(url, /splunk_insights|scd_ask_ai/);
+    return Response.json({entry:[{content:{enabled:true,provider:"insights",connection:"approved",capabilities:["apply_ai_commander_command"]}}]});
+  }});
+  assert.equal((await api.getAskAiSettings()).enabled, false);
+});
+
+test("automatic buckets cannot be described as seconds and an explicit span survives", async () => {
+  const api = load({ oneShot: async () => resultRow({explanation: "Groups events into 60‑second buckets. Shows counts by host."}) });
+  const explain = (option) => api.askModel("Explain this tile", [], toolkit, [], signal(),
+    "index=identity | timechart " + option + " count by host");
+  const automatic = await explain("bins=60");
+  assert.match(automatic.explanation, /up to 60 time buckets/);
+  assert.doesNotMatch(automatic.explanation, /second/);
+  assert.match((await explain("span=60s")).explanation, /60s/);
+});
+
+test("a workspace name is not evidence for inventing a data source", async () => {
+  const api = load({ oneShot: async () => resultRow({explanation: "Latency", draft:{title:"Time",spl:"index=lab | stats avg(latency)"}}) });
+  const answer = await api.askModel("What about latency?", [], toolkit, [], signal(), undefined, { workspace:"Lab" });
+  assert.equal(answer.search, undefined);
+  assert.match(answer.explanation, /Which index/);
+});
+
+// Opt in only on a test host. The live suite never runs the generated searches.
+if (process.env.SSNE_TEST_OLLAMA_MODEL) {
+  require("./askAiQuality.test.cjs").runLocalMatrix(load, process.env.SSNE_TEST_OLLAMA_MODEL);
+}
