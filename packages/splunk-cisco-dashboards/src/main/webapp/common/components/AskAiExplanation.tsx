@@ -40,14 +40,16 @@ const Body = styled.div`
         background: ${variables.backgroundColorSection};
     }
 
+    dl, dd { margin: 0; }
+    dd + dt { margin-top: ${variables.spacingSmall}; }
+    dt code, ul[data-fields] code { color: ${variables.syntaxColorKeyword}; }
+
     & ul[data-fields] {
         display: flex;
         flex-wrap: wrap;
         gap: ${variables.spacingXSmall};
         padding: 0;
         list-style: none;
-
-        code { color: ${variables.syntaxColorKeyword}; }
 
         li {
             min-width: 0;
@@ -113,28 +115,53 @@ export default function AskAiExplanation({ text, chart }: { text: string; chart?
     if (!chart) {return <Body>{paragraphs(text)}</Body>;}
     // Sentence splitting can put an existing list number on its own line.
     const narrative = chart.narrative.replace(/^\s*\d+\.\s*\n/gm, '');
-    const [overview, ...steps] = [...narrative.matchAll(/[^\s\n][^\n]*/g)];
-    const stepText = (line: RegExpMatchArray) => inline(line[0].replace(/^(?:\d+[.)]|[-*•])\s+/, ''));
+    const definitions: React.ReactNode[] = [];
+    const limits: React.ReactNode[] = [];
+    const lines: React.ReactNode[] = [];
+    for (const match of narrative.matchAll(/\S[^\n]*/g)) {
+        const line = match[0].replace(/^(?:\d+[.)]|[-*•])\s+/, '');
+        // Only group definitions for a field we can identify in the SPL.
+        const pair = line.match(/^(.+?)(?:\s*:\s*|\s+[–—-]\s+)(.+)$/);
+        const field = pair?.[1].trim().replace(/^(`|\*\*|"|')(.+)\1$/, '$2');
+        if (pair && field && chart.fields.includes(field)) {
+            definitions.push(
+                <React.Fragment key={match.index}>
+                    <dt><code>{field}</code></dt>
+                    <dd>{inline(pair[2])}</dd>
+                </React.Fragment>
+            );
+        } else if (/^(?:limits?|limitations?|caveats?|notes?):/i.test(line)) {
+            limits.push(<li key={match.index}>{inline(line)}</li>);
+        } else {
+            lines.push(lines.length ? <li key={match.index}>{inline(line)}</li> : <p key={match.index}>{inline(line)}</p>);
+        }
+    }
+    const [overview, ...steps] = lines;
     if (!overview && !chart.fields.length) {return <Body>{paragraphs(text)}</Body>;}
     return (
         <Body>
-            {overview && <p>{stepText(overview)}</p>}
+            {overview}
             {chart.fields.length > 0 && (
                 <section>
                     <Heading level={3} variant="title4">Output fields ({chart.fields.length})</Heading>
                     <ul data-fields="" aria-label="Output fields">
                         {chart.fields.map(field => <li key={field}><code>{field}</code></li>)}
                     </ul>
+                    {definitions.length > 0 && (
+                        <CollapsiblePanel appearance="subtle" inset={false} title="What the fields mean">
+                            <dl>{definitions}</dl>
+                        </CollapsiblePanel>
+                    )}
                 </section>
             )}
             {steps.length > 0 && (
                 <section>
                     <Heading level={3} variant="title4">How it works</Heading>
-                    <ol>{steps.map(step => <li key={step.index}>{stepText(step)}</li>)}</ol>
+                    <ol>{steps}</ol>
                 </section>
             )}
             <CollapsiblePanel appearance="subtle" inset={false} title={chart.notes.length > 1 ? 'Time buckets and empty results' : 'Time buckets'}>
-                <ul>{chart.notes.map(note => <li key={note}>{inline(note)}</li>)}</ul>
+                <ul>{chart.notes.map(note => <li key={note}>{inline(note)}</li>)}{limits}</ul>
             </CollapsiblePanel>
         </Body>
     );

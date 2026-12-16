@@ -324,7 +324,11 @@ test("chart replies separate fields, steps and expandable notes without repeatin
   const chart = {
     fields: ["_time", "Failure Rate %", "Region, Site", "LongField".repeat(30)],
     notes: ["Splunk chooses the bucket width.", "With cont=false, timechart leaves gaps unfilled."],
-    narrative: "Counts authentication attempts.\nUse `eval` for the failure flag.\nCompute the percentage.",
+    narrative: [
+      "Counts authentication attempts.", "1.", "Use `eval` for the failure flag.", "2. Compute the percentage.",
+      "`_time`: the timestamp of each bucket.", "**Failure Rate %**: per-bucket percentage.",
+      "Region, Site — site name.", "Limits: some buckets may be empty.",
+    ].join("\n"),
   };
   const ui = await render(t, "AskAi", {
     askModel: async () => ({ explanation: "Plain-text copy", chart }),
@@ -337,8 +341,12 @@ test("chart replies separate fields, steps and expandable notes without repeatin
   assert.deepEqual([...ui.get('ul[aria-label="Output fields"]').children].map(li => li.textContent), chart.fields);
   assert.equal(ui.get("ol").children.length, 2);
   assert.equal(ui.get("ol [data-spl-token=command]").textContent, "eval");
+  await ui.click("What the fields mean");
+  assert.deepEqual([...ui.get("dl").querySelectorAll("dt")].map(dt => dt.textContent), chart.fields.slice(0, 3));
+  assert.equal(ui.get("dd").textContent, "the timestamp of each bucket.");
   await ui.click("Time buckets and empty results");
   assert.match(ui.text(), /timechart leaves gaps unfilled/);
+  assert.match(ui.text(), /Limits: some buckets may be empty/);
 });
 
 test("plain replies format lists, emphasis, and copyable SPL without interpreting HTML or external media", async t => {

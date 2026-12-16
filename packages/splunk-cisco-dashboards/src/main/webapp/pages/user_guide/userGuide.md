@@ -796,7 +796,7 @@ Ask AI can send your question, recent conversation, workspace name, selected tim
 
 In a new workspace chat, choose a tile under **Ask about a visible tile** and select **Explain this tile**, or type your own question. Only eligible Searchbase tiles on the current page appear. Follow up with a request such as “Group this by site instead.” **Clear tile** removes the selected definition from future requests. **New chat** also clears the conversation. **Stop** stops waiting and restores your question if you have not typed a new one. The provider may still complete the request.
 
-For supported charts, review **Output fields** and **How it works** in the reply. Expand **Time buckets and empty results** to check how Splunk handles gaps and fallback rows. Expand **Tile SPL** to compare the explanation with the original search.
+For supported charts, review **Output fields** and **How it works** in the reply. If the reply defines the fields, expand **What the fields mean**. Expand **Time buckets and empty results** to check how Splunk handles gaps and fallback rows. Expand **Tile SPL** to compare the explanation with the original search.
 
 For an event investigation, include a source, an identifier and one calendar day. For example, ask “Show all logs for index=payments status=failed on 2026-12-05.” Ask AI checks a limited set of shared saved searches and dashboards visible to your role. It can run metadata searches and sample field names from up to 100 events in Splunk. It does not run the dashboard searches or send those dashboard definitions or sampled events to the model.
 
