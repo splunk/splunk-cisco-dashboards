@@ -4507,6 +4507,24 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     >;
   }, [insightsWorkspace, sectionTitles]);
 
+  // Use the tile renderer's binding and the current page. Only the definition
+  // of the tile the user chooses is sent, never values or search results.
+  const assistantPanels = useMemo(() => {
+    if (!runtimeSearchbaseById || !runtimeSearchbaseByName) {return [];}
+    return renderMetricConfig.flatMap((cfg) => {
+      if (!visibleMetricIds.has(cfg.id)) {return [];}
+      const record = resolveSearchbaseRecordForConfig(cfg, runtimeSearchbaseById, runtimeSearchbaseByName);
+      if (!record?.search.trim() || record.searchHidden || record.searchInternal ||
+          /^\s*\|?\s*makeresults\b/i.test(record.search)) {return [];}
+      return [{
+        id: cfg.id,
+        title: cfg.label || record.searchName,
+        section: effectiveSectionMeta[cfg.section]?.title || cfg.section,
+        spl: record.search,
+      }];
+    });
+  }, [renderMetricConfig, visibleMetricIds, runtimeSearchbaseById, runtimeSearchbaseByName, effectiveSectionMeta]);
+
   const addTilePickerState = useMemo(() => {
     const pickerSection = addTileSection ?? lastAddTileSection;
     if (!pickerSection) {
@@ -5389,6 +5407,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             showLabel
             context={effectiveTitle}
             contextId={insightsWorkspace.id}
+            panels={assistantPanels}
             range={timeRange}
             canManageWorkspace={canManageWorkspaceConfig}
             destinations={insightsWorkspace.sections.map(({ id, title }) => ({

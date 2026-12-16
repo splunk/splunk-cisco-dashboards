@@ -6,10 +6,12 @@ import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
 import ControlGroup from '@splunk/react-ui/ControlGroup';
 import Link from '@splunk/react-ui/Link';
 import Message from '@splunk/react-ui/Message';
+import Select from '@splunk/react-ui/Select';
 import Text from '@splunk/react-ui/Text';
+import { insightsAccess } from '../services/insightsGateway';
 import {
     aiToolkitUrl, getAskAiSettings, isValidAiConnection, saveAskAiSettings, testAskAiConnection,
-    type AskAiSettings,
+    type AskAiSettings, type AiProvider,
 } from '../services/askAiToolkit';
 
 const SetupSurface = styled.div`
@@ -84,9 +86,14 @@ const SetupSurface = styled.div`
 export default function AskAiSetup() {
     const [settings, setSettings] = useState<AskAiSettings>();
     const [connection, setConnection] = useState('');
+    const [provider, setProvider] = useState<AiProvider>('toolkit');
+    const [insightsId, setInsightsId] = useState('');
+    const [models, setModels] = useState<string[]>();
+    const [accessError, setAccessError] = useState(false);
+    const probe = useRef<AbortController>();
     const [busy, setBusy] = useState(false);
     const updating = useRef(false);
-    const connectionInput = useRef<HTMLInputElement>(null);
+    const providerButton = useRef<HTMLButtonElement>(null);
     const disableButton = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
     const [notice, setNotice] = useState('');
     const [error, setError] = useState('');
@@ -98,35 +105,72 @@ export default function AskAiSetup() {
             }
             setSettings(current);
             setConnection(current.connection);
+            setInsightsId(current.insightsId);
+            setProvider(current.provider);
         }).catch(() => {
             if (mounted) {setError('Ask AI settings could not be loaded. Refresh this page to retry.');}
         });
-        return () => { mounted = false; };
+        return () => { mounted = false; probe.current?.abort(); };
     }, []);
 
+    const toolkit = provider === 'toolkit';
+    useEffect(() => {
+        if (toolkit) {return undefined;}
+        const controller = new AbortController();
+        setModels(undefined);
+        setAccessError(false);
+        insightsAccess(AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]))
+            .then(({ ids }) => {
+                if (!controller.signal.aborted) {
+                    setModels(ids);
+                    setInsightsId((current) => ids.includes(current) ? current : '');
+                }
+            }).catch(() => {
+                if (!controller.signal.aborted) {setAccessError(true);}
+            });
+        return () => controller.abort();
+    }, [toolkit]);
+    const name = toolkit ? connection.trim() : insightsId;
+    const invalidName = toolkit && Boolean(name) && !isValidAiConnection(name);
+    const clearMessages = () => {
+        setNotice('');
+        setError('');
+    };
+    const ready = toolkit ? settings?.canUseToolkit && isValidAiConnection(name) : models?.includes(name);
+
     async function update(enable: boolean) {
-        const name = connection.trim();
-        if (updating.current || !settings?.writable ||
-            (enable && (!settings.canUseModel || !isValidAiConnection(name)))) {return;}
+        if (updating.current || !settings?.writable || (enable && !ready)) {return;}
+        const controller = new AbortController();
+        probe.current = controller;
+        let testing = enable;
         const disablingFromButton = !enable && document.activeElement === disableButton.current;
         updating.current = true;
         setBusy(true);
         setError('');
         setNotice('');
         try {
-            if (enable) {await testAskAiConnection(name);}
-            await saveAskAiSettings(enable ? name : settings?.connection || '', enable);
-            setSettings((current) => current && ({ ...current, enabled: enable, connection: enable ? name : current.connection }));
+            if (enable) {
+                await testAskAiConnection({ provider, connection: connection.trim(), insightsId },
+                    AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]));
+                if (controller.signal.aborted) {return;}
+                testing = false;
+            }
+            await saveAskAiSettings(provider, name, enable);
+            setSettings(enable ? {
+                ...settings, enabled: true, provider, canUseModel: true,
+                connection: toolkit ? name : settings.connection,
+                insightsId: toolkit ? settings.insightsId : name,
+            } : { ...settings, enabled: false });
             setNotice(enable ? 'Connection verified. Ask AI is enabled.' : 'Ask AI is disabled. Find searches remains available.');
             if (disablingFromButton) {
                 requestAnimationFrame(() => {
-                    if (document.activeElement === document.body) {connectionInput.current?.focus();}
+                    if (document.activeElement === document.body) {providerButton.current?.focus();}
                 });
             }
         } catch {
-            setError(enable
-                ? 'Ask AI could not be enabled. Check the AI Toolkit connection name, model availability, and your permissions.'
-                : 'Ask AI could not be disabled. Check your Splunk permissions.');
+            setError(testing
+                ? 'The model test failed. Check availability and your access to the connection. The settings are unchanged.'
+                : 'Could not confirm the change. Refresh this page to check your settings and permissions.');
         } finally {
             updating.current = false;
             setBusy(false);
@@ -138,6 +182,7 @@ export default function AskAiSetup() {
             title="Setup instructions" defaultOpen={!settings?.enabled}>
             <div className="ask-ai-instructions">
                 <p>Ask AI is optional. Find searches is available whether Ask AI is on or off.</p>
+                {toolkit ? <>
                 <ol>
                     <li><strong>Choose a model.</strong> Install Splunk AI Toolkit if needed. In Connections, create or select an approved LLM connection.</li>
                     <li><strong>Share the connection.</strong> Open Edit permissions, set sharing to <strong>App</strong>, grant <strong>Read</strong> to each role that needs Ask AI, and save.</li>
@@ -148,7 +193,11 @@ export default function AskAiSetup() {
                     <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext><span className="link-label">Open AI Toolkit</span></Link>
                     <Link appearance="standalone" to="https://splunkbase.splunk.com/app/2890" openInNewContext><span className="link-label">Get AI Toolkit on Splunkbase</span></Link>
                 </div>
-                <p>Ask AI sends the user’s question and selected search definitions to the approved model. Indexed events stay in Splunk.</p>
+                </> : <p>Use an approved model from Insights Suite for Splunk (iS4S) on this Splunk instance.
+                    Ask your Insights administrator to grant access to the model for each role that needs Ask AI.
+                    Select a model below and choose Test and enable.</p>}
+                <p>Ask AI sends your question, recent conversation, workspace name, time range and selected search definitions
+                    to the chosen model. A syntax error can trigger one correction request. Indexed events stay in Splunk.</p>
             </div>
         </CollapsiblePanel>}
         {error && <Message type="error" role="alert">{error}</Message>}
@@ -156,22 +205,48 @@ export default function AskAiSetup() {
         {!settings && !error && <p role="status">Loading Ask AI settings…</p>}
         {settings && <form onSubmit={(event) => { event.preventDefault(); void update(true); }}>
             <p role="status"><strong>Workspace connection</strong><br />
-                {settings.enabled ? <>Ask AI is enabled with <code>{settings.connection}</code>.</> : 'Ask AI is off for this workspace.'}
+                {settings.enabled ? <>Ask AI is enabled with {settings.provider === 'toolkit' ? 'AI Toolkit' : 'Insights AI'} using <code>{settings.provider === 'toolkit' ? settings.connection : settings.insightsId}</code>.</> : 'Ask AI is off.'}
             </p>
-            <p><strong>Your account access</strong><br />
-                {settings.canUseModel
+            <ControlGroup label="AI provider" help="Only the selected provider receives requests after a successful test.">
+                <Select value={provider} disabled={busy || !settings.writable} elementRef={providerButton}
+                    onChange={(_, { value }) => {
+                        clearMessages();
+                        setModels(undefined);
+                        setProvider(value === 'insights' ? 'insights' : 'toolkit');
+                    }}>
+                    <Select.Option value="toolkit" label="Splunk AI Toolkit" />
+                    <Select.Option value="insights" label="Insights AI (iS4S)" />
+                </Select>
+            </ControlGroup>
+            {toolkit && <p><strong>Your account access</strong><br />
+                {settings.canUseToolkit
                     ? 'You have permission to run the AI Toolkit command. To use a model, you also need access to its connection in AI Toolkit.'
                     : <>Your account is missing the <code>apply_ai_commander_command</code> capability. Ask your administrator to grant it to your role and confirm that your role has Read access to the model connection in AI Toolkit.</>}
-            </p>
+            </p>}
             {!settings.writable && <p>Only an app administrator can change these settings.</p>}
-            <ControlGroup label="AI Toolkit connection name" help="Enter the name as it appears in AI Toolkit Connections.">
-                <Text inputRef={connectionInput} value={connection} onChange={(_, { value }) => setConnection(value)} disabled={busy || !settings.writable} />
-            </ControlGroup>
+            {toolkit ? <ControlGroup label="AI Toolkit connection name" help="Enter the name as it appears in AI Toolkit Connections."
+                error={invalidName ? 'Start with a letter or number. Use up to 80 letters, numbers, spaces, periods, underscores or hyphens.' : undefined}>
+                <Text value={connection} error={invalidName} onChange={(_, { value }) => { clearMessages(); setConnection(value); }} disabled={busy || !settings.writable} />
+            </ControlGroup> : <>
+                {!accessError && <p role="status">
+                    {!models && 'Checking Insights AI access…'}
+                    {models?.length === 0 && 'No models are available to your account. Ask your Insights administrator for access.'}
+                    {models && models.length > 0 && `${models.length} ${models.length === 1 ? 'model is' : 'models are'} available. Choose a model to test.`}
+                </p>}
+                {accessError && <Message role="alert" type="warning">Could not reach Insights AI. Check that iS4S is installed on this Splunk instance and supports AI access.</Message>}
+                {models && models.length > 0 && <ControlGroup label="Insights AI model" help="Only models available to your account are listed.">
+                    <Select value={insightsId} disabled={busy || !settings.writable}
+                        onChange={(_, { value }) => { clearMessages(); setInsightsId(String(value)); }}>
+                        <Select.Option value="" label="Choose a model" />
+                        {models.map((id) => <Select.Option key={id} value={id} label={id} />)}
+                    </Select>
+                </ControlGroup>}
+            </>}
 
             <div className="ask-ai-actions">
                 <Button appearance="primary" aria-describedby="ask-ai-save-help" label={busy ? 'Working…' : 'Test and enable'} type="submit"
-                    disabled={busy || !settings.writable || !settings.canUseModel || !isValidAiConnection(connection.trim())} />
-                <span id="ask-ai-save-help">Saves immediately after a successful test.</span>
+                    disabled={busy || !settings.writable || !ready} />
+                <span id="ask-ai-save-help">Tests with a sample prompt and saves the connection for all workspaces on success.</span>
             </div>
             {settings.enabled && <div className="ask-ai-actions"><Button appearance="secondary" label="Disable Ask AI" elementRef={disableButton} disabled={busy || !settings.writable}
                     onClick={() => { void update(false); }} /></div>}

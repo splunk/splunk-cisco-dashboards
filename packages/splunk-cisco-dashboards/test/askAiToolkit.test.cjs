@@ -11,6 +11,11 @@ const source = readFileSync(path.resolve(__dirname, "../src/main/webapp/common/s
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 });
+const gatewayCode = ts.transpileModule(
+  readFileSync(path.resolve(__dirname, "../src/main/webapp/common/services/insightsGateway.ts"), "utf8"),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+).outputText;
+
 function load({ fetch, oneShot, catalogue = [], username = "codex" } = {}) {
   const service = {};
   const imports = {
@@ -30,6 +35,10 @@ function load({ fetch, oneShot, catalogue = [], username = "codex" } = {}) {
       getSearchbaseCatalogue: async () => catalogue,
     },
   };
+  const gateway = {};
+  imports["./insightsGateway"] = gateway;
+  new Function("exports", "require", "fetch", gatewayCode)(gateway, (id) => imports[id], fetch);
+  service.gateway = gateway;
   new Function("exports", "require", "fetch", "crypto", outputText)(service, (id) => imports[id], fetch, webcrypto);
   return service;
 }
@@ -55,6 +64,7 @@ test("model availability requires enabled settings and permission to execute the
     }) });
     assert.deepEqual(await getAskAiSettings(), {
       enabled: true, connection: "approved", writable: true, canUseModel: capabilities.length > 0,
+      provider: "toolkit", insightsId: "", canUseToolkit: capabilities.length > 0,
     });
   }
 });
@@ -447,4 +457,243 @@ test("follow-up time ranges stay in the question and the most recent recommendat
   await askModel(qualified + "\n" + draft, [], "approved", history, signal);
   assert.equal(payloads.at(-1).selectedSpl, draft);
   assert.match((await askModel(qualified, [], "approved", [], signal)).explanation, /Paste the SPL/);
+});
+
+const toolkit = { provider: "toolkit", connection: "approved", insightsId: "" };
+const insights = { provider: "insights", connection: "do-not-use", insightsId: "team:1" };
+const signal = () => new AbortController().signal;
+const access = { allowed: true, allowed_llm_ids: ["team:1", "second"], effective_allowed_llm_ids: ["team:1"], effective_profile_id: "ops" };
+const completion = (content) => Response.json({ choices: [{ message: { content }, finish_reason: "stop" }] });
+const rejectingParser = () => Response.json({ messages: [{ type: "FATAL", text: "private parser details" }] }, { status: 400 });
+const original = { explanation: "Before", search: { title: "Devices", spl: "index=devices | stats count(" } };
+const corrected = { spl: "index=devices | stats count", explanation: "Counts devices." };
+const resultRow = (content) => ({ results: [{ ai_result_1: JSON.stringify(content) }] });
+const promptFrom = (search) => decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]);
+
+test("Insights users need a grant for the selected model, independently of the Toolkit capability", async () => {
+  for (const [grant, enabled, allowed] of [
+    [access, true, true], [{ ...access, allowed: false }, true, false],
+    [{ ...access, effective_allowed_llm_ids: [] }, true, false], [null, true, false],
+    [access, false, false],
+  ]) {
+    let requests = 0;
+    const api = load({ fetch: async (url) => {
+      if (url.startsWith("/splunk_insights/")) {
+        requests += 1;
+        assert.match(url, /llm_id=team%3A1/);
+        if (!grant) throw new Error("offline");
+        return Response.json(grant);
+      }
+      return Response.json({ entry: [{ content: url.includes("current-context") ? { capabilities: [] }
+        : { provider: "insights", insights_llm_id: "team:1", enabled }, acl: { can_write: false } }] });
+    } });
+    const settings = await api.getAskAiSettings();
+    assert.equal(settings.canUseModel, allowed);
+    assert.equal(settings.canUseToolkit, false);
+    assert.equal(settings.writable, false);
+    assert.equal(requests, Number(enabled));
+  }
+});
+
+test("setup saves only the tested provider and leaves both stored names intact on disable", async () => {
+  const posts = [];
+  const api = load({ fetch: async (url, init) => {
+    assert.equal(url, "/splunk-cisco-dashboards/configs/conf-ask_ai/model?output_mode=json");
+    assert.equal(init.method, "POST");
+    posts.push(Object.fromEntries(init.body));
+    return new Response();
+  } });
+  await api.saveAskAiSettings("insights", "team:1", true);
+  await api.saveAskAiSettings("toolkit", "old provider", true);
+  await api.saveAskAiSettings("insights", "", false);
+  await assert.rejects(api.saveAskAiSettings("insights", "../bad", true));
+  await assert.rejects(api.saveAskAiSettings("toolkit", 'bad"', true));
+  assert.deepEqual(posts, [
+    { enabled: "1", provider: "insights", insights_llm_id: "team:1" },
+    { enabled: "1", provider: "toolkit", connection: "old provider" },
+    { enabled: "0" },
+  ]);
+});
+
+test("unsupported settings and providers never fall through to Toolkit", async () => {
+  let calls = 0;
+  const api = load({ oneShot: () => { calls++; }, fetch: async () => Response.json({ entry: [{ content: { provider: "other" } }] }) });
+  await assert.rejects(api.getAskAiSettings(), /Unknown/);
+  await assert.rejects(api.invokeModel("hello", { ...toolkit, provider: "other" }, signal()), /Unknown/);
+  assert.equal(calls, 0);
+});
+
+test("Insights connection test uses the grant, same-origin proxy and only a sample prompt", async () => {
+  const calls = [];
+  const api = load({ fetch: async (url, init) => {
+    calls.push([url, init]);
+    return init.method === "POST" ? completion("OK") : Response.json(access);
+  } });
+  await api.testAskAiConnection(insights, signal());
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0][0], "/splunk_insights/ai_access?output_mode=json&llm_id=team%3A1");
+  const [url, init] = calls[1];
+  assert.equal(url, "/splunk_insights/ai_proxy/chat/completions");
+  assert.equal(init.redirect, "error");
+  assert.equal(init.credentials, "include");
+  assert.match(init.headers.get("content-type"), /application\/json/);
+  const body = JSON.parse(init.body);
+  assert.equal(body.llm_id, "team:1");
+  assert.equal(body.requested_profile_id, "ops");
+  assert.equal(body.source_feature, "ask_ai");
+  assert.equal(body.stream, false);
+  assert.equal(body.messages.length, 1);
+  assert.match(body.messages[0].content, /connection test/);
+  assert.doesNotMatch(init.body, /do-not-use|question|examples|workspace|password/i);
+});
+
+test("revoked access, invalid grants and proxy failures never send data to another model", async () => {
+  let toolkitCalls = 0;
+  const requests = [];
+  for (const grant of [{ ...access, allowed: false }, { ...access, effective_allowed_llm_ids: ["second"] },
+    { allowed: "true", allowed_llm_ids: ["team:1"] }, {}, access]) {
+    const api = load({ oneShot: () => { toolkitCalls++; }, fetch: async (url, init) => {
+      if (init.method !== "POST") return Response.json(grant);
+      requests.push(url);
+      return new Response("private diagnostics", { status: 429 });
+    } });
+    await assert.rejects(api.askModel("status", [], insights, [], signal()), /denied|request failed/);
+  }
+  assert.deepEqual(requests, ["/splunk_insights/ai_proxy/chat/completions"]);
+  assert.equal(toolkitCalls, 0);
+});
+
+function chunked(body, mime = "text/event-stream") {
+  const bytes = new TextEncoder().encode(body);
+  return new Response(new ReadableStream({ start(controller) {
+    for (let i = 0; i < bytes.length; i++) controller.enqueue(bytes.subarray(i, i + 1));
+    controller.close();
+  } }), { headers: { "Content-Type": mime } });
+}
+
+const streamApi = (respond) => load({ fetch: async (url, init) => init.method === "POST"
+  ? respond(JSON.parse(init.body)) : Response.json(access) });
+const delta = (content) => "data: " + JSON.stringify({ choices: [{ delta: { content } }] }) + "\r\n\r\n";
+
+test("split SSE retains UTF-8 and parses a complete draft and its valid citation only at the end", async () => {
+  const packet = { explanation: "Café 日本", citation: 1, draft: { title: "Café", spl: "index=orders | timechart count" } };
+  const text = JSON.stringify(packet);
+  const events = [];
+  const api = streamApi((body) => {
+    assert.equal(body.stream, true);
+    return chunked(": start\n\nevent: message\n" + delta(text.slice(0, 18)) + delta(text.slice(18)) + "data: [DONE]");
+  });
+  const answer = await api.askModel("draft", [{ ownerApp: "test", id: "a", searchName: "orders", description: "", search: "index=orders" }],
+    insights, [], signal(), undefined, undefined, (part) => events.push(part));
+  assert.equal(events[0], text.slice(0, 18));
+  assert.equal(events.at(-1), text);
+  assert.deepEqual(answer.search, packet.draft);
+  assert.deepEqual(answer.source, { ownerApp: "test", id: "a" });
+});
+
+test("NDJSON, buffered JSON and full SSE terminate correctly", async () => {
+  for (const respond of [
+    () => chunked('{"response":"hello"}\n{"message":{"content":"!"},"done":true}', "application/x-ndjson"),
+    () => completion("hello!"),
+    () => chunked(delta("hello!") + 'data: {"choices":[{"finish_reason":"stop"}]}\n'),
+  ]) {
+    assert.equal(await streamApi(respond).invokeModel("check", insights, signal(), () => {}), "hello!");
+  }
+});
+
+test("partial, oversized, error, truncated and empty responses never become actions", async () => {
+  for (const respond of [
+    () => chunked(delta("unfinished")), () => chunked(delta("unfinished") + 'data: {"error":"internal"}\n'),
+    () => chunked("data: [DONE]"), () => completion("x".repeat(65537)),
+    () => Response.json({ choices: [{ finish_reason: "length", message: { content: "truncated" } }] }),
+    () => new Response("x".repeat(2 * 1024 * 1024 + 1)), () => new Response(null),
+  ]) {
+    await assert.rejects(streamApi(respond).invokeModel("check", insights, signal()), /Insights AI/);
+  }
+});
+
+test("tile explanation uses exact SPL once, ignores other examples and excludes data, tokens and dispatch metadata", async () => {
+  const spl = "index=wireless | timechart avg(loss) by site";
+  const context = { workspace: "Campus", range: { earliest: "-2h", latest: "now", token: "secret" },
+    panel: { title: "Loss", section: "Links", spl, id: "secret", results: ["secret"] }, data: "secret" };
+  const prompts = [];
+  const api = load({ oneShot: async ({ search }) => {
+    const prompt = promptFrom(search);
+    assert.doesNotMatch(prompt, /secret/);
+    prompts.push(JSON.parse(prompt.split("\n").at(-1)));
+    return resultRow({ explanation: "Time buckets by site", citation: 1, draft: original.search });
+  } });
+  const answer = await api.askModel("Explain this tile and its output fields.", [{ searchName: "secret" }], toolkit, [], signal(), undefined, context);
+  assert.equal(answer.search, undefined);
+  assert.deepEqual(prompts[0].examples, []);
+  assert.equal(prompts[0].selectedSpl, spl);
+  assert.deepEqual(prompts[0].context, { workspace: "Campus", earliest: "-2h", latest: "now", panel: { title: "Loss", section: "Links" } });
+  await api.askModel("Now group by region", [], toolkit, [{ question: "Explain this tile", answer }], signal(), undefined, context);
+  assert.equal(prompts[1].context.panel.spl, spl);
+  assert.equal(prompts[1].conversation.length, 1);
+  await api.askModel("What does this SPL return?", [], toolkit, [{ question: "Explain this tile", answer }], signal(), undefined, context);
+  assert.equal(prompts[2].selectedSpl, spl);
+});
+
+test("eligible generated drafts get a parse-only check, with no model call or search dispatch", async () => {
+  const requests = [];
+  const api = load({ fetch: async (url, init) => {
+    requests.push(url);
+    assert.equal(init.body.get("parse_only"), "true");
+    return new Response();
+  } });
+  const answer = { ...original, search: { ...original.search, spl: corrected.spl } };
+  assert.deepEqual(await api.checkGeneratedDraft(answer, "count", toolkit, signal(), () => {}), { answer, check: "valid" });
+  for (const skip of [{ explanation: "clarify" }, { ...original, search: { spl: "index=devices | outputlookup results.csv" } }]) {
+    assert.deepEqual(await api.checkGeneratedDraft(skip, "count", toolkit, signal(), () => {}), { answer: skip });
+  }
+  assert.deepEqual(requests, ["/splunk-cisco-dashboards/search/v2/parser"]);
+});
+
+test("repair checks the replacement once, retains the title, and never sends parser diagnostics", async () => {
+  const phases = [];
+  let checks = 0, calls = 0;
+  const api = load({
+    fetch: async () => (++checks === 1 ? rejectingParser() : new Response()),
+    oneShot: async ({ search }) => {
+      calls++;
+      assert.doesNotMatch(promptFrom(search), /private parser details/);
+      return resultRow(corrected);
+    },
+  });
+  const fixed = await api.checkGeneratedDraft(original, "count", toolkit, signal(), (phase) => phases.push(phase));
+  assert.equal(fixed.check, "corrected");
+  assert.equal(fixed.answer.search.title, "Devices");
+  assert.equal(fixed.answer.search.spl, corrected.spl);
+  assert.match(fixed.answer.explanation, /index=devices/);
+  assert.deepEqual(phases, ["checking", "repairing", "checking"]);
+  assert.equal(checks, 2);
+  assert.equal(calls, 1);
+});
+
+test("unsafe, empty or still invalid corrections preserve the user's draft and never loop", async () => {
+  for (const spl of ["", "index=devices | delete", "index=* | stats count", "index=devices | stats count)", "\x60index_other\x60 | stats count", original.search.spl]) {
+    let calls = 0, checks = 0;
+    const api = load({ fetch: async () => { checks++; return rejectingParser(); },
+      oneShot: async () => { calls++; return resultRow({ ...corrected, spl }); } });
+    const result = await api.checkGeneratedDraft(original, "count", toolkit, signal(), () => {});
+    assert.deepEqual(result, { answer: original, check: "invalid" });
+    assert.equal(calls, 1);
+    assert.equal(checks, spl.endsWith(")") ? 2 : 1);
+  }
+});
+
+test("transport failure, access denied, bad gateway, and cancellation never trigger repair", async () => {
+  let calls = 0;
+  for (const status of [0, 400, 403, 500]) {
+    const api = load({ fetch: async () => { if (!status) throw Error("offline"); return new Response("not splunk", { status }); },
+      oneShot: async () => { calls++; } });
+    const result = await api.checkGeneratedDraft(original, "count", toolkit, signal(), () => {});
+    assert.deepEqual(result, { answer: original, check: "unavailable" });
+  }
+  const controller = new AbortController();
+  controller.abort();
+  const api = load({ fetch: rejectingParser, oneShot: async () => { calls++; } });
+  await assert.rejects(api.checkGeneratedDraft(original, "count", toolkit, controller.signal, () => {}), /abort/i);
+  assert.equal(calls, 0);
 });

@@ -23,9 +23,9 @@ import { Sparkles } from '@/common/icons/SuiIcon';
 import { isSearchBaseInstalled } from '@/common/lib/searchbase';
 import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import {
-    askModel, canValidateDraft, createAskAiDraftId, draftNexusAccountCount, explainSimpleStats, getAskAiSettings, isNexusAccountCountQuestion,
+    askModel, canValidateDraft, checkGeneratedDraft, createAskAiDraftId, draftNexusAccountCount, explainSimpleStats, getAskAiSettings, isNexusAccountCountQuestion,
     saveDraftToSearchbase, validateDraft,
-    type AskAiSettings, type AssistantTurn,
+    type AskAiSettings, type AssistantTurn, type AssistantPanel, type DraftCheck,
 } from '@/common/services/askAiToolkit';
 import { ASK_SEARCHBASE_QUESTION_LIMIT, rankAssistantSearchMatches, rankSearchbaseMatches } from '@/common/services/askSearchbase';
 import { getSearchbaseCatalogue, type SearchbaseRecord } from '@/common/services/searchbaseCatalogue';
@@ -101,6 +101,11 @@ const ChatComposer = styled.div`
     min-width: 0;
     padding: ${variables.spacingLarge} ${variables.spacingXLarge};
     border-bottom: 1px solid ${variables.borderColorWeak};
+
+    & strong {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
 
     @media (height <= 420px) {
         box-sizing: border-box;
@@ -205,6 +210,7 @@ interface AskAiProps {
     context: string;
     contextId?: string;
     range?: SplunkSearchTimeRange & { label?: string };
+    panels?: readonly (AssistantPanel & { id: string })[];
     destinations?: readonly Destination[];
     canManageWorkspace?: boolean;
     showLabel?: boolean;
@@ -246,6 +252,8 @@ interface DraftReview {
 interface ChatTurn extends AssistantTurn {
     id: number;
     modelFailed?: boolean;
+    check?: DraftCheck;
+    panel?: AssistantPanel;
     explanationSpl?: string;
     recommendation?: SearchbaseRecord;
     draftReference?: SearchbaseRecord;
@@ -291,6 +299,7 @@ function draftMetadata(turn: ChatTurn) {
 export default function AskAi({
     context,
     contextId = context,
+    panels,
     range,
     destinations,
     canManageWorkspace = false,
@@ -316,7 +325,9 @@ export default function AskAi({
     const latestReplyHeading = useRef<HTMLHeadingElement>(null);
     const conversationSequence = useRef(0);
     const [result, setResult] = useState<Result | null>(null);
-    const [phase, setPhase] = useState<'catalogue' | 'configuration' | 'model' | null>(null);
+    const [panelId, setPanelId] = useState('');
+    const selectedPanel = panels?.find((panel) => panel.id === panelId);
+    const [phase, setPhase] = useState<'catalogue' | 'configuration' | 'model' | 'receiving' | 'checking' | 'repairing' | null>(null);
     const loading = phase !== null;
     const [classifications, setClassifications] = useState<Map<string, Set<string>>>(new Map());
 
@@ -420,10 +431,21 @@ export default function AskAi({
         return () => { active = false; };
     }, [open]);
     useEffect(() => {
+        if (activeContext.current !== contextId) {
+            pending.current = null;
+            modelRequest.current?.abort();
+            cancelFinderTimer();
+            setPhase(null);
+            setConversation([]);
+            setQuestion('');
+            setPanelId('');
+            setResult(null);
+            setShowCatalogMatches(false);
+        }
         activeContext.current = contextId;
         setDestinationId('');
         setFeedback(null);
-    }, [contextId]);
+    }, [contextId, cancelFinderTimer]);
 
     async function findMatches(query: string, useModel = false, selectedSpl?: string) {
         const submitted = query.trim();
@@ -441,6 +463,14 @@ export default function AskAi({
         const turnId = modelMode ? conversationSequence.current : undefined;
         const retrying = currentTurn?.modelFailed && submitted === currentTurn.question;
         const explanationSpl = selectedSpl ?? (retrying ? currentTurn.explanationSpl : undefined);
+        const panel = explanationSpl === undefined ? selectedPanel : undefined;
+        if (modelMode && panel && JSON.stringify(panel.spl).length > 9000) {
+            setFeedback({ text: 'This tile’s SPL is too long to send in full. Choose another tile or ask without a tile.', error: true });
+            pending.current = null;
+            return;
+        }
+        const controller = new AbortController();
+        modelRequest.current = controller;
         const countNexusAccounts = Boolean(modelMode && explanationSpl === undefined && isNexusAccountCountQuestion(submitted));
         if (countNexusAccounts) {
             setPhase('configuration');
@@ -455,7 +485,7 @@ export default function AskAi({
         if (turnId !== undefined) {
             setConversation((turns) => [
                 ...(retrying ? turns.slice(0, -1) : turns),
-                { id: turnId, question: submitted, explanationSpl },
+                { id: turnId, question: submitted, explanationSpl, panel },
             ].slice(-CHAT_TURN_LIMIT));
             if (selectedSpl === undefined) {setQuestion('');}
             chatInput.current?.focus({ preventScroll: selectedSpl === undefined });
@@ -464,7 +494,7 @@ export default function AskAi({
         }
         try {
             if (countNexusAccounts) {
-                const response = await draftNexusAccountCount(AbortSignal.timeout(15000));
+                const response = await draftNexusAccountCount(AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]));
                 if (pending.current === request) {
                     setConversation((turns) => turns.map((turn) => turn.id === turnId
                         ? { ...turn, answer: response }
@@ -473,7 +503,13 @@ export default function AskAi({
                 return;
             }
             const catalogue = explanationSpl === undefined
-                ? await getSearchbaseCatalogue({ allApps: true, includeHidden: true })
+                ? await getSearchbaseCatalogue({ allApps: true, includeHidden: true }).catch((error) => {
+                    if (!modelMode) {throw error;}
+                    if (pending.current === request) {
+                        setFeedback({ error: true, text: 'Searchbase is unavailable. Ask AI will answer without catalog examples.' });
+                    }
+                    return [];
+                })
                 : [];
             if (pending.current === request) {
                 const ranked = rankSearchbaseMatches(catalogue, submitted);
@@ -491,8 +527,6 @@ export default function AskAi({
                     setResult({ question: submitted, records, ambiguousIds, visibleCount: Math.min(RESULT_BATCH_SIZE, records.length) });
                 }
                 if (modelMode && turnId !== undefined && assistantMatches) {
-                    const controller = new AbortController();
-                    modelRequest.current = controller;
                     try {
                         const examples = assistantMatches.examples.slice(0, conversation.length ? 3 : 5);
                         // Reserve context for the previous answer when refining a search.
@@ -504,11 +538,18 @@ export default function AskAi({
                             if (!examples.includes(record)) {examples.push(record);}
                         }
                         setPhase('model');
-                        const response = await askModel(
-                            submitted, examples, modelMode.connection, conversation.map(conversationTurn),
+                        const onPhase = (step: 'checking' | 'repairing' | 'receiving') => {
+                            if (pending.current === request) {setPhase(step);}
+                        };
+                        const initial = await askModel(
+                            submitted, examples, modelMode, conversation.map(conversationTurn),
                             AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
-                            explanationSpl,
+                            explanationSpl, { workspace: context, range, panel }, () => onPhase('receiving'),
                         );
+                        if (pending.current !== request) {return;}
+                        const { answer: response, check } = await checkGeneratedDraft(
+                            initial, submitted, modelMode, AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]), onPhase,
+                        ).catch(() => ({ answer: initial, check: 'unavailable' as const }));
                         if (pending.current !== request) {
                             return;
                         }
@@ -536,7 +577,7 @@ export default function AskAi({
                             });
                         }
                         setConversation((turns) => turns.map((turn) => turn.id === turnId
-                            ? { ...turn, answer: response, recommendation, draftReference: recommendation ?? records[0] }
+                            ? { ...turn, answer: response, check, recommendation, draftReference: recommendation ?? records[0] }
                             : turn));
                     } catch {
                         if (pending.current === request) {
@@ -696,7 +737,19 @@ export default function AskAi({
         }
     }
 
+    const stopRequest = () => {
+        pending.current = null;
+        modelRequest.current?.abort();
+        modelRequest.current = null;
+        setPhase(null);
+        setQuestion((typed) => typed || currentTurn?.question || '');
+        setConversation((turns) => turns.slice(0, -1));
+        setShowCatalogMatches(Boolean(result?.records.length));
+        chatInput.current?.focus({ preventScroll: true });
+    };
+
     const clear = () => {
+        setPanelId('');
         cancelFinderTimer();
         pending.current = null;
         setPhase(null);
@@ -798,7 +851,7 @@ export default function AskAi({
             }}
         >
             <ControlGroup label={canAskAi ? 'Message Ask AI' : 'What are you looking for?'} help={canAskAi ? <>
-                {!conversation.length && <>Questions, recent replies, and selected Searchbase examples go to the configured model.<br /></>}
+                {!conversation.length && <>{settings?.provider === 'insights' ? 'Insights AI' : 'AI Toolkit'} receives your question, recent replies, workspace name, time range and selected search definitions.<br /></>}
                 Enter to send. Shift+Enter for a new line.
             </> : 'Results update as you type. Try “WAN packet loss”.'}>
                 {canAskAi ? (
@@ -958,11 +1011,20 @@ export default function AskAi({
             </Content>
         );
 
+        const syntax = draftReview?.editedSpl === undefined ? turn.check : undefined;
         let draftStatus;
         if (draftReview?.saved) {
             draftStatus = `Saved “${draftTitle}” to Searchbase.`;
         } else if (draftReview?.validatedSpl) {
             draftStatus = 'SPL syntax validated';
+        } else if (syntax === 'corrected') {
+            draftStatus = 'AI corrected the draft. Splunk accepted the syntax. Review before running.';
+        } else if (syntax === 'valid') {
+            draftStatus = 'Splunk accepted the syntax. Review the draft before running.';
+        } else if (syntax === 'invalid') {
+            draftStatus = 'Splunk rejected the syntax. Edit the draft before running.';
+        } else if (syntax === 'unavailable') {
+            draftStatus = 'Couldn’t check the syntax. Try Validate SPL or review the draft manually.';
         } else if (canValidate) {
             draftStatus = 'Draft SPL';
         } else {
@@ -993,7 +1055,7 @@ export default function AskAi({
                                     range, draftReview?.saved?.dispatchContext ?? (requiresManualReview ? 'search' : undefined))}>
                                 Open in Search
                             </Link>
-                            {canValidate && !draftReview?.validatedSpl && !draftReview?.saved && (
+                            {canValidate && syntax !== 'valid' && syntax !== 'corrected' && !draftReview?.validatedSpl && !draftReview?.saved && (
                                 <Button label="Validate SPL" disabled={actionsDisabled}
                                     onClick={(event) => { void reviewDraft(turn, false, event.currentTarget); }} />
                             )}
@@ -1096,6 +1158,14 @@ export default function AskAi({
                         </CollapsiblePanel>
                     </>
                 )}
+                {turn.panel && !draft && !recommendation && (
+                    <CollapsiblePanel appearance="subtle" inset={false} title={`Tile SPL · ${turn.panel.title}`}>
+                        <pre tabIndex={0}><code><SplSyntax spl={turn.panel.spl} /></code></pre>
+                    </CollapsiblePanel>
+                )}
+                {draft && recommendation && !draftReview?.saved && (
+                    <p>Searchbase example · {recommendation.searchName}</p>
+                )}
                 <AnswerText>{currentExplanation(turn) || 'The SPL has changed. Use the explain action for an updated explanation.'}</AnswerText>
             </ChatReply>
         );
@@ -1106,8 +1176,11 @@ export default function AskAi({
     if (draftOperation === 'save') {activity = 'Saving the search to Searchbase…';}
     if (phase === 'catalogue') {activity = 'Looking for Searchbase matches…';}
     if (phase === 'configuration') {activity = 'Checking configured Nexus Dashboard accounts…';}
+    if (phase === 'receiving') {activity = 'Receiving the answer from Insights AI…';}
+    if (phase === 'checking') {activity = 'Checking draft syntax in Splunk…';}
+    if (phase === 'repairing') {activity = 'Splunk rejected the syntax. Asking the model for one correction…';}
     if (phase === 'model') {
-        if (currentTurn?.explanationSpl !== undefined) {
+        if (currentTurn?.explanationSpl !== undefined || currentTurn?.panel && currentTurn.question.startsWith('Explain this tile')) {
             activity = 'Explaining the selected SPL…';
         } else {
             activity = result?.records.length
@@ -1155,15 +1228,20 @@ export default function AskAi({
                         </>}
                     </ActivityStatus>
                     {feedbackMessage}
+                    {selectedPanel && conversation.length > 0 && <ActionRow>
+                        <strong>Tile · {selectedPanel.title}</strong>
+                        <Button appearance="subtle" label="Clear tile" disabled={loading} onClick={() => { setPanelId(''); chatInput.current?.focus({ preventScroll: true }); }} />
+                    </ActionRow>}
                     {questionForm}
                     <ComposerActions>
                         {answer && <Button appearance="subtle" label="Read latest reply" onClick={() => latestReplyHeading.current?.focus()} />}
                         {conversation.length > 0 && (
                             <Button appearance="secondary" label="New chat" disabled={loading || adding || draftBusy} onClick={clear} />
                         )}
-                        <Button appearance="primary" label={askButtonLabel}
-                            disabled={!question.trim() || loading || adding || draftBusy}
-                            onClick={() => { void findMatches(question, true); }} />
+                        {loading ? <Button appearance="secondary" label="Stop" onClick={stopRequest} /> :
+                            <Button appearance="primary" label={askButtonLabel}
+                                disabled={!question.trim() || adding || draftBusy}
+                                onClick={() => { void findMatches(question, true); }} />}
                     </ComposerActions>
                 </ChatComposer>
             )}
@@ -1187,6 +1265,22 @@ export default function AskAi({
                             <ScreenReaderContent role="status">{answer ? 'AI response ready.' : ''}</ScreenReaderContent>
                             {conversation.length === 0 && (
                                 <ChatStarters aria-label="Suggested questions">
+                                    {panels && panels.length > 0 && <>
+                                        <ControlGroup label="Ask about a visible tile (optional)" help="The model receives the tile’s SPL, without its results.">
+                                            <Select value={selectedPanel?.id || ''} disabled={loading}
+                                                onChange={(_, { value }) => setPanelId(String(value))}>
+                                                <Select.Option value="" label="No tile selected" />
+                                                {panels.map((panel) => <Select.Option key={panel.id} value={panel.id}
+                                                    label={`${panel.section} · ${panel.title}`} />)}
+                                            </Select>
+                                        </ControlGroup>
+                                        {selectedPanel && <ActionRow>
+                                            <Button appearance="secondary" label="Explain this tile"
+                                                disabled={Boolean(question.trim()) || loading}
+                                                onClick={() => { void findMatches('Explain this tile and its output fields.', true); }} />
+                                        </ActionRow>}
+                                    </>}
+                                    {!selectedPanel && <>
                                     <Heading level={2} variant="title4">Try a question</Heading>
                                     <ActionRow>
                                         <Button appearance="secondary" label="Find a search for WAN packet loss"
@@ -1196,6 +1290,7 @@ export default function AskAi({
                                             disabled={Boolean(question.trim()) || loading}
                                             onClick={() => { void findMatches('Draft SPL for failed logins by hour.', true); }} />
                                     </ActionRow>
+                                    </>}
                                 </ChatStarters>
                             )}
                             {conversation.length > 0 && <Transcript aria-label="Conversation">
@@ -1219,7 +1314,7 @@ export default function AskAi({
                         <SearchStatus role="status">{activity}</SearchStatus>
                         {feedbackMessage}
                         <ScreenReaderContent role="status">
-                            {result && `Showing ${result.visibleCount} of ${result.records.length} Searchbase matches.`}
+                            {result ? `Showing ${result.visibleCount} of ${result.records.length} Searchbase matches.` : ''}
                         </ScreenReaderContent>
                     </>}
                     {canAskAi && result ? (!modelFailed || currentTurn.explanationSpl !== undefined || result.records.length > 0) && (

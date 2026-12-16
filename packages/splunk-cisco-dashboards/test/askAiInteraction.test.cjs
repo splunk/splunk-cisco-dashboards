@@ -1,0 +1,205 @@
+"use strict";
+const { test, after } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const ts = require("typescript");
+const React = require("react");
+const { act, createElement: h } = React;
+const { Window } = require("happy-dom");
+
+// Exercise the actual React state, forms and buttons. Ports for the drawer and
+// select menu rely on browser layout and are represented by inline DOM here.
+const win = new Window({ url: "http://localhost/en-US/app/test/workspace" });
+after(() => win.happyDOM.close());
+async function render(t, file, overrides, props = {}) {
+  const globals = { window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT: true };
+  for (const name of ["HTMLElement", "HTMLTextAreaElement", "HTMLInputElement", "SVGElement", "Node", "Element",
+    "ResizeObserver", "MutationObserver", "IntersectionObserver", "ShadowRoot", "Document", "CSS", "navigator"]) globals[name] = win[name];
+  for (const name of ["requestAnimationFrame", "cancelAnimationFrame", "getComputedStyle", "matchMedia"]) globals[name] = win[name].bind(win);
+  const restore = [];
+  for (const [name, value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
+    restore.push(() => descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name]);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  }
+  const container = win.document.createElement("div");
+  win.document.body.appendChild(container);
+  const root = require("react-dom/client").createRoot(container);
+  t.after(async () => {
+    await act(async () => root.unmount());
+    restore.forEach((restoreGlobal) => restoreGlobal());
+    container.remove();
+  });
+  const Select = ({ children, value, disabled, onChange, elementRef }) => h("select", {
+    ref: elementRef, value, disabled, onChange: (e) => onChange(e, { value: e.target.value }),
+  }, children);
+  Select.Option = ({ value, label }) => h("option", { value }, label);
+  const Drawer = ({ open, children }) => open ? h("div", null, children) : null;
+  Drawer.Header = Drawer.Footer = () => null;
+  Drawer.Body = ({ children }) => h("main", null, children);
+  const settings = { enabled: true, writable: true, canUseToolkit: true, canUseModel: true, provider: "toolkit", connection: "approved", insightsId: "" };
+  const service = {
+    getAskAiSettings: async () => settings, aiToolkitUrl: () => "/connections",
+    isValidAiConnection: (name) => Boolean(name), isNexusAccountCountQuestion: () => false,
+    canValidateDraft: () => true, checkGeneratedDraft: async (answer) => ({ answer, check: "valid" }),
+    ...overrides,
+  };
+  const dependencies = {
+    "@splunk/react-ui/Select": Select, "@splunk/react-ui/Drawer": Drawer,
+    "@splunk/splunk-utils/search": { addLeadingSearchCommand: (spl) => "search " + spl },
+    "@/common/icons/SuiIcon": { Sparkles: () => null },
+    "@/common/components/SplSyntax": { SplSyntax: ({ spl }) => spl },
+    "@/common/components/workspace/workspaceAddHelp": {},
+    "@/common/components/workspace/SearchbaseDrilldownGuidance": () => null,
+    "@/common/config/insightsWorkspaces": { getCurrentSplunkUsername: () => "" },
+    "@/common/lib/searchbase": { isSearchBaseInstalled: async () => true },
+    "@/common/lib/splunkSearchUrl": { splunkSearchAppUrl: (q, range) => "/search?" + new URLSearchParams({ q, ...range }),
+      splunkSearchbaseUrl: (id) => "/searchbase/" + id },
+    "@/common/services/searchbaseCatalogue": { getSearchbaseCatalogue: async () => overrides.catalogue || [] },
+    "@/common/services/askSearchbase": { ASK_SEARCHBASE_QUESTION_LIMIT: 500, rankSearchbaseMatches: (rows) => rows,
+      rankAssistantSearchMatches: (rows) => ({ matches: rows, examples: rows }) },
+    "@/common/services/askAiToolkit": service, "../services/askAiToolkit": service,
+    "../services/insightsGateway": { insightsAccess: overrides.insightsAccess },
+  };
+  const source = fs.readFileSync(path.join(__dirname, "../src/main/webapp/common/components", file + ".tsx"), "utf8");
+  const output = ts.transpileModule(source, { compilerOptions: {
+    jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true,
+  } }).outputText;
+  const exports = {};
+  new Function("require", "exports", output)((id) => dependencies[id] ?? require(id), exports);
+  const { SplunkThemeProvider } = require("@splunk/themes");
+  const mount = (extra) => act(async () => root.render(h(SplunkThemeProvider, { family: "prisma", density: "comfortable", colorScheme: "dark" },
+    h(exports.default, { ...props, ...extra }))));
+  await mount();
+  const get = (q) => container.querySelector(q);
+  const button = (label) => Array.from(container.querySelectorAll("button")).find((el) => el.textContent.trim() === label);
+  const disabled = (el) => el.disabled || el.getAttribute("aria-disabled") === "true";
+  const click = async (label) => {
+    const control = button(label);
+    assert.ok(control && !disabled(control), label + " must be available. " + container.textContent.slice(0, 300));
+    await act(async () => control.click());
+  };
+  const choose = async (index, value) => act(async () => {
+    const select = container.querySelectorAll("select")[index];
+    select.value = value;
+    select.dispatchEvent(new win.Event("change", { bubbles: true }));
+  });
+  return { get, click, button, choose, mount, disabled, text: () => container.textContent };
+}
+
+test("setup tests the explicitly selected connection, saves once on success and keeps the Toolkit name", async (t) => {
+  const saves = [];
+  const tests = [];
+  const ui = await render(t, "AskAiSetup", {
+    insightsAccess: async () => ({ ids: ["alpha", "beta"] }),
+    testAskAiConnection: async (target) => {
+      tests.push(target);
+      if (target.insightsId === "alpha") throw Error("offline");
+    },
+    saveAskAiSettings: async (...args) => saves.push(args),
+  });
+  await ui.choose(0, "insights");
+  assert.match(ui.text(), /2 models are available/);
+  assert.equal(ui.disabled(ui.button("Test and enable")), true);
+  await ui.choose(1, "alpha");
+  await ui.click("Test and enable");
+  assert.match(ui.text(), /test failed/);
+  assert.deepEqual(saves, []);
+  await ui.choose(1, "beta");
+  assert.doesNotMatch(ui.text(), /test failed/);
+  await ui.click("Test and enable");
+  assert.equal(tests[1].provider, "insights");
+  assert.equal(tests[1].insightsId, "beta");
+  assert.deepEqual(saves, [["insights", "beta", true]]);
+  assert.match(ui.text(), /enabled with Insights AI using beta/);
+  await ui.choose(0, "toolkit");
+  assert.equal(ui.get("input").value, "approved");
+  await ui.click("Disable Ask AI");
+  assert.equal(saves[1][2], false);
+  assert.match(ui.text(), /Find searches remains available/);
+});
+
+test("no Insights models leaves the working Toolkit configuration untouched", async (t) => {
+  const ui = await render(t, "AskAiSetup", { insightsAccess: async () => ({ ids: [] }) });
+  await ui.choose(0, "insights");
+  assert.match(ui.text(), /No models are available/);
+  assert.match(ui.text(), /enabled with AI Toolkit using approved/);
+  assert.equal(ui.disabled(ui.button("Test and enable")), true);
+});
+
+const workspace = { context: "Network", showLabel: true, range: { earliest: "-2h", latest: "now" },
+  panels: [{ title: "Loss", id: "packet", section: "Links", spl: "index=edges | stats count" }] };
+
+test("workspace tile, Stop, late answer and context switch are isolated from the next chat", async (t) => {
+  const pending = Promise.withResolvers();
+  let invocation;
+  const ui = await render(t, "AskAi", {
+    askModel: async (...args) => { invocation = args; return pending.promise; },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.choose(0, "packet");
+  await ui.click("Explain this tile");
+  assert.equal(invocation[6].panel.spl, workspace.panels[0].spl);
+  assert.match(ui.text(), /Explaining the selected SPL/);
+  await ui.click("Stop");
+  assert.equal(invocation[4].aborted, true);
+  assert.match(ui.get("textarea").value, /Explain this tile/);
+  await act(async () => pending.resolve({ explanation: "stale reply" }));
+  assert.doesNotMatch(ui.text(), /stale reply/);
+  await ui.mount({ context: "Different workspace" });
+  assert.equal(ui.get("textarea").value, "");
+  assert.equal(ui.get("select").value, "");
+});
+
+test("assistant draft keeps Search and Searchbase actions, range and status, and New chat clears it", async (t) => {
+  const ui = await render(t, "AskAi", {
+    askModel: async () => ({ explanation: "drafted", search: { title: "Failures", spl: "index=auth | stats count" } }),
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.click("Draft SPL for failed logins by hour");
+  assert.match(ui.text(), /Splunk accepted the syntax/);
+  assert.ok(ui.button("Add to Searchbase"));
+  const url = new URL(ui.get('a[href*="/search?"]').href);
+  assert.equal(url.searchParams.get("q"), "search index=auth | stats count");
+  assert.equal(url.searchParams.get("earliest"), "-2h");
+  await ui.click("New chat");
+  assert.doesNotMatch(ui.text(), /drafted/);
+});
+
+test("switching workspaces during a pending answer drops the old request and its context", async (t) => {
+  const pending = Promise.withResolvers();
+  let signal;
+  const ui = await render(t, "AskAi", {
+    askModel: async (...args) => { signal = args[4]; return pending.promise; },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.click("Draft SPL for failed logins by hour");
+  await ui.mount({ context: "Next workspace" });
+  assert.equal(signal.aborted, true);
+  await act(async () => pending.resolve({ explanation: "previous workspace" }));
+  assert.doesNotMatch(ui.text(), /previous workspace|Stop/);
+});
+
+test("failed model request retains the question, displays catalog matches and allows a retry", async (t) => {
+  const ui = await render(t, "AskAi", {
+    catalogue: [{ id: "loss", ownerApp: "test", searchName: "Loss by transport", search: "index=wan | stats count", tags: [], category: "WAN", subCategory: "Loss", description: "" }],
+    askModel: async () => { throw Error("private diagnostics"); },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.click("Find a search for WAN packet loss");
+  assert.ok(ui.button("Try Ask AI again"));
+  assert.match(ui.get("textarea").value, /WAN packet loss/);
+  assert.match(ui.text(), /Use the Searchbase matches/);
+  assert.match(ui.text(), /Loss by transport/);
+  assert.doesNotMatch(ui.text(), /private diagnostics/);
+});
+
+test("a user without either provider can still find catalog searches", async (t) => {
+  const ui = await render(t, "AskAi", {
+    getAskAiSettings: async () => ({ enabled: true, provider: "insights", canUseModel: false, canUseToolkit: true }),
+  }, workspace);
+  await ui.click("Find searches");
+  assert.match(ui.text(), /What are you looking for/);
+  assert.doesNotMatch(ui.text(), /Ask AI|Send|Explain this tile/);
+});

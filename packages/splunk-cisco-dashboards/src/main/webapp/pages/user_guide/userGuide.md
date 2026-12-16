@@ -40,6 +40,8 @@ Browse the current release and recorded historical versions below. The newest re
 - In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.
 - All seven setup steps share a progress rail and footer. In the optional Ask AI step, expand **Setup instructions** to review connection permissions and Toolkit links. The instructions open automatically for first-time setup.
 - Improved text and input contrast in Ask AI setup when switching between light and dark mode.
+- **Ask AI (Preview)** keeps your existing Splunk AI Toolkit connection. Administrators can also select an authorized Insights AI model when Insights Suite for Splunk is available on the same Splunk instance.
+- Select a visible workspace tile to ask about its SPL. You can stop a request and keep editing your question. Ask AI checks supported drafts for syntax and can request one correction before you review the search.
 - Ask AI now explains questions such as “What does this SPL return?” using the supplied SPL, the preceding draft, or the Searchbase search it just recommended. You can include a time range in the follow-up question.
 
 :::
@@ -776,9 +778,20 @@ Workspace managers can publish a tile style from **Configure tile > Chart style 
 
 ### Find, draft, and save a search with Ask AI (Preview)
 
-Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. To enable model-backed conversations, an administrator opens **Setup > Step 4: Set up Ask AI (optional)**, enters the AI Toolkit connection name, and selects **Test and enable**. A successful test saves the connection immediately. Select **Back to Review packages** to return to Step 3. Select **Continue to Configure data** to skip Step 4. In **AI Toolkit > Connections**, open **Edit permissions** for that model connection, set sharing to **App**, grant **Read** to each intended role, and save. In **Splunk Settings > Roles**, grant the same roles the `apply_ai_commander_command` capability. Ask AI uses the named model connection directly. Questions, recent replies, and selected search definitions go to the configured model. Searchbase matches remain available if the model is unavailable.
+Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. To enable Ask AI, an administrator opens **Setup > Step 4 > Set up Ask AI (optional)** and selects one provider.
 
-Ask a question, then send a follow-up to refine the draft. Expand **View draft SPL** to check the data source, fields, and calculation. **Validate SPL** checks syntax. For example, a host-wide memory metric includes other processes on the host. To measure Splunk itself, verify that the query selects Splunk process telemetry.
+- **Splunk AI Toolkit** is the default. In **AI Toolkit > Connections**, open **Edit permissions** for the connection, set sharing to **App**, grant **Read** to each intended role and save. In **Splunk Settings > Roles**, grant those roles the `apply_ai_commander_command` capability. Enter the connection name in Step 4.
+- **Insights AI (iS4S)** requires Insights Suite for Splunk on the same Splunk instance with AI access and the chat gateway enabled. Choose an available model. If the list is empty, ask your Insights administrator to grant your role access. Each user needs access to the selected model.
+
+Select **Test and enable** to send a sample prompt. A successful test immediately saves the provider for all workspaces. Switching providers preserves the previous connection name. **Disable Ask AI** leaves **Find searches** available. You can also skip this step with **Continue to Configure data**.
+
+Ask AI can send your question, recent conversation, workspace name, selected time range, tile SPL and relevant Searchbase definitions to the selected model. It does not attach event results. Check your question and SPL for sensitive values. If the model is unavailable, you can still use matching Searchbase searches. Ask AI will not send your request to the other provider.
+
+In a new workspace chat, choose a tile under **Ask about a visible tile** and select **Explain this tile**, or type your own question. Only eligible Searchbase tiles on the current page appear. Follow up with a request such as “Group this by site instead.” **Clear tile** removes the selected definition from future requests. **New chat** also clears the conversation. **Stop** stops waiting and restores your question if you have not typed a new one. The provider may still complete the request.
+
+Ask AI checks supported draft syntax in Splunk without running the search. If Splunk rejects the syntax, Ask AI may send the question and draft to the same model once for correction. The corrected SPL must pass another syntax check. Always review the fields, filters and calculation before running a draft. A syntax check cannot confirm that the search answers your question.
+
+Expand **View draft SPL** to review the search. Use **Validate SPL** when available to check the syntax again. For example, a host-wide memory metric includes other processes on the host. To measure Splunk itself, verify that the query selects Splunk process telemetry.
 
 Select **Open in Search** to run the displayed SPL with the workspace time range. With write access, select **Add to Searchbase**, review the name, description, and SPL, and expand **Classification** to select a category and one of its sub-categories, or edit the tags. Select **Save to Searchbase** when ready. Splunk checks the syntax before saving. The confirmation names the saved search. Select **Open in Searchbase** to view its **Basic Information**. To place a saved match, choose a workspace section and select **Add for me** for this browser or **Add for everyone** for the shared layout if you manage that workspace.
 

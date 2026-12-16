@@ -2292,7 +2292,7 @@ function scdSetupRenderPackageReviewStep(root) {
 function scdSetupRenderAskAiScreen(root) {
   window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=4`);
   scdSetupSetActiveStep(root, 4);
-  scdSetupSetHeaderCopy(root, "Set up Ask AI (optional)", "Connect an AI Toolkit model or continue directly to data configuration.");
+  scdSetupSetHeaderCopy(root, "Set up Ask AI (optional)", "Choose a model connection or continue directly to data configuration.");
   const content = root.querySelector(".scd-setup__content");
   const screen = scdSetupElement("section", "scd-setup__ask-ai");
   const status = scdSetupElement("div", "", "Loading Ask AI settings…");
