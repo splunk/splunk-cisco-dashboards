@@ -35,8 +35,9 @@ async function render(t, file, overrides, props = {}) {
     ref: elementRef, value, disabled, onChange: (e) => onChange(e, { value: e.target.value }),
   }, children);
   Select.Option = ({ value, label }) => h("option", { value }, label);
-  const Drawer = ({ open, children }) => open ? h("div", null, children) : null;
-  Drawer.Header = Drawer.Footer = () => null;
+  const Drawer = ({ open, children, width }) => open ? h("div", { role: "dialog", style: { width } }, children) : null;
+  Drawer.Header = ({ children }) => h("header", null, children);
+  Drawer.Footer = () => null;
   Drawer.Body = ({ children }) => h("main", null, children);
   const settings = { enabled: true, writable: true, canUseToolkit: true, canUseModel: true, provider: "toolkit", connection: "approved", standaloneId: "" };
   const service = {
@@ -52,7 +53,10 @@ async function render(t, file, overrides, props = {}) {
     "@/common/icons/SuiIcon": { Sparkles: () => null },
     "@/common/components/workspace/workspaceAddHelp": {},
     "@/common/lib/utils": { cn: (...values) => values.join(" ") },
-    "@/common/config/insightsWorkspaces": { getCurrentSplunkUsername: () => "" },
+    "@/common/config/insightsWorkspaces": {
+      getCurrentSplunkUsername: () => overrides.username ?? "",
+      userScopedStorageKey: (key) => key + ":" + overrides.username,
+    },
     "@/common/lib/searchbase": { isSearchBaseInstalled: async () => true },
     "@/common/lib/splunkSearchUrl": { splunkSearchAppUrl: (q, range) => "/search?" + new URLSearchParams({ q, ...range }),
       splunkSearchbaseUrl: (id) => "/searchbase/" + id },
@@ -138,6 +142,62 @@ test("no standalone models leaves the working Toolkit configuration untouched", 
 
 const workspace = { context: "Network", showLabel: true, range: { earliest: "-2h", latest: "now" },
   panels: [{ title: "Loss", id: "packet", section: "Links", spl: "index=edges | stats count" }] };
+
+test("the real west handle resizes with arrows and drag, clamps and saves only the chosen width", async (t) => {
+  const original = win.innerWidth;
+  const key = "scd:ask-ai:width:one";
+  t.after(() => { win.innerWidth = original; win.localStorage.removeItem(key); });
+  win.innerWidth = 1200;
+  win.localStorage.setItem(key, "invalid");
+  const ui = await render(t, "AskAi", {username: "one"}, workspace);
+  await ui.click("Ask AI");
+  const width = () => ui.get('[role="dialog"]').style.width;
+  const viewport = async (size) => act(async () => {
+    win.innerWidth = size;
+    win.dispatchEvent(new win.Event("resize"));
+  });
+  assert.equal(width(), "560px");
+  const resize = ui.get('[data-test="resize"]');
+  Object.defineProperty(resize, "offsetWidth", { get: () => parseInt(width(), 10) });
+  const handle = ui.button("Resize west");
+  const arrow = async (key) => act(async () => handle.dispatchEvent(new win.KeyboardEvent("keydown", { key, bubbles: true })));
+  await arrow("ArrowLeft");
+  assert.equal(width(), "592px");
+  await arrow("ArrowRight");
+  await arrow("ArrowRight");
+  assert.equal(width(), "560px");
+  await act(async () => handle.dispatchEvent(new win.MouseEvent("mousedown", { clientX: 640, bubbles: true })));
+  await act(async () => win.document.dispatchEvent(new win.MouseEvent("mousemove", { clientX: 30, bubbles: true })));
+  await act(async () => win.document.dispatchEvent(new win.MouseEvent("mouseup", { bubbles: true })));
+  assert.equal(width(), "960px");
+  assert.equal(win.localStorage.getItem(key), "960");
+  await viewport(900);
+  assert.equal(width(), "720px");
+  await viewport(375);
+  assert.equal(width(), "375px");
+  assert.ok(!ui.button("Resize west") && !ui.button("Widen"));
+  await viewport(1200);
+  assert.equal(width(), "960px");
+  await ui.click("Reset width");
+  assert.equal(width(), "560px");
+  assert.equal(win.localStorage.getItem(key), null);
+  await ui.click("Widen");
+  assert.equal(width(), "800px");
+  assert.equal(win.localStorage.getItem(key), "800");
+});
+
+test("Find searches restores the current user's choice without changing other users' widths", async (t) => {
+  const key = "scd:ask-ai:width:";
+  win.localStorage.setItem(key + "one", "612");
+  win.localStorage.setItem(key + "two", "680");
+  t.after(() => { for (const name of ["one", "two"]) win.localStorage.removeItem(key + name); });
+  const ui = await render(t, "AskAi", { username: "two", getAskAiSettings: async () => ({enabled: false}) }, workspace);
+  await ui.click("Find searches");
+  assert.equal(ui.get('[role="dialog"]').style.width, "680px");
+  await ui.click("Reset width");
+  assert.equal(win.localStorage.getItem(key + "one"), "612");
+  assert.equal(win.localStorage.getItem(key + "two"), null);
+});
 
 test("workspace tile, Stop, late answer and context switch are isolated from the next chat", async (t) => {
   const pending = Promise.withResolvers();

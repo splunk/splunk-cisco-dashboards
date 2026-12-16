@@ -8,6 +8,7 @@ import Drawer from '@splunk/react-ui/Drawer';
 import Heading from '@splunk/react-ui/Heading';
 import Link from '@splunk/react-ui/Link';
 import Message from '@splunk/react-ui/Message';
+import Resize from '@splunk/react-ui/Resize';
 import ScreenReaderContent from '@splunk/react-ui/ScreenReaderContent';
 import Select from '@splunk/react-ui/Select';
 import Text from '@splunk/react-ui/Text';
@@ -91,6 +92,22 @@ const CatalogueTags = styled.ul`
     list-style: none;
 
     li { min-width: 0; }
+`;
+
+const DrawerStack = styled.div`
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+`;
+
+const DrawerTitle = styled.div`
+    flex: 1;
+    min-width: 0;
+    align-self: center;
+    overflow-wrap: anywhere;
+
+    h2 { margin: 0; }
+    span { color: ${variables.contentColorMuted}; }
 `;
 
 const ChatComposer = styled.div`
@@ -301,6 +318,98 @@ function draftMetadata(turn: ChatTurn) {
         subCategory: review?.subCategory ?? (reference?.subCategory.trim() || 'Search'),
         tags: review?.tags ?? [...new Set(['Ask AI', ...(reference?.tags ?? [])])].join(', '),
     };
+}
+
+const DEFAULT_WIDTH = 560;
+const WIDTH_KEY = 'scd:ask-ai:width';
+
+function readDrawerWidth(): number {
+    try {
+        if (getCurrentSplunkUsername()) {
+            const value = Number(window.localStorage.getItem(userScopedStorageKey(WIDTH_KEY)));
+            if (Number.isSafeInteger(value) && value >= DEFAULT_WIDTH) {return value;}
+        }
+    } catch {
+        // Storage is optional in restricted browsers.
+    }
+    return DEFAULT_WIDTH;
+}
+
+// Keep drag updates local so large conversations and SPL previews don't rerender.
+function SearchDrawer({ open, close, trigger, title, context, children }: {
+    open: boolean;
+    close: () => void;
+    trigger: React.MutableRefObject<HTMLButtonElement | null>;
+    title: string;
+    context: string;
+    children: React.ReactNode;
+}) {
+    const [preferred, setPreferred] = useState(readDrawerWidth);
+    const [viewport, setViewport] = useState(window.innerWidth);
+    const limit = Math.max(DEFAULT_WIDTH, Math.floor(viewport * 0.8));
+    const width = Math.min(preferred, limit, viewport);
+    const canResize = limit > DEFAULT_WIDTH;
+    const description = useId();
+
+    useEffect(() => {
+        if (!open) {return undefined;}
+        const measure = () => setViewport(window.innerWidth);
+        measure();
+        window.addEventListener('resize', measure);
+        return () => window.removeEventListener('resize', measure);
+    }, [open]);
+
+    // Only persist deliberate changes, never the clamp applied on smaller screens.
+    const pendingWidth = useRef<number>();
+    const saveWidth = useCallback(() => {
+        const value = pendingWidth.current;
+        pendingWidth.current = undefined;
+        if (value === undefined || !getCurrentSplunkUsername()) {return;}
+        try {
+            const key = userScopedStorageKey(WIDTH_KEY);
+            if (value === DEFAULT_WIDTH) {window.localStorage.removeItem(key);}
+            else {window.localStorage.setItem(key, String(value));}
+        } catch {
+            // Keep the new width in memory even if persistence is blocked.
+        }
+    }, []);
+    useEffect(() => {
+        if (!open) {return undefined;}
+        window.addEventListener('mouseup', saveWidth);
+        return () => {
+            window.removeEventListener('mouseup', saveWidth);
+            saveWidth();
+        };
+    }, [open, saveWidth]);
+
+    const resize = (requested: number, dragging = false) => {
+        const value = Math.max(DEFAULT_WIDTH, Math.min(Math.round(requested), limit));
+        setPreferred(value);
+        pendingWidth.current = value;
+        if (!dragging) {saveWidth();}
+    };
+
+    return (
+        <Drawer open={open} onRequestClose={close} returnFocus={trigger} width={`${width}px`}
+            aria-label={title} aria-describedby={description}>
+            <Resize appearance="separator" resizeHandles={canResize ? ['w'] : []} keyIncrement={32}
+                style={{ height: '100%' }}
+                onRequestResize={(event, size) => resize(size.width, event.type === 'mousemove')}>
+                <DrawerStack>
+                    <Drawer.Header>
+                        <DrawerTitle>
+                            <Heading level={2} variant="title3">{title}</Heading>
+                            <span id={description}>{context}</span>
+                        </DrawerTitle>
+                        {canResize && <Button appearance="subtle"
+                            label={width === DEFAULT_WIDTH ? 'Widen' : 'Reset width'}
+                            onClick={() => resize(width === DEFAULT_WIDTH ? Math.min(800, limit) : DEFAULT_WIDTH)} />}
+                    </Drawer.Header>
+                    {children}
+                </DrawerStack>
+            </Resize>
+        </Drawer>
+    );
 }
 
 export default function AskAi({
@@ -1281,8 +1390,7 @@ export default function AskAi({
             elementRef={trigger}
             onClick={openDrawer}
         />
-        <Drawer open={open} onRequestClose={closeDrawer} returnFocus={trigger} width="min(560px, 100vw)">
-            <Drawer.Header title={launcherLabel} subtitle={context} />
+        <SearchDrawer open={open} close={closeDrawer} trigger={trigger} title={launcherLabel} context={context}>
             {canAskAi && (
                 <ChatComposer>
                     <ActivityStatus role="status">
@@ -1398,6 +1506,6 @@ export default function AskAi({
                         onClick={() => { void findMatches(question); }} />
                 </Drawer.Footer>
             )}
-        </Drawer>
+        </SearchDrawer>
     </>;
 }

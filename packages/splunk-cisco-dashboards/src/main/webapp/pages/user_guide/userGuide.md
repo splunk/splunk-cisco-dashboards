@@ -37,6 +37,7 @@ Browse the current release and recorded historical versions below. The newest re
 
 ::: release Unreleased | Version 1.1.20
 
+- Drag the left edge of **Ask AI** or **Find searches** for more room to read SPL. Both panels remember the same width for your account in this browser. Select **Reset width** to restore the default.
 - In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.
 - All seven setup steps share a progress rail and footer. In the optional Ask AI step, expand **Setup instructions** to review connection permissions and Toolkit links. The instructions open automatically for first-time setup.
 - Improved text and input contrast in Ask AI setup when switching between light and dark mode.
@@ -780,6 +781,8 @@ Workspace managers can publish a tile style from **Configure tile > Chart style 
 **SGT assignment coverage:** The Secure Networking workspace includes `secure_networking_sgt_assignment_coverage_trend` in Scalable Network Segmentation, replacing SGACL Enforcement Activity Trend. Select **View coverage by site/device** to open `secure_networking_sgt_assignment_coverage_by_site_device`. Coverage is the percentage of successful ISE authentication events with one usable, non-default SGT. Missing, default, and conflicting tag values remain in the denominator; the selected-window percentage is weighted by event count. Repeated authentications count repeatedly, so this measures reported authentication coverage rather than distinct endpoints or SGACL enforcement. An empty window reports no observations, with no coverage percentage. The detail retains missing or ambiguous site/device context and returns at most 1,000 groups; `TotalGroups` and `DetailRowsTruncated` indicate additional groups. Existing shared or personal layout overrides retain their saved tiles; a workspace manager can replace the old tile and publish the layout to adopt this change.
 
 ### Find, draft, and save a search with Ask AI (Preview)
+
+For more room to read SPL, select **Widen** or drag the left edge of the panel. With a keyboard, tab to the resize handle and press the left arrow to widen the panel or the right arrow to narrow it. Select **Reset width** to return to the default. The panel fits smaller windows automatically and restores your preferred width when space allows.
 
 Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. To enable Ask AI, an administrator opens **Setup > Step 4 > Set up Ask AI (optional)** and selects one provider.
 
