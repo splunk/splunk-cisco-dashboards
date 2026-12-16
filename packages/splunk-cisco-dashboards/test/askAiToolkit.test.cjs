@@ -798,7 +798,11 @@ test("aliased charts discard pre-chart fields and track subsequent calculations 
   const catalog = readFileSync(path.join(__dirname, "../src/main/resources/splunk/default/searchbase.conf"), "utf8");
   const ise = catalog.split("[secure_networking_zta_ise_auth_failure_rate_trend]")[1]
     .split("\nsearch = ")[1].split(/(?<!\\)\n/)[0].replace(/\\\n/g, "\n");
-  const output = await explain(ise);
+  const reply = await api.askModel("Explain this tile", [], toolkit, [], signal(), ise);
+  const output = reply.explanation;
+  assert.deepEqual(reply.chart.fields, ["_time", "Bucket Authentications", "Bucket Failures", "Failure Rate %", "WindowAuths", "WindowFailures", "WindowFailureRatePct"]);
+  assert.deepEqual(reply.chart.notes, output.split("\n").filter(line => !line.startsWith("Output fields:") && line !== "Counts failed attempts."));
+  assert.equal(reply.chart.narrative, "Counts failed attempts.");
   assert.match(output, /Output fields: _time, Bucket Authentications, Bucket Failures, Failure Rate %, WindowAuths, WindowFailures, WindowFailureRatePct\./);
   assert.doesNotMatch(output, /is_failed/);
   assert.match(output, /empty result can also include internal count fields \(_empty\)/);

@@ -41,6 +41,7 @@ Browse the current release and recorded historical versions below. The newest re
 - All seven setup steps share a progress rail and footer. In the optional Ask AI step, expand **Setup instructions** to review connection permissions and Toolkit links. The instructions open automatically for first-time setup.
 - Improved text and input contrast in Ask AI setup when switching between light and dark mode.
 - Ask AI (Preview) can check shared saved searches, dashboards and sample field names for investigations. Expand **Sources and checks** to review the evidence. A supported calendar day in your request takes precedence over the workspace time picker for that draft.
+- Ask AI separates output fields, calculation steps and time-bucket details for supported charts. Inline SPL uses syntax highlighting.
 - Ask AI explains time buckets and series columns for simple `timechart` searches with a `by` field. When you request `stats` or `timechart` in a draft, Ask AI omits conflicting aggregations from Searchbase examples.
 - **Ask AI (Preview)** keeps your existing Splunk AI Toolkit connection. Administrators can also connect directly to local Ollama or an approved OpenAI-compatible service without installing an AI app. Tile explanations distinguish automatic time buckets from fixed intervals.
 - Select a visible workspace tile to explain its SPL directly. You can stop a request and keep editing your question. Ask AI checks supported drafts for syntax and can request one correction. If the correction changes the initial search filters, you keep the original draft.
@@ -794,6 +795,8 @@ Select **Test and enable** to send a sample prompt. A successful test immediatel
 Ask AI can send your question, recent conversation, workspace name, selected time range, tile SPL, relevant Searchbase definitions, and selected index, sourcetype and field names to the selected model. It does not attach event results. Check your question and SPL for sensitive values. If the model is unavailable, you can still use matching Searchbase searches. Ask AI will not send your request to the other provider.
 
 In a new workspace chat, choose a tile under **Ask about a visible tile** and select **Explain this tile**, or type your own question. Only eligible Searchbase tiles on the current page appear. Follow up with a request such as “Group this by site instead.” **Clear tile** removes the selected definition from future requests. **New chat** also clears the conversation. **Stop** stops waiting and restores your question if you have not typed a new one. The provider may still complete the request.
+
+For supported charts, review **Output fields** and **How it works** in the reply. Expand **Time buckets and empty results** to check how Splunk handles gaps and fallback rows. Expand **Tile SPL** to compare the explanation with the original search.
 
 For an event investigation, include a source, an identifier and one calendar day. For example, ask “Show all logs for index=payments status=failed on 2026-12-05.” Ask AI checks a limited set of shared saved searches and dashboards visible to your role. It can run metadata searches and sample field names from up to 100 events in Splunk. It does not run the dashboard searches or send those dashboard definitions or sampled events to the model.
 

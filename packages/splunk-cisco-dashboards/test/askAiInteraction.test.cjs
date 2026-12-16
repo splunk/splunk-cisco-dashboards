@@ -50,7 +50,6 @@ async function render(t, file, overrides, props = {}) {
     "@splunk/react-ui/Select": Select, "@splunk/react-ui/Drawer": Drawer,
     "@splunk/splunk-utils/search": { addLeadingSearchCommand: (spl) => "search " + spl },
     "@/common/icons/SuiIcon": { Sparkles: () => null },
-    "@/common/components/SplSyntax": { SplSyntax: ({ spl }) => spl },
     "@/common/components/workspace/workspaceAddHelp": {},
     "@/common/components/workspace/SearchbaseDrilldownGuidance": () => null,
     "@/common/config/insightsWorkspaces": { getCurrentSplunkUsername: () => "" },
@@ -64,12 +63,18 @@ async function render(t, file, overrides, props = {}) {
     "@/common/services/askAiToolkit": service, "../services/askAiToolkit": service,
     "../services/standaloneGateway": { standaloneAccess: overrides.standaloneAccess },
   };
-  const source = fs.readFileSync(path.join(__dirname, "../src/main/webapp/common/components", file + ".tsx"), "utf8");
-  const output = ts.transpileModule(source, { compilerOptions: {
-    jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true,
-  } }).outputText;
-  const exports = {};
-  new Function("require", "exports", output)((id) => dependencies[id] ?? require(id), exports);
+  function component(name) {
+    const source = fs.readFileSync(path.join(__dirname, "../src/main/webapp/common/components", name + ".tsx"), "utf8");
+    const output = ts.transpileModule(source, { compilerOptions: {
+      jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true,
+    } }).outputText;
+    const exports = {};
+    new Function("require", "exports", output)((id) => dependencies[id] ?? require(id), exports);
+    return exports;
+  }
+  dependencies["@/common/components/SplSyntax"] = component("SplSyntax");
+  dependencies["@/common/components/AskAiExplanation"] = component("AskAiExplanation");
+  const exports = component(file);
   const { SplunkThemeProvider } = require("@splunk/themes");
   const mount = (extra) => act(async () => root.render(h(SplunkThemeProvider, { family: "prisma", density: "comfortable", colorScheme: "dark" },
     h(exports.default, { ...props, ...extra }))));
@@ -313,4 +318,41 @@ test("a model failure preserves the scoped event search and tells the user how i
   assert.match(ui.text(), /model didn’t return field suggestions/);
   assert.match(ui.text(), /Unconfirmed scope/);
   assert.ok(ui.button("Add to Searchbase"));
+});
+
+test("chart replies separate fields, steps and expandable notes without repeating the saved plain text", async t => {
+  const chart = {
+    fields: ["_time", "Failure Rate %", "Region, Site", "LongField".repeat(30)],
+    notes: ["Splunk chooses the bucket width.", "With cont=false, timechart leaves gaps unfilled."],
+    narrative: "Counts authentication attempts.\nUse `eval` for the failure flag.\nCompute the percentage.",
+  };
+  const ui = await render(t, "AskAi", {
+    askModel: async () => ({ explanation: "Plain-text copy", chart }),
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.choose(0, "packet");
+  await ui.click("Explain this tile");
+  assert.match(ui.text(), /Counts authentication attempts.*Output fields \(4\).*How it works/s);
+  assert.doesNotMatch(ui.text(), /Plain-text copy/);
+  assert.deepEqual([...ui.get('ul[aria-label="Output fields"]').children].map(li => li.textContent), chart.fields);
+  assert.equal(ui.get("ol").children.length, 2);
+  assert.equal(ui.get("ol [data-spl-token=command]").textContent, "eval");
+  await ui.click("Time buckets and empty results");
+  assert.match(ui.text(), /timechart leaves gaps unfilled/);
+});
+
+test("plain replies format lists, emphasis, and copyable SPL without interpreting HTML or external media", async t => {
+  const code = 'index=orders\n| stats count by region';
+  const explanation = ['### Result', '**Example** using `stats`', '- One', '- Two', '3. Three', '4. Four',
+    '```spl', code, '```', '<img src="external" onerror="bad()">', '[click](javascript:bad())'].join('\n');
+  const ui = await render(t, "AskAi", { askModel: async () => ({ explanation }) }, workspace);
+  await ui.click("Ask AI");
+  await ui.click("Draft SPL for failed logins by hour");
+  assert.equal(ui.get("article h3").textContent, "Result");
+  assert.equal(ui.get("article p strong").textContent, "Example");
+  assert.equal(ui.get("article ol").start, 3);
+  assert.equal(ui.get("article ul").children.length, 2);
+  assert.equal(ui.get("article pre").textContent, code);
+  assert.equal(ui.get("article img,article script,article a"), null);
+  assert.match(ui.text(), /<img src=/);
 });

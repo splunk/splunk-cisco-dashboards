@@ -40,6 +40,8 @@ export interface AskAiSettings {
 export interface AssistantAnswer {
     suggestedFields?: string[];
     explanation: string;
+    /** Presentation only. Keep the plain explanation for chat history and Searchbase. */
+    chart?: { fields: string[]; notes: string[]; narrative: string };
     search?: { title: string; spl: string };
     source?: { ownerApp: string; id: string };
 }
@@ -320,7 +322,7 @@ function chartColumns(spl: string): string[] | undefined {
     return [...fields];
 }
 
-function groundedExplanation(spl: string, narrative: string): string {
+function groundedExplanation(spl: string, narrative: string): Pick<AssistantAnswer, 'explanation' | 'chart'> {
     const macro = spl.trim().match(/^(?:search\s+)?`(index_\w+)`/i)?.[1];
     const description = macro ? narrative.replace(
         /(?:[`"']?(index_\w+)[`"']? index\b|\bindex (?:named )?[`"']?(index_\w+)[`"']?)/gi,
@@ -334,7 +336,7 @@ function groundedExplanation(spl: string, narrative: string): string {
     if (bins) {
         const fact = `Splunk automatically chooses the interval for up to ${bins} time buckets.`;
         const split = explainSplitTimechart(spl.replace(/\|\s*timechart\s+bins\s*=\s*\d+\s+/i, '| timechart '));
-        if (split) {return `${fact} ${split}`;}
+        if (split) {return { explanation: `${fact} ${split}` };}
         const noFill = /\bcont\s*=\s*(?:f|false|0)\b/i.test(charts[0]);
         const appends = unquoted.split(/\|\s*appendpipe\b/i).slice(1);
         const emptyOnly = appends.length > 0 && appends.every((pipe) =>
@@ -344,13 +346,16 @@ function groundedExplanation(spl: string, narrative: string): string {
         if (emptyOnly) {facts.push('Each appendpipe can add a fallback row only when its input has no rows.');}
         const duration = /\b\d+\s*[-‑– ]?\s*(?:seconds?|minutes?|hours?|days?|secs?|mins?|[smhd])\b/i;
         const columns = chartColumns(spl);
+        const notes = [...facts];
         if (columns) {
             facts.push(`Output fields: ${columns.join(', ')}.`);
             // A positive fields projection can retain internal fields on a fallback row.
             const markers = appends.map((pipe) => pipe.match(/^\s*\[\s*stats\s+count\s+as\s+(_\w+)\b/i)?.[1])
                 .filter((name): name is string => Boolean(name));
             if (emptyOnly && markers.length) {
-                facts.push(`An empty result can also include internal count fields (${[...new Set(markers)].join(', ')}) on the fallback row.`);
+                const fallback = `An empty result can also include internal count fields (${[...new Set(markers)].join(', ')}) on the fallback row.`;
+                facts.push(fallback);
+                notes.push(fallback);
             }
         }
         const accurate = description.split(/(?<=[.!?])\s+|\n/).filter((line) => {
@@ -361,9 +366,15 @@ function groundedExplanation(spl: string, narrative: string): string {
             return !(duration.test(line) && /bucket|interval|bin\b|timechart|_time\b|span/i.test(line));
         });
         const details = accurate.join('\n').replace(new RegExp(`(?<!up to )(?<![\\d.])${bins} (?:time )?(buckets|bins)\\b`, 'gi'), `up to ${bins} $1`);
-        return [...facts, details].join('\n').trim();
+        return {
+            explanation: [...facts, details].join('\n').trim(),
+            chart: { fields: columns ?? [], notes, narrative: details.trim() },
+        };
     }
-    if (macro) {return description;}
+    return { explanation: macro ? description : explainPipeline(spl, narrative) };
+}
+
+function explainPipeline(spl: string, narrative: string): string {
     const summary = explainSimpleStats(spl) ?? explainSplitTimechart(spl);
     if (summary) {
         return summary;
@@ -608,7 +619,7 @@ export async function askModel(
         // recommendations and draft actions still require valid JSON.
         if (!fenced && !/^[[{`]/.test(body)) {
             const text = response.slice(0, 4000);
-            return { explanation: selectedSpl ? groundedExplanation(selectedSpl, text) : text };
+            return selectedSpl ? groundedExplanation(selectedSpl, text) : { explanation: text };
         }
         throw new Error('The model returned incomplete structured output. Try asking again.');
     }
@@ -616,7 +627,7 @@ export async function askModel(
         throw new Error('The model response could not be read. Try asking again.');
     }
     if (selectedSpl !== undefined) {
-        return { explanation: groundedExplanation(selectedSpl, parsed.explanation.trim().slice(0, 4000)) };
+        return groundedExplanation(selectedSpl, parsed.explanation.trim().slice(0, 4000));
     }
     const citation = typeof parsed.citation === 'number' && Number.isInteger(parsed.citation) && parsed.citation >= 1 && parsed.citation <= sources.length
         ? examples[parsed.citation - 1]
@@ -635,14 +646,12 @@ export async function askModel(
         }
     }
     let explanation = parsed.explanation.trim().slice(0, 4000);
-    const explainedSpl = proposed?.spl ?? citation?.search;
+    const explainedSpl = proposed?.spl ?? (intent === 'draft' ? undefined : citation?.search);
     if (intent === 'draft' && !proposed && citation) {
         explanation = 'The model suggested an existing search. Ask for the specific filters or fields you want in a new draft.';
-    } else if (explainedSpl) {
-        explanation = groundedExplanation(explainedSpl, explanation);
     }
     return {
-        explanation,
+        ...(explainedSpl ? groundedExplanation(explainedSpl, explanation) : { explanation }),
         search: proposed,
         source: (intent !== 'draft' || proposed) && citation ? { ownerApp: citation.ownerApp, id: citation.id } : undefined,
     };
@@ -780,7 +789,7 @@ export async function checkGeneratedDraft(
         onPhase('checking');
         await validateDraft(spl, signal);
         return {
-            answer: { ...answer, search: { ...draft, spl }, explanation: groundedExplanation(spl, correction.explanation.trim().slice(0, 4000)) },
+            answer: { ...answer, chart: undefined, search: { ...draft, spl }, ...groundedExplanation(spl, correction.explanation.trim().slice(0, 4000)) },
             check: 'corrected',
         };
     } catch {

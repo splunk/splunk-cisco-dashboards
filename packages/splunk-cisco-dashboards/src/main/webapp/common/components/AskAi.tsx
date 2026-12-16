@@ -15,6 +15,7 @@ import WaitSpinner from '@splunk/react-ui/WaitSpinner';
 import { addLeadingSearchCommand } from '@splunk/splunk-utils/search';
 import { variables } from '@splunk/themes';
 import styled from 'styled-components';
+import AskAiExplanation from '@/common/components/AskAiExplanation';
 import SearchbaseDrilldownGuidance from '@/common/components/workspace/SearchbaseDrilldownGuidance';
 import { SplSyntax } from '@/common/components/SplSyntax';
 import { WORKSPACE_ADD_HELP, type WorkspaceAddScope } from '@/common/components/workspace/workspaceAddHelp';
@@ -89,10 +90,6 @@ const CatalogueDetails = styled.dl`
 
     dt { font-weight: ${variables.fontWeightSemiBold}; }
     dd { margin: 0; }
-`;
-
-const AnswerText = styled.p`
-    white-space: pre-wrap;
 `;
 
 const ChatComposer = styled.div`
@@ -999,6 +996,7 @@ export default function AskAi({
             return null;
         }
         const { search: draft } = reply;
+        const explanation = currentExplanation(turn);
         const { recommendation, draftReview } = turn;
         const actionsDisabled = loading || adding || draftBusy;
         const editsLocked = actionsDisabled || Boolean(draftReview?.id);
@@ -1197,7 +1195,10 @@ export default function AskAi({
                 {draft && recommendation && !draftReview?.saved && (
                     <p>Searchbase example · {recommendation.searchName}</p>
                 )}
-                <AnswerText>{currentExplanation(turn) || 'The SPL has changed. Use the explain action for an updated explanation.'}</AnswerText>
+                <AskAiExplanation
+                    text={explanation || 'The SPL has changed. Use the explain action for an updated explanation.'}
+                    chart={explanation === reply.explanation ? reply.chart : undefined}
+                />
                 {turn.investigation && (
                     <CollapsiblePanel appearance="subtle" inset={false} title="Sources and checks">
                         <p>Shared definitions suggest possible sources. Field names come from a sample of up to 100 events. The draft has not run.</p>
