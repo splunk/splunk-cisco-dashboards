@@ -267,6 +267,58 @@ function explainSplitTimechart(spl: string): string | undefined {
     return `For events matching ${predicate.trim()}, this search ${calculation} by ${field} in time buckets ${bucket}. Each row starts with _time (the bucket start) and has one series column per retained ${field} value. The column names depend on the data and the timechart settings.`;
 }
 
+// Only infer columns for a single unsplit chart with explicitly named measures.
+// Stop at unfamiliar syntax instead of guessing about a later transformation.
+function chartColumns(spl: string): string[] | undefined {
+    const tail = spl.split(/\|\s*timechart\s+/i);
+    if (tail.length !== 2 || /[[\]]/.test(tail[0]) || /[`\\]/.test(tail[1])) {return undefined;}
+    const fields = new Set(['_time']);
+    const clean = (name: string) => name.replace(/^"|"$/g, '');
+    const aggregates = (text: string) => {
+        let rest = text.trim();
+        if (!rest) {return false;}
+        while (rest) {
+            const measure = /^(?:count|(?:sum|max|min|avg|dc|count)\((?:\w+|"[\w %.-]+")\))\s+as\s+("[\w %.-]+"|\w+)(?:[\s,]+|$)/i.exec(rest);
+            if (!measure) {return false;}
+            fields.add(clean(measure[1]));
+            rest = rest.slice(measure[0].length);
+        }
+        return true;
+    };
+    // An empty-only branch ending in an explicit fields list can only repeat
+    // existing columns. Any other append makes the derived shape uncertain.
+    const normalized = tail[1].replace(/\|\s*appendpipe\s*\[\s*stats\s+count\s+as\s+(\w+)\s*\|\s*where\s+\1\s*=\s*0\s*\|\s*eval\s+[^|[\]]+\|\s*fields\s+([^|[\]]+)\]/gi,
+        (_, _count, projection) => `| fallback ${projection} `);
+    const [chart, ...stages] = normalized.split('|');
+    if (!aggregates(chart.trim().replace(/^(?:(?:fixedrange|cont|bins)=(?:true|false|\d+)\s+)+/i, ''))) {return undefined;}
+    for (const raw of stages) {
+        const stage = raw.trim();
+        if (/^where\s+[^[\]]+$/i.test(stage)) {continue;}
+        if (/^eventstats\s/i.test(stage) && aggregates(stage.slice(10))) {continue;}
+        if (/^fields\s+-\s+\w+$/i.test(stage)) {
+            fields.delete(stage.split(/\s+/)[2]);
+            continue;
+        }
+        if (stage.startsWith('fallback ')) {
+            const names = stage.slice(9).match(/"[\w %.-]+"|\w+/g);
+            if (!names || names.join(' ') !== stage.slice(9) || !names.every((name) => fields.has(clean(name)))) {return undefined;}
+            continue;
+        }
+        if (!/^eval\s/i.test(stage)) {return undefined;}
+        // Collapse function arguments before splitting top-level assignments.
+        let assignments = stage.slice(5).trim();
+        for (let depth = 0; depth < 12 && assignments.includes('('); depth += 1) {
+            assignments = assignments.replace(/\([^()]*\)/g, '0');
+        }
+        for (const part of assignments.split(',')) {
+            const assignment = /^("[\w %.-]+"|\w+)\s*=\s*[\w. +*/-]+$/.exec(part.trim());
+            if (!assignment) {return undefined;}
+            fields.add(clean(assignment[1]));
+        }
+    }
+    return [...fields];
+}
+
 function groundedExplanation(spl: string, narrative: string): string {
     const macro = spl.trim().match(/^(?:search\s+)?`(index_\w+)`/i)?.[1];
     const description = macro ? narrative.replace(
@@ -290,7 +342,18 @@ function groundedExplanation(spl: string, narrative: string): string {
         if (noFill) {facts.push('With cont=false, timechart leaves gaps between observations unfilled.');}
         if (emptyOnly) {facts.push('Each appendpipe can add a fallback row only when its input has no rows.');}
         const duration = /\b\d+\s*[-‑– ]?\s*(?:seconds?|minutes?|hours?|days?|secs?|mins?|[smhd])\b/i;
+        const columns = chartColumns(spl);
+        if (columns) {
+            facts.push(`Output fields: ${columns.join(', ')}.`);
+            // A positive fields projection can retain internal fields on a fallback row.
+            const markers = appends.map((pipe) => pipe.match(/^\s*\[\s*stats\s+count\s+as\s+(_\w+)\b/i)?.[1])
+                .filter((name): name is string => Boolean(name));
+            if (emptyOnly && markers.length) {
+                facts.push(`An empty result can also include internal count fields (${[...new Set(markers)].join(', ')}) on the fallback row.`);
+            }
+        }
         const accurate = description.split(/(?<=[.!?])\s+|\n/).filter((line) => {
+            if (columns && /(?:final |output |result |returned )(?:fields|columns|output|results)|(?:fields|columns).*\boutput\b|remains in the event stream/i.test(line)) {return false;}
             if (noFill && /\bcont\s*=|\bgaps?\b|\bempty (?:time )?(?:bins|buckets)\b/i.test(line)) {return false;}
             if (emptyOnly && /\bappendpipe\b|(?:adds?|creates?|inserts?|always) .*\brows?\b|^the (?:synthetic|fallback|placeholder) rows?\b/i.test(line)) {return false;}
             if (/number of (?:time )?(?:buckets|bins) is fixed|(?:buckets|bins) (?:is|are) (?:fixed at|exactly) \d+/i.test(line)) {return false;}
@@ -475,7 +538,7 @@ export async function askModel(
         ...(intent === 'explain' ? [
             'For a plain makeresults command (including count=N), each generated row initially has _time set to the search run time. Trace _time through later commands: eval assigning another field preserves it, and table displays only its selected fields. Distinguish fields present during the pipeline from columns in the final output. Apply these defaults only when the SPL uses them.',
             'Describe the final results after all pipeline commands. For timechart with one aggregation BY a field, output _time and one series column per retained split value. Neither the BY field nor the aggregation alias is a standalone column. Column names depend on the data and null/other settings. Multiple aggregations can include aggregation names in series headers. Later commands can reshape these columns. Never invent the observed series names.',
-            'With cont=false, gaps are left unfilled. For appendpipe with stats count followed by a zero-count filter, explain that the fallback applies only to empty input. When timechart omits span, Splunk chooses the bucket width automatically for the time range. Give a numeric width only if the SPL specifies it. Describe data-dependent headers generically without example values unless those values are supplied. A backtick expression is a search macro whose expansion depends on the deployment.',
+            'When outputColumns is supplied, the UI lists them. Explain how they are calculated without repeating a field list. timechart discards intermediate event fields. With cont=false, gaps are left unfilled. For appendpipe with stats count followed by a zero-count filter, explain that the fallback applies only to empty input. When timechart omits span, Splunk chooses the bucket width automatically for the time range. Give a numeric width only if the SPL specifies it. Describe data-dependent headers generically without example values unless those values are supplied. A backtick expression is a search macro whose expansion depends on the deployment.',
         ] : []),
         ...(eventsRequested ? ['For this request count every matching event using count. Do not reuse a previous distinct count, dc or distinct_count.'] : []),
         'Return a single JSON object even when asking a clarifying question. Use explanation (plain text), citation (example number or null), and draft (null or an object with title and spl).',
@@ -490,6 +553,7 @@ export async function askModel(
         conversation: previousTurns,
         lastDraft: previousDraft,
         selectedSpl,
+        outputColumns: selectedSpl ? chartColumns(selectedSpl) : undefined,
     }, responseShape(intent));
     let prompt = serialize();
     while (prompt.length > MAX_PROMPT_CHARS && sources.length) {

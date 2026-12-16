@@ -792,6 +792,23 @@ test("automatic charts distinguish gaps and empty-only fallbacks from ordinary a
   assert.doesNotMatch(ordinary.explanation, /unfilled|only when its input has no rows/);
 });
 
+test("aliased charts discard pre-chart fields and track subsequent calculations conservatively", async () => {
+  const api = load({oneShot: async () => resultRow({explanation: "The final output includes is_failed. Counts failed attempts."})});
+  const explain = async (spl) => (await api.askModel("Explain this tile", [], toolkit, [], signal(), spl)).explanation;
+  const catalog = readFileSync(path.join(__dirname, "../src/main/resources/splunk/default/searchbase.conf"), "utf8");
+  const ise = catalog.split("[secure_networking_zta_ise_auth_failure_rate_trend]")[1]
+    .split("\nsearch = ")[1].split(/(?<!\\)\n/)[0].replace(/\\\n/g, "\n");
+  const output = await explain(ise);
+  assert.match(output, /Output fields: _time, Bucket Authentications, Bucket Failures, Failure Rate %, WindowAuths, WindowFailures, WindowFailureRatePct\./);
+  assert.doesNotMatch(output, /is_failed/);
+  assert.match(output, /empty result can also include internal count fields \(_empty\)/);
+  const chart = "index=net | eval flag=1 | timechart bins=12 sum(flag) as total";
+  assert.match(await explain(chart + " | eval average=total/2 | fields - total"), /Output fields: _time, average\./);
+  for (const tail of [" by site", " | rename total as other", " | appendpipe [ stats count ]", " | stats sum(total)"]) {
+    assert.doesNotMatch(await explain(chart + tail), /Output fields:/);
+  }
+});
+
 test("a workspace name is not evidence for inventing a data source", async () => {
   const api = load({ oneShot: async () => resultRow({explanation: "Latency", draft:{title:"Time",spl:"index=lab | stats avg(latency)"}}) });
   const answer = await api.askModel("What about latency?", [], toolkit, [], signal(), undefined, { workspace:"Lab" });
