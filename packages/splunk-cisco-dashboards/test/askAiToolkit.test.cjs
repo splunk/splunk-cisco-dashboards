@@ -11,6 +11,14 @@ const source = readFileSync(path.resolve(__dirname, "../src/main/webapp/common/s
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 });
+function requestData(prompt) {
+  const lines = prompt.split("\n");
+  const data = lines.find((line) => line.startsWith('{"question":'));
+  assert.ok(data, "Missing request payload");
+  assert.ok(lines.indexOf(data) < lines.length - 1, "The output format should follow the request payload");
+  return JSON.parse(data);
+}
+
 const gatewayCode = ts.transpileModule(
   readFileSync(path.resolve(__dirname, "../src/main/webapp/common/services/insightsGateway.ts"), "utf8"),
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
@@ -159,7 +167,7 @@ test("long conversations keep the latest clarification and draft within the prom
     { question: "Which time bucket?", answer: { explanation: "By day." } },
   ];
   await askModel("Break it down by site", examples, "approved", conversation, new AbortController().signal);
-  const sent = JSON.parse(prompt.slice(prompt.lastIndexOf('\n') + 1));
+  const sent = requestData(prompt);
   assert.ok(prompt.length <= 14000);
   assert.ok(sent.examples.length > 0 && sent.examples.length < examples.length);
   assert.equal(sent.conversation.length, 3);
@@ -171,7 +179,7 @@ test("explaining an earlier draft uses its exact SPL and returns only an explana
   let sent;
   const { askModel } = load({ oneShot: async ({ search }) => {
     const prompt = decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]);
-    sent = JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1));
+    sent = requestData(prompt);
     return { results: [{ ai_result_1: JSON.stringify({
       explanation: "The selected draft counts failures.", citation: 1,
       draft: { title: "Unrequested replacement", spl: "index=other | stats count" },
@@ -247,7 +255,7 @@ test("split timechart explanations receive the result shape and exact query", as
     assert.match(prompt, /Later commands can reshape these columns/);
     assert.match(prompt, /chooses the bucket width automatically/);
     assert.match(prompt, /without example values unless those values are supplied/);
-    assert.equal(JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1)).selectedSpl, spl);
+    assert.equal(requestData(prompt).selectedSpl, spl);
     return { results: [{ ai_result_1: '{"explanation":"One series per transport color."}' }] };
   } });
   await askModel("Explain this search", [], "approved", [], new AbortController().signal, spl);
@@ -405,7 +413,7 @@ test("makeresults explanations ground the initial timestamp and final projection
     const prompt = decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]);
     assert.match(prompt, /_time set to the search run time/);
     assert.match(prompt, /table displays only its selected fields/);
-    assert.equal(JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1)).selectedSpl, spl);
+    assert.equal(requestData(prompt).selectedSpl, spl);
     return { results: [{ ai_result_1: '{"explanation":"Three rows with sample=42."}' }] };
   } });
   const signal = new AbortController().signal;
@@ -419,7 +427,7 @@ test("SPL output questions use supplied SPL and preserve it for a repeated quest
   const answer = { explanation: "The wan search returns one series per site." };
   const { askModel, askAiIntent } = load({ oneShot: async ({ search }) => {
     const prompt = decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]);
-    const payload = JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1));
+    const payload = requestData(prompt);
     assert.equal(payload.selectedSpl, spl);
     assert.deepEqual(payload.examples, []);
     return { results: [{ ai_result_1: JSON.stringify({ ...answer, citation: 1 }) }] };
@@ -427,8 +435,11 @@ test("SPL output questions use supplied SPL and preserve it for a repeated quest
   const signal = new AbortController().signal;
   const first = question + "\n```spl\n" + spl + "\n```";
   assert.equal(askAiIntent(question), "explain");
-  assert.deepEqual(await askModel(first, [], "approved", [], signal), answer);
-  assert.deepEqual(await askModel(question, [], "approved", [{ question: first, answer }], signal), answer);
+  const firstReply = await askModel(first, [], "approved", [], signal);
+  assert.match(firstReply.explanation, /one series column per retained site value/);
+  assert.match(firstReply.explanation, /index=wan/);
+  assert.equal(firstReply.search, undefined);
+  assert.deepEqual(await askModel(question, [], "approved", [{ question: first, answer: firstReply }], signal), firstReply);
   assert.deepEqual(await askModel(question, [], "approved", [], signal),
     { explanation: "Paste the SPL you would like me to explain." });
 });
@@ -439,7 +450,7 @@ test("follow-up time ranges stay in the question and the most recent recommendat
   const payloads = [];
   const { askModel } = load({ oneShot: async ({ search }) => {
     const prompt = decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]);
-    payloads.push(JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1)));
+    payloads.push(requestData(prompt));
     return { results: [{ ai_result_1: '{"explanation":"One series per group."}' }] };
   } });
   const signal = new AbortController().signal;
@@ -620,7 +631,7 @@ test("tile explanation uses exact SPL once, ignores other examples and excludes 
   const api = load({ oneShot: async ({ search }) => {
     const prompt = promptFrom(search);
     assert.doesNotMatch(prompt, /secret/);
-    prompts.push(JSON.parse(prompt.split("\n").at(-1)));
+    prompts.push(requestData(prompt));
     return resultRow({ explanation: "Time buckets by site", citation: 1, draft: original.search });
   } });
   const answer = await api.askModel("Explain this tile and its output fields.", [{ searchName: "secret" }], toolkit, [], signal(), undefined, context);
@@ -696,4 +707,38 @@ test("transport failure, access denied, bad gateway, and cancellation never trig
   const api = load({ fetch: rejectingParser, oneShot: async () => { calls++; } });
   await assert.rejects(api.checkGeneratedDraft(original, "count", toolkit, controller.signal, () => {}), /abort/i);
   assert.equal(calls, 0);
+});
+
+test("a model cannot turn a split timechart into three fixed columns in the explanation", async () => {
+  const bad = "Columns include _time, host and count.";
+  const api = load({ oneShot: async () => resultRow({ explanation: bad }) });
+  const spl = "index=demo status=500 | timechart span=5m count by host";
+  const reply = await api.askModel("Explain this search", [], toolkit, [], signal(), spl);
+  assert.match(reply.explanation, /index=demo status=500/);
+  assert.match(reply.explanation, /span=5m/);
+  assert.match(reply.explanation, /_time \(the bucket start\)/);
+  assert.match(reply.explanation, /one series column per retained host value/);
+  assert.doesNotMatch(reply.explanation, /host and count/);
+  for (const complex of [spl + " | untable _time host count", spl.replace("count by", "count avg(duration) by")]) {
+    const other = await api.askModel("Explain this search", [], toolkit, [], signal(), complex);
+    assert.doesNotMatch(other.explanation, /one series column/);
+  }
+});
+
+test("explicit stats and timechart requests retain filters but omit conflicting example aggregations", async () => {
+  const prompts = [];
+  const api = load({ oneShot: async ({ search }) => {
+    const prompt = promptFrom(search);
+    prompts.push(requestData(prompt));
+    assert.equal(typeof JSON.parse(prompt.split("\n").at(-1)).draft.spl, "string");
+    return resultRow({ explanation: "Need a field name." });
+  } });
+  const predicate = 'index=demo status=500 note="x | timechart"';
+  for (const [request, example] of [["stats", "timechart"], ["timechart", "stats"], ["stats", "stats"]]) {
+    const search = predicate + " | " + example + " count by host";
+    await api.askModel("Draft new SPL using " + request, [{ search, searchName: "Failures", description: "" }], toolkit, [], signal());
+    const sent = prompts.at(-1).examples[0];
+    assert.equal(sent.spl, request === example ? search : predicate);
+    assert.equal(Boolean(sent.truncated), request !== example);
+  }
 });
