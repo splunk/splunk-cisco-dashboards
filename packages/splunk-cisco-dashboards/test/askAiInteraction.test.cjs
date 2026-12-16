@@ -51,7 +51,7 @@ async function render(t, file, overrides, props = {}) {
     "@splunk/splunk-utils/search": { addLeadingSearchCommand: (spl) => "search " + spl },
     "@/common/icons/SuiIcon": { Sparkles: () => null },
     "@/common/components/workspace/workspaceAddHelp": {},
-    "@/common/components/workspace/SearchbaseDrilldownGuidance": () => null,
+    "@/common/lib/utils": { cn: (...values) => values.join(" ") },
     "@/common/config/insightsWorkspaces": { getCurrentSplunkUsername: () => "" },
     "@/common/lib/searchbase": { isSearchBaseInstalled: async () => true },
     "@/common/lib/splunkSearchUrl": { splunkSearchAppUrl: (q, range) => "/search?" + new URLSearchParams({ q, ...range }),
@@ -74,6 +74,7 @@ async function render(t, file, overrides, props = {}) {
   }
   dependencies["@/common/components/SplSyntax"] = component("SplSyntax");
   dependencies["@/common/components/AskAiExplanation"] = component("AskAiExplanation");
+  dependencies["@/common/components/workspace/SearchbaseDrilldownGuidance"] = component("workspace/SearchbaseDrilldownGuidance");
   const exports = component(file);
   const { SplunkThemeProvider } = require("@splunk/themes");
   const mount = (extra) => act(async () => root.render(h(SplunkThemeProvider, { family: "prisma", density: "comfortable", colorScheme: "dark" },
@@ -363,4 +364,53 @@ test("plain replies format lists, emphasis, and copyable SPL without interpretin
   assert.equal(ui.get("article pre").textContent, code);
   assert.equal(ui.get("article img,article script,article a"), null);
   assert.match(ui.text(), /<img src=/);
+});
+
+test("WAN search details separate guidance, numbered steps, safe links and metadata, and preserve the selected search", async t => {
+  const id = "monitoring_sdwan_transport_health_trend";
+  const raw = fs.readFileSync(path.join(__dirname, "../src/main/resources/splunk/default/searchbase.conf"), "utf8")
+    .split("[" + id + "]")[1].split("\n[")[0];
+  const field = key => raw.split("\n" + key + " = ")[1].split(/(?<!\\)\n/)[0].replace(/\\\n/g, "\n");
+  const record = { id, searchName: field("search_name"), ownerApp: "test", search: field("search"),
+    tags: field("tags").split(","), defaultViz: field("default_viz"), category: field("category"),
+    subCategory: field("sub_category"), description: field("description"), solution: field("solution"),
+    explanation: field("explanation"), relatedInfo: field("related_info"), executionPlan: field("execution_plan") };
+  const ui = await render(t, "AskAi", { catalogue: [record], askModel: async (...args) => {
+    if (!args[5]) return { explanation: "Loss by transport", source: { ownerApp: "test", id } };
+    return { localExplanation: true, explanation: args[5] === record.search ? "Exact selection" : "Wrong selection" };
+  } }, workspace);
+  await ui.click("Ask AI");
+  await ui.click("Find a search for WAN packet loss");
+  await ui.click("Searchbase matches (1)");
+  await ui.click("Search details");
+  assert.match(ui.text(), /Description.*Explanation.*Suggested actions/s);
+  assert.doesNotMatch(ui.text(), /Suggested Actions/);
+  // DOMPurify with happy-dom strips the outer list wrapper. Check the individual items here.
+  assert.equal(ui.get("section li").parentElement.children.length, 2);
+  assert.equal(ui.get("section code").textContent, "cisco:sdwan:tunnelhealth");
+  await ui.click("Execution plan");
+  assert.equal(ui.get("h4").closest("article").querySelectorAll("li").length, 4);
+  await ui.click("Related information");
+  assert.equal(ui.get('a[href^="https://www.cisco.com"]').getAttribute("rel"), "noopener noreferrer");
+  await ui.click("Search metadata");
+  assert.equal(ui.get("dl ul").children.length, 4);
+  assert.equal(ui.get("dd code").textContent, id);
+  await ui.click("Explain this search");
+  assert.match(ui.text(), /comes from the selected SPL.*Exact selection/s);
+  assert.match(ui.text(), /Loss by transport/);
+});
+
+test("explanation failures distinguish a timeout from unreadable output and retain retry context", async t => {
+  let attempts = 0;
+  const ui = await render(t, "AskAi", { askModel: async () => {
+    attempts++;
+    throw Object.assign(new Error("private diagnostics"), { name: attempts === 1 ? "TimeoutError" : "UnreadableReply" });
+  } }, workspace);
+  await ui.click("Ask AI");
+  await ui.choose(0, "packet");
+  await ui.click("Explain this tile");
+  assert.match(ui.text(), /explanation timed out/);
+  await ui.click("Try Ask AI again");
+  assert.match(ui.text(), /empty or unreadable/);
+  assert.doesNotMatch(ui.text(), /private diagnostics|Check the AI Toolkit model connection/);
 });

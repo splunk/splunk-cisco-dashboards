@@ -40,6 +40,7 @@ export interface AskAiSettings {
 export interface AssistantAnswer {
     suggestedFields?: string[];
     explanation: string;
+    localExplanation?: boolean;
     /** Presentation only. Keep the plain explanation for chat history and Searchbase. */
     chart?: { fields: string[]; notes: string[]; narrative: string };
     search?: { title: string; spl: string };
@@ -191,6 +192,10 @@ export function buildModelSearch(prompt: string, connection: string): string {
 
 export type ModelTarget = Pick<AskAiSettings, 'provider' | 'connection' | 'standaloneId'>;
 
+function unreadableReply(message: string) {
+    return Object.assign(new Error(message), { name: 'UnreadableReply' });
+}
+
 export async function invokeModel(prompt: string, target: ModelTarget, signal: AbortSignal, onText?: (text: string) => void): Promise<string> {
     signal.throwIfAborted();
     if (!prompt.trim() || prompt.length > MAX_PROMPT_CHARS) {throw new Error('The AI request is too long.');}
@@ -208,7 +213,7 @@ export async function invokeModel(prompt: string, target: ModelTarget, signal: A
     );
     const answer = result?.results?.[0]?.ai_result_1;
     if (typeof answer !== 'string' || !answer.trim()) {
-        throw new Error('The model returned no answer. Check the AI Toolkit connection and permissions.');
+        throw unreadableReply('The model returned no answer. Check the AI Toolkit connection and permissions.');
     }
     const text = answer.trim();
     // Toolkit can return a provider error as a successful search result row.
@@ -255,19 +260,26 @@ export function explainSimpleStats(spl: string): string | undefined {
     return `${scope} Groups the matching events by ${groups} and returns ${groups} and ${field}. Events missing a grouping field are excluded.`;
 }
 
-// A single BY aggregation pivots split values into columns. Later stages,
-// multiple aggregations and macros need full pipeline analysis.
+// A single BY aggregation pivots split values into columns. A leading index
+// macro denotes the search scope, but its expansion is deployment-specific.
 function explainSplitTimechart(spl: string): string | undefined {
     const [predicate, stage, ...rest] = spl.trim().replace(/^\|?\s*search\s+/i, '').split('|');
-    if (rest.length || !stage || !/^[\w.:-]+\s*(?:=|IN\s*\()/i.test(predicate) || /[\x60[\]$]/.test(predicate)) {
+    const macro = predicate.match(/^\x60(index_\w+)\x60(?:\s+|$)/i);
+    const filter = predicate.slice(macro?.[0].length ?? 0).trim();
+    if (rest.length || !stage || (!macro && !/^[\w.:-]+\s*(?:=|IN\s*\()/i.test(filter)) || /[\x60[\]$]/.test(filter)) {
         return undefined;
     }
-    const match = /^timechart\s+(?:span=(\d+(?:ms|s|m|h|d|w|mon))\s+)?(count|(?:avg|sum|min|max|dc)\([\w.:-]+\))(?:\s+as\s+\w+)?\s+by\s+([\w.:-]+)$/i.exec(stage.trim());
+    const match = /^timechart\s+(?:span=(\d+(?:ms|s|m|h|d|w|mon))\s+)?(.+?)\s+by\s+([\w.:-]+)$/is.exec(stage.trim());
     if (!match) {return undefined;}
-    const [, span, measure, field] = match;
+    const [, span, expression, field] = match;
+    const measure = expression.replace(/\s+as\s+\w+$/i, '');
+    const rounded = /^eval\s*\(\s*round\s*\(\s*((?:avg|sum|min|max|dc)\([\w.:-]+\))\s*,\s*(\d+)\s*\)\s*\)$/i.exec(measure);
+    if (!rounded && !/^(?:count|(?:avg|sum|min|max|dc)\([\w.:-]+\))$/i.test(measure)) {return undefined;}
     const bucket = span ? `using span=${span}` : 'using a bucket width selected by Splunk';
-    const calculation = measure.toLowerCase() === 'count' ? 'counts events' : `calculates ${measure}`;
-    return `For events matching ${predicate.trim()}, this search ${calculation} by ${field} in time buckets ${bucket}. Each row starts with _time (the bucket start) and has one series column per retained ${field} value. The column names depend on the data and the timechart settings.`;
+    const scope = macro ? `in the scope of the ${macro[1]} search macro${filter ? ` matching ${filter}` : ''}` : `matching ${filter}`;
+    let calculation = measure.toLowerCase() === 'count' ? 'counts events' : `calculates ${measure}`;
+    if (rounded) {calculation = `calculates ${rounded[1]} rounded to ${rounded[2]} decimal places`;}
+    return `For events ${scope}, this search ${calculation} by ${field} in time buckets ${bucket}.\nEach row starts with _time (the bucket start) and has one series column per retained ${field} value. The column names depend on the data and the timechart settings.`;
 }
 
 // Only infer columns for a single unsplit chart with explicitly named measures.
@@ -604,7 +616,20 @@ export async function askModel(
         prompt = serialize();
     }
     const resolved = typeof target === 'string' ? { provider: 'toolkit' as const, connection: target, standaloneId: '' } : target;
-    const response = await invokeModel(prompt, resolved, signal, onText);
+    // Recover only an explanation of the selected query. Never recover
+    // runnable SPL, a citation or a draft from a failed model response.
+    const recoverExplanation = (error: unknown): AssistantAnswer => {
+        if (signal.aborted && signal.reason?.name !== 'TimeoutError') {throw error;}
+        const summary = selectedSpl && explainSplitTimechart(selectedSpl);
+        if (!summary) {throw error;}
+        return { explanation: summary, localExplanation: true };
+    };
+    let response: string;
+    try {
+        response = await invokeModel(prompt, resolved, signal, onText);
+    } catch (error) {
+        return recoverExplanation(error);
+    }
     const fenced = response.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
     const body = fenced?.[1] ?? response;
     let parsed: {
@@ -621,10 +646,10 @@ export async function askModel(
             const text = response.slice(0, 4000);
             return selectedSpl ? groundedExplanation(selectedSpl, text) : { explanation: text };
         }
-        throw new Error('The model returned incomplete structured output. Try asking again.');
+        return recoverExplanation(unreadableReply('The model returned incomplete structured output. Try asking again.'));
     }
     if (typeof parsed?.explanation !== 'string' || !parsed.explanation.trim()) {
-        throw new Error('The model response could not be read. Try asking again.');
+        return recoverExplanation(unreadableReply('The model response could not be read. Try asking again.'));
     }
     if (selectedSpl !== undefined) {
         return groundedExplanation(selectedSpl, parsed.explanation.trim().slice(0, 4000));

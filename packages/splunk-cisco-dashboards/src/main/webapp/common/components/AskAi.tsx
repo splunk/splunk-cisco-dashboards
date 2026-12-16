@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Button from '@splunk/react-ui/Button';
+import Chip from '@splunk/react-ui/Chip';
 import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
 import ControlGroup from '@splunk/react-ui/ControlGroup';
+import DefinitionList from '@splunk/react-ui/DefinitionList';
 import Drawer from '@splunk/react-ui/Drawer';
 import Heading from '@splunk/react-ui/Heading';
 import Link from '@splunk/react-ui/Link';
@@ -80,16 +82,15 @@ const AskAiSparkles = styled(Sparkles)<{ $gradientId: string }>`
     }
 `;
 
-const CatalogueDetails = styled.dl`
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: ${variables.spacingXSmall} ${variables.spacingSmall};
-    margin: ${variables.spacingMedium} 0 0;
-    padding-top: ${variables.spacingMedium};
-    border-top: 1px solid ${variables.borderColorWeak};
+const CatalogueTags = styled.ul`
+    display: flex;
+    flex-wrap: wrap;
+    gap: ${variables.spacingXSmall};
+    padding: 0;
+    margin: 0;
+    list-style: none;
 
-    dt { font-weight: ${variables.fontWeightSemiBold}; }
-    dd { margin: 0; }
+    li { min-width: 0; }
 `;
 
 const ChatComposer = styled.div`
@@ -250,7 +251,7 @@ interface DraftReview {
 interface ChatTurn extends AssistantTurn {
     investigation?: Investigation;
     id: number;
-    modelFailed?: boolean;
+    modelFailed?: 'timeout' | 'unreadable' | 'unavailable';
     check?: DraftCheck;
     panel?: AssistantPanel;
     explanationSpl?: string;
@@ -367,10 +368,15 @@ export default function AskAi({
     const currentTurn = conversation[conversation.length - 1];
     const answer = currentTurn?.answer;
     const modelFailed = currentTurn?.modelFailed;
+    const replyStatus = answer?.localExplanation ? 'Explanation ready from the selected SPL. The model did not return a usable answer.' : 'AI response ready.';
     let modelFailureMessage;
     if (currentTurn?.explanationSpl !== undefined) {
-        const providerName = settings?.provider === 'standalone' ? 'standalone model' : 'AI Toolkit model';
-        modelFailureMessage = `Ask AI couldn’t explain this SPL. Check the ${providerName} connection and try again.`;
+        modelFailureMessage = 'Ask AI couldn’t explain this SPL. Try again or review the original search.';
+        if (modelFailed === 'timeout') {
+            modelFailureMessage = 'The explanation timed out. Try again or review the original search.';
+        } else if (modelFailed === 'unreadable') {
+            modelFailureMessage = 'The model returned an empty or unreadable explanation. Try again or review the original search.';
+        }
     } else if (result?.records.length) {
         modelFailureMessage = 'Ask AI couldn’t answer. Use the Searchbase matches below or try Ask AI again.';
     } else {
@@ -607,11 +613,14 @@ export default function AskAi({
                         setConversation((turns) => turns.map((turn) => turn.id === turnId
                             ? { ...turn, answer: response, investigation, check, recommendation, draftReference: recommendation ?? records[0] }
                             : turn));
-                    } catch {
+                    } catch (error) {
                         if (pending.current === request) {
                             setQuestion((typed) => typed || submitted);
+                            let failure: ChatTurn['modelFailed'] = 'unavailable';
+                            if (error instanceof Error && error.name === 'TimeoutError') {failure = 'timeout';}
+                            if (error instanceof Error && error.name === 'UnreadableReply') {failure = 'unreadable';}
                             setConversation((turns) => turns.map((turn) => turn.id === turnId
-                                ? { ...turn, modelFailed: true }
+                                ? { ...turn, modelFailed: failure }
                                 : turn));
                             if (explanationSpl === undefined) {setShowCatalogMatches(records.length > 0);}
                         }
@@ -971,11 +980,22 @@ export default function AskAi({
                 <CollapsiblePanel appearance="subtle" title="Search details" inset={false}>
                     <SearchDetailsBody>
                         <SearchbaseDrilldownGuidance metadata={{ ...record, title: record.searchName }} appearance="inline" />
-                        <CatalogueDetails>
-                            {record.tags.length > 0 && <><dt>Tags</dt><dd>{record.tags.join(', ')}</dd></>}
-                            {record.defaultViz && <><dt>Default visualization</dt><dd>{record.defaultViz}</dd></>}
-                            <dt>Search ID</dt><dd><code>{record.id}</code></dd>
-                        </CatalogueDetails>
+                        <CollapsiblePanel appearance="subtle" title="Search metadata" inset={false}>
+                            <DefinitionList layout="stacked" groupSpacing={variables.spacingSmall}>
+                                {record.tags.length > 0 && <DefinitionList.Term>Tags</DefinitionList.Term>}
+                                {record.tags.length > 0 && (
+                                    <DefinitionList.Description>
+                                        <CatalogueTags role="list">
+                                            {[...new Set(record.tags)].map(tag => <li key={tag}><Chip>{tag}</Chip></li>)}
+                                        </CatalogueTags>
+                                    </DefinitionList.Description>
+                                )}
+                                {record.defaultViz && <DefinitionList.Term>Default visualization</DefinitionList.Term>}
+                                {record.defaultViz && <DefinitionList.Description>{record.defaultViz}</DefinitionList.Description>}
+                                <DefinitionList.Term>Search ID</DefinitionList.Term>
+                                <DefinitionList.Description><code>{record.id}</code></DefinitionList.Description>
+                            </DefinitionList>
+                        </CollapsiblePanel>
                     </SearchDetailsBody>
                 </CollapsiblePanel>
                 <CollapsiblePanel appearance="subtle" title="View SPL" inset={false}>
@@ -1195,6 +1215,7 @@ export default function AskAi({
                 {draft && recommendation && !draftReview?.saved && (
                     <p>Searchbase example · {recommendation.searchName}</p>
                 )}
+                {reply.localExplanation && <p>The model didn’t return a usable answer. This explanation comes from the selected SPL.</p>}
                 <AskAiExplanation
                     text={explanation || 'The SPL has changed. Use the explain action for an updated explanation.'}
                     chart={explanation === reply.explanation ? reply.chart : undefined}
@@ -1305,7 +1326,7 @@ export default function AskAi({
                     )}
                     {canAskAi ? (
                         <>
-                            <ScreenReaderContent role="status">{answer ? 'AI response ready.' : ''}</ScreenReaderContent>
+                            <ScreenReaderContent role="status">{answer ? replyStatus : ''}</ScreenReaderContent>
                             {conversation.length === 0 && (
                                 <ChatStarters aria-label="Suggested questions">
                                     {panels && panels.length > 0 && <>

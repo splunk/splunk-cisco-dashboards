@@ -838,3 +838,26 @@ test("event investigations limit the model to sampled field suggestions and igno
       evidence: { fields: ["host", "severity"], individualEvents: true } });
   assert.deepEqual(answer, { explanation: "", suggestedFields: ["severity", "host"] });
 });
+
+test("selected split charts recover from unusable model replies without inventing series or running a draft", async () => {
+  const raw = readFileSync(path.join(__dirname, "../src/main/resources/splunk/default/searchbase.conf"), "utf8");
+  const wan = raw.split("[monitoring_sdwan_transport_health_trend]")[1]
+    .split("\nsearch = ")[1].split(/(?<!\\)\n/)[0].replace(/\\\n/g, "\n");
+  for (const text of ["", '{"explanation":', "Request to the LLM has failed.", '{"draft":{}}']) {
+    const api = load({ oneShot: async () => ({ results: [{ ai_result_1: text }] }) });
+    const result = await api.askModel("Explain this search", [], toolkit, [], signal(), wan);
+    assert.equal(result.localExplanation, true);
+    assert.match(result.explanation, /index_sdwan search macro.*cisco:sdwan:tunnelhealth.*avg\(loss_percentage\) rounded to 2 decimal places/);
+    assert.match(result.explanation, /_time .*series column per retained local_color value/);
+    assert.doesNotMatch(result.explanation, /30.minute|avg_loss_pct/);
+    assert.equal(result.search, undefined);
+    assert.equal(result.source, undefined);
+  }
+  const offline = load({ oneShot: async () => { throw Error("offline"); } });
+  const other = 'index=shop | timechart span=5m eval(round(sum(amount), 3)) as total by city';
+  assert.match((await offline.askModel("Explain", [], toolkit, [], signal(), other)).explanation, /sum\(amount\).*3 decimal places.*city.*span=5m/);
+  for (const spl of [wan + " | untable _time color loss", other.replace("sum(amount)", "unknown(amount)"), other.replace(" by city", " avg(cost) by city")]) {
+    await assert.rejects(offline.askModel("Explain", [], toolkit, [], signal(), spl), /offline/);
+  }
+  await assert.rejects(offline.askModel("Explain", [], toolkit, [], AbortSignal.abort(), wan), { name: "AbortError" });
+});
