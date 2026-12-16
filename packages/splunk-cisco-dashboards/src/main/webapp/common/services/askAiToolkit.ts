@@ -558,7 +558,9 @@ export async function askModel(
     }
     const eventsRequested = intent === 'draft' && /\b(?:number of|count(?: of)?|how many) events\b/i.test(question);
     const explanationRules = intent === 'explain' ? [
-        'For a plain makeresults command (including count=N), each generated row initially has _time set to the search run time. Trace _time through later commands: eval assigning another field preserves it, and table displays only its selected fields. Distinguish fields present during the pipeline from columns in the final output. Apply these defaults only when the SPL uses them.',
+        ...(!selectedSpl || /\bmakeresults\b/i.test(selectedSpl) ? [
+            'For a plain makeresults command (including count=N), each generated row initially has _time set to the search run time. Trace _time through later commands: eval assigning another field preserves it, and table displays only its selected fields. Distinguish fields present during the pipeline from columns in the final output. Apply these defaults only when the SPL uses them.',
+        ] : []),
         'Describe the final results after all pipeline commands. For timechart with one aggregation BY a field, output _time and one series column per retained split value. Neither the BY field nor the aggregation alias is a standalone column. Column names depend on the data and null/other settings. Multiple aggregations can include aggregation names in series headers. Later commands can reshape these columns. Never invent the observed series names.',
         'When outputColumns is supplied, the UI lists them. Explain how they are calculated without repeating a field list. timechart discards intermediate event fields. With cont=false, gaps are left unfilled. For appendpipe with stats count followed by a zero-count filter, explain that the fallback applies only to empty input. When timechart omits span, Splunk chooses the bucket width automatically for the time range. Give a numeric width only if the SPL specifies it. Describe data-dependent headers generically without example values unless those values are supplied. A backtick expression is a search macro whose expansion depends on the deployment.',
     ] : [];
@@ -599,6 +601,7 @@ export async function askModel(
     // quoted field names, macros and line breaks from the selected SPL.
     // Standalone connections may enforce JSON at the provider boundary.
     const textOnly = selectedSpl !== undefined && resolved.provider === 'toolkit';
+    const splitSummary = selectedSpl && explainSplitTimechart(selectedSpl);
     const serialize = () => {
         const data = {
             question,
@@ -615,7 +618,9 @@ export async function askModel(
             'Describe the source, filters, calculation and final output. Distinguish event counts from distinct entities. Never claim to have seen results. Do not guess macro expansions. bins=N limits the number of buckets, not the duration.',
             ...explanationRules,
             JSON.stringify(data),
-            'Reply in concise plain text. Start with a one-sentence summary, then use short lines. No JSON, citations or draft.',
+            splitSummary
+                ? 'Reply in concise plain text. Give just one sentence describing the monitoring purpose. The app supplies the exact calculation and output. Omit field lists, macro expansions, time intervals and UI details.'
+                : 'Reply in concise plain text. Start with a one-sentence summary, then use short lines. Never mention the UI or outputColumns. No JSON, citations or draft.',
         ].join('\n');
     };
     let prompt = serialize();
@@ -635,9 +640,18 @@ export async function askModel(
     // runnable SPL, a citation or a draft from a failed model response.
     const recoverExplanation = (error: unknown): AssistantAnswer => {
         if (signal.aborted && signal.reason?.name !== 'TimeoutError') {throw error;}
-        const summary = selectedSpl && explainSplitTimechart(selectedSpl);
-        if (!summary) {throw error;}
-        return { explanation: summary, localExplanation: true };
+        if (!splitSummary) {throw error;}
+        return { explanation: splitSummary, localExplanation: true };
+    };
+    const selectedAnswer = (text: string): AssistantAnswer => {
+        if (!selectedSpl) {return { explanation: text };}
+        if (!splitSummary) {return groundedExplanation(selectedSpl, text);}
+        // Keep the model's purpose statement separate from the exact chart
+        // calculation. A final timechart replaces _time with the bucket start.
+        const purpose = text.replace(/^summary:\s*/i, '').split(/\n|(?<=[.!?])\s/)[0].trim();
+        const technical = /\b(?:_time|span|bins|outputColumns|columns?|macro|index|runtime|run time|timestamp)\b|\d+\s*[-‑– ]?\s*(?:seconds?|minutes?|hours?|days?|[smhd])\b/i;
+        const includePurpose = purpose && purpose.length <= 320 && !technical.test(purpose);
+        return { explanation: includePurpose ? `${purpose}\n${splitSummary}` : splitSummary };
     };
     let response: string;
     try {
@@ -659,7 +673,7 @@ export async function askModel(
         // recommendations and draft actions still require valid JSON.
         if (!fenced && (!/^[[{`]/.test(body) || (textOnly && /^`[^`\n]+`\s+/.test(body)))) {
             const text = response.slice(0, 4000);
-            return selectedSpl ? groundedExplanation(selectedSpl, text) : { explanation: text };
+            return selectedAnswer(text);
         }
         return recoverExplanation(unreadableReply('The model returned incomplete structured output. Try asking again.'));
     }
@@ -667,7 +681,7 @@ export async function askModel(
         return recoverExplanation(unreadableReply('The model response could not be read. Try asking again.'));
     }
     if (selectedSpl !== undefined) {
-        return groundedExplanation(selectedSpl, parsed.explanation.trim().slice(0, 4000));
+        return selectedAnswer(parsed.explanation.trim().slice(0, 4000));
     }
     const citation = typeof parsed.citation === 'number' && Number.isInteger(parsed.citation) && parsed.citation >= 1 && parsed.citation <= sources.length
         ? examples[parsed.citation - 1]

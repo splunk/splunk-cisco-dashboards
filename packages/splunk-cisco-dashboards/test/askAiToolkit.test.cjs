@@ -876,5 +876,23 @@ test("Toolkit explanations request prose for exact selections and accept inline 
   } });
   const result = await api.askModel("Explain this search", [], toolkit,
     [{ question: "Earlier", answer: { explanation: "earlier unrelated answer" } }], signal(), selected);
-  assert.deepEqual(result, {explanation: '`index_retail` selects the store data.\nAverage price is rounded for each region and time bucket.'});
+  assert.match(result.explanation, /^`index_retail` selects the store data\.\n/);
+  assert.match(result.explanation, /avg\(price\).*rounded to 2 decimal places/);
+  assert.equal(result.search, undefined);
+  assert.equal(result.localExplanation, undefined);
+});
+
+test("split chart explanations keep the monitoring purpose but replace invented bucket and macro details", async () => {
+  const raw = readFileSync(path.join(__dirname, "../src/main/resources/splunk/default/searchbase.conf"), "utf8");
+  const entry = raw.split("[monitoring_sdwan_transport_health_trend]")[1].split("\n[")[0];
+  const wan = entry.split("\nsearch = ")[1].split(/(?<!\\)\n/)[0].replace(/\\\n/g, "\n");
+  assert.doesNotMatch(entry, /30-minute bucket/);
+  const api = load({ oneShot: async ({search}) => {
+    assert.doesNotMatch(promptFrom(search), /search run time/);
+    return {results: [{ai_result_1: "Summary:\nThis tracks WAN loss by transport.\nSource – the macro expands to index=foo.\n_time is preserved from the search run time.\nUI columns – outputColumns."}]};
+  } });
+  const result = await api.askModel("Explain this search", [], toolkit, [], signal(), wan);
+  assert.match(result.explanation, /^This tracks WAN loss by transport\./);
+  assert.match(result.explanation, /_time \(the bucket start\).*retained local_color/);
+  assert.doesNotMatch(result.explanation, /index=foo|run time|outputColumns|30.minute/);
 });
