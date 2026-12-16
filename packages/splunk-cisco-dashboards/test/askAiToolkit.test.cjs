@@ -861,3 +861,20 @@ test("selected split charts recover from unusable model replies without inventin
   }
   await assert.rejects(offline.askModel("Explain", [], toolkit, [], AbortSignal.abort(), wan), { name: "AbortError" });
 });
+
+test("Toolkit explanations request prose for exact selections and accept inline SPL without enabling actions", async () => {
+  const selected = '`index_retail` sourcetype="store:orders" | timechart eval(round(avg(price), 2)) as cost by region';
+  const api = load({ oneShot: async ({ search }) => {
+    const prompt = promptFrom(search);
+    assert.match(prompt, /Reply in concise plain text/);
+    assert.doesNotMatch(prompt, /Return ONLY an object|earlier unrelated answer/);
+    const request = requestData(prompt);
+    assert.equal(request.selectedSpl, selected);
+    assert.deepEqual(request.conversation, []);
+    assert.deepEqual(request.examples, []);
+    return { results: [{ ai_result_1: '`index_retail` selects the store data.\nAverage price is rounded for each region and time bucket.' }] };
+  } });
+  const result = await api.askModel("Explain this search", [], toolkit,
+    [{ question: "Earlier", answer: { explanation: "earlier unrelated answer" } }], signal(), selected);
+  assert.deepEqual(result, {explanation: '`index_retail` selects the store data.\nAverage price is rounded for each region and time bucket.'});
+});
