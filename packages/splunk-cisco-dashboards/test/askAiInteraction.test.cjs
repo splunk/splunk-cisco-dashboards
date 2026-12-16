@@ -252,6 +252,16 @@ test("a user without either provider can still find catalog searches", async (t)
   assert.doesNotMatch(ui.text(), /Ask AI|Send|Explain this tile/);
 });
 
+test("missing endpoint after installation does not blame the model or change providers", async (t) => {
+  const ui = await render(t, "AskAiSetup", {
+    standaloneAccess: async () => { throw new DOMException("not found", "MissingEndpoint"); },
+  });
+  await ui.choose(0, "standalone");
+  assert.match(ui.text(), /could not find the Standalone AI endpoint/);
+  assert.match(ui.text(), /enabled with AI Toolkit/);
+  assert.doesNotMatch(ui.text(), /Could not reach/);
+});
+
 test("standalone access denial explains role requirements without suggesting endpoint changes", async (t) => {
   const ui = await render(t, "AskAiSetup", {
     standaloneAccess: async () => { throw new DOMException("denied", "AccessDenied"); },

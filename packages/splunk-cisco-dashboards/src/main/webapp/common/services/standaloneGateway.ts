@@ -13,6 +13,7 @@ export async function standaloneAccess(signal: AbortSignal, id = '') {
         ...getDefaultFetchInit(), signal, redirect: 'error', cache: 'no-store',
     });
     if (response.status === 403) {throw new DOMException('Standalone AI access denied.', 'AccessDenied');}
+    if (response.status === 404) {throw new DOMException('Standalone AI endpoint unavailable.', 'MissingEndpoint');}
     if (!response.ok) {throw new Error('Standalone AI access is unavailable.');}
     const access = await response.json();
     const ids: string[] = Array.isArray(access?.models)

@@ -52,7 +52,7 @@ exports.runLocalMatrix = (load, model) => {
   const ise = catalog.split("[secure_networking_zta_ise_auth_failure_rate_trend]")[1]
     .split("\nsearch = ")[1].split(/(?<!\\)\n/)[0].replace(/\\\n/g, "\n");
   const critical = [
-    ["Explain this tile and its output fields.", [], ise, ["up to 60", "WindowFailureRatePct", "Bucket Failures"]],
+    ["Explain this tile and its output fields.", [], ise, ["up to 60", "WindowFailureRatePct", "Bucket Failures", "unfilled", "only when its input has no rows"]],
     ["How much memory is Splunk consuming?", [], null, ["_introspection", "PerProcess", "data.pid", "mem_used", "sum("]],
     ["Use index=meraki old_status=online new_status=offline. Which networks had at least 3 distinct serial values go offline in the same 10-minute bucket? Show the bucket, network_id and count.",
       [], null, ["meraki", "online", "offline", "dc(serial)", "network_id", "10m", />=\s*3/]],

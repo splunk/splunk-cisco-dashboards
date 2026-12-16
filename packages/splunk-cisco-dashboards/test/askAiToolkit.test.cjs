@@ -777,6 +777,21 @@ test("automatic buckets cannot be described as seconds and an explicit span surv
   assert.match((await explain("span=60s")).explanation, /60s/);
 });
 
+test("automatic charts distinguish gaps and empty-only fallbacks from ordinary appends", async () => {
+  const api = load({ oneShot: async () => resultRow({explanation:
+    "The number of buckets is fixed. Gaps appear as empty buckets. An appendpipe always adds a synthetic row. Output fields include _time and total (also on the synthetic row)."}) });
+  const explain = (options, extra) => api.askModel("Explain this tile", [], toolkit, [], signal(),
+    "index=ops | timechart bins=60 " + options + " count as total " + extra);
+  const fallback = "| appendpipe [ stats count as _empty | where _empty=0 | eval total=0 ]";
+  const {explanation} = await explain("cont=false", fallback);
+  assert.match(explanation, /unfilled/);
+  assert.match(explanation, /only when its input has no rows/);
+  assert.match(explanation, /_time and total/);
+  assert.doesNotMatch(explanation, /fixed|always|empty buckets/);
+  const ordinary = await explain("cont=true", fallback + " | appendpipe [ stats sum(total) ]");
+  assert.doesNotMatch(ordinary.explanation, /unfilled|only when its input has no rows/);
+});
+
 test("a workspace name is not evidence for inventing a data source", async () => {
   const api = load({ oneShot: async () => resultRow({explanation: "Latency", draft:{title:"Time",spl:"index=lab | stats avg(latency)"}}) });
   const answer = await api.askModel("What about latency?", [], toolkit, [], signal(), undefined, { workspace:"Lab" });

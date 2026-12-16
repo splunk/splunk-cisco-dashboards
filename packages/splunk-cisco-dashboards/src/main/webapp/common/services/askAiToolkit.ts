@@ -282,12 +282,22 @@ function groundedExplanation(spl: string, narrative: string): string {
         const fact = `Splunk automatically chooses the interval for up to ${bins} time buckets.`;
         const split = explainSplitTimechart(spl.replace(/\|\s*timechart\s+bins\s*=\s*\d+\s+/i, '| timechart '));
         if (split) {return `${fact} ${split}`;}
+        const noFill = /\bcont\s*=\s*(?:f|false|0)\b/i.test(charts[0]);
+        const appends = unquoted.split(/\|\s*appendpipe\b/i).slice(1);
+        const emptyOnly = appends.length > 0 && appends.every((pipe) =>
+            /^\s*\[\s*stats\s+count\s+as\s+(\w+)\s*\|\s*where\s+\1\s*=\s*0\s*(?:\||\])/i.test(pipe));
+        const facts = [fact];
+        if (noFill) {facts.push('With cont=false, timechart leaves gaps between observations unfilled.');}
+        if (emptyOnly) {facts.push('Each appendpipe can add a fallback row only when its input has no rows.');}
         const duration = /\b\d+\s*[-‑– ]?\s*(?:seconds?|minutes?|hours?|days?|secs?|mins?|[smhd])\b/i;
-        const accurate = description.split(/(?<=[.!?])\s+|\n/).filter((line) =>
-            !(/(?:buckets|bins) (?:is|are) (?:fixed at|exactly) \d+/i.test(line) ||
-            (duration.test(line) && /bucket|interval|bin\b|timechart|_time\b|span/i.test(line))));
+        const accurate = description.split(/(?<=[.!?])\s+|\n/).filter((line) => {
+            if (noFill && /\bcont\s*=|\bgaps?\b|\bempty (?:time )?(?:bins|buckets)\b/i.test(line)) {return false;}
+            if (emptyOnly && /\bappendpipe\b|(?:adds?|creates?|inserts?|always) .*\brows?\b|^the (?:synthetic|fallback|placeholder) rows?\b/i.test(line)) {return false;}
+            if (/number of (?:time )?(?:buckets|bins) is fixed|(?:buckets|bins) (?:is|are) (?:fixed at|exactly) \d+/i.test(line)) {return false;}
+            return !(duration.test(line) && /bucket|interval|bin\b|timechart|_time\b|span/i.test(line));
+        });
         const details = accurate.join('\n').replace(new RegExp(`(?<!up to )(?<![\\d.])${bins} (?:time )?(buckets|bins)\\b`, 'gi'), `up to ${bins} $1`);
-        return `${fact}\n${details}`.trim();
+        return [...facts, details].join('\n').trim();
     }
     if (macro) {return description;}
     const summary = explainSimpleStats(spl) ?? explainSplitTimechart(spl);
@@ -465,7 +475,7 @@ export async function askModel(
         ...(intent === 'explain' ? [
             'For a plain makeresults command (including count=N), each generated row initially has _time set to the search run time. Trace _time through later commands: eval assigning another field preserves it, and table displays only its selected fields. Distinguish fields present during the pipeline from columns in the final output. Apply these defaults only when the SPL uses them.',
             'Describe the final results after all pipeline commands. For timechart with one aggregation BY a field, output _time and one series column per retained split value. Neither the BY field nor the aggregation alias is a standalone column. Column names depend on the data and null/other settings. Multiple aggregations can include aggregation names in series headers. Later commands can reshape these columns. Never invent the observed series names.',
-            'When timechart omits span, Splunk chooses the bucket width automatically for the time range. Give a numeric width only if the SPL specifies it. Describe data-dependent headers generically without example values unless those values are supplied. A backtick expression is a search macro whose expansion depends on the deployment.',
+            'With cont=false, gaps are left unfilled. For appendpipe with stats count followed by a zero-count filter, explain that the fallback applies only to empty input. When timechart omits span, Splunk chooses the bucket width automatically for the time range. Give a numeric width only if the SPL specifies it. Describe data-dependent headers generically without example values unless those values are supplied. A backtick expression is a search macro whose expansion depends on the deployment.',
         ] : []),
         ...(eventsRequested ? ['For this request count every matching event using count. Do not reuse a previous distinct count, dc or distinct_count.'] : []),
         'Return a single JSON object even when asking a clarifying question. Use explanation (plain text), citation (example number or null), and draft (null or an object with title and spl).',

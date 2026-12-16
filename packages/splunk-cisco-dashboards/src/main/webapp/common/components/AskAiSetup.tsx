@@ -127,9 +127,13 @@ export default function AskAiSetup() {
                 }
             }).catch((reason) => {
                 if (!controller.signal.aborted) {
-                    setAccessError(reason instanceof Error && reason.name === 'AccessDenied'
-                        ? 'Access denied. Ask a Splunk administrator to check your search and ssne_use_ask_ai capabilities.'
-                        : 'Could not reach Standalone AI. Check that Ollama is running on the search head or configure an HTTPS endpoint.');
+                    if (reason instanceof Error && reason.name === 'AccessDenied') {
+                        setAccessError('Access denied. Ask a Splunk administrator to check your search and ssne_use_ask_ai capabilities.');
+                    } else if (reason instanceof Error && reason.name === 'MissingEndpoint') {
+                        setAccessError('Splunk could not find the Standalone AI endpoint. Ask your administrator to check whether Splunk needs a restart after installation.');
+                    } else {
+                        setAccessError('Could not reach Standalone AI. Check that Ollama is running on the search head or configure an HTTPS endpoint.');
+                    }
                 }
             });
         return () => controller.abort();
