@@ -40,6 +40,7 @@
 !/packages/splunk-cisco-dashboards/test/refinedSignalRail.test.cjs
 !/packages/splunk-cisco-dashboards/test/factoryReset.test.cjs
 !/packages/splunk-cisco-dashboards/test/askSearchbase.test.cjs
+!/packages/splunk-cisco-dashboards/test/askInvestigation.test.cjs
 !/packages/splunk-cisco-dashboards/test/askAiInteraction.test.cjs
 !/packages/splunk-cisco-dashboards/test/askAiGateway.test.py
 !/packages/splunk-cisco-dashboards/test/askAiQuality.test.cjs

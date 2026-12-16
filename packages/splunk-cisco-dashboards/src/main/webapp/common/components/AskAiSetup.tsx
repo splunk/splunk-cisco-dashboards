@@ -204,7 +204,7 @@ export default function AskAiSetup() {
                 </> : <p>Use a local Ollama model on the search head or an administrator-configured OpenAI-compatible endpoint.
                     Grant the <code>ssne_use_ask_ai</code> capability to roles that need access.
                     Select a model below and choose Test and enable.</p>}
-                <p>Ask AI sends your question, recent conversation, workspace name, time range and selected search definitions
+                <p>Ask AI sends your question, recent conversation, workspace name, time range, selected search definitions and relevant index, sourcetype and field names
                     to the chosen model. A syntax error can trigger one correction request. Indexed events stay in Splunk.</p>
             </div>
         </CollapsiblePanel>}

@@ -32,7 +32,7 @@ export const rankSearchbaseMatches = (
     const minimumMatches = forModelExamples ? 1 : Math.ceil(terms.length * 0.7);
     const minimumPrimaryMatches = forModelExamples ? 1 : Math.ceil(terms.length / 2);
     return records.flatMap((record) => {
-        if (record.searchInternal || record.searchHidden || !record.id || !record.search?.trim()) {
+        if (record.searchInternal || record.searchHidden || !record.id || !record.search?.trim() || /^(?:search\s+)?\|?\s*makeresults\b/i.test(record.search.trim())) {
             return [];
         }
 
@@ -40,13 +40,14 @@ export const rankSearchbaseMatches = (
         const metadata = termsFor([record.category, record.subCategory, ...record.tags].join(' '));
         const description = termsFor(record.description.replace(/<[^>]*>/g, ' '));
         const primaryMatches = terms.filter((word) => name.has(word) || metadata.has(word) || description.has(word));
-        if (primaryMatches.length < minimumPrimaryMatches) {
+        if (!forModelExamples && primaryMatches.length < minimumPrimaryMatches) {
             return [];
         }
 
         const searchTerms = termsFor(record.search.slice(0, 4096));
         const matched = terms.filter((word) => primaryMatches.includes(word) || searchTerms.has(word));
-        if (matched.length < minimumMatches) {
+        if (matched.length < minimumMatches || (!primaryMatches.length && !matched.some(word => word.length >= 3 &&
+            !['all', 'draft', 'spl', 'new', 'index', 'count', 'log', 'event', 'data', 'field', 'generate', 'use', 'table', 'value'].includes(word)))) {
             return [];
         }
 

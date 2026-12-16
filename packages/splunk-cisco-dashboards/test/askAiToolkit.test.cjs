@@ -820,3 +820,17 @@ test("a workspace name is not evidence for inventing a data source", async () =>
 if (process.env.SSNE_TEST_OLLAMA_MODEL) {
   require("./askAiQuality.test.cjs").runLocalMatrix(load, process.env.SSNE_TEST_OLLAMA_MODEL);
 }
+
+test("event investigations limit the model to sampled field suggestions and ignore attempts to rewrite the search", async () => {
+  const api = load({ oneShot: async ({ search }) => {
+    const prompt = decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]);
+    assert.deepEqual(requestData(prompt).fields, ["host", "severity"]);
+    assert.doesNotMatch(prompt, /private dashboard text/);
+    return { results: [{ ai_result_1: JSON.stringify({ fields: ["severity", "absent", "severity", "host"],
+      draft: { title: "substitution", spl: "index=other" } }) }] };
+  } });
+  const answer = await api.askModel("Show all logs for host=app1", [{ searchName: "Example", search: "private dashboard text" }],
+    "approved", [], new AbortController().signal, undefined, { workspace: "Lab", eventBase: "index=web host=app1",
+      evidence: { fields: ["host", "severity"], individualEvents: true } });
+  assert.deepEqual(answer, { explanation: "", suggestedFields: ["severity", "host"] });
+});

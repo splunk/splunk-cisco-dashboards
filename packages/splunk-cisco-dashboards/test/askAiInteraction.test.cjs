@@ -42,7 +42,7 @@ async function render(t, file, overrides, props = {}) {
   const service = {
     getAskAiSettings: async () => settings, aiToolkitUrl: () => "/connections",
     isValidAiConnection: (name) => Boolean(name), isNexusAccountCountQuestion: () => false,
-    isTileExplanation: (text) => text.startsWith("Explain this tile"),
+    askAiIntent: () => "draft", isTileExplanation: (text) => text.startsWith("Explain this tile"),
     canValidateDraft: () => true, checkGeneratedDraft: async (answer) => ({ answer, check: "valid" }),
     ...overrides,
   };
@@ -60,6 +60,7 @@ async function render(t, file, overrides, props = {}) {
     "@/common/services/searchbaseCatalogue": { getSearchbaseCatalogue: overrides.getSearchbaseCatalogue ?? (async () => overrides.catalogue || []) },
     "@/common/services/askSearchbase": { ASK_SEARCHBASE_QUESTION_LIMIT: 500, rankSearchbaseMatches: (rows) => rows,
       rankAssistantSearchMatches: (rows) => ({ matches: rows, examples: rows }) },
+    "@/common/services/askInvestigation": overrides.investigation ?? { investigationScope: () => undefined },
     "@/common/services/askAiToolkit": service, "../services/askAiToolkit": service,
     "../services/standaloneGateway": { standaloneAccess: overrides.standaloneAccess },
   };
@@ -270,4 +271,46 @@ test("standalone access denial explains role requirements without suggesting end
   assert.match(ui.text(), /Access denied.*ssne_use_ask_ai/);
   assert.doesNotMatch(ui.text(), /Could not reach/);
   assert.equal(ui.disabled(ui.button("Test and enable")), true);
+});
+
+test("a dated investigation opens with its own range and retains draft actions", async (t) => {
+  const day = "2026-12-05";
+  const range = { earliest: "1796446800", latest: "1796533200" };
+  const ui = await render(t, "AskAi", {
+    investigation: {
+      investigationScope: () => ({ day }), eventSearch: () => undefined,
+      discover: async scope => ({ range, scope, fields: ["dn"], sources: [], indexes: [], types: [], notes: [] }),
+      applyScope: answer => answer,
+    },
+    askModel: async (_q, _ex, _settings, _chat, _signal, _spl, context) => {
+      assert.deepEqual(context.range, range);
+      assert.deepEqual(context.evidence.fields, ["dn"]);
+      return { explanation: "Individual events", search: { title: "Investigation", spl: "index=example" } };
+    },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.click("Draft SPL for failed logins by hour");
+  const url = new URL(ui.get('a[href*="/search?"]').href);
+  assert.equal(url.searchParams.get("earliest"), range.earliest);
+  assert.equal(url.searchParams.get("latest"), range.latest);
+  assert.match(ui.text(), /2026-12-05 .*Splunk time/);
+  assert.match(ui.text(), /Sources and checks/);
+  assert.ok(ui.button("Add to Searchbase"));
+});
+
+test("a model failure preserves the scoped event search and tells the user how it was created", async t => {
+  const answer = { explanation: "Unconfirmed scope", search: { title: "Event investigation", spl: "index=lab" } };
+  const ui = await render(t, "AskAi", {
+    investigation: {
+      investigationScope: () => ({ events: true }), eventSearch: () => answer,
+      discover: async scope => ({ scope, fields: [], sources: [], indexes: [], types: [], notes: [] }),
+      applyScope: () => answer,
+    },
+    askModel: async () => { throw new Error("truncated"); },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.click("Draft SPL for failed logins by hour");
+  assert.match(ui.text(), /model didn’t return field suggestions/);
+  assert.match(ui.text(), /Unconfirmed scope/);
+  assert.ok(ui.button("Add to Searchbase"));
 });

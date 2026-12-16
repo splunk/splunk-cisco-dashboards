@@ -23,10 +23,11 @@ import { Sparkles } from '@/common/icons/SuiIcon';
 import { isSearchBaseInstalled } from '@/common/lib/searchbase';
 import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import {
-    askModel, canValidateDraft, checkGeneratedDraft, createAskAiDraftId, draftNexusAccountCount, explainSimpleStats, getAskAiSettings, isNexusAccountCountQuestion,
+    askAiIntent, askModel, canValidateDraft, checkGeneratedDraft, createAskAiDraftId, draftNexusAccountCount, explainSimpleStats, getAskAiSettings, isNexusAccountCountQuestion,
     isTileExplanation, saveDraftToSearchbase, validateDraft,
     type AskAiSettings, type AssistantTurn, type AssistantPanel, type DraftCheck,
 } from '@/common/services/askAiToolkit';
+import { applyScope, discover, eventSearch, investigationScope, type Investigation } from '@/common/services/askInvestigation';
 import { ASK_SEARCHBASE_QUESTION_LIMIT, rankAssistantSearchMatches, rankSearchbaseMatches } from '@/common/services/askSearchbase';
 import { getSearchbaseCatalogue, type SearchbaseRecord } from '@/common/services/searchbaseCatalogue';
 
@@ -250,6 +251,7 @@ interface DraftReview {
 }
 
 interface ChatTurn extends AssistantTurn {
+    investigation?: Investigation;
     id: number;
     modelFailed?: boolean;
     check?: DraftCheck;
@@ -334,7 +336,7 @@ export default function AskAi({
     const [result, setResult] = useState<Result | null>(null);
     const [panelId, setPanelId] = useState('');
     const selectedPanel = panels?.find((panel) => panel.id === panelId);
-    const [phase, setPhase] = useState<'catalogue' | 'configuration' | 'model' | 'receiving' | 'checking' | 'repairing' | null>(null);
+    const [phase, setPhase] = useState<'discovery' | 'catalogue' | 'configuration' | 'model' | 'receiving' | 'checking' | 'repairing' | null>(null);
     const loading = phase !== null;
     const [classifications, setClassifications] = useState<Map<string, Set<string>>>(new Map());
 
@@ -523,8 +525,10 @@ export default function AskAi({
                 })
                 : [];
             if (pending.current === request) {
+                const scope = modelMode && !panel && explanationSpl === undefined && askAiIntent(submitted) === 'draft'
+                    ? investigationScope(submitted, currentTurn?.investigation?.scope) : undefined;
                 const ranked = rankSearchbaseMatches(catalogue, submitted);
-                const assistantMatches = modelMode ? rankAssistantSearchMatches(catalogue, submitted) : undefined;
+                const assistantMatches = modelMode ? rankAssistantSearchMatches(catalogue, scope?.topic ?? submitted) : undefined;
                 const records = ranked.length ? ranked : assistantMatches?.matches ?? ranked;
                 // Searchbase's editor route accepts a stanza ID without its owning app.
                 const ownerById = new Map<string, string>();
@@ -541,26 +545,42 @@ export default function AskAi({
                     try {
                         const examples = assistantMatches.examples.slice(0, conversation.length ? 3 : 5);
                         // Reserve context for the previous answer when refining a search.
-                        const related = [...(result?.records.slice(0, 2) ?? []), ...records, ...assistantMatches.examples];
+                        const related = [...records, ...assistantMatches.examples, ...(scope ? [] : result?.records.slice(0, 2) ?? [])];
                         for (const record of related) {
                             if (examples.length === 5) {
                                 break;
                             }
                             if (!examples.includes(record)) {examples.push(record);}
                         }
+                        if (scope) {setPhase('discovery');}
+                        const investigation = scope ? await discover(scope, catalogue, range, controller.signal) : undefined;
+                        if (pending.current !== request) {return;}
+                        const eventBase = investigation && !investigation.problem ? eventSearch(investigation)?.search?.spl : undefined;
+                        const scopedRange = investigation?.range ?? range;
                         setPhase('model');
                         const onPhase = (step: 'checking' | 'repairing' | 'receiving') => {
                             if (pending.current === request) {setPhase(step);}
                         };
-                        const initial = await askModel(
+                        const initial = investigation?.problem ? { explanation: investigation.problem } : await askModel(
                             submitted, examples, modelMode, conversation.map(conversationTurn),
                             AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
-                            explanationSpl, { workspace: context, range, panel }, () => onPhase('receiving'),
-                        );
+                            explanationSpl, { workspace: context, range: scopedRange, panel, eventBase, evidence: investigation && {
+                                indexes: investigation.indexes, sourcetypes: investigation.types, fields: investigation.fields.slice(0, eventBase ? 100 : 45),
+                                individualEvents: investigation.scope.events, filters: investigation.scope.filters,
+                            } }, () => onPhase('receiving'),
+                        ).catch((error) => {
+                            if (!eventBase || controller.signal.aborted) {throw error;}
+                            if (pending.current === request) {
+                                setFeedback({ error: true, text: 'The model didn’t return field suggestions. Splunk source hints and your filters were used to build the event search.' });
+                            }
+                            return { explanation: '' };
+                        });
                         if (pending.current !== request) {return;}
-                        const { answer: response, check } = await checkGeneratedDraft(
-                            initial, submitted, modelMode, AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]), onPhase,
-                        ).catch(() => ({ answer: initial, check: 'unavailable' as const }));
+                        const scoped = investigation ? applyScope(initial, investigation) : initial;
+                        const { answer: checked, check } = await checkGeneratedDraft(
+                            scoped, submitted, modelMode, AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]), onPhase,
+                        ).catch(() => ({ answer: scoped, check: 'unavailable' as const }));
+                        const response = investigation && check === 'corrected' ? applyScope(checked, investigation) : checked;
                         if (pending.current !== request) {
                             return;
                         }
@@ -588,7 +608,7 @@ export default function AskAi({
                             });
                         }
                         setConversation((turns) => turns.map((turn) => turn.id === turnId
-                            ? { ...turn, answer: response, check, recommendation, draftReference: recommendation ?? records[0] }
+                            ? { ...turn, answer: response, investigation, check, recommendation, draftReference: recommendation ?? records[0] }
                             : turn));
                     } catch {
                         if (pending.current === request) {
@@ -862,7 +882,7 @@ export default function AskAi({
             }}
         >
             <ControlGroup label={canAskAi ? 'Message Ask AI' : 'What are you looking for?'} help={canAskAi ? <>
-                {!conversation.length && <>{settings?.provider === 'standalone' ? 'Standalone AI' : 'AI Toolkit'} receives your question, recent replies, workspace name, time range and selected search definitions.<br /></>}
+                {!conversation.length && <>{settings?.provider === 'standalone' ? 'Standalone AI' : 'AI Toolkit'} receives your question, recent replies, workspace name, time range, selected definitions and relevant index, sourcetype and field names. Event results stay in Splunk.<br /></>}
                 Enter to send. Shift+Enter for a new line.
             </> : 'Results update as you type. Try “WAN packet loss”.'}>
                 {canAskAi ? (
@@ -1052,7 +1072,7 @@ export default function AskAi({
                     <>
                         <Heading level={3} variant="title4">{draftTitle || 'Draft search'}</Heading>
                         <p role="status">
-                            {draftStatus}
+                            {draftStatus}{turn.investigation?.range && ` · ${turn.investigation.scope.day ?? turn.investigation.range.earliest} (Splunk time)`}
                         </p>
                         <ActionRow>
                             {savedLink && (
@@ -1063,7 +1083,7 @@ export default function AskAi({
                             <Link appearance="standalone" openInNewContext
                                 elementRef={savedLink ? undefined : focusAfterReview}
                                 to={splunkSearchAppUrl(addLeadingSearchCommand(draftSpl),
-                                    range, draftReview?.saved?.dispatchContext ?? (requiresManualReview ? 'search' : undefined))}>
+                                    turn.investigation?.range ?? range, draftReview?.saved?.dispatchContext ?? (requiresManualReview ? 'search' : undefined))}>
                                 Open in Search
                             </Link>
                             {canValidate && syntax !== 'valid' && syntax !== 'corrected' && !draftReview?.validatedSpl && !draftReview?.saved && (
@@ -1087,7 +1107,7 @@ export default function AskAi({
                                 }} />
                         </ActionRow>
                         {requiresManualReview && (
-                            <p>Review the draft SPL before opening it. Open in Search runs it with your workspace time range.</p>
+                            <p>Review the draft SPL before opening it. Check the time range and filters in Search.</p>
                         )}
                         <SearchStatus role="status">{draftReview?.copyStatus}</SearchStatus>
                         {draftReview?.error && <Message type="error" role="alert">{draftReview.error}</Message>}
@@ -1178,6 +1198,16 @@ export default function AskAi({
                     <p>Searchbase example · {recommendation.searchName}</p>
                 )}
                 <AnswerText>{currentExplanation(turn) || 'The SPL has changed. Use the explain action for an updated explanation.'}</AnswerText>
+                {turn.investigation && (
+                    <CollapsiblePanel appearance="subtle" inset={false} title="Sources and checks">
+                        <p>Shared definitions suggest possible sources. Field names come from a sample of up to 100 events. The draft has not run.</p>
+                        {turn.investigation.sources.map(name => <p key={name}>{name}</p>)}
+                        <p>Indexes · {turn.investigation.indexes.join(', ') || 'Unconfirmed'}</p>
+                        <p>Sourcetypes · {turn.investigation.types.join(', ') || 'Unconfirmed'}</p>
+                        <p>Sampled fields · {turn.investigation.fields.join(', ') || 'Unconfirmed'}</p>
+                        {turn.investigation.notes.map(note => <p key={note}>{note}</p>)}
+                    </CollapsiblePanel>
+                )}
             </ChatReply>
         );
     }
@@ -1185,6 +1215,7 @@ export default function AskAi({
     let activity = '';
     if (draftOperation === 'validate') {activity = 'Checking SPL syntax…';}
     if (draftOperation === 'save') {activity = 'Saving the search to Searchbase…';}
+    if (phase === 'discovery') {activity = 'Checking shared searches, dashboards and field names in Splunk…';}
     if (phase === 'catalogue') {activity = 'Looking for Searchbase matches…';}
     if (phase === 'configuration') {activity = 'Checking configured Nexus Dashboard accounts…';}
     if (phase === 'receiving') {activity = 'Receiving the answer from Standalone AI…';}

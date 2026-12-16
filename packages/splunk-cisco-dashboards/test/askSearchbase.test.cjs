@@ -67,7 +67,7 @@ function record(id, searchName, overrides = {}) {
     subCategory: "Device Health",
     tags: [],
     description: "",
-    search: "| makeresults",
+    search: "index=example",
     ...overrides,
   };
 }
@@ -107,7 +107,7 @@ test("does not discover internal matches and keeps operational searches that use
   const operational = record("live", "Topology Health", {
     search: 'index=network | append [ | makeresults | eval data_status="No matching telemetry" ]',
   });
-  assert.deepEqual(rankSearchbaseMatches([internal, operational], "topology health"), [operational]);
+  assert.deepEqual(rankSearchbaseMatches([internal, record("demo", "Topology Health", { search: "| makeresults" }), operational], "topology health"), [operational]);
 });
 
 test("the shipped demo stanzas and synthetic annotations remain enabled for existing references but hidden from discovery", () => {
