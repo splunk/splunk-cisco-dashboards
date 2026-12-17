@@ -458,6 +458,52 @@ function modelPrompt(instructions: string, data: object, format: string): string
     ].join('\n');
 }
 
+// Give the model the relevant SPL patterns without inflating every prompt.
+// Keep examples generic so an unrelated search cannot supply a data source.
+function draftGuidance(question: string, previous?: string) {
+    const rules: string[] = [];
+    if (/\b(?:latest|most recent|last known)\b(?!\s*=)/i.test(question)) {
+        rules.push('For the latest record per key use | sort 0 -_time | dedup key1 key2 before filtering the resulting state. Keep all requested keys. A plain sort can discard rows. Never combine historical values with values(*) to get the latest state.');
+    }
+    if (/\btop\b/i.test(question) && /\b(?:each|per|separately)\b/i.test(question)) {
+        rules.push('For top N per group, aggregate by group and item, then | sort 0 group -metric item | streamstats count as rank by group | where rank<=N. Use the actual fields and limit. For distinct counts use stats dc(field) as metric. Do not use a global head, count=N, or dc=dc(field).');
+        const group = question.match(/\b(?:for each|per)\s+([a-z_]\w{0,79})(?=\s*(?:[,;:.?!]|$)|\s+separately\b)/i)?.[1];
+        const item = question.match(/\btop\s+(?:\d+|one|two|three|four|five|ten)\s+([a-z_]\w{0,79})\s+(?:values?\s+)?by\b/i)?.[1];
+        if (group && item) {
+            rules.push(`Use BY ${group} ${item} in stats and BY ${group} in streamstats. Keep these field names for output. Use table with plain field names only. Never add grouping fields from display labels.`);
+        }
+    }
+    if (previous && /\b(?:keep|same|change|limit|revise|worst)\b/i.test(question)) {
+        rules.push('Revise lastDraft in place. Keep its sort direction, metric, filters and aggregation unless the request changes them. To limit results, sort first then use head N. Worst loss, latency or error rates mean the highest values first. Use a minus sign on the sort key, for example | sort 0 -metric | head 3.');
+    }
+    return rules;
+}
+
+// A reversed numeric ranking still parses. Correct only an unambiguous
+// single-metric revision that retained the same source, calculation and key.
+function reviewRanking(question: string, previous: string, spl: string) {
+    if (!/\bworst\b/i.test(question) || /\b(?:lowest|ascending|asc|reverse|smallest|best|first to last)\b/i.test(question)) {
+        return undefined;
+    }
+    const stages = (query: string) => query.split('|').map(part => part.trim());
+    const [source, stats, filter, sort, limit, ...rest] = stages(spl);
+    const [oldSource, oldStats, , oldSort] = stages(previous);
+    const metric = stats?.match(/^stats\s+(?:perc\d+|avg|max|sum)\(([\w.]+)\)\s+as\s+(\w+)\b/i);
+    const key = sort?.match(/^sort\s+(?:0\s+)?\+?(\w+)$/i)?.[1];
+    const threshold = filter?.match(/^where\s+(\w+\s*>=\s*\d+)$/i)?.[1];
+    const count = limit?.match(/^head\s+(\d+)$/i)?.[1];
+    if (!metric || !key || !threshold || (limit && !count) || rest.length || source !== oldSource ||
+        stats.replace(/,?\s+/g, ' ') !== oldStats?.replace(/,?\s+/g, ' ') ||
+        key !== metric[2] || key !== oldSort?.match(/^sort\s+(?:0\s+)?-\s*(\w+)$/i)?.[1] ||
+        !/(?:^|[_.])(?:loss|latency|errors?|failures?|delay|jitter)(?:[_.]|$)/i.test(metric[1])) {
+        return undefined;
+    }
+    return {
+        spl: [source, stats, filter, `sort 0 -${key}`, limit].filter(Boolean).join('\n| '),
+        explanation: `The draft keeps ${threshold} and ranks ${key} from highest to lowest${count ? `, returning up to ${count} rows` : ''}.`,
+    };
+}
+
 function responseShape(intent: 'draft' | 'explain' | 'find'): string {
     if (intent === 'draft') {
         return '{"explanation":"how this search answers the question","citation":null,"draft":{"title":"short search name","spl":"complete read-only SPL"}}';
@@ -578,6 +624,7 @@ export async function askModel(
         ] : []),
         'SPL semantics: timechart bins=N limits the number of buckets. It NEVER means N seconds or a fixed duration. Only span fixes the width. Backticks reference macros, not literal indexes. Do not invent their expansion. For ratios distinguish per-bucket percentages from ratios of totals. Use plain text, without Markdown.',
         ...(intent === 'draft' ? [
+            ...draftGuidance(question, lastDraft),
             'A workspace name is never evidence of an index. With no source, examples, or prior search for an ambiguous question, ask which data and field to use and return draft:null. Do not guess.',
             'When counting events, use count, even if an earlier query counted distinct entities. Preserve filters across revisions. A rolling last N days means earliest=-Nd, without day snapping unless calendar days are requested.',
             'For a requested interval use timechart span=Nm or explicitly bin _time span=Nm BEFORE stats by _time and another field. For example ten-minute buckets require | bin _time span=10m | stats ... by _time, group. Never group unbinned timestamps for a bucketed count.',
@@ -700,6 +747,13 @@ export async function askModel(
         }
     }
     let explanation = parsed.explanation.trim().slice(0, 4000);
+    if (intent === 'draft' && proposed && lastDraft) {
+        const reviewed = reviewRanking(question, lastDraft, proposed.spl);
+        if (reviewed) {
+            proposed.spl = reviewed.spl;
+            explanation = reviewed.explanation;
+        }
+    }
     const explainedSpl = proposed?.spl ?? (intent === 'draft' ? undefined : citation?.search);
     if (intent === 'draft' && !proposed && citation) {
         explanation = 'The model suggested an existing search. Ask for the specific filters or fields you want in a new draft.';

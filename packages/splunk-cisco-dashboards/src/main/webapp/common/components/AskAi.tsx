@@ -665,7 +665,7 @@ export default function AskAi({
                             if (!examples.includes(record)) {examples.push(record);}
                         }
                         if (scope) {setPhase('discovery');}
-                        const investigation = scope ? await discover(scope, catalogue, range, controller.signal) : undefined;
+                        const investigation = scope ? await discover(scope, catalogue, range, controller.signal, currentTurn?.investigation) : undefined;
                         if (pending.current !== request) {return;}
                         const eventBase = investigation && !investigation.problem ? eventSearch(investigation)?.search?.spl : undefined;
                         const scopedRange = investigation?.range ?? range;

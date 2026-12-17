@@ -189,3 +189,59 @@ test("switching from a device incident to a new source resets the prior entity, 
   assert.equal(e.range.earliest, "-2h");
   assert.match(api.applyScope(wrong, e).search.spl, /earliest=-2h latest=now.*node-115/);
 });
+
+test("only populated field names are sampled and incomplete discovery keeps the broad source", async () => {
+  for (const [pairs, expected] of [
+    [[{ index: "network" }, { index: "dc" }, { index: "dc" }], 'index IN ("network", "dc")'],
+    [Array(30).fill({ index: "dc" }), "index=*"],
+    [Array.from({ length: 13 }, (_, i) => ({ index: "idx" + i })), "index=*"],
+    [[{ index: "ok" }, { index: "invalid index" }], "index=*"],
+  ]) {
+    const api = load({ query: spl => spl.startsWith("| tstats") ? pairs : query(spl) });
+    const e = await api.discover(api.investigationScope(prompt), [source], undefined, signal);
+    const sample = api.calls[2].search;
+    assert.ok(sample.startsWith('search ' + expected + ' (sourcetype="vendor:aci:class")'));
+    assert.match(sample, /fieldsummary maxvals=1 \| where count>0 \| table field \| head 120$/);
+    const result = api.applyScope({ suggestedFields: ["fake", "severity", "dn"] }, e);
+    assert.match(result.explanation, /Suggested fields to inspect include dn, apic_host, severity\./);
+    assert.match(result.explanation, /Use apic_host=/);
+    assert.doesNotMatch(result.search.spl, /fabric_name=|apic_host=/);
+    assert.equal(Boolean(e.sampledAt), expected !== "index=*");
+  }
+});
+
+test("one dated investigation can reuse metadata without reusing its filters or extending its lifetime", async () => {
+  const api = load({ query });
+  const scope = api.investigationScope(prompt);
+  const lookup = (next, prev) => api.discover(next, [source], undefined, signal, prev);
+  const e = await lookup(scope);
+  const next = api.investigationScope("Show across all fabrics", scope);
+  const fresh = await lookup(next, e);
+  assert.equal(api.calls.length, 3);
+  assert.equal(fresh.sampledAt, e.sampledAt);
+  assert.doesNotMatch(api.eventSearch(fresh).search.spl, /sample-east/);
+  assert.match(api.eventSearch(e).search.spl, /sample-east/);
+  await assert.rejects(api.discover(next, [source], undefined, AbortSignal.abort(), e), /abort/i);
+  await lookup(next, { ...e, sampledAt: Date.now() - 61000 });
+  await lookup({ ...next, day: "2026-12-06" }, e);
+  await lookup({ ...next, filters: { index: "other" } }, e);
+  await lookup({ ...next, filters: { sourcetype: "another" } }, e);
+  await lookup({ ...next, topic: "other aci" }, e);
+  assert.equal(api.calls.length, 18);
+  const moving = await lookup({ ...next, day: undefined, relative: "-1h" }, e);
+  assert.equal(moving.sampledAt, undefined);
+  assert.equal(api.calls.length, 20);
+});
+
+test("controller mapping hints use sampled names and preserve explicitly named fabric fields", () => {
+  const api = load();
+  const scope = api.investigationScope(prompt);
+  const e = { scope, fields: ["controller_host", "object_path"], types: ["vendor:aci:fault"], indexes: ["dc"] };
+  assert.match(api.eventSearch(e).explanation, /Use controller_host=/);
+  assert.doesNotMatch(api.eventSearch({ ...e, fields: [] }).explanation, /apic_host/);
+  const mapped = api.investigationScope("Use controller_host=edge-2", scope);
+  assert.deepEqual(mapped.filters, { controller_host: "edge-2" });
+  const explicit = api.investigationScope("Show all events for index=dc fabric=site-4");
+  assert.deepEqual(api.investigationScope("Use apic_host=edge-2", explicit).filters,
+    { index: "dc", fabric: "site-4", apic_host: "edge-2" });
+});

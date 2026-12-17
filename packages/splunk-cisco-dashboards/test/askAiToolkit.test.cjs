@@ -896,3 +896,58 @@ test("split chart explanations keep the monitoring purpose but replace invented 
   assert.match(result.explanation, /_time \(the bucket start\).*retained local_color/);
   assert.doesNotMatch(result.explanation, /index=foo|run time|outputColumns|30.minute/);
 });
+
+test("ranked follow-ups keep descending adverse metrics and describe the corrected result", async () => {
+  const original = "index=net | stats perc95(loss_percentage) as p95, count as samples by color | where samples>=20 | sort -p95";
+  const ascending = original.replace(", count", " count").replace("20", "50").replace("-p95", "p95") + " | head 3";
+  const question = "Keep the search, change the minimum to 50 samples, show three worst colors";
+  async function ask(text, before, after) {
+    const api = load({ oneShot: async () => ({ results: [{ ai_result_1: JSON.stringify({
+      explanation: "Sorted ascending", draft: { title: "Ranking", spl: after },
+    }) }] }) });
+    return api.askModel(text, [], toolkit, [{ question: "Rank", answer: {
+      explanation: "Ranked", search: { title: "Previous", spl: before },
+    } }], signal());
+  }
+  const result = await ask(question, original, ascending);
+  assert.equal(result.search.spl, ascending.replace("sort p95", "sort 0 -p95").replaceAll(" | ", "\n| "));
+  assert.match(result.explanation, /samples>=50.*highest to lowest.*3 rows/);
+  assert.doesNotMatch(result.explanation, /ascending/);
+  for (const [text, before, after] of [
+    ["Show worst colors in ascending order", original, ascending],
+    [question, original.replace("-p95", "p95"), ascending],
+    [question, original, ascending.replace("index=net", "index=payments")],
+    [question, original, ascending.replace("sort p95", "sort samples")],
+    [question, original, ascending + " | eval other=42"],
+    [question, original.replace("loss_percentage", "availability"), ascending.replace("loss_percentage", "availability")],
+  ]) {
+    assert.equal((await ask(text, before, after)).search.spl, after);
+  }
+});
+
+test("draft instructions distinguish current state, per-group limits and ordinary queries", async () => {
+  const prompts = [];
+  const api = load({ oneShot: async ({ search }) => {
+    prompts.push(decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]));
+    return { results: [{ ai_result_1: '{"explanation":"ok","draft":null}' }] };
+  } });
+  for (const text of ["Latest record per asset", "Top three reasons for each service", "Count payments"]) {
+    await api.askModel(text, [], toolkit, [], signal());
+  }
+  assert.match(prompts[0], /sort 0 -_time \| dedup/);
+  assert.match(prompts[1], /streamstats count as rank by group/);
+  assert.doesNotMatch(prompts[2], /sort 0 -_time|streamstats count as rank/);
+});
+
+test("group hints preserve single field names without splitting natural-language dimensions", async () => {
+  const prompts = [];
+  const api = load({ oneShot: async ({ search }) => {
+    prompts.push(decodeURIComponent(search.match(/urldecode\("([^"]+)"\)/)[1]));
+    return { results: [{ ai_result_1: '{"explanation":"ok","draft":null}' }] };
+  } });
+  for (const text of ["For each team_id, list top 4 reasons by count", "For each support team, show top 5 reasons by count latest=now"]) {
+    await api.askModel(text, [], toolkit, [], signal());
+  }
+  assert.match(prompts[0], /Use BY team_id reasons in stats and BY team_id in streamstats/);
+  assert.doesNotMatch(prompts[1], /BY support reasons|latest record per key/);
+});

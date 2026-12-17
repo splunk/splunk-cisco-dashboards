@@ -19,6 +19,7 @@ interface Scope {
 }
 export interface Investigation {
     scope: Scope;
+    sampledAt?: number;
     range?: Range;
     sources: string[];
     fields: string[];
@@ -74,7 +75,8 @@ export function investigationScope(text: string, previous?: Scope): Scope | unde
         delete filters[key.toLowerCase()];
         explicit.delete(key.toLowerCase());
     }
-    if (prior?.filters.fabric && /\b(?:use|mapped to)\s+apic_host\s*=/i.test(text) && filters.apic_host) {
+    const mapping = text.match(/\b(?:use|mapped to)\s+(apic_host|controller_host|controllerHost)\s*=/i);
+    if (prior?.filters.fabric && !explicit.has('fabric') && mapping && filters[mapping[1]]) {
         delete filters.fabric;
     }
     const entity = text.match(/\b(?:node|switch|router|device|server|pod|instance|gateway|worker|leaf|spine)-[a-z\d_-]*\d[\w-]*\b/i)?.[0] ?? prior?.entity;
@@ -155,12 +157,19 @@ async function rows(search: string, range: Range, signal: AbortSignal): Promise<
     return result.results ?? [];
 }
 
-export async function discover(scope: Scope, records: readonly SearchbaseRecord[], range: Range | undefined, cancel: AbortSignal) {
+export async function discover(scope: Scope, records: readonly SearchbaseRecord[], range: Range | undefined, cancel: AbortSignal, previous?: Investigation) {
     const evidence: Investigation = { scope, fields: [], types: [], indexes: [], notes: [], sources: [] };
     cancel.throwIfAborted();
     if (scope.problem) {return { ...evidence, problem: scope.problem };}
-    const signal = AbortSignal.any([cancel, AbortSignal.timeout(15000)]);
     const { day, filters, topic } = scope;
+    // The previous turn belongs to this drawer. Never share metadata between
+    // users, replay a partial discovery, or cache a moving workspace window.
+    if (previous?.sampledAt && day && previous.scope.day === day && topic === previous.scope.topic &&
+        filters.index === previous.scope.filters.index && filters.sourcetype === previous.scope.filters.sourcetype &&
+        Date.now() - previous.sampledAt < 60000) {
+        return { ...previous, scope };
+    }
+    const signal = AbortSignal.any([cancel, AbortSignal.timeout(15000)]);
     if (scope.relative && !day) {evidence.range = { earliest: scope.relative, latest: 'now' };}
     if (day) {
         // Resolve calendar boundaries on the search head. Browser timezone and
@@ -201,18 +210,27 @@ export async function discover(scope: Scope, records: readonly SearchbaseRecord[
         return evidence;
     }
     const clause = evidence.types.map(t => `sourcetype="${t}"`).join(' OR ');
-    const predicate = `index=${evidence.indexes.length ? `"${evidence.indexes[0]}"` : '*'}${clause ? ` (${clause})` : ''}`;
+    const typeFilter = clause ? ` (${clause})` : '';
+    const predicate = `index=${evidence.indexes.length ? `"${evidence.indexes[0]}"` : '*'}${typeFilter}`;
     try {
         const pairs = await rows(`| tstats count where ${predicate} by index sourcetype | fields index sourcetype | head 30`, window, signal);
         const indexes = pairs.map(p => p.index).filter(v => v && identifier.test(v));
         if (!indexes.length) {evidence.notes.push('No matching index metadata returned for this period.');return evidence;}
-        if (!filters.index && pairs.length < 30 && new Set(indexes).size <= 12) {
+        if (!filters.index && indexes.length === pairs.length && pairs.length < 30 && new Set(indexes).size <= 12) {
             evidence.indexes = [...new Set(indexes)];
         } else if (!filters.index) {
-            evidence.notes.push('Index metadata reached the sample limit. The search uses the matching sourcetypes across accessible indexes.');
+            evidence.notes.push('Index metadata was incomplete. The search uses the matching sourcetypes across accessible indexes.');
         }
-        const fields = await rows(`search ${predicate} | head 100 | fieldsummary maxvals=1 | table field | head 120`, window, signal);
+        const sample = evidence.indexes.length
+            ? `index IN (${evidence.indexes.map(name => `"${name}"`).join(', ')})${typeFilter}`
+            : predicate;
+        // fieldsummary includes fields with count=0. Do not convert those
+        // names into hard filters. Only field names leave the search head.
+        const fields = await rows(`search ${sample} | head 100 | fieldsummary maxvals=1 | where count>0 | table field | head 120`, window, signal);
         evidence.fields = fields.map(f => f.field).filter(v => v && identifier.test(v) && !/password|secret|token|credential/i.test(v));
+        if (day && evidence.fields.length && fields.length < 120 && !evidence.notes.length) {
+            evidence.sampledAt = Date.now();
+        }
     } catch {
         cancel.throwIfAborted();
         evidence.notes.push('Splunk metadata checks were unavailable or timed out.');
@@ -252,7 +270,11 @@ export function eventSearch(evidence: Investigation): AssistantAnswer | undefine
     // Never inherit aggregation, sample filters, or an inferred root cause.
     const spl = [clauses.join(' '), entity && boundary(entity)].filter(Boolean).join('\n');
     const caution = missing.length ? `No matching field was confirmed for ${missing.join(', ')}. This uses a text match, which can miss events and cannot confirm attribution. ` : '';
-    const help = missing.length && filters.fabric ? 'If you know the controller mapping, reply “Use apic_host=…” with its value. Otherwise, ask “Show across all fabrics”. ' : '';
+    const controller = fields.find(f => /^(?:apic_host|controller_host|controllerHost)$/i.test(f));
+    const mapping = controller ? `If you know the controller mapping, reply “Use ${controller}=…” with its value.` : 'Check the controller mapping.';
+    const help = missing.length && filters.fabric
+        ? `${mapping} To compare events without the fabric filter, ask “Show across all fabrics”. `
+        : '';
     return {
         search: { title: `Event investigation${details ? ` · ${details}` : ''}`.slice(0, 160), spl },
         explanation: `${caution}${help}Returns individual matching events with their original fields and timestamps. Review the event details and surrounding changes before drawing conclusions. No incident cause has been verified.`,
@@ -264,7 +286,11 @@ export function applyScope(answer: AssistantAnswer, evidence: Investigation): As
     if (problem) {return { explanation: problem };}
     const events = eventSearch(evidence);
     if (events) {
-        const suggested = answer.suggestedFields?.filter(field => evidence.fields.includes(field)) ?? [];
+        // Keep populated identity fields visible even if the model omitted
+        // them. These are suggestions only, never inferred filter values.
+        const identity = evidence.fields.filter(field => /^(?:apic_host|controller_host|controllerHost|dn|object_path)$/i.test(field));
+        const suggested = [...new Set([...identity, ...(answer.suggestedFields ?? [])])]
+            .filter(field => evidence.fields.includes(field)).slice(0, 8);
         if (suggested.length) {events.explanation += ` Suggested fields to inspect include ${suggested.join(', ')}.`;}
         return events;
     }
