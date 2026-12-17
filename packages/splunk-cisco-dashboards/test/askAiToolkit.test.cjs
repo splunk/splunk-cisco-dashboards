@@ -998,6 +998,26 @@ test("overview prompts contain labels and bounded follow-up context only, and bi
   assert.equal(reply.search, undefined);
 });
 
+test("Toolkit can return structured tile citations but never external or invented navigation targets", async () => {
+  const api = load({ oneShot: async ({ search }) => {
+    assert.match(promptFrom(search), /explanation must use names, never tile numbers/);
+    return resultRow({ explanation: "Start with Failed logins.", references: [0, 88, "local-1", 1.5, 2, 2, null],
+      url: "https://untrusted.invalid/", search: "index=private" });
+  } });
+  const reply = await api.askWorkspace("Where should I start?", "Network", visibleTiles, workspaceRange, [], toolkit, signal(), () => {});
+  assert.deepEqual(reply, {
+    explanation: "Start with Failed logins.", tiles: [{ id: "local-2", title: "Failed logins", section: "Users" }],
+  });
+});
+
+test("numbered prose from a workspace answer leads to named tile actions without duplicate titles", async () => {
+  const message = "Network (tiles\u202f1,\u202f2). Check tile\u202f2\u202f“Failed logins”. Next step: open tile\u202f1 to see the trend.";
+  const api = load({ oneShot: async () => ({ results: [{ ai_result_1: message }] }) });
+  const reply = await api.askWorkspace("What does this workspace show?", "Network", visibleTiles, workspaceRange, [], toolkit, signal(), () => {});
+  assert.equal(reply.explanation, "Network. Check “Failed logins”. Next step: open Packet loss to see the trend.");
+  assert.deepEqual(reply.tiles.map(t => t.id), ["local-2", "local-1"]);
+});
+
 test("standalone overview replies handle JSON, ignore injected actions and never expose unparsed objects", async () => {
   let content = JSON.stringify({
     explanation: "Review Packet loss [tile:1].",

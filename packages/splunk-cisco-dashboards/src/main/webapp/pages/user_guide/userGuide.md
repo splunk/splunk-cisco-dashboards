@@ -37,7 +37,7 @@ Browse the current release and recorded historical versions below. The newest re
 
 ::: release Unreleased | Version 1.1.20
 
-- In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. On smaller screens the panel can overlap part of the dashboard.
+- In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. The right-side map moves below the tiles when space is limited. On smaller screens the panel can overlap part of the dashboard.
 - **Ask AI (Preview)** can suggest where to look based on the names of visible tiles and sections. Select a cited tile to find it on the dashboard and ask about its SPL. Open a tile’s menu and select **Ask AI about this tile** to start there.
 - Use the sun or moon next to the full-screen button to switch the workspace and the open assistant between light and dark mode.
 - In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.

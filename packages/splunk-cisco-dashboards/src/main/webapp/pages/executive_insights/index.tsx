@@ -4515,8 +4515,11 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   // for explanations. Values and event results stay out of model requests.
   const assistantPanels = useMemo(() => {
     if (isDrilldownOpen || !runtimeSearchbaseById || !runtimeSearchbaseByName) {return [];}
-    return renderMetricConfig.flatMap((cfg) => {
-      if (!visibleMetricIds.has(cfg.id) ||
+    // The visible IDs follow the user's section, page and tile ordering.
+    const byId = new Map(renderMetricConfig.map(cfg => [cfg.id, cfg]));
+    return Array.from(visibleMetricIds).flatMap((id) => {
+      const cfg = byId.get(id);
+      if (!cfg ||
           (focusedSection ? focusedSection !== cfg.section : collapsedSections[cfg.section])) {return [];}
       const record = resolveSearchbaseRecordForConfig(cfg, runtimeSearchbaseById, runtimeSearchbaseByName);
       if (!record?.search.trim() || record.searchHidden || record.searchInternal ||
@@ -5258,18 +5261,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   }, [closeHelp, helpOpen]);
 
   // ------------------------------ Render ------------------------------
-  let mapLayoutClass;
-  if (mapVisible) {
-    if (mapPosition === "right") {
-      mapLayoutClass = "flex-col xl:flex-row";
-    } else if (mapPosition === "above") {
-      mapLayoutClass = "flex-col-reverse";
-    } else {
-      mapLayoutClass = "flex-col";
-    }
-  } else {
-    mapLayoutClass = "flex-col";
-  }
+  const mapLayoutClass = activeMapPosition === "above" ? "flex-col-reverse" : "flex-col";
   return (
     <div className="scd-assistant-layout" style={dashboardShellStyle}>
     <div
@@ -5810,11 +5802,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 cards from touching the chrome border) and the splitter
                 drives column widths from there.
 
-                Below ~1120px the layout collapses to a single stacked
-                column so the splitter never strands the map or tiles in
-                a slim phone-sized strip. The exact breakpoint lives in
-                tailwind.css because it sits between Tailwind's stock lg
-                and xl stops. */}
+                Right-side layout is controlled by the width available after
+                navigation and the assistant, in the workspace container query. */}
       <main
         className="scd-overview-drilldown-stage w-full flex-1 overflow-hidden"
         data-workspace-drilldown-open={activeDetailTable !== null}
@@ -5829,22 +5818,6 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             ref={splitContainerRef}
             data-map-position={activeMapPosition}
             className={cn(
-              // Map placement is now operator-configurable. Three
-              // modes are wired to the segmented control in the
-              // map card header (default `below`):
-              //   • right  — original split-pane behaviour, side-
-              //              by-side at xl+, stacked below on
-              //              smaller widths. Drag splitter to
-              //              rebalance.
-              //   • below  — tiles on top, map below. No
-              //              breakpoint switch — same layout at
-              //              every width.
-              //   • above  — same as below but with the column
-              //              order reversed so the map sits on
-              //              top. Uses `flex-col-reverse` rather
-              //              than rearranging the JSX so the
-              //              splitter logic stays attached to
-              //              its sibling.
               // Fill the viewport when content is short, but allow the split
               // row to grow to the map and KPI cards' natural height.
               "scd-overview-split flex gap-2 min-h-full relative",
@@ -5852,39 +5825,10 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             )}
             style={splitStyle}
           >
-            {/* Left column — configurable metric sections.
-                          In right mode at xl+ widths the column width is
-                          driven by the --scd-left-pct CSS variable, which
-                          the splitter updates on drag. In below/above modes
-                          the column is full-width and its *height* is
-                          driven by `leftPct` via an inline flex-basis (we
-                          can't reuse the CSS var because Tailwind's
-                          responsive variants don't conditionally swap
-                          width vs height cleanly). The map column then
-                          takes the remainder via `flex-1`, which gives
-                          the same drag-to-resize feel vertically as the
-                          existing right-mode splitter delivers
-                          horizontally. */}
-            <OverviewMetricsColumn
-              // overflow-y-auto: when the viewport is too short
-              // to fit visible sections at their min-h-[180px]
-              // floor (plus ticker + header +
-              // gap), the metric column scrolls vertically
-              // instead of squishing the chart canvases below
-              // readability. The map column keeps its own
-              // height so the topology stays anchor-visible.
-              // Below xl in `right` mode, the layout has
-              // already collapsed to a stacked column anyway,
-              // so this overflow rule applies in every mode.
-              // overflow-x-hidden prevents a horizontal
-              // scrollbar from showing up due to the cards'
-              // shadow bleed at narrow widths.
-              className={cn(
-                "scd-overview-metrics flex flex-col gap-3 min-h-0 min-w-0 w-full overflow-y-auto overflow-x-hidden",
-                mapVisible && mapPosition === "right"
-                  ? "xl:w-[var(--scd-left-pct)] xl:flex-shrink-0"
-                  : "",
-              )}
+            {/* In split view only the metric column scrolls when its sections
+                are taller than the map. Keep the column sizing in one place. */}
+            <div
+              className="scd-overview-metrics flex flex-col gap-3 min-h-0 min-w-0 w-full overflow-y-auto overflow-x-hidden"
               data-map-position={activeMapPosition}
               style={verticalMetricsStyle}
             >
@@ -6190,7 +6134,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                   </DashboardSection>
                 );
               })}
-            </OverviewMetricsColumn>
+            </div>
 
             {/* The SUI-tokenized rule remains the interactive split control. */}
             {mapVisible && (
@@ -6208,33 +6152,20 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 onDoubleClick={resetSplit}
                 className={cn(
                   "scd-overview-splitter focus:outline-none",
-                  // Right mode hides the splitter on sub-xl
-                  // widths because the layout collapses to a
-                  // single column there. Vertical modes
-                  // never collapse, so the splitter is
-                  // always visible in those.
-                  mapPosition === "right" && "hidden xl:block",
+                  mapPosition === "right" && "hidden",
                 )}
                 $horizontal={isVerticalSplit}
                 data-map-position={mapPosition}
               />
             )}
 
-            {/* Map column.
-                          right mode: width is the complement of leftPct
-                          on xl+, full width below xl. below/above modes:
-                          full width, height is the complement of leftPct
-                          because the tiles column carries an explicit
-                          flex-basis of leftPct% and the map fills the
-                          remainder via flex-1. Both columns set min-w-0
-                          so a long word in a metric label or a wide map
-                          tile can't blow the column wider than its
-                          share. */}
+            {/* The map fills the remaining width in split view and the
+                remaining height in above/below layouts. */}
             {mapVisible && (
               <div
                 className={cn(
                   "scd-overview-map flex flex-col min-h-0 min-w-0 w-full",
-                  mapPosition === "right" ? "xl:flex-1" : "flex-1",
+                  mapPosition !== "right" && "flex-1",
                 )}
                 data-map-position={mapPosition}
                 data-map-height={mapHeightMode}
@@ -7873,15 +7804,6 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
 // =============================================================================
 // Tiny KPI card under the map
 // =============================================================================
-
-const OverviewMetricsColumn = styled.div`
-  @container workspace-content (width >= 1120px) {
-    &[data-map-position="right"] {
-      /* In split view, the map and its KPI cards set the row height. */
-      contain: size;
-    }
-  }
-`;
 
 const SplitSeparator = styled.hr<{ $horizontal: boolean }>`
   position: relative;

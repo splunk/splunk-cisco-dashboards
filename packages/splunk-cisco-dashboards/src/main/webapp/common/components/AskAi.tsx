@@ -99,6 +99,10 @@ const WorkspacePanel = styled.aside`
 const ChatBody = styled(Drawer.Body)`
     flex: 1 1 0;
     min-height: 0;
+
+    /* Keep absolutely positioned screen-reader labels inside the transcript.
+       Otherwise focusing a reply can scroll the outer Resize and hide Close. */
+    position: relative;
 `;
 
 const DockBody = styled(ChatBody)`
@@ -111,6 +115,7 @@ const DrawerStack = styled.div`
     flex-direction: column;
     height: 100%;
     min-width: 0;
+    overflow: clip;
 `;
 
 const DrawerTitle = styled.div`
@@ -152,8 +157,10 @@ const ChatQuestion = styled.div`
     justify-self: end;
     max-width: 85%;
     padding: ${variables.spacingMedium};
+    border: 1px solid ${variables.borderColorWeak};
     border-radius: ${variables.borderRadius};
-    background: ${variables.backgroundColorSection};
+    background: ${variables.backgroundColorPage};
+    box-sizing: border-box;
     overflow-wrap: anywhere;
 
     p {
