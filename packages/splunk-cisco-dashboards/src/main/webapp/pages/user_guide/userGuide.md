@@ -37,7 +37,9 @@ Browse the current release and recorded historical versions below. The newest re
 
 ::: release Unreleased | Version 1.1.20
 
-- Drag the left edge of **Ask AI** or **Find searches** for more room to read SPL. Both panels remember the same width for your account in this browser. Select **Reset width** to restore the default.
+- In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. On smaller screens the panel can overlap part of the dashboard.
+- **Ask AI (Preview)** can suggest where to look based on the names of visible tiles and sections. Select a cited tile to find it on the dashboard and ask about its SPL. Open a tile’s menu and select **Ask AI about this tile** to start there.
+- Use the sun or moon next to the full-screen button to switch the workspace and the open assistant between light and dark mode.
 - In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.
 - All seven setup steps share a progress rail and footer. In the optional Ask AI step, expand **Setup instructions** to review connection permissions and Toolkit links. The instructions open automatically for first-time setup.
 - Improved text and input contrast in Ask AI setup when switching between light and dark mode.
@@ -783,7 +785,9 @@ Workspace managers can publish a tile style from **Configure tile > Chart style 
 
 ### Find, draft, and save a search with Ask AI (Preview)
 
-For more room to read SPL, select **Widen** or drag the left edge of the panel. With a keyboard, tab to the resize handle and press the left arrow to widen the panel or the right arrow to narrow it. Select **Reset width** to return to the default. The panel fits smaller windows automatically and restores your preferred width when space allows.
+Select **Ask AI** or **Find searches** in the workspace toolbar. The workspace stays interactive while the panel is open. On a narrow screen the panel can cover part of the workspace. Close the panel with the **X** or press Escape inside it. Reopen it to continue the same chat while you stay on the page.
+
+For more room to read SPL, select **Widen** or drag the left edge of the panel. With a keyboard, tab to the resize handle and press the left arrow to widen the panel or the right arrow to narrow it. Select **Reset width** to return to the default. The panel fits smaller windows automatically and restores your preferred width when space allows. Ask AI and Find searches share your preferred workspace panel width in this browser.
 
 Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. To enable Ask AI, an administrator opens **Setup > Step 4 > Set up Ask AI (optional)** and selects one provider.
 
@@ -796,9 +800,13 @@ Use **Find searches** to browse Searchbase by product, metric, or monitoring goa
 
 Select **Test and enable** to send a sample prompt. A successful test immediately saves the provider for all workspaces. Switching providers preserves the previous connection name. **Disable Ask AI** leaves **Find searches** available. You can also skip this step with **Continue to Configure data**.
 
-Ask AI can send your question, recent conversation, workspace name, selected time range, tile SPL, relevant Searchbase definitions, and selected index, sourcetype and field names to the selected model. It does not attach event results. Check your question and SPL for sensitive values. If the model is unavailable, you can still use matching Searchbase searches. Ask AI will not send your request to the other provider.
+Expand **What Ask AI can see** to review the scope. Ask AI can send your question, recent conversation, workspace name, selected time range, tile and section names, the selected tile’s SPL, relevant Searchbase definitions, and selected index, sourcetype and field names to the selected model. It does not attach event results. Check your question and SPL for sensitive values. If the model is unavailable, you can still use matching Searchbase searches. Ask AI will not send your request to the other provider.
 
-In a new workspace chat, choose a tile under **Ask about a visible tile** and select **Explain this tile**, or type your own question. Only eligible Searchbase tiles on the current page appear. Follow up with a request such as “Group this by site instead.” **Clear tile** removes the selected definition from future requests. **New chat** also clears the conversation. **Stop** stops waiting and restores your question if you have not typed a new one. The provider may still complete the request.
+Start with **What does this workspace show?** or ask which tiles cover a topic. Workspace summaries use up to 80 eligible tile names and their sections. They cannot tell you the latest values or whether a metric is healthy. Select a tile under **On this workspace** to focus it on the dashboard and use it for follow-up questions. A reference becomes unavailable if its tile is no longer visible.
+
+To explain a specific metric, select **Ask AI about this tile** from its menu or choose it from the list at the top of the panel. Only eligible Searchbase tiles on the current page of expanded sections appear. Select **Explain this tile** or type a question. Follow up with a request such as “Group this by site instead.”
+
+**Clear tile** removes the selected definition from future requests. **New chat** clears the conversation. **Stop** stops waiting and restores your question if you have not typed a new one. The provider may still complete the request.
 
 Expand **Search details** on a Searchbase match to read the description, explanation and guidance. Expand **Search metadata** for tags, the default visualization and the Search ID. If a model response is unavailable, Ask AI can describe supported single-measure time charts grouped by a field directly from their SPL. This summary does not run the search.
 

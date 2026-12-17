@@ -25,7 +25,14 @@ async function render(t, file, overrides, props = {}) {
   }
   const container = win.document.createElement("div");
   win.document.body.appendChild(container);
-  const root = require("react-dom/client").createRoot(container);
+  const anchor = win.document.createElement("div");
+  container.appendChild(anchor);
+  const root = require("react-dom/client").createRoot(anchor);
+  const dock = overrides.withDock ? win.document.createElement("div") : undefined;
+  if (dock) {
+    container.appendChild(dock);
+    Object.defineProperty(container, "clientWidth", { get: () => win.innerWidth });
+  }
   t.after(async () => {
     await act(async () => root.unmount());
     restore.forEach((restoreGlobal) => restoreGlobal());
@@ -44,13 +51,14 @@ async function render(t, file, overrides, props = {}) {
     getAskAiSettings: async () => settings, aiToolkitUrl: () => "/connections",
     isValidAiConnection: (name) => Boolean(name), isNexusAccountCountQuestion: () => false,
     askAiIntent: () => "draft", isTileExplanation: (text) => text.startsWith("Explain this tile"),
+    isWorkspaceQuestion: (text) => /this workspace|which tiles/i.test(text),
     canValidateDraft: () => true, checkGeneratedDraft: async (answer) => ({ answer, check: "valid" }),
     ...overrides,
   };
   const dependencies = {
-    "@splunk/react-ui/Select": Select, "@splunk/react-ui/Drawer": Drawer,
+    "@splunk/react-ui/Select": Select, "@splunk/react-ui/Drawer": dock ? require("@splunk/react-ui/Drawer") : Drawer,
     "@splunk/splunk-utils/search": { addLeadingSearchCommand: (spl) => "search " + spl },
-    "@/common/icons/SuiIcon": { Sparkles: () => null },
+    "@/common/icons/SuiIcon": { Sparkles: () => null, ArrowUp: () => null, Maximize2: () => null, Minimize2: () => null, Plus: () => null },
     "@/common/components/workspace/workspaceAddHelp": {},
     "@/common/lib/utils": { cn: (...values) => values.join(" ") },
     "@/common/config/insightsWorkspaces": {
@@ -77,15 +85,17 @@ async function render(t, file, overrides, props = {}) {
     return exports;
   }
   dependencies["@/common/components/SplSyntax"] = component("SplSyntax");
+  dependencies["@/common/components/AskAiIcon"] = component("AskAiIcon");
   dependencies["@/common/components/AskAiExplanation"] = component("AskAiExplanation");
   dependencies["@/common/components/workspace/SearchbaseDrilldownGuidance"] = component("workspace/SearchbaseDrilldownGuidance");
   const exports = component(file);
   const { SplunkThemeProvider } = require("@splunk/themes");
   const mount = (extra) => act(async () => root.render(h(SplunkThemeProvider, { family: "prisma", density: "comfortable", colorScheme: "dark" },
-    h(exports.default, { ...props, ...extra }))));
+    h(exports.default, { dock, ...props, ...extra }))));
   await mount();
   const get = (q) => container.querySelector(q);
-  const button = (label) => Array.from(container.querySelectorAll("button")).find((el) => el.textContent.trim() === label);
+  const button = (label) => Array.from(container.querySelectorAll("button")).find((el) =>
+    el.textContent.trim() === label || el.getAttribute("aria-label") === label);
   const disabled = (el) => el.disabled || el.getAttribute("aria-disabled") === "true";
   const click = async (label) => {
     const control = button(label);
@@ -97,7 +107,7 @@ async function render(t, file, overrides, props = {}) {
     select.value = value;
     select.dispatchEvent(new win.Event("change", { bubbles: true }));
   });
-  return { get, click, button, choose, mount, disabled, text: () => container.textContent };
+  return { get, click, button, choose, mount, dock, disabled, text: () => container.textContent };
 }
 
 test("setup tests the explicitly selected connection, saves once on success and keeps the Toolkit name", async (t) => {
@@ -473,4 +483,276 @@ test("explanation failures distinguish a timeout from unreadable output and reta
   await ui.click("Try Ask AI again");
   assert.match(ui.text(), /empty or unreadable/);
   assert.doesNotMatch(ui.text(), /private diagnostics|Check the AI Toolkit model connection/);
+});
+
+test("a workspace dock is nonmodal and keeps a separate width across drag, keyboard, close and resize", async (t) => {
+  const original = win.innerWidth;
+  const key = "scd:ask-ai:dock-width:dock-tester";
+  const oldKey = "scd:ask-ai:width:dock-tester";
+  t.after(() => {
+    win.innerWidth = original;
+    win.localStorage.removeItem(key);
+    win.localStorage.removeItem(oldKey);
+  });
+  win.innerWidth = 1600;
+  win.localStorage.setItem(oldKey, "810");
+  const ui = await render(t, "AskAi", { withDock: true, username: "dock-tester" }, workspace);
+  const launcher = ui.button("Ask AI");
+  assert.equal(launcher.getAttribute("aria-expanded"), "false");
+  await ui.click("Ask AI");
+  const width = () => ui.dock.querySelector("aside").style.width;
+  assert.equal(width(), "380px");
+  assert.equal(ui.get('[role="dialog"]'), null);
+  assert.equal(launcher.getAttribute("aria-expanded"), "true");
+  assert.equal(launcher.getAttribute("aria-controls"), ui.get("aside").id);
+  const input = ui.get('textarea:not([aria-hidden="true"])');
+  assert.ok(input === win.document.activeElement);
+  const resize = ui.get('[data-test="resize"]');
+  Object.defineProperty(resize, "offsetWidth", { get: () => parseInt(width(), 10) });
+  const handle = ui.button("Resize west");
+  await act(async () => handle.dispatchEvent(new win.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
+  assert.equal(width(), "404px");
+  await act(async () => handle.dispatchEvent(new win.MouseEvent("mousedown", { clientX: 1110, bubbles: true })));
+  await act(async () => win.document.dispatchEvent(new win.MouseEvent("mousemove", { clientX: 150, bubbles: true })));
+  await act(async () => win.document.dispatchEvent(new win.MouseEvent("mouseup", { bubbles: true })));
+  assert.equal(width(), "720px");
+  assert.equal(win.localStorage.getItem(key), "720");
+  const viewport = (size) => act(async () => {
+    win.innerWidth = size;
+    win.dispatchEvent(new win.Event("resize"));
+  });
+  await viewport(1200);
+  assert.equal(width(), "480px");
+  await viewport(330);
+  assert.equal(width(), "330px");
+  assert.ok(!ui.button("Resize west"));
+  assert.equal(win.localStorage.getItem(key), "720");
+  await viewport(1600);
+  assert.equal(width(), "720px");
+  await act(async () => input.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  assert.ok(win.document.activeElement === launcher);
+  assert.ok(!ui.get("aside"));
+  await ui.click("Ask AI");
+  assert.equal(width(), "720px");
+  await ui.click("Reset width");
+  assert.equal(width(), "380px");
+  assert.equal(win.localStorage.getItem(key), null);
+  assert.equal(win.localStorage.getItem(oldKey), "810");
+  await ui.click("Widen");
+  assert.equal(width(), "720px");
+  await ui.click("Close");
+  assert.equal(launcher.getAttribute("aria-expanded"), "false");
+});
+
+test("workspace questions bypass search discovery, cite the chosen tile and keep its exact SPL for the next explanation", async (t) => {
+  const original = win.innerWidth;
+  win.innerWidth = 1440;
+  t.after(() => { win.innerWidth = original; });
+  const revealed = [];
+  const response = Promise.withResolvers();
+  const calls = [];
+  let overview;
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    askWorkspace: async (...args) => { overview = args; return response.promise; },
+    askModel: async (...args) => { calls.push(args); return { explanation: "Counts events from edges." }; },
+    getSearchbaseCatalogue: async () => { throw new Error("Overview must not ask for other searches."); },
+  }, { ...workspace, onReveal: (id) => { revealed.push(id); return true; } });
+  await ui.click("Ask AI");
+  await ui.click("What does this workspace show?");
+  assert.equal(overview[1], "Network");
+  assert.equal(overview[3].earliest, "-2h");
+  assert.match(ui.text(), /Thinking about this workspace/);
+  await act(async () => overview[7]("A partial answer"));
+  assert.match(ui.text(), /A partial answer/);
+  await act(async () => response.resolve({ explanation: "Check Loss.", tiles: [{ id: "packet", title: "Loss", section: "Links" }] }));
+  assert.doesNotMatch(ui.text(), /partial answer/);
+  await ui.click("Show Loss in Links");
+  assert.deepEqual(revealed, ["packet"]);
+  assert.equal(ui.get("select").value, "packet");
+  await ui.click("Explain this tile");
+  assert.equal(calls[0][5], workspace.panels[0].spl);
+  assert.match(ui.text(), /Counts events from edges/);
+  assert.match(ui.text(), /Earlier messages/);
+  await ui.mount({ panels: [] });
+  assert.ok(!ui.button("Show Loss in Links"));
+  assert.match(ui.text(), /No longer visible/);
+  assert.ok(!ui.button("Clear tile"));
+  await ui.click("New chat");
+  assert.doesNotMatch(ui.text(), /Counts events from edges/);
+});
+
+test("launching from a tile focuses the prompt and Escape returns to the menu trigger", async (t) => {
+  const trigger = win.document.createElement("button");
+  win.document.body.appendChild(trigger);
+  t.after(() => trigger.remove());
+  const requested = { id: "packet", trigger };
+  const ui = await render(t, "AskAi", { withDock: true }, workspace);
+  await ui.mount({ tileRequest: requested });
+  assert.equal(ui.get("select").value, "packet");
+  const input = ui.get('textarea:not([aria-hidden="true"])');
+  assert.ok(input === win.document.activeElement);
+  assert.match(input.placeholder, /Loss/);
+  await act(async () => input.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  assert.ok(win.document.activeElement === trigger);
+  await ui.mount({ tileRequest: requested, panels: [...workspace.panels] });
+  assert.ok(!ui.get("aside"));
+  await ui.mount({ tileRequest: { ...requested } });
+  assert.ok(ui.get("aside"));
+  await ui.mount({ contextId: "other", panels: [] });
+  assert.ok(!ui.button("Explain this tile"));
+});
+
+test("stopping a workspace question drops partial content and ignores a late reply", async (t) => {
+  let request;
+  const response = Promise.withResolvers();
+  const ui = await render(t, "AskAi", {
+    withDock: true, askWorkspace: async (...args) => { request = args; return response.promise; },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.click("Which tiles should I check first?");
+  await act(async () => request[7]("Partial text"));
+  await ui.click("Stop");
+  assert.equal(request[6].aborted, true);
+  await act(async () => response.resolve({ explanation: "Stale answer", tiles: [] }));
+  assert.doesNotMatch(ui.text(), /Stale answer|Partial text/);
+  assert.equal(ui.get('textarea:not([aria-hidden="true"])').value, "Which tiles should I check first?");
+});
+
+test("the workspace's catalogue-only mode works in the same dock with no AI controls", async (t) => {
+  const ui = await render(t, "AskAi", { withDock: true, getAskAiSettings: async () => ({ enabled: false }) }, workspace);
+  await ui.click("Find searches");
+  assert.equal(ui.get('aside').getAttribute('aria-label'), 'Find searches');
+  assert.ok(!ui.get("textarea") && !ui.button("Send"));
+  assert.ok(ui.get("input") === win.document.activeElement);
+  await ui.click("Close");
+  assert.ok(!ui.get("aside"));
+});
+
+test("a floating dock yields to a covered dashboard control without moving the user's focus", async (t) => {
+  const original = win.innerWidth;
+  win.innerWidth = 850;
+  t.after(() => { win.innerWidth = original; });
+  const ui = await render(t, "AskAi", { withDock: true }, workspace);
+  const control = win.document.createElement("button");
+  ui.dock.parentElement.appendChild(control);
+  ui.dock.getBoundingClientRect = () => ({ left: 470 });
+  let right = 420;
+  control.getBoundingClientRect = () => ({ right });
+  await ui.click("Ask AI");
+  await act(async () => control.focus());
+  assert.ok(ui.get("aside"));
+  await act(async () => ui.get('textarea:not([aria-hidden="true"])').focus());
+  right = 830;
+  await act(async () => control.focus());
+  assert.ok(!ui.get("aside"));
+  assert.ok(win.document.activeElement === control);
+});
+
+test("a disabled composer falls back to the dock heading on reopen, tile selection and clear", async (t) => {
+  const validation = Promise.withResolvers();
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    askModel: async () => ({ explanation: "Drafted", search: { title: "Failures", spl: "index=auth | stats count" } }),
+    checkGeneratedDraft: async (answer) => ({ answer, check: "unavailable" }),
+    validateDraft: () => validation.promise,
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.click("Draft SPL for failed logins by hour");
+  await ui.click("Validate SPL");
+  await ui.click("Close");
+  await ui.click("Ask AI");
+  const assertHeadingFocused = () => assert.ok(ui.get("aside h2") === win.document.activeElement);
+  assertHeadingFocused();
+  ui.button("Ask AI").focus();
+  await ui.mount({ tileRequest: { id: "packet", trigger: ui.button("Ask AI") } });
+  assertHeadingFocused();
+  await act(async () => ui.button("Clear tile").focus());
+  await ui.click("Clear tile");
+  assertHeadingFocused();
+  await act(async () => validation.resolve("index=auth | stats count"));
+  assert.match(ui.text(), /SPL syntax validated/);
+});
+
+test("a now hidden tile opener falls back to the header on close", async (t) => {
+  const trigger = win.document.createElement("button");
+  win.document.body.appendChild(trigger);
+  t.after(() => trigger.remove());
+  const ui = await render(t, "AskAi", { withDock: true }, workspace);
+  await ui.mount({ tileRequest: { id: "packet", trigger } });
+  trigger.setAttribute("aria-hidden", "true");
+  await ui.mount({ panels: [] });
+  await ui.click("Close");
+  assert.ok(win.document.activeElement === ui.button("Ask AI"));
+});
+
+test("receiving provider settings while the user works on the dashboard never steals focus", async (t) => {
+  const config = Promise.withResolvers();
+  const ui = await render(t, "AskAi", { withDock: true, getAskAiSettings: () => config.promise }, workspace);
+  await ui.click("Find searches");
+  const control = win.document.createElement("button");
+  ui.dock.parentElement.appendChild(control);
+  await act(async () => control.focus());
+  await act(async () => config.resolve({ enabled: true, canUseModel: true, provider: "toolkit" }));
+  assert.ok(ui.get("textarea"));
+  assert.ok(win.document.activeElement === control);
+});
+
+test("overview retry recovers and a later workspace change aborts the pending request", async (t) => {
+  const later = Promise.withResolvers();
+  const calls = [];
+  const ui = await render(t, "AskAi", { withDock: true, askWorkspace: async (...args) => {
+    calls.push(args);
+    if (calls.length === 1) throw new Error("not connected");
+    if (calls.length === 2) return { explanation: "Recovered", tiles: [] };
+    return later.promise;
+  } }, workspace);
+  await ui.click("Ask AI");
+  await ui.click("What does this workspace show?");
+  assert.match(ui.text(), /couldn’t summarize this workspace/);
+  await ui.click("Try Ask AI again");
+  assert.match(ui.text(), /Recovered/);
+  assert.doesNotMatch(ui.text(), /Earlier messages/);
+  await ui.click("New chat");
+  await ui.click("Which tiles should I check first?");
+  await ui.mount({ contextId: "other", context: "Other workspace" });
+  await act(async () => later.resolve({ explanation: "Previous workspace", tiles: [] }));
+  assert.ok(calls[2][6].aborted);
+  assert.doesNotMatch(ui.text(), /Previous workspace|Receiving the answer|Thinking about this workspace/);
+});
+
+test("a tile starter explains the nominated definition and prevents navigating to a replacement tile", async (t) => {
+  let request;
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    askModel: async (...args) => { request = args; return { explanation: "A short explanation." }; },
+  }, { ...workspace, onReveal: () => { throw new Error("Stale target"); } });
+  await ui.click("Ask AI");
+  await ui.click("Explain Loss");
+  assert.equal(request[5], workspace.panels[0].spl);
+  assert.equal(ui.get("select").value, "packet");
+  await ui.mount({ panels: [{ ...workspace.panels[0], spl: "index=replacement" }] });
+  assert.match(ui.text(), /No longer visible/);
+  assert.equal(ui.get("select").value, "");
+  assert.ok(!ui.button("Show Loss in Links"));
+});
+
+test("an entirely collapsed workspace explains why no tiles are available without dispatching the question", async t => {
+  let calls = 0;
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    askWorkspace: async () => { calls++; },
+    askModel: async () => { calls++; },
+    getSearchbaseCatalogue: async () => { calls++; return []; },
+  }, { ...workspace, panels: [] });
+  await ui.click("Ask AI");
+  const input = ui.get('textarea:not([aria-hidden="true"])');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value").set.call(input, "What does this workspace show?");
+    input.dispatchEvent(new win.Event("input", { bubbles: true }));
+  });
+  await ui.click("Send");
+  assert.equal(calls, 0);
+  assert.match(ui.text(), /No eligible tiles are visible/);
+  assert.equal(input.value, "What does this workspace show?");
 });

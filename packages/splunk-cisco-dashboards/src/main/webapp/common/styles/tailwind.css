@@ -236,12 +236,52 @@ body.scd-overview-active .panel-body,
 }
 
 
+/* The dock shares the workspace height and stays outside dashboard exports.
+ * Measure available dashboard space after Splunk navigation and the dock. */
+#scan-root .scd-assistant-layout {
+  display: flex;
+  position: relative;
+  min-width: 0;
+  container: workspace-shell / inline-size;
+}
+
+#scan-root .scd-assistant-slot {
+  flex: none;
+  height: 100%;
+}
+
+#scan-root .scd-assistant-layout > .scd-overview-page {
+  container: workspace-content / inline-size;
+  flex: 1 1 auto;
+}
+
+#scan-root [data-workspace-tile]:focus {
+  outline: 2px solid var(--sui-focus-color);
+  outline-offset: -2px;
+}
+
+/* On a tablet, keep the dock usable without squeezing the dashboard or
+ * placing a backdrop over the remainder of the page. */
+@container workspace-shell (width < 1100px) {
+  #scan-root .scd-assistant-slot:not(:empty) {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 1;
+  }
+}
+
 /* Preserve the page title and primary time/refresh actions before secondary
  * layout controls at narrower desktop widths. Every hidden option remains
  * available from the dashboard actions menu. */
-@media (max-width: 1279px) {
+@container workspace-content (width < 1160px) {
   #scan-root .scd-header-map-layout,
   #scan-root .scd-header-refresh-rate {
+    display: none;
+  }
+}
+
+@container workspace-content (width < 840px) {
+  #scan-root .scd-header-app-version {
     display: none;
   }
 }
@@ -317,7 +357,7 @@ body.scd-overview-active .panel-body,
  * stock xl breakpoint. Keeping the split active down to ~1120px makes
  * MacBook-width browser windows resize more predictably.
  */
-@media (min-width: 1120px) {
+@container workspace-content (width >= 1120px) {
   #scan-root .scd-overview-split[data-map-position="right"] {
     flex-direction: row;
   }
@@ -334,6 +374,20 @@ body.scd-overview-active .panel-body,
   #scan-root .scd-overview-map[data-map-position="right"] {
     flex: 1 1 0%;
     width: auto;
+  }
+}
+
+@container workspace-content (width < 1120px) {
+  #scan-root .scd-overview-split[data-map-position="right"] {
+    flex-direction: column;
+  }
+  #scan-root .scd-overview-metrics[data-map-position="right"],
+  #scan-root .scd-overview-map[data-map-position="right"] {
+    flex: none;
+    width: 100%;
+  }
+  #scan-root .scd-overview-splitter[data-map-position="right"] {
+    display: none;
   }
 }
 

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Button from '@splunk/react-ui/Button';
 import Chip from '@splunk/react-ui/Chip';
 import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
@@ -18,16 +19,17 @@ import WaitSpinner from '@splunk/react-ui/WaitSpinner';
 import { addLeadingSearchCommand } from '@splunk/splunk-utils/search';
 import { variables } from '@splunk/themes';
 import styled from 'styled-components';
+import AskAiIcon from '@/common/components/AskAiIcon';
 import AskAiExplanation from '@/common/components/AskAiExplanation';
 import SearchbaseDrilldownGuidance from '@/common/components/workspace/SearchbaseDrilldownGuidance';
 import { SplSyntax } from '@/common/components/SplSyntax';
 import { WORKSPACE_ADD_HELP, type WorkspaceAddScope } from '@/common/components/workspace/workspaceAddHelp';
 import { getCurrentSplunkUsername, userScopedStorageKey } from '@/common/config/insightsWorkspaces';
-import { Sparkles } from '@/common/icons/SuiIcon';
+import { ArrowUp, Maximize2, Minimize2, Plus } from '@/common/icons/SuiIcon';
 import { isSearchBaseInstalled } from '@/common/lib/searchbase';
 import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import {
-    askAiIntent, askModel, canValidateDraft, checkGeneratedDraft, createAskAiDraftId, draftNexusAccountCount, explainSimpleStats, getAskAiSettings, isNexusAccountCountQuestion,
+    askAiIntent, askModel, askWorkspace, isWorkspaceQuestion, canValidateDraft, checkGeneratedDraft, createAskAiDraftId, draftNexusAccountCount, explainSimpleStats, getAskAiSettings, isNexusAccountCountQuestion,
     isTileExplanation, saveDraftToSearchbase, validateDraft,
     type AskAiSettings, type AssistantTurn, type AssistantPanel, type DraftCheck,
 } from '@/common/services/askAiToolkit';
@@ -73,16 +75,6 @@ const ActionRow = styled.div`
     gap: ${variables.spacingSmall};
 `;
 
-const AskAiSparkles = styled(Sparkles)<{ $gradientId: string }>`
-    path, use {
-        fill: ${({ $gradientId }) => `url("#${$gradientId}")`};
-    }
-
-    @media (forced-colors: active), (prefers-contrast: more) {
-        path, use { fill: currentColor; }
-    }
-`;
-
 const CatalogueTags = styled.ul`
     display: flex;
     flex-wrap: wrap;
@@ -94,10 +86,31 @@ const CatalogueTags = styled.ul`
     li { min-width: 0; }
 `;
 
+const WorkspacePanel = styled.aside`
+    display: flex;
+    height: 100%;
+    color: ${variables.contentColorDefault};
+    outline: 1px solid ${variables.borderColorWeak};
+    outline-offset: -1px;
+    overflow-wrap: anywhere;
+`;
+
+// Long replies scroll inside the body without taking space from the controls.
+const ChatBody = styled(Drawer.Body)`
+    flex: 1 1 0;
+    min-height: 0;
+`;
+
+const DockBody = styled(ChatBody)`
+    min-height: min(8rem, 30%);
+    overscroll-behavior: contain;
+`;
+
 const DrawerStack = styled.div`
     display: flex;
     flex-direction: column;
     height: 100%;
+    min-width: 0;
 `;
 
 const DrawerTitle = styled.div`
@@ -111,27 +124,28 @@ const DrawerTitle = styled.div`
 `;
 
 const ChatComposer = styled.div`
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-height: 0;
     display: grid;
     gap: ${variables.spacingSmall};
     min-width: 0;
-    padding: ${variables.spacingLarge} ${variables.spacingXLarge};
-    border-bottom: 1px solid ${variables.borderColorWeak};
+    padding: ${variables.spacingMedium};
+    border-block-start: 1px solid ${variables.borderColorWeak};
+    max-height: 50%;
+    overflow-y: auto;
 
     & strong {
         min-width: 0;
         overflow-wrap: anywhere;
     }
 
-    @media (height <= 420px) {
-        box-sizing: border-box;
-        max-height: 50%;
-        overflow-y: auto;
-    }
+    box-sizing: border-box;
 `;
 
 const ComposerActions = styled(ActionRow)`
     justify-content: flex-end;
+
+    &:empty { display: none; }
 `;
 
 const ChatQuestion = styled.div`
@@ -149,7 +163,9 @@ const ChatQuestion = styled.div`
 `;
 
 const ChatReply = styled(SearchCard)`
-    margin-inline-end: ${variables.spacingXLarge};
+    border: 0;
+    padding: ${variables.spacingXSmall} 0;
+    line-height: ${variables.lineHeightNormal};
 `;
 
 const Transcript = styled.section`
@@ -160,6 +176,21 @@ const Transcript = styled.section`
 const ChatStarters = styled.section`
     display: grid;
     gap: ${variables.spacingSmall};
+    min-width: 0;
+
+    p { margin: 0; }
+`;
+
+const ContextBar = styled.div`
+    display: grid;
+    padding: ${variables.spacingSmall} ${variables.spacingMedium};
+    border-bottom: 1px solid ${variables.borderColorWeak};
+    overflow: auto;
+    max-height: 35%;
+    flex: 0 1 auto;
+    box-sizing: border-box;
+
+    p { margin: ${variables.spacingSmall} 0; }
 `;
 
 const SearchStatus = styled.div`
@@ -225,6 +256,10 @@ interface Destination {
 interface AskAiProps {
     context: string;
     contextId?: string;
+    dock?: HTMLElement | null;
+    onReady?: (ready: boolean) => void;
+    tileRequest?: { id: string; trigger: HTMLElement | null };
+    onReveal?: (id: string) => boolean;
     range?: SplunkSearchTimeRange & { label?: string };
     panels?: readonly (AssistantPanel & { id: string })[];
     destinations?: readonly Destination[];
@@ -268,9 +303,10 @@ interface DraftReview {
 interface ChatTurn extends AssistantTurn {
     investigation?: Investigation;
     id: number;
+    overview?: boolean;
     modelFailed?: 'timeout' | 'unreadable' | 'unavailable';
     check?: DraftCheck;
-    panel?: AssistantPanel;
+    panel?: AssistantPanel & { id: string };
     explanationSpl?: string;
     recommendation?: SearchbaseRecord;
     draftReference?: SearchbaseRecord;
@@ -321,22 +357,30 @@ function draftMetadata(turn: ChatTurn) {
 }
 
 const DEFAULT_WIDTH = 560;
+const DOCK_WIDTH = 380;
+const DOCK_MAX = 720;
+const DOCK_THRESHOLD = 1100;
 const WIDTH_KEY = 'scd:ask-ai:width';
+const DOCK_WIDTH_KEY = 'scd:ask-ai:dock-width';
 
-function readDrawerWidth(): number {
+function readDrawerWidth(minimum: number, key: string): number {
     try {
         if (getCurrentSplunkUsername()) {
-            const value = Number(window.localStorage.getItem(userScopedStorageKey(WIDTH_KEY)));
-            if (Number.isSafeInteger(value) && value >= DEFAULT_WIDTH) {return value;}
+            const value = Number(window.localStorage.getItem(userScopedStorageKey(key)));
+            if (Number.isSafeInteger(value) && value >= minimum) {return value;}
         }
     } catch {
         // Storage is optional in restricted browsers.
     }
-    return DEFAULT_WIDTH;
+    return minimum;
 }
 
 // Keep drag updates local so large conversations and SPL previews don't rerender.
-function SearchDrawer({ open, close, trigger, title, context, children }: {
+function SearchDrawer({ open, close, trigger, title, context, children, dock, panelId, headingRef, headerAction }: {
+    dock?: HTMLElement | null;
+    panelId: string;
+    headingRef: React.Ref<HTMLHeadingElement>;
+    headerAction?: React.ReactNode;
     open: boolean;
     close: () => void;
     trigger: React.MutableRefObject<HTMLButtonElement | null>;
@@ -344,20 +388,31 @@ function SearchDrawer({ open, close, trigger, title, context, children }: {
     context: string;
     children: React.ReactNode;
 }) {
-    const [preferred, setPreferred] = useState(readDrawerWidth);
+    const minimum = dock !== undefined ? DOCK_WIDTH : DEFAULT_WIDTH;
+    const widthKey = dock !== undefined ? DOCK_WIDTH_KEY : WIDTH_KEY;
+    const [preferred, setPreferred] = useState(() => readDrawerWidth(minimum, widthKey));
     const [viewport, setViewport] = useState(window.innerWidth);
-    const limit = Math.max(DEFAULT_WIDTH, Math.floor(viewport * 0.8));
+    // Reserve room for the workspace on desktop. The slot floats on smaller screens.
+    const limit = dock
+        ? Math.min(DOCK_MAX, viewport >= DOCK_THRESHOLD ? viewport - (DOCK_THRESHOLD - DOCK_WIDTH) : viewport)
+        : Math.max(DEFAULT_WIDTH, Math.floor(viewport * 0.8));
     const width = Math.min(preferred, limit, viewport);
-    const canResize = limit > DEFAULT_WIDTH;
+    const canResize = limit > minimum;
     const description = useId();
 
     useEffect(() => {
         if (!open) {return undefined;}
-        const measure = () => setViewport(window.innerWidth);
+        const shell = dock?.parentElement;
+        const measure = () => setViewport(shell?.clientWidth || window.innerWidth);
         measure();
+        const observer = shell && new ResizeObserver(measure);
+        if (shell) {observer?.observe(shell);}
         window.addEventListener('resize', measure);
-        return () => window.removeEventListener('resize', measure);
-    }, [open]);
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener('resize', measure);
+        };
+    }, [open, dock]);
 
     // Only persist deliberate changes, never the clamp applied on smaller screens.
     const pendingWidth = useRef<number>();
@@ -366,13 +421,13 @@ function SearchDrawer({ open, close, trigger, title, context, children }: {
         pendingWidth.current = undefined;
         if (value === undefined || !getCurrentSplunkUsername()) {return;}
         try {
-            const key = userScopedStorageKey(WIDTH_KEY);
-            if (value === DEFAULT_WIDTH) {window.localStorage.removeItem(key);}
+            const key = userScopedStorageKey(widthKey);
+            if (value === minimum) {window.localStorage.removeItem(key);}
             else {window.localStorage.setItem(key, String(value));}
         } catch {
             // Keep the new width in memory even if persistence is blocked.
         }
-    }, []);
+    }, [minimum, widthKey]);
     useEffect(() => {
         if (!open) {return undefined;}
         window.addEventListener('mouseup', saveWidth);
@@ -383,31 +438,57 @@ function SearchDrawer({ open, close, trigger, title, context, children }: {
     }, [open, saveWidth]);
 
     const resize = (requested: number, dragging = false) => {
-        const value = Math.max(DEFAULT_WIDTH, Math.min(Math.round(requested), limit));
+        const value = Math.max(minimum, Math.min(Math.round(requested), limit));
         setPreferred(value);
         pendingWidth.current = value;
         if (!dragging) {saveWidth();}
     };
 
+    const WidthIcon = width === minimum ? Maximize2 : Minimize2;
+    const header = <>
+        {dock && <AskAiIcon />}
+        <DrawerTitle>
+            <Heading level={2} variant="title3" elementRef={headingRef} tabIndex={-1}>{title}</Heading>
+            <span id={description}>{context}</span>
+        </DrawerTitle>
+        {headerAction}
+        {canResize && <Button appearance="subtle"
+            label={width === minimum ? 'Widen' : 'Reset width'}
+            hideLabel={Boolean(dock)}
+            icon={dock ? <WidthIcon aria-hidden="true" /> : undefined}
+            onClick={() => resize(width === minimum ? Math.min(800, limit) : minimum)} />}
+    </>;
+    const content = (
+        <Resize appearance="separator" resizeHandles={canResize ? ['w'] : []} keyIncrement={dock ? 24 : 32}
+            style={{ height: '100%' }}
+            onRequestResize={(event, size) => resize(size.width, event.type === 'mousemove')}>
+            <DrawerStack>
+                <Drawer.Header>{header}</Drawer.Header>
+                {children}
+            </DrawerStack>
+        </Resize>
+    );
+    if (dock !== undefined) {
+        if (!open || !dock) {return null;}
+        return createPortal(
+            <WorkspacePanel id={panelId} style={{ width }} aria-label={title} aria-describedby={description}
+                onKeyDown={(event) => {
+                    if (event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing &&
+                        event.currentTarget.contains(event.target as Node)) {
+                        event.stopPropagation();
+                        close();
+                    }
+                }}>
+                <Drawer open position="inline" width={`${width}px`} onRequestClose={close}>
+                    {content}
+                </Drawer>
+            </WorkspacePanel>, dock,
+        );
+    }
     return (
         <Drawer open={open} onRequestClose={close} returnFocus={trigger} width={`${width}px`}
             aria-label={title} aria-describedby={description}>
-            <Resize appearance="separator" resizeHandles={canResize ? ['w'] : []} keyIncrement={32}
-                style={{ height: '100%' }}
-                onRequestResize={(event, size) => resize(size.width, event.type === 'mousemove')}>
-                <DrawerStack>
-                    <Drawer.Header>
-                        <DrawerTitle>
-                            <Heading level={2} variant="title3">{title}</Heading>
-                            <span id={description}>{context}</span>
-                        </DrawerTitle>
-                        {canResize && <Button appearance="subtle"
-                            label={width === DEFAULT_WIDTH ? 'Widen' : 'Reset width'}
-                            onClick={() => resize(width === DEFAULT_WIDTH ? Math.min(800, limit) : DEFAULT_WIDTH)} />}
-                    </Drawer.Header>
-                    {children}
-                </DrawerStack>
-            </Resize>
+            {content}
         </Drawer>
     );
 }
@@ -415,13 +496,20 @@ function SearchDrawer({ open, close, trigger, title, context, children }: {
 export default function AskAi({
     context,
     contextId = context,
+    dock,
+    onReady,
+    tileRequest,
+    onReveal,
     panels,
     range,
     destinations,
     canManageWorkspace = false,
     showLabel = false,
 }: AskAiProps) {
-    const iconGradientId = useId();
+    const dockId = useId();
+    const Body = dock ? DockBody : ChatBody;
+    const panelHeading = useRef<HTMLHeadingElement>(null);
+    const opener = useRef<HTMLElement | null>(null);
     const trigger = useRef<HTMLButtonElement | null>(null);
     const nextResultToFocus = useRef<number | null>(null);
     const pending = useRef<object | null>(null);
@@ -435,14 +523,19 @@ export default function AskAi({
     const [rememberedQuestion] = useState(readQuestion);
     const resumedQuestion = useRef(rememberedQuestion);
     const chatInput = useRef<HTMLTextAreaElement>(null);
+    const finderInput = useRef<HTMLInputElement>(null);
+    const transferFocus = useRef(false);
     const drawerContent = useRef<HTMLDivElement>(null);
     const latestChatQuestion = useRef<HTMLDivElement>(null);
     const modelWarning = useRef<HTMLDivElement>(null);
     const latestReplyHeading = useRef<HTMLHeadingElement>(null);
     const conversationSequence = useRef(0);
     const [result, setResult] = useState<Result | null>(null);
-    const [panelId, setPanelId] = useState('');
-    const selectedPanel = panels?.find((panel) => panel.id === panelId);
+    const [focusTile, setFocusTile] = useState<ChatTurn['panel']>();
+    const selectedPanel = focusTile && panels?.find(panel =>
+        panel.id === focusTile.id && panel.title === focusTile.title &&
+        panel.section === focusTile.section && panel.spl === focusTile.spl);
+    const [preview, setPreview] = useState('');
     const [phase, setPhase] = useState<'discovery' | 'catalogue' | 'configuration' | 'model' | 'receiving' | 'checking' | 'repairing' | null>(null);
     const loading = phase !== null;
     const [classifications, setClassifications] = useState<Map<string, Set<string>>>(new Map());
@@ -479,7 +572,9 @@ export default function AskAi({
     const modelFailed = currentTurn?.modelFailed;
     const replyStatus = answer?.localExplanation ? 'Explanation ready from the selected SPL. The model did not return a usable answer.' : 'AI response ready.';
     let modelFailureMessage;
-    if (currentTurn?.explanationSpl !== undefined) {
+    if (currentTurn?.overview) {
+        modelFailureMessage = 'Ask AI couldn’t summarize this workspace. Try again or ask for a Searchbase search.';
+    } else if (currentTurn?.explanationSpl !== undefined) {
         modelFailureMessage = 'Ask AI couldn’t explain this SPL. Try again or review the original search.';
         if (modelFailed === 'timeout') {
             modelFailureMessage = 'The explanation timed out. Try again or review the original search.';
@@ -499,6 +594,7 @@ export default function AskAi({
     const returnFocusToAction = useRef<number | null>(null);
     const modelRequest = useRef<AbortController | null>(null);
     const canAskAi = Boolean(settings?.enabled && settings.canUseModel);
+    useEffect(() => { onReady?.(canAskAi); }, [canAskAi, onReady]);
     const launcherLabel = canAskAi ? 'Ask AI' : 'Find searches';
 
     const cancelFinderTimer = useCallback(() => {
@@ -534,7 +630,12 @@ export default function AskAi({
 
     useEffect(() => {
         let active = true;
-        void getAskAiSettings().then((current) => { if (active) {setSettings(current);} }).catch(() => {});
+        void getAskAiSettings().then((current) => {
+            if (active) {
+                transferFocus.current = document.activeElement === finderInput.current;
+                setSettings(current);
+            }
+        }).catch(() => {});
         return () => {
             active = false;
             pending.current = null;
@@ -560,7 +661,7 @@ export default function AskAi({
             setPhase(null);
             setConversation([]);
             setQuestion('');
-            setPanelId('');
+            setFocusTile(undefined);
             setResult(null);
             setShowCatalogMatches(false);
         }
@@ -569,7 +670,7 @@ export default function AskAi({
         setFeedback(null);
     }, [contextId, cancelFinderTimer]);
 
-    async function findMatches(query: string, useModel = false, selectedSpl?: string) {
+    async function findMatches(query: string, useModel = false, selectedSpl?: string, focusedPanel = selectedPanel) {
         const submitted = query.trim();
         if (!submitted || pending.current || adding || draftBusy || composing.current) {
             return;
@@ -583,9 +684,18 @@ export default function AskAi({
             conversationSequence.current += 1;
         }
         const turnId = modelMode ? conversationSequence.current : undefined;
-        const retrying = currentTurn?.modelFailed && submitted === currentTurn.question;
+        const retrying = currentTurn?.modelFailed && submitted === currentTurn.question &&
+            currentTurn.panel?.id === focusedPanel?.id && currentTurn.panel?.spl === focusedPanel?.spl;
         const explicitSpl = selectedSpl ?? (retrying && !currentTurn.panel ? currentTurn.explanationSpl : undefined);
-        const panel = explicitSpl === undefined ? selectedPanel : undefined;
+        const panel = explicitSpl === undefined ? focusedPanel : undefined;
+        const overview = Boolean(modelMode && dock && !panel && !explicitSpl && panels &&
+            isWorkspaceQuestion(submitted, currentTurn?.overview));
+        setPreview('');
+        if (overview && !panels?.length) {
+            setFeedback({ error: true, text: 'No eligible tiles are visible. Return to the workspace or expand a section, then ask again.' });
+            pending.current = null;
+            return;
+        }
         // Tile explanations already have the exact search. Skip catalog lookup
         // on the initial request and on retry, just as for an explicit draft.
         const explanationSpl = explicitSpl ?? (panel && isTileExplanation(submitted) ? panel.spl : undefined);
@@ -597,7 +707,9 @@ export default function AskAi({
         const controller = new AbortController();
         modelRequest.current = controller;
         const countNexusAccounts = Boolean(modelMode && explanationSpl === undefined && isNexusAccountCountQuestion(submitted));
-        if (countNexusAccounts) {
+        if (overview) {
+            setPhase('model');
+        } else if (countNexusAccounts) {
             setPhase('configuration');
         } else {
             setPhase(explanationSpl === undefined ? 'catalogue' : 'model');
@@ -610,7 +722,7 @@ export default function AskAi({
         if (turnId !== undefined) {
             setConversation((turns) => [
                 ...(retrying ? turns.slice(0, -1) : turns),
-                { id: turnId, question: submitted, explanationSpl, panel },
+                { id: turnId, question: submitted, explanationSpl, panel, overview },
             ].slice(-CHAT_TURN_LIMIT));
             if (selectedSpl === undefined) {setQuestion('');}
             chatInput.current?.focus({ preventScroll: selectedSpl === undefined });
@@ -618,6 +730,29 @@ export default function AskAi({
             rememberQuestion(submitted);
         }
         try {
+            if (overview && modelMode && panels) {
+                try {
+                    const response = await askWorkspace(
+                        submitted, context, panels, range, conversation, modelMode,
+                        AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
+                        (text) => {
+                            if (pending.current === request) {
+                                setPreview(text);
+                                setPhase('receiving');
+                            }
+                        },
+                    );
+                    if (pending.current === request) {
+                        setConversation(turns => turns.map(turn => turn.id === turnId ? { ...turn, answer: response } : turn));
+                    }
+                } catch {
+                    if (pending.current === request) {
+                        setQuestion(typed => typed || submitted);
+                        setConversation(turns => turns.map(turn => turn.id === turnId ? { ...turn, modelFailed: 'unavailable' } : turn));
+                    }
+                }
+                return;
+            }
             if (countNexusAccounts) {
                 const response = await draftNexusAccountCount(AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]));
                 if (pending.current === request) {
@@ -895,7 +1030,7 @@ export default function AskAi({
     };
 
     const clear = () => {
-        setPanelId('');
+        setFocusTile(undefined);
         cancelFinderTimer();
         pending.current = null;
         setPhase(null);
@@ -943,7 +1078,42 @@ export default function AskAi({
         setResult({ ...result, visibleCount: Math.min(result.visibleCount + RESULT_BATCH_SIZE, result.records.length) });
     };
 
+    const focusComposer = useCallback(() => {
+        const input = chatInput.current ?? finderInput.current;
+        const target = input && !input.disabled && input.getAttribute('aria-disabled') !== 'true'
+            ? input : panelHeading.current;
+        target?.focus({ preventScroll: true });
+    }, []);
+    const handledRequest = useRef<AskAiProps['tileRequest']>();
+    useEffect(() => {
+        if (!tileRequest || handledRequest.current === tileRequest) {return;}
+        handledRequest.current = tileRequest;
+        const tile = panels?.find(({ id }) => id === tileRequest.id);
+        if (!canAskAi || !tile) {return;}
+        opener.current = tileRequest.trigger;
+        setOpen(true);
+        setFocusTile(tile);
+        focusComposer();
+    }, [tileRequest, panels, canAskAi, focusComposer]);
+
+    useEffect(() => {
+        if (focusTile && !selectedPanel) {setFocusTile(undefined);}
+    }, [focusTile, selectedPanel]);
+
+    useEffect(() => {
+        if (!open || !dock) {return;}
+        focusComposer();
+    }, [open, dock, focusComposer]);
+
+    useEffect(() => {
+        if (canAskAi && transferFocus.current) {
+            chatInput.current?.focus({ preventScroll: true });
+        }
+        transferFocus.current = false;
+    }, [canAskAi]);
+
     const openDrawer = () => {
+        opener.current = trigger.current;
         setOpen(true);
         if (canAskAi) {
             return;
@@ -956,7 +1126,7 @@ export default function AskAi({
         }
     };
 
-    const closeDrawer = () => {
+    const dismiss = useCallback(() => {
         drawerRevision.current += 1;
         returnFocusToAction.current = null;
         cancelFinderTimer();
@@ -967,8 +1137,44 @@ export default function AskAi({
             setPhase(null);
         }
         setOpen(false);
+    }, [cancelFinderTimer, canAskAi]);
+
+    // A keyboard user can tab out of the floating panel. Reveal a covered
+    // dashboard control without moving focus back to the button that opened it.
+    useEffect(() => {
+        const shell = dock?.parentElement;
+        if (!open || !shell || !dock) {return undefined;}
+        const revealFocus = ({ target }: FocusEvent) => {
+            if (shell.clientWidth < DOCK_THRESHOLD && target instanceof HTMLElement &&
+                !dock.contains(target) && target.getBoundingClientRect().right > dock.getBoundingClientRect().left) {
+                dismiss();
+            }
+        };
+        shell.addEventListener('focusin', revealFocus);
+        return () => shell.removeEventListener('focusin', revealFocus);
+    }, [dock, open, dismiss]);
+
+    const closeDrawer = () => {
+        dismiss();
+        if (!dock) {return;}
+        const target = opener.current;
+        if (target?.isConnected && !target.closest('[inert], [hidden], [aria-hidden="true"]')) {
+            target.focus();
+            if (document.activeElement === target) {return;}
+        }
+        trigger.current?.focus();
     };
 
+    const askButtonLabel = modelFailed && question.trim() === currentTurn.question &&
+        currentTurn.panel?.id === selectedPanel?.id && currentTurn.panel?.spl === selectedPanel?.spl
+        ? 'Try Ask AI again'
+        : 'Send';
+    const sendAction = loading ? <Button appearance="secondary" label="Stop" onClick={stopRequest} /> :
+        <Button appearance="primary" label={askButtonLabel}
+            icon={dock && askButtonLabel === 'Send' ? <ArrowUp aria-hidden="true" /> : undefined}
+            hideLabel={Boolean(dock && askButtonLabel === 'Send')}
+            disabled={!question.trim() || adding || draftBusy}
+            onClick={() => { void findMatches(question, true); }} />;
     const questionForm = (
         <form // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- The form handles composition and Enter from either input.
             onSubmit={(event) => {
@@ -979,7 +1185,7 @@ export default function AskAi({
                 // WebKit can end composition before the keydown that confirms it.
                 compositionEnter.current = event.key === 'Enter' &&
                     (composing.current || event.nativeEvent.isComposing || event.keyCode === 229);
-                if (canAskAi && event.key === 'Enter' && !event.shiftKey && !compositionEnter.current) {
+                if (canAskAi && event.target === chatInput.current && event.key === 'Enter' && !event.shiftKey && !compositionEnter.current) {
                     event.preventDefault();
                     void findMatches(question, true);
                 }
@@ -996,13 +1202,15 @@ export default function AskAi({
                 }
             }}
         >
-            <ControlGroup label={canAskAi ? 'Message Ask AI' : 'What are you looking for?'} help={canAskAi ? <>
-                {!conversation.length && <>{settings?.provider === 'standalone' ? 'Standalone AI' : 'AI Toolkit'} receives your question, recent replies, workspace name, time range, selected definitions and relevant index, sourcetype and field names. Event results stay in Splunk.<br /></>}
+            <ControlGroup hideLabel={Boolean(dock && canAskAi)} label={canAskAi ? 'Message Ask AI' : 'What are you looking for?'} help={canAskAi ? <>
+                {!dock && !conversation.length && <>{settings?.provider === 'standalone' ? 'Standalone AI' : 'AI Toolkit'} receives your question, recent replies, workspace name, time range, selected definitions and relevant index, sourcetype and field names. Event results stay in Splunk.<br /></>}
                 Enter to send. Shift+Enter for a new line.
             </> : 'Results update as you type. Try “WAN packet loss”.'}>
                 {canAskAi ? (
                     <TextArea
                         inputRef={chatInput}
+                        placeholder={selectedPanel ? `Ask about ${selectedPanel.title}…` : `Ask about ${context}…`}
+                        endAdornment={dock && askButtonLabel === 'Send' ? sendAction : undefined}
                         rowsMin={2}
                         rowsMax={4}
                         maxLength={ASK_SEARCHBASE_QUESTION_LIMIT}
@@ -1012,6 +1220,7 @@ export default function AskAi({
                     />
                 ) : (
                     <Text
+                        inputRef={finderInput}
                         maxLength={ASK_SEARCHBASE_QUESTION_LIMIT}
                         value={question}
                         disabled={adding || draftBusy ? 'dimmed' : false}
@@ -1329,6 +1538,28 @@ export default function AskAi({
                     text={explanation || 'The SPL has changed. Use the explain action for an updated explanation.'}
                     chart={explanation === reply.explanation ? reply.chart : undefined}
                 />
+                {onReveal && (turn.panel || reply.tiles?.length) ? (
+                    <ActionRow>
+                        <strong>On this workspace</strong>
+                        {(turn.panel ? [turn.panel] : reply.tiles ?? []).map(tile => {
+                            const visible = panels?.find(item => item.id === tile.id && item.title === tile.title &&
+                                item.section === tile.section && (!turn.panel || item.spl === turn.panel.spl));
+                            if (!visible) {return <span key={tile.id}>{tile.title} · No longer visible</span>;}
+                            return <Button key={tile.id} appearance="secondary" label={tile.title}
+                                aria-label={`Show ${tile.title} in ${tile.section}`}
+                                onClick={() => {
+                                    if (onReveal(tile.id)) {
+                                        setFocusTile(visible);
+                                        if (dock?.parentElement && dock.parentElement.clientWidth < DOCK_THRESHOLD) {
+                                            dismiss();
+                                        }
+                                    } else {
+                                        setFeedback({ error: true, text: 'This tile is no longer visible.' });
+                                    }
+                                }} />;
+                        })}
+                    </ActionRow>
+                ) : null}
                 {turn.investigation && (
                     <CollapsiblePanel appearance="subtle" inset={false} title="Sources and checks">
                         <p>Shared definitions suggest possible sources. Field names come from a sample of up to 100 events. The draft has not run.</p>
@@ -1353,7 +1584,9 @@ export default function AskAi({
     if (phase === 'checking') {activity = 'Checking draft syntax in Splunk…';}
     if (phase === 'repairing') {activity = 'Splunk rejected the syntax. Asking the model for one correction…';}
     if (phase === 'model') {
-        if (currentTurn?.explanationSpl !== undefined) {
+        if (currentTurn?.overview) {
+            activity = 'Thinking about this workspace…';
+        } else if (currentTurn?.explanationSpl !== undefined) {
             activity = 'Explaining the selected SPL…';
         } else {
             activity = result?.records.length
@@ -1366,58 +1599,83 @@ export default function AskAi({
             {feedback.text}
         </Message>
     );
-    const askButtonLabel = modelFailed && question.trim() === currentTurn.question
-        ? 'Try Ask AI again'
-        : 'Send';
+
+    const tileSelect = panels && panels.length > 0 && (
+        <ControlGroup label="Ask about a visible tile (optional)" hideLabel={Boolean(dock)}
+            help={dock ? undefined : 'The model receives the tile’s SPL, without its results.'}>
+            <Select value={selectedPanel?.id || ''} disabled={loading}
+                onChange={(_, { value }) => setFocusTile(panels.find(panel => panel.id === value))}>
+                <Select.Option value="" label={dock
+                    ? `Workspace · ${panels.length} available ${panels.length === 1 ? 'tile' : 'tiles'}`
+                    : 'No tile selected'} />
+                {panels.map(panel => <Select.Option key={panel.id} value={panel.id}
+                    label={`${panel.section} · ${panel.title}`} />)}
+            </Select>
+        </ControlGroup>
+    );
+    const suggestionsDisabled = Boolean(question.trim()) || loading || adding || draftBusy;
+    const explainTile = <Button appearance="secondary" label="Explain this tile" disabled={suggestionsDisabled}
+        onClick={() => { void findMatches('Explain this tile and its output fields.', true); }} />;
+    const composer = (
+        <ChatComposer>
+            <ActivityStatus role="status">
+                {activity && <>
+                    <WaitSpinner screenReaderText={null} />
+                    <span>{activity}</span>
+                </>}
+            </ActivityStatus>
+            {feedbackMessage}
+            {selectedPanel && conversation.length > 0 && <ActionRow>
+                {dock ? explainTile : <strong>Tile · {selectedPanel.title}</strong>}
+                <Button appearance="subtle" label="Clear tile" disabled={loading} onClick={() => { setFocusTile(undefined); focusComposer(); }} />
+            </ActionRow>}
+            {questionForm}
+            <ComposerActions>
+                {answer && <Button appearance="subtle" label="Read latest reply" onClick={() => latestReplyHeading.current?.focus()} />}
+                {(!dock || askButtonLabel !== 'Send') && sendAction}
+            </ComposerActions>
+        </ChatComposer>
+    );
+    const suggestedTile = dock && panels?.[0];
+    const suggestedQuestions = [
+        ...(suggestedTile ? ['What does this workspace show?', 'Which tiles should I check first?'] : []),
+        'Find a search for WAN packet loss',
+        'Draft SPL for failed logins by hour',
+    ];
 
     return <>
         <Button
             appearance="secondary"
             label={launcherLabel}
             hideLabel={!showLabel}
-            icon={(
-                <AskAiSparkles aria-hidden="true" variant="filled" size={24} $gradientId={iconGradientId}>
-                    <defs>
-                        {/* Match the gradient in Splunk Search's AI Assistant launcher. */}
-                        <linearGradient id={iconGradientId} x1="0" y1="0" x2="27.7119" y2="5.58624" gradientUnits="userSpaceOnUse">
-                            <stop stopColor="#FFAB0F" />
-                            <stop offset="0.993998" stopColor="#FF0F7B" />
-                        </linearGradient>
-                    </defs>
-                </AskAiSparkles>
-            )}
-            aria-haspopup="dialog"
+            icon={<AskAiIcon />}
+            aria-haspopup={dock ? undefined : 'dialog'}
+            aria-expanded={dock ? open : undefined}
+            aria-controls={dock && open ? dockId : undefined}
             elementRef={trigger}
-            onClick={openDrawer}
+            onClick={open ? closeDrawer : openDrawer}
         />
-        <SearchDrawer open={open} close={closeDrawer} trigger={trigger} title={launcherLabel} context={context}>
-            {canAskAi && (
-                <ChatComposer>
-                    <ActivityStatus role="status">
-                        {activity && <>
-                            <WaitSpinner screenReaderText={null} />
-                            <span>{activity}</span>
-                        </>}
-                    </ActivityStatus>
-                    {feedbackMessage}
-                    {selectedPanel && conversation.length > 0 && <ActionRow>
-                        <strong>Tile · {selectedPanel.title}</strong>
-                        <Button appearance="subtle" label="Clear tile" disabled={loading} onClick={() => { setPanelId(''); chatInput.current?.focus({ preventScroll: true }); }} />
-                    </ActionRow>}
-                    {questionForm}
-                    <ComposerActions>
-                        {answer && <Button appearance="subtle" label="Read latest reply" onClick={() => latestReplyHeading.current?.focus()} />}
-                        {conversation.length > 0 && (
-                            <Button appearance="secondary" label="New chat" disabled={loading || adding || draftBusy} onClick={clear} />
-                        )}
-                        {loading ? <Button appearance="secondary" label="Stop" onClick={stopRequest} /> :
-                            <Button appearance="primary" label={askButtonLabel}
-                                disabled={!question.trim() || adding || draftBusy}
-                                onClick={() => { void findMatches(question, true); }} />}
-                    </ComposerActions>
-                </ChatComposer>
+        <SearchDrawer open={open} close={closeDrawer} trigger={trigger} title={launcherLabel} context={context}
+            dock={dock} panelId={dockId} headingRef={panelHeading} headerAction={canAskAi && conversation.length > 0 &&
+                <Button appearance="subtle" label="New chat" hideLabel={Boolean(dock)}
+                    icon={dock ? <Plus aria-hidden="true" /> : undefined}
+                    disabled={loading || adding || draftBusy} onClick={clear} />}>
+            {canAskAi && !dock && composer}
+            {canAskAi && dock && (
+                <ContextBar>
+                    {tileSelect}
+                    <CollapsiblePanel appearance="subtle" inset={false}
+                        title={`What Ask AI can see · ${range?.label ?? 'Last 24 hours'}`}>
+                        <p>
+                            {settings?.provider === 'standalone' ? 'Standalone AI' : 'AI Toolkit'} receives your question, recent replies,
+                            workspace name, time range and relevant tile and section names. Selecting a tile includes its SPL.
+                            Search questions can include search definitions and index, sourcetype and field names.
+                            Event results stay in Splunk.
+                        </p>
+                    </CollapsiblePanel>
+                </ContextBar>
             )}
-            <Drawer.Body>
+            <Body>
                 <Content ref={drawerContent}>
                     {!canAskAi && <>
                         <p>Find existing searches in Searchbase by topic, product, or monitoring goal.</p>
@@ -1437,36 +1695,47 @@ export default function AskAi({
                             <ScreenReaderContent role="status">{answer ? replyStatus : ''}</ScreenReaderContent>
                             {conversation.length === 0 && (
                                 <ChatStarters aria-label="Suggested questions">
-                                    {panels && panels.length > 0 && <>
-                                        <ControlGroup label="Ask about a visible tile (optional)" help="The model receives the tile’s SPL, without its results.">
-                                            <Select value={selectedPanel?.id || ''} disabled={loading}
-                                                onChange={(_, { value }) => setPanelId(String(value))}>
-                                                <Select.Option value="" label="No tile selected" />
-                                                {panels.map((panel) => <Select.Option key={panel.id} value={panel.id}
-                                                    label={`${panel.section} · ${panel.title}`} />)}
-                                            </Select>
-                                        </ControlGroup>
-                                        {selectedPanel && <ActionRow>
-                                            <Button appearance="secondary" label="Explain this tile"
-                                                disabled={Boolean(question.trim()) || loading}
-                                                onClick={() => { void findMatches('Explain this tile and its output fields.', true); }} />
-                                        </ActionRow>}
-                                    </>}
-                                    {!selectedPanel && <>
-                                    <Heading level={2} variant="title4">Try a question</Heading>
-                                    <ActionRow>
-                                        <Button appearance="secondary" label="Find a search for WAN packet loss"
-                                            disabled={Boolean(question.trim()) || loading}
-                                            onClick={() => { void findMatches('Find a search for WAN packet loss.', true); }} />
-                                        <Button appearance="secondary" label="Draft SPL for failed logins by hour"
-                                            disabled={Boolean(question.trim()) || loading}
-                                            onClick={() => { void findMatches('Draft SPL for failed logins by hour.', true); }} />
-                                    </ActionRow>
+                                    {!dock && tileSelect}
+                                    {selectedPanel ? <>
+                                        {dock && <Heading level={2} variant="title4">{selectedPanel.title}</Heading>}
+                                        <ActionRow>
+                                            {explainTile}
+                                            {dock && <Button appearance="secondary" label="How is it calculated?" disabled={suggestionsDisabled}
+                                                onClick={() => { void findMatches('How is it calculated?', true); }} />}
+                                        </ActionRow>
+                                    </> : <>
+                                        <Heading level={2} variant="title4">{dock ? 'What would you like to explore?' : 'Try a question'}</Heading>
+                                        {dock && <p>Ask about a tile, find a saved search or draft new SPL. Event results stay in Splunk.</p>}
+                                        {suggestedQuestions.map(prompt => (
+                                            <Button key={prompt} appearance="secondary" inline={false} label={prompt}
+                                                disabled={suggestionsDisabled}
+                                                onClick={() => { void findMatches(prompt.endsWith('?') ? prompt : `${prompt}.`, true); }} />
+                                        ))}
+                                        {suggestedTile && (
+                                            <Button appearance="secondary" inline={false} label={`Explain ${suggestedTile.title}`}
+                                                disabled={suggestionsDisabled}
+                                                onClick={() => {
+                                                    setFocusTile(suggestedTile);
+                                                    void findMatches('Explain this tile and its output fields.', true, undefined, suggestedTile);
+                                                }} />
+                                        )}
                                     </>}
                                 </ChatStarters>
                             )}
                             {conversation.length > 0 && <Transcript aria-label="Conversation">
-                                {conversation.map((turn) => (
+                                {dock && conversation.length > 1 && (
+                                    <CollapsiblePanel appearance="subtle" inset={false} defaultOpen title={`Earlier messages (${conversation.length - 1})`}>
+                                        <Content>
+                                            {conversation.slice(0, -1).map(turn => (
+                                                <React.Fragment key={turn.id}>
+                                                    <ChatQuestion><strong>You</strong><p>{turn.question}</p></ChatQuestion>
+                                                    {renderReply(turn, false)}
+                                                </React.Fragment>
+                                            ))}
+                                        </Content>
+                                    </CollapsiblePanel>
+                                )}
+                                {(dock ? conversation.slice(-1) : conversation).map((turn) => (
                                     <React.Fragment key={turn.id}>
                                         <ChatQuestion ref={turn.id === currentTurn?.id ? latestChatQuestion : undefined}>
                                             <strong>You</strong>
@@ -1475,6 +1744,9 @@ export default function AskAi({
                                         {renderReply(turn, turn.id === currentTurn?.id)}
                                     </React.Fragment>
                                 ))}
+                                {loading && preview && <ChatReply aria-label="Answer in progress">
+                                    <AskAiExplanation text={preview} />
+                                </ChatReply>}
                                 {modelFailed && (
                                     <Message type="warning" role="alert" elementRef={modelWarning}>
                                         {modelFailureMessage}
@@ -1498,7 +1770,8 @@ export default function AskAi({
                         </CollapsiblePanel>
                     ) : catalogResults}
                 </Content>
-            </Drawer.Body>
+            </Body>
+            {canAskAi && dock && composer}
             {!canAskAi && (
                 <Drawer.Footer>
                     <Button appearance="secondary" label="Clear" disabled={adding || draftBusy || (!question && !result)} onClick={clear} />

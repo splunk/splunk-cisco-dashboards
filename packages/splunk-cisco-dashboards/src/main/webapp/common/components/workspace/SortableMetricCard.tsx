@@ -39,7 +39,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from '@/common/icons/SuiIcon';
 import { cn } from '@/common/lib/utils';
-import { TileRemovalActionContext } from './TileActionMenu';
+import { TileRemovalActionContext, type TileRemovalAction } from './TileActionMenu';
 
 interface SortableMetricCardProps {
     /**
@@ -55,11 +55,7 @@ interface SortableMetricCardProps {
     children: React.ReactNode;
     /** Optional layout override from the containing section. */
     className?: string;
-    tileAction?: {
-        kind: 'hide' | 'remove';
-        label: string;
-        onClick: () => void;
-    };
+    tileAction?: TileRemovalAction;
 }
 
 export const SortableMetricCard: React.FC<SortableMetricCardProps> = ({
@@ -89,6 +85,10 @@ export const SortableMetricCard: React.FC<SortableMetricCardProps> = ({
     return (
         <div
             ref={setNodeRef}
+            data-workspace-tile={id}
+            tabIndex={-1}
+            role="group"
+            aria-label={ariaLabel}
             style={style}
             className={cn(
                 // Same flex contract MetricItem/TableTile used to

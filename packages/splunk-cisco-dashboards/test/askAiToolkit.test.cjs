@@ -951,3 +951,105 @@ test("group hints preserve single field names without splitting natural-language
   assert.match(prompts[0], /Use BY team_id reasons in stats and BY team_id in streamstats/);
   assert.doesNotMatch(prompts[1], /BY support reasons|latest record per key/);
 });
+
+test("workspace navigation and selected-tile questions stay distinct from SPL and catalogue requests", () => {
+  const { isWorkspaceQuestion, isTileExplanation } = load();
+  for (const question of ["What does this workspace show?", "Which tiles should I check first?", "What's on this page?", "Where can I start?"]) {
+    assert.equal(isWorkspaceQuestion(question), true, question);
+  }
+  assert.equal(isWorkspaceQuestion("Which one covers outages?", true), true);
+  assert.equal(isWorkspaceQuestion("Which one covers outages?"), false);
+  for (const question of ["Draft SPL for this dashboard", "Find the search for this tile", "Which sites have the most WAN loss?",
+    "Show all logs for index=aci in this workspace", "How many Nexus Dashboards do I have configured?"]) {
+    assert.equal(isWorkspaceQuestion(question, true), false, question);
+  }
+  for (const question of ["Explain this tile and its output fields.", "How is it calculated?", "Can you explain this panel?", "What are its output fields?", "What does that measure?"]) {
+    assert.equal(isTileExplanation(question), true, question);
+  }
+  assert.equal(isTileExplanation("Draft SPL that counts failed logins"), false);
+});
+
+const visibleTiles = [
+  { id: "local-1", title: "Packet loss", section: "WAN", spl: "index=private1", value: "real result" },
+  { id: "local-2", title: "Failed logins", section: "Users", spl: "index=private2", url: "https://untrusted.invalid/" },
+];
+const workspaceRange = { earliest: "-2h", latest: "now" };
+
+test("overview prompts contain labels and bounded follow-up context only, and bind references to local IDs", async () => {
+  let prompt;
+  const api = load({ oneShot: async ({ search }) => {
+    prompt = promptFrom(search);
+    return { results: [{ ai_result_1: "Check Failed logins [tile:2], then Packet loss [tile:1]. [tile:2] [tile:88]" }] };
+  } });
+  const history = [
+    { question: "unrelated draft", answer: { explanation: "unrelated text", search: { spl: "index=private3" } } },
+    ...[0, 1, 2, 3].map(i => ({ question: "Earlier " + i, answer: { explanation: "Answer " + i, tiles: visibleTiles } })),
+  ];
+  const reply = await api.askWorkspace("Which tiles?", "Networking", visibleTiles, workspaceRange, history, toolkit, signal(), () => {});
+  const payload = requestData(prompt);
+  assert.equal(payload.workspace, "Networking");
+  assert.equal(payload.earliest, "-2h");
+  assert.deepEqual(payload.previous.map(item => item.question), ["Earlier 1", "Earlier 2", "Earlier 3"]);
+  assert.deepEqual(payload.tiles, [{ number: 1, title: "Packet loss", section: "WAN" }, { number: 2, title: "Failed logins", section: "Users" }]);
+  assert.doesNotMatch(prompt, /local-|private|real result|untrusted\.invalid|unrelated/);
+  assert.equal(reply.explanation, "Check Failed logins, then Packet loss.");
+  assert.deepEqual(reply.tiles.map(tile => tile.id), ["local-2", "local-1"]);
+  assert.doesNotMatch(JSON.stringify(reply), /index=|real result|untrusted\.invalid/);
+  assert.equal(reply.search, undefined);
+});
+
+test("standalone overview replies handle JSON, ignore injected actions and never expose unparsed objects", async () => {
+  let content = JSON.stringify({
+    explanation: "Review Packet loss [tile:1].",
+    draft: { title: "Unexpected", spl: "| delete" }, url: "https://unexpected.invalid/",
+  });
+  let request;
+  const api = load({ fetch: async (_, init) => {
+    if (init.method !== "POST") return Response.json(access);
+    request = JSON.parse(init.body);
+    return completion(content);
+  } });
+  const ask = () => api.askWorkspace("What is on this workspace?", "Current", visibleTiles, workspaceRange, [], standalone, signal(), () => {});
+  const reply = await ask();
+  assert.match(request.prompt, /JSON object/);
+  assert.deepEqual(reply, { explanation: "Review Packet loss.", tiles: [{ id: "local-1", title: "Packet loss", section: "WAN" }] });
+  content = '{"explanation": "partial';
+  await assert.rejects(ask(), {name: "UnreadableReply"});
+  content = '{"unrelated": "value"}';
+  await assert.rejects(ask(), {name: "UnreadableReply"});
+  content = "Start with Failed logins.";
+  assert.equal((await ask()).tiles[0].id, "local-2");
+  content = "Failed logins [tile:999].";
+  assert.deepEqual((await ask()).tiles, []);
+});
+
+test("oversize workspace metadata drops whole optional entries, keeps IDs local and ignores invalid citations", async () => {
+  let prompt;
+  const api = load({ oneShot: async ({ search }) => {
+    prompt = promptFrom(search);
+    return resultRow({ explanation: "Current workspace [tile:0] [tile:99]." });
+  } });
+  const tiles = Array.from({ length: 72 }, (_, i) => ({ title: "\n".repeat(100), section: "\x01".repeat(70), id: "hidden" + i, spl: "never-send" }));
+  const reply = await api.askWorkspace("Which tiles?", "Current", tiles, workspaceRange, [], toolkit, signal(), () => {});
+  const request = requestData(prompt);
+  assert.ok(prompt.length <= 14000);
+  assert.equal(request.omitted + request.tiles.length, 72);
+  assert.ok(request.tiles.length > 0 && request.tiles.length < 40);
+  assert.doesNotMatch(prompt, /hidden|never-send/);
+  assert.deepEqual(reply.tiles, []);
+});
+
+test("a six-section workspace can cite its last tile without disclosing any search bodies", async () => {
+  const panels = Array.from({ length: 54 }, (_, i) => ({
+    id: "private-id-" + i, title: "Metric " + (i + 1), section: "Section " + Math.floor(i / 9), spl: "index=pii",
+  }));
+  let prompt;
+  const api = load({ oneShot: async ({ search }) => {
+    prompt = promptFrom(search);
+    return { results: [{ ai_result_1: "[tile:54] Metric 54 is in the last section." }] };
+  } });
+  const answer = await api.askWorkspace("Which one?", "Current", panels, workspaceRange, [], toolkit, signal(), () => {});
+  assert.equal(requestData(prompt).tiles.length, 54);
+  assert.doesNotMatch(prompt, /private-id-|index=pii/);
+  assert.deepEqual(answer.tiles, [{ id: "private-id-53", title: "Metric 54", section: "Section 5" }]);
+});

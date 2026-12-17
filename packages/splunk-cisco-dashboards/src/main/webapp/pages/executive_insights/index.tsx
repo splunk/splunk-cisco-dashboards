@@ -73,7 +73,7 @@ import {
 } from "../dashboardbuilder/aiCanvasIntegration";
 import AskAi from "@/common/components/AskAi";
 import { WORKSPACE_ADD_HELP } from "@/common/components/workspace/workspaceAddHelp";
-import { Activity, RefreshCw, Download, Keyboard, RotateCcw, Settings2, Edit3, Upload, X, CheckCircle2, ChevronDown, AlertCircle, ClipboardCheck, ArrowRight, ArrowUp, ArrowDown, ArrowUpDown, Search, Shield, ShieldKeyhole, Plus, Eye, EyeOff, Trash2, PanelBottom, PanelRight, PanelRightClose, PanelTop, Sparkles, Globe, FingerprintNodes, ServerBrackets, GlobeDivision, ColumnArrowsLeftRight, RobotFaceSparkle, Servers, NodeModel, WallBricks, RobotFaceWrench, Building2, Maximize2, Minimize2, type SuiIcon } from "@/common/icons/SuiIcon";
+import { Activity, RefreshCw, Download, Keyboard, RotateCcw, Settings2, Edit3, Upload, X, CheckCircle2, ChevronDown, AlertCircle, ClipboardCheck, ArrowRight, ArrowUp, ArrowDown, ArrowUpDown, Search, Shield, ShieldKeyhole, Plus, Eye, EyeOff, Trash2, PanelBottom, PanelRight, PanelRightClose, PanelTop, Sparkles, Globe, FingerprintNodes, ServerBrackets, GlobeDivision, ColumnArrowsLeftRight, RobotFaceSparkle, Servers, NodeModel, WallBricks, RobotFaceWrench, Building2, Maximize2, Minimize2, Sun, Moon, type SuiIcon } from "@/common/icons/SuiIcon";
 import { useAppThemeControls } from "@/common/theme/AppThemeProvider";
 import AppearanceMenuItems from "@/common/components/AppearanceMenuItems";
 import { secureNetworkingEssentialsCatalogUrl } from "@/common/lib/appCatalogUrl";
@@ -2675,7 +2675,11 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   // ------------------------------ Theme ------------------------------
   const { inputBorderWidth, inputHeight, spacingSmall, spacingXSmall } =
     useSplunkTheme();
-  const { colorScheme, canChooseColorScheme } = useAppThemeControls();
+  const { colorScheme, canChooseColorScheme, setColorScheme } = useAppThemeControls();
+  const nextScheme = colorScheme === "dark" ? "light" : "dark";
+  const [assistantDock, setAssistantDock] = useState<HTMLDivElement | null>(null);
+  const [assistantReady, setAssistantReady] = useState(false);
+  const [tileRequest, setTileRequest] = useState<{ id: string; trigger: HTMLElement | null }>();
   const tilePagerHeight =
     Number.parseFloat(inputHeight) +
     Number.parseFloat(spacingXSmall) * 2 +
@@ -4507,12 +4511,13 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     >;
   }, [insightsWorkspace, sectionTitles]);
 
-  // Use the tile renderer's binding and the current page. Only the definition
-  // of the tile the user chooses is sent, never values or search results.
+  // Share visible labels for navigation and only the selected definition
+  // for explanations. Values and event results stay out of model requests.
   const assistantPanels = useMemo(() => {
-    if (!runtimeSearchbaseById || !runtimeSearchbaseByName) {return [];}
+    if (isDrilldownOpen || !runtimeSearchbaseById || !runtimeSearchbaseByName) {return [];}
     return renderMetricConfig.flatMap((cfg) => {
-      if (!visibleMetricIds.has(cfg.id)) {return [];}
+      if (!visibleMetricIds.has(cfg.id) ||
+          (focusedSection ? focusedSection !== cfg.section : collapsedSections[cfg.section])) {return [];}
       const record = resolveSearchbaseRecordForConfig(cfg, runtimeSearchbaseById, runtimeSearchbaseByName);
       if (!record?.search.trim() || record.searchHidden || record.searchInternal ||
           /^\s*\|?\s*makeresults\b/i.test(record.search)) {return [];}
@@ -4523,7 +4528,16 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         spl: record.search,
       }];
     });
-  }, [renderMetricConfig, visibleMetricIds, runtimeSearchbaseById, runtimeSearchbaseByName, effectiveSectionMeta]);
+  }, [renderMetricConfig, visibleMetricIds, runtimeSearchbaseById, runtimeSearchbaseByName, effectiveSectionMeta, collapsedSections, focusedSection, isDrilldownOpen]);
+
+  const revealAssistantTile = (id: string) => {
+    const tile = Array.from(exportRef.current?.querySelectorAll<HTMLElement>("[data-workspace-tile]") ?? [])
+      .find((element) => element.dataset.workspaceTile === id);
+    if (!tile) {return false;}
+    tile.scrollIntoView({ block: "center", inline: "nearest" });
+    tile.focus({ preventScroll: true });
+    return true;
+  };
 
   const addTilePickerState = useMemo(() => {
     const pickerSection = addTileSection ?? lastAddTileSection;
@@ -5257,6 +5271,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     mapLayoutClass = "flex-col";
   }
   return (
+    <div className="scd-assistant-layout" style={dashboardShellStyle}>
     <div
       ref={exportRef}
       style={dashboardShellStyle}
@@ -5407,6 +5422,10 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             showLabel
             context={effectiveTitle}
             contextId={insightsWorkspace.id}
+            dock={assistantDock}
+            onReady={setAssistantReady}
+            tileRequest={tileRequest}
+            onReveal={revealAssistantTile}
             panels={assistantPanels}
             range={timeRange}
             canManageWorkspace={canManageWorkspaceConfig}
@@ -5480,6 +5499,15 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             }
             onClick={togglePresentationMode}
           />
+          {canChooseColorScheme && (
+            <Button
+              appearance="subtle"
+              hideLabel
+              label={`Switch to ${nextScheme} mode`}
+              icon={colorScheme === "dark" ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+              onClick={() => setColorScheme(nextScheme)}
+            />
+          )}
           <Button
             appearance="subtle"
             className="scd-header-app-version"
@@ -5670,6 +5698,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 startAdornment={<Keyboard aria-hidden="true" />}
               >
                 Keyboard shortcuts
+              </Menu.Item>
+              <Menu.Item to={appCatalogUrl} openInNewContext onClick={() => closeHeaderActions()}>
+                App details and upgrades · {APP_VERSION_LABEL}
               </Menu.Item>
             </Menu>
           </Dropdown>
@@ -6090,6 +6121,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                                 id={cfg.id}
                                 ariaLabel={cfg.label}
                                 tileAction={{
+                                  ask: assistantReady && assistantPanels.some(panel => panel.id === cfg.id)
+                                    ? (trigger) => setTileRequest({ id: cfg.id, trigger })
+                                    : undefined,
                                   kind: isLocalAddition ? "remove" : "hide",
                                   label: isLocalAddition
                                     ? `Remove ${cfg.label}`
@@ -6700,6 +6734,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         onLayoutChange={setVisibleSections}
         onResetLayout={resetAllSectionLayout}
       />
+    </div>
+    <div ref={setAssistantDock} className="scd-assistant-slot" />
     </div>
   );
 };
@@ -7839,7 +7875,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
 // =============================================================================
 
 const OverviewMetricsColumn = styled.div`
-  @media (width >= 1120px) {
+  @container workspace-content (width >= 1120px) {
     &[data-map-position="right"] {
       /* In split view, the map and its KPI cards set the row height. */
       contain: size;

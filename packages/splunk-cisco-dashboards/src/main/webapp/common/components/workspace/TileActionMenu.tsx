@@ -12,10 +12,12 @@ import {
   EyeOff,
   Trash2,
 } from "@/common/icons/SuiIcon";
+import AskAiIcon from "@/common/components/AskAiIcon";
 import { splunkSearchbaseUrl } from "@/common/lib/splunkSearchUrl";
 
 export interface TileRemovalAction {
   kind: "hide" | "remove";
+  ask?: (trigger: HTMLElement | null) => void;
   label: string;
   onClick: () => void;
 }
@@ -212,6 +214,14 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
       >
         <Menu>
           <Menu.Heading title>Tile actions</Menu.Heading>
+          {removalAction?.ask && (
+            <Menu.Item
+              onClick={() => removalAction.ask?.(toggleRef.current)}
+              startAdornment={<ActionIcon><AskAiIcon size={16} /></ActionIcon>}
+            >
+              Ask AI about this tile
+            </Menu.Item>
+          )}
           {renderSearchMenuItem()}
           {searchbaseId && (
             <Menu.Item
