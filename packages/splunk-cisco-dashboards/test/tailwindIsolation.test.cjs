@@ -47,6 +47,7 @@ test('the right-side map and independently scrolling metrics share one compiled 
     // sections combined and the sites disappear below the viewport.
     assert.equal(layout.split['flex-direction'], 'row');
     assert.equal(layout.metrics.contain, 'size');
+    assert.equal(layout.metrics.position, 'relative', 'offscreen tile labels must scroll with the metrics');
     assert.equal(layout.map.width, 'auto');
     assert.equal(layout.splitter.display, 'flex');
     for (const part of ['metrics', 'map', 'splitter']) {

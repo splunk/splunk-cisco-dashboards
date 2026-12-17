@@ -10,14 +10,15 @@ networking pillars and workplace scenarios.
 
 ### 1.1.20 (unreleased)
 
-- In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. The right-side map moves below the tiles when space is limited. On smaller screens the panel can overlap part of the dashboard.
+- In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. The right-side map adjusts to the available space and moves below the tiles in narrow layouts. If you pan or zoom, resizing the panel keeps your chosen view. On smaller screens the panel can overlap part of the dashboard.
 - **Ask AI (Preview)** can suggest where to look based on the names of visible tiles and sections. Select a cited tile to find it on the dashboard and ask about its SPL. Open a tile’s menu and select **Ask AI about this tile** to start there.
 - Use the sun or moon next to the full-screen button to switch the workspace and the open assistant between light and dark mode.
 - In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.
 - All seven setup steps share a progress rail and footer. In the optional Ask AI step, expand **Setup instructions** to review connection permissions and Toolkit links. The instructions open automatically for first-time setup.
 - Improved text and input contrast in Ask AI setup when switching between light and dark mode.
 - Ask AI (Preview) can check shared saved searches, dashboards and populated field names for investigations. Expand **Sources and checks** to review the evidence. A supported calendar day in your request takes precedence over the workspace time picker for that draft.
-- Follow-ups for the same day can reuse recent source checks. Ask AI drafts handle the latest state per object, rankings within groups and follow-up limits more consistently. Expand **Sources and checks** to review the evidence. A supported calendar day in your request takes precedence over the workspace time picker for that draft.
+- Follow-ups for the same day can reuse recent source checks. Ask AI drafts handle the latest state per object, rankings within groups and follow-up limits more consistently.
+- New drafts use the **Custom** category, **Search** sub-category and **Ask AI** tag unless they cite a Searchbase source. Review these settings under **Classification** before saving.
 - Ask AI separates output fields, calculation steps and time-bucket details for supported charts. Inline SPL uses syntax highlighting. Search details now distinguish numbered actions and execution steps from search metadata. If the model cannot explain a supported split timechart, Ask AI can show a labeled summary from the selected SPL.
 - Ask AI explains time buckets and series columns for simple `timechart` searches with a `by` field. When you request `stats` or `timechart` in a draft, Ask AI omits conflicting aggregations from Searchbase examples.
 - **Ask AI (Preview)** keeps your existing Splunk AI Toolkit connection. Administrators can also connect directly to local Ollama or an approved OpenAI-compatible service without installing an AI app. Tile explanations distinguish automatic time buckets from fixed intervals.

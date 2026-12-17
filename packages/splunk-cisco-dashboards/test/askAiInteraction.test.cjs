@@ -292,6 +292,32 @@ test("assistant draft keeps Search and Searchbase actions, range and status, and
   assert.doesNotMatch(ui.text(), /drafted/);
 });
 
+for (const cited of [false, true]) {
+  test(`draft classification uses ${cited ? "the cited source" : "neutral defaults"} even with an unrelated first match`, async t => {
+    const other = { ownerApp: "test", id: "unrelated", category: "Wireless", subCategory: "Clients",
+      searchName: "Wireless clients", search: "index=wireless", tags: ["Catalyst Center"], description: "" };
+    const match = { ownerApp: "test", id: "events", category: "Data Center", subCategory: "Events",
+      searchName: "Fabric events", search: "index=aci", tags: ["ACI"], description: "" };
+    const ui = await render(t, "AskAi", {
+      catalogue: [other, match],
+      askModel: async () => ({ explanation: "Fabric faults", search: { title: "Faults", spl: "index=aci type=fault" },
+        source: cited ? { id: match.id, ownerApp: match.ownerApp } : undefined }),
+    }, workspace);
+    await ui.click("Ask AI");
+    await ui.click("Draft SPL for failed logins by hour");
+    await ui.click("Add to Searchbase");
+    await ui.click("Classification");
+    const panel = ui.get("article:has(input)");
+    const [category, subcategory] = panel.querySelectorAll("select");
+    assert.equal(category.value, cited ? "Data Center" : "Custom");
+    assert.equal(subcategory.value, cited ? "Events" : "Search");
+    assert.equal(Array.from(panel.querySelectorAll("input")).at(-1).value, cited ? "Ask AI, ACI" : "Ask AI");
+    assert.ok(Array.from(category.options).some(option => option.value === "Wireless"));
+    await ui.click("Cancel");
+    assert.ok(ui.button("Add to Searchbase"));
+  });
+}
+
 test("switching workspaces during a pending answer drops the old request and its context", async (t) => {
   const pending = Promise.withResolvers();
   let signal;

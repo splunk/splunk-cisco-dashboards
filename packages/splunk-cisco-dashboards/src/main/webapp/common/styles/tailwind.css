@@ -377,6 +377,9 @@ body.scd-overview-active .panel-body,
   #scan-root .scd-overview-metrics[data-map-position="right"] {
     /* Let the map and its footer set row height, not the sum of all tiles. */
     contain: size;
+    /* Anchor absolute accessibility labels inside the scrolling column.
+     * Otherwise their static positions extend the outer map scroller. */
+    position: relative;
     flex-shrink: 0;
     width: var(--scd-left-pct);
   }

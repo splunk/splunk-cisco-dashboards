@@ -316,7 +316,6 @@ interface ChatTurn extends AssistantTurn {
     panel?: AssistantPanel & { id: string };
     explanationSpl?: string;
     recommendation?: SearchbaseRecord;
-    draftReference?: SearchbaseRecord;
     draftReview?: DraftReview;
 }
 
@@ -354,7 +353,9 @@ function conversationTurn(turn: ChatTurn): AssistantTurn {
 
 function draftMetadata(turn: ChatTurn) {
     const review = turn.draftReview;
-    const reference = turn.draftReference;
+    // A ranked match may share only a keyword. Inherit classification only
+    // from the specific catalogue entry cited by the answer.
+    const reference = turn.recommendation;
     return {
         description: review?.description ?? currentExplanation(turn),
         category: review?.category ?? (reference?.category.trim() || 'Custom'),
@@ -862,7 +863,7 @@ export default function AskAi({
                             });
                         }
                         setConversation((turns) => turns.map((turn) => turn.id === turnId
-                            ? { ...turn, answer: response, investigation, check, recommendation, draftReference: recommendation ?? records[0] }
+                            ? { ...turn, answer: response, investigation, check, recommendation }
                             : turn));
                     } catch (error) {
                         if (pending.current === request) {
@@ -1353,7 +1354,7 @@ export default function AskAi({
         const explainLabel = draftReview?.saved ? 'Explain this search' : 'Explain this draft';
 
         const metadata = draftMetadata(turn);
-        const categories = [...new Set([turn.draftReference?.category.trim() || 'Custom', metadata.category, ...classifications.keys()])].sort();
+        const categories = [...new Set([turn.recommendation?.category.trim() || 'Custom', metadata.category, ...classifications.keys()])].sort();
         const subCategories = [...new Set([metadata.subCategory, ...(classifications.get(metadata.category) ?? [])])].sort();
         const savedLink = draftReview?.saved && searchbaseInstalled === true
             ? splunkSearchbaseUrl(draftReview.saved.id, 'edit') : undefined;
