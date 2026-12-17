@@ -38,7 +38,7 @@ Browse the current release and recorded historical versions below. The newest re
 ::: release Unreleased | Version 1.1.20
 
 - In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. The right-side map adjusts to the available space and moves below the tiles in narrow layouts. If you pan or zoom, resizing the panel keeps your chosen view. On smaller screens the panel can overlap part of the dashboard.
-- **Ask AI (Preview)** can suggest where to look based on the names of visible tiles and sections. Select a cited tile to find it on the dashboard and ask about its SPL. Open a tile’s menu and select **Ask AI about this tile** to start there.
+- **Ask AI (Preview)** can suggest where to look based on the names of visible tiles and sections. A workspace summary cannot verify current values or how recently data arrived. Select a cited tile to find it on the dashboard and ask about its SPL. Open a tile’s menu and select **Ask AI about this tile** to start there.
 - Use the sun or moon next to the full-screen button to switch the workspace and the open assistant between light and dark mode.
 - In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.
 - All seven setup steps share a progress rail and footer. In the optional Ask AI step, expand **Setup instructions** to review connection permissions and Toolkit links. The instructions open automatically for first-time setup.
@@ -803,7 +803,9 @@ Select **Test and enable** to send a sample prompt. A successful test immediatel
 
 Expand **What Ask AI can see** to review the scope. Ask AI can send your question, recent conversation, workspace name, selected time range, tile and section names, the selected tile’s SPL, relevant Searchbase definitions, and selected index, sourcetype and field names to the selected model. It does not attach event results. Check your question and SPL for sensitive values. If the model is unavailable, you can still use matching Searchbase searches. Ask AI will not send your request to the other provider.
 
-Start with **What does this workspace show?** or ask which tiles cover a topic. Workspace summaries use up to 80 eligible tile names and their sections. They cannot tell you the latest values or whether a metric is healthy. Select a tile under **On this workspace** to focus it on the dashboard and use it for follow-up questions. A reference becomes unavailable if its tile is no longer visible.
+Start with **What does this workspace show?** or ask which tiles cover a topic. Workspace summaries use up to 80 eligible tile names and their sections. They cannot tell you the latest values or whether a metric is healthy. Even when the time range ends at **Now**, check the latest event timestamp to see how recent the data is.
+
+Select a tile under **On this workspace** to focus it on the dashboard and use it for follow-up questions. A reference becomes unavailable if its tile is no longer visible.
 
 To explain a specific metric, select **Ask AI about this tile** from its menu or choose it from the list at the top of the panel. Only eligible Searchbase tiles on the current page of expanded sections appear. Select **Explain this tile** or type a question. Follow up with a request such as “Group this by site instead.”
 

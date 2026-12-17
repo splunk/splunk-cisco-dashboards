@@ -988,7 +988,10 @@ test("overview prompts contain labels and bounded follow-up context only, and bi
   const reply = await api.askWorkspace("Which tiles?", "Networking", visibleTiles, workspaceRange, history, toolkit, signal(), () => {});
   const payload = requestData(prompt);
   assert.equal(payload.workspace, "Networking");
+  assert.match(prompt, /search window.*not data freshness/);
+  assert.match(prompt, /never describe data as live or real-time/i);
   assert.equal(payload.earliest, "-2h");
+  assert.equal(payload.latest, "now");
   assert.deepEqual(payload.previous.map(item => item.question), ["Earlier 1", "Earlier 2", "Earlier 3"]);
   assert.deepEqual(payload.tiles, [{ number: 1, title: "Packet loss", section: "WAN" }, { number: 2, title: "Failed logins", section: "Users" }]);
   assert.doesNotMatch(prompt, /local-|private|real result|untrusted\.invalid|unrelated/);
@@ -1008,6 +1011,17 @@ test("Toolkit can return structured tile citations but never external or invente
   assert.deepEqual(reply, {
     explanation: "Start with Failed logins.", tiles: [{ id: "local-2", title: "Failed logins", section: "Users" }],
   });
+});
+
+test("questions about freshness stay with the overview and do not capture unrelated searches", () => {
+  const { isWorkspaceQuestion } = load();
+  for (const question of ["Is that real-time?", "Is this live?", "Are those updated in real time?", "How fresh is the data?", "How often does it refresh?"]) {
+    assert.equal(isWorkspaceQuestion(question, true), true, question);
+    assert.equal(isWorkspaceQuestion(question), false, question);
+  }
+  for (const question of ["Find a real-time search", "Is the WAN link live?", "How fresh is my Meraki feed?", "Draft SPL for real-time events"]) {
+    assert.equal(isWorkspaceQuestion(question, true), false, question);
+  }
 });
 
 test("numbered prose from a workspace answer leads to named tile actions without duplicate titles", async () => {
@@ -1032,6 +1046,8 @@ test("standalone overview replies handle JSON, ignore injected actions and never
   const ask = () => api.askWorkspace("What is on this workspace?", "Current", visibleTiles, workspaceRange, [], standalone, signal(), () => {});
   const reply = await ask();
   assert.match(request.prompt, /JSON object/);
+  assert.match(request.prompt, /search window.*not data freshness/);
+  assert.match(request.prompt, /never describe data as live or real-time/i);
   assert.deepEqual(reply, { explanation: "Review Packet loss.", tiles: [{ id: "local-1", title: "Packet loss", section: "WAN" }] });
   content = '{"explanation": "partial';
   await assert.rejects(ask(), {name: "UnreadableReply"});
