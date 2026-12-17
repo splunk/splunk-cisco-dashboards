@@ -9,6 +9,8 @@ const { Window } = require("happy-dom");
 // Use real Leaflet projection, max bounds, zoom limits and move events.
 // Only layout and animation frames are simulated. No tile service is used.
 const win = new Window();
+// Enable the browser transform support that Leaflet uses for fractional zoom.
+win.WebKitCSSMatrix = class { m11 = 1; };
 global.window = win;
 global.document = win.document;
 after(() => win.happyDOM.close());
@@ -32,6 +34,7 @@ function setup(t, { automatic = true, coords = sites } = {}) {
   });
   const map = L.map(root, {
     center: [37.5, -98.5], zoom: 4, minZoom: 3, maxZoom: 11,
+    zoomSnap: automatic ? 0.25 : 1,
     maxBounds: [[21.88, -130.8], [52.62, -61.2]],
     trackResize: false, zoomControl: false, attributionControl: false, zoomAnimation: false,
   });
@@ -66,10 +69,38 @@ test("auto-fit keeps all site labels in the panel when opening, widening or clos
       assert.ok(x >= 53 && x <= w - 53 && y >= 25 && y <= h - 57,
         `${w}x${h} at zoom ${map.getZoom()} clips ${site} at ${x},${y}`);
     }
-    if (w === 289) assert.equal(map.getMinZoom(), 2);
+    if (w === 289) assert.ok(map.getMinZoom() < 3);
   }
   assert.equal(map.getMinZoom(), 3);
-  assert.equal(map.getZoom(), 3);
+  assert.ok(map.getZoom() >= 3);
+});
+
+test("the right split leaves room for site labels between the stacking threshold and full width", t => {
+  const { map, resize, flush } = setup(t);
+  assert.equal(api.maxMetricsShare(0), 80);
+  assert.equal(api.maxMetricsShare(400), 35);
+  assert.equal(api.maxMetricsShare(2200), 80);
+  for (const width of [937, 952, 1037, 1100, 1347, 1660, 2067, 2200]) {
+    for (const preferred of [35, 66.67, 80]) {
+      const share = Math.min(preferred, api.maxMetricsShare(width));
+      // Allow for gutters, the resize handle and the map card borders.
+      const w = Math.floor(width * (1 - share / 100)) - 57;
+      resize(w, 266);
+      flush();
+      const markers = sites.map(site => map.latLngToContainerPoint(site));
+      for (const marker of markers) {
+        assert.ok(marker.x >= 53 && marker.x <= w - 53, `label cut off at ${w}`);
+        assert.ok(marker.y >= 25 && marker.y <= 266 - 57, `label cut off at ${w}`);
+        for (const other of markers) {
+          if (other === marker) continue;
+          // A 106px name sits 41px below its marker. The next 46px
+          // beacon must clear the text even at the narrowest split.
+          assert.ok(Math.abs(other.x - marker.x) > 76 || Math.abs(other.y - marker.y - 41) > 34,
+            `marker overlaps label at ${w}x266 (${map.getZoom()})`);
+        }
+      }
+    }
+  }
 });
 
 test("automatic resizing leaves a manually zoomed and panned view alone", t => {

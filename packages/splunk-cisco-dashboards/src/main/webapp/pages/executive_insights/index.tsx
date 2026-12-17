@@ -222,6 +222,11 @@ import {
   saveFactoryTileConfig,
 } from "@/common/services/searchbaseTileConfigService";
 import { useInsightsWorkspacePermissions } from "@/common/hooks/useInsightsWorkspacePermissions";
+import {
+  MAX_METRICS_SHARE as SPLIT_MAX,
+  MIN_METRICS_SHARE as SPLIT_MIN,
+  maxMetricsShare,
+} from "@/common/lib/topologyViewport";
 import { cn } from "@/common/lib/utils";
 
 // =============================================================================
@@ -3706,39 +3711,14 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   const isVerticalSplit = mapVisible && mapPosition !== "right";
 
   // ------------------------------ Layout split (tiles ↔ map) ------------------------------
-  // Percentage of the container allocated to the tile column,
-  // regardless of layout mode. In `right` mode the splitter is the
-  // thin vertical handle between the two side-by-side columns — drag
-  // it left to widen the map, right to widen the tiles. In `below` /
-  // `above` modes the same percentage controls vertical share: drag
-  // the horizontal handle up/down to rebalance heights. (In `above`
-  // mode the axis is inverted because tiles sit at the visual bottom
-  // — see `onMove` below.) Default 58.33% matches the previous fixed
-  // 7-of-12 grid so the page boots identically until the user
-  // reaches for the handle. Persisted to localStorage so the
-  // operator's preference survives reloads.
-  //
-  // Clamped 35–80% to keep both columns usable: below 35% and the
-  // tiles can't even fit one row of headlines without truncating;
-  // above 80% and the map collapses to a slim band that's hard to
-  // read region labels on. The same range applies vertically — at
-  // 35% map (= 65% tiles) the map height drops to ~280px on a
-  // standard 1080p display, which is the bottom of "still useful".
-  //
-  // Default 66.67% (Build 83): metrics get 2/3 of the width, map
-  // gets 1/3. Pairs with the shared workspace default of `right` to put the
-  // headline KPI rails on the left and the topology map as the
-  // anchor visual on the right at boot. Earlier revisions used
-  // 58.33% (= 7/12, matching the legacy fixed grid), but that left
-  // the map column too wide for an exec view where the metrics are
-  // the primary read.
+  // The stored percentage sets tile width for a right-side map and
+  // tile height for an above/below map. Only the live right-side layout
+  // needs an additional bound as the dashboard and Ask AI change width.
   const SPLIT_KEY = userScopedStorageKey(
     `scd_overview_split_pct.${insightsWorkspace.id}`,
   );
   const SPLIT_DEFAULT = 66.67;
-  const SPLIT_MIN = 35;
-  const SPLIT_MAX = 80;
-  const [leftPct, setLeftPct] = useState<number>(() => {
+  const [preferredLeftPct, setLeftPct] = useState<number>(() => {
     if (typeof window === "undefined") {
         return SPLIT_DEFAULT;
     }
@@ -3758,19 +3738,33 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         return;
     }
     try {
-      window.localStorage.setItem(SPLIT_KEY, String(leftPct));
+      window.localStorage.setItem(SPLIT_KEY, String(preferredLeftPct));
     } catch {
       // localStorage may be disabled (private mode / quota); the
       // split still works for the session, we just can't
       // persist it. No-op rather than spamming console.errors.
     }
-  }, [SPLIT_KEY, leftPct]);
+  }, [SPLIT_KEY, preferredLeftPct]);
 
   // While the splitter is being dragged, every mousemove updates the
   // percentage. We keep the handler attached to the window (not the
   // splitter element) so the drag survives the cursor leaving the
   // 4px-wide handle — same UX pattern as VS Code panel resizers.
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
+  const [rightSplitLimit, setRightSplitLimit] = useState(SPLIT_MAX);
+  useLayoutEffect(() => {
+    const split = splitContainerRef.current;
+    if (!split || activeMapPosition !== "right") {
+      return undefined;
+    }
+    const measure = () => setRightSplitLimit(maxMetricsShare(split.clientWidth));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(split);
+    return () => observer.disconnect();
+  }, [activeMapPosition]);
+  const splitLimit = activeMapPosition === "right" ? rightSplitLimit : SPLIT_MAX;
+  const leftPct = Math.min(preferredLeftPct, splitLimit);
   const [dragging, setDragging] = useState(false);
   const beginDrag = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -3805,7 +3799,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         const rawPct = ((ev.clientY - rect.top) / rect.height) * 100;
         pct = mapPosition === "above" ? 100 - rawPct : rawPct;
       }
-      const clamped = Math.max(SPLIT_MIN, Math.min(SPLIT_MAX, pct));
+      const clamped = Math.max(SPLIT_MIN, Math.min(splitLimit, pct));
       setLeftPct(clamped);
     };
     const onUp = () => setDragging(false);
@@ -3827,7 +3821,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
       document.body.style.cursor = prevCursor;
       document.body.style.userSelect = prevUserSelect;
     };
-  }, [dragging, mapPosition, isVerticalSplit]);
+  }, [dragging, mapPosition, isVerticalSplit, splitLimit]);
   // Keyboard nudge: arrow keys ±1, Shift+arrow ±5. Double-click
   // restores the default split. Both make the handle keyboard- and
   // touch-friendly without hijacking page-level shortcuts.
@@ -3845,11 +3839,11 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   const onSplitterKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       const step = e.shiftKey ? 5 : 1;
-      const clamp = (p: number) => Math.max(SPLIT_MIN, Math.min(SPLIT_MAX, p));
+      const clamp = (p: number) => Math.max(SPLIT_MIN, Math.min(splitLimit, p));
       if (mapPosition === "right") {
         if (e.key === "ArrowLeft") {
           e.preventDefault();
-          setLeftPct((p) => clamp(p - step));
+          setLeftPct((p) => clamp(Math.min(p, splitLimit) - step));
         } else if (e.key === "ArrowRight") {
           e.preventDefault();
           setLeftPct((p) => clamp(p + step));
@@ -3870,10 +3864,10 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         setLeftPct(SPLIT_MIN);
       } else if (e.key === "End") {
         e.preventDefault();
-        setLeftPct(SPLIT_MAX);
+        setLeftPct(splitLimit);
       }
     },
-    [SPLIT_MIN, SPLIT_MAX, mapPosition],
+    [splitLimit, mapPosition],
   );
   const resetSplit = useCallback(() => setLeftPct(SPLIT_DEFAULT), []);
   const verticalMapMinHeight = compactDensity
@@ -6145,7 +6139,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 aria-label="Resize tiles vs map"
                 aria-valuenow={Math.round(leftPct)}
                 aria-valuemin={SPLIT_MIN}
-                aria-valuemax={SPLIT_MAX}
+                aria-valuemax={splitLimit}
                 title="Drag to resize · arrows ±1% · double-click to reset"
                 onMouseDown={beginDrag}
                 onKeyDown={onSplitterKeyDown}

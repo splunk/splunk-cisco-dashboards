@@ -6842,7 +6842,8 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
     resolvedTopology.map.minZoom,
   );
   const resolvedSiteSpread = topologySiteSpread(resolvedTopology.sites);
-  const shouldAutoFitGlobalTopology =
+  const shouldAutoFitSites =
+    activeTopology.sites.length === 0 ||
     resolvedTopology.map.fitSitesOnLoad === true ||
     resolvedSiteSpread.latSpan > 45 ||
     resolvedSiteSpread.lngSpan > 120;
@@ -7230,6 +7231,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
           maxBoundsViscosity={0.85}
           minZoom={effectiveMinZoom}
           trackResize={false}
+          zoomSnap={shouldAutoFitSites ? 0.25 : 1}
           maxZoom={resolvedTopology.map.maxZoom}
           style={{ height: "100%", width: "100%" }}
           zoomControl={false}
@@ -7239,9 +7241,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
         >
           <MapFrame
             topology={resolvedTopology}
-            autoFitSites={
-              shouldAutoFitGlobalTopology || activeTopology.sites.length === 0 ? resolvedTopology.sites : undefined
-            }
+            autoFitSites={shouldAutoFitSites ? resolvedTopology.sites : undefined}
           />
           <MapViewCapture onViewChange={updateCurrentMapView} />
           <MapClickCapture

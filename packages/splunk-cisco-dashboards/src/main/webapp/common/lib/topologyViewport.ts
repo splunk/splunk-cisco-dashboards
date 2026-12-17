@@ -1,5 +1,19 @@
 import type { LatLngBounds, Map as LeafletMap } from "leaflet";
 
+// Reserve space for the site markers, the label padding used by fitBounds,
+// the panel borders and the splitter. Do not overwrite the saved split when
+// opening Ask AI temporarily narrows the workspace.
+export const MIN_METRICS_SHARE = 35;
+export const MAX_METRICS_SHARE = 80;
+const MAP_AND_SPLITTER_PX = 416;
+export function maxMetricsShare(width: number): number {
+  if (width <= 0) {
+    return MAX_METRICS_SHARE;
+  }
+  const remaining = Math.floor(100 * (1 - MAP_AND_SPLITTER_PX / width));
+  return Math.max(MIN_METRICS_SHARE, Math.min(MAX_METRICS_SHARE, remaining));
+}
+
 /**
  * Fit an automatic view to its panel until the operator navigates. A dock or
  * splitter can resize this element without firing a window resize event.
