@@ -441,7 +441,7 @@ function groundedExplanation(spl: string, narrative: string): Pick<AssistantAnsw
             chart: { fields: columns ?? [], notes, narrative: details.trim() },
         };
     }
-    return { explanation: macro ? description : explainPipeline(spl, narrative) };
+    return { explanation: macro ? (explainSplitTimechart(spl) ?? description) : explainPipeline(spl, narrative) };
 }
 
 function explainPipeline(spl: string, narrative: string): string {
@@ -843,7 +843,7 @@ export async function askModel(
             ...explanationRules,
             JSON.stringify(data),
             splitSummary
-                ? 'Reply in concise plain text. Give just one sentence describing the monitoring purpose. The app supplies the exact calculation and output. Omit field lists, macro expansions, time intervals and UI details.'
+                ? 'Reply in concise plain text. Give just one sentence describing why the metric matters. The app supplies the grouping, calculation and output. Omit grouping or breakdowns, field lists, macro expansions, time intervals and UI details.'
                 : 'Reply in concise plain text. Start with a one-sentence summary, then use short lines. Never mention the UI or outputColumns. No JSON, citations or draft.',
         ].join('\n');
     };
@@ -874,7 +874,9 @@ export async function askModel(
         // calculation. A final timechart replaces _time with the bucket start.
         const purpose = text.replace(/^summary:\s*/i, '').split(/\n|(?<=[.!?])\s/)[0].trim();
         const technical = /\b(?:_time|span|bins|outputColumns|columns?|macro|index|runtime|run time|timestamp)\b|\d+\s*[-‑– ]?\s*(?:seconds?|minutes?|hours?|days?|[smhd])\b/i;
-        const includePurpose = purpose && purpose.length <= 320 && !technical.test(purpose);
+        // Only the parsed BY field can establish what each series represents.
+        const grouping = /\b(?:each|every|per|by|across|grouped|split|breakdown|broken down)\b/i;
+        const includePurpose = purpose && purpose.length <= 320 && !technical.test(purpose) && !grouping.test(purpose);
         return { explanation: includePurpose ? `${purpose}\n${splitSummary}` : splitSummary };
     };
     let response: string;

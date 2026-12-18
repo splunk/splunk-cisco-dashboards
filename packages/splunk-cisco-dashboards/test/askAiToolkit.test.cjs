@@ -889,12 +889,26 @@ test("split chart explanations keep the monitoring purpose but replace invented 
   assert.doesNotMatch(entry, /30-minute bucket/);
   const api = load({ oneShot: async ({search}) => {
     assert.doesNotMatch(promptFrom(search), /search run time/);
-    return {results: [{ai_result_1: "Summary:\nThis tracks WAN loss by transport.\nSource – the macro expands to index=foo.\n_time is preserved from the search run time.\nUI columns – outputColumns."}]};
+    return {results: [{ai_result_1: "Summary:\nThis tracks WAN loss to detect degradation.\nSource – the macro expands to index=foo.\n_time is preserved from the search run time.\nUI columns – outputColumns."}]};
   } });
   const result = await api.askModel("Explain this search", [], toolkit, [], signal(), wan);
-  assert.match(result.explanation, /^This tracks WAN loss by transport\./);
+  assert.match(result.explanation, /^This tracks WAN loss to detect degradation\./);
   assert.match(result.explanation, /_time \(the bucket start\).*retained local_color/);
   assert.doesNotMatch(result.explanation, /index=foo|run time|outputColumns|30.minute/);
+});
+
+test("split charts derive series from the SPL instead of the event type or a guessed grouping", async () => {
+  for (const [spl, text, field] of [
+    ['`index_sdwan` sourcetype="cisco:sdwan:tunnelhealth" | timechart eval(round(avg(loss_percentage), 2)) as avg_loss_pct by local_color',
+      "This monitor tracks average packet loss for each SD-WAN tunnel.", "local_color"],
+    ["index=orders | timechart count by region", "This tracks orders per store.", "region"],
+    ["`index_shop` | timechart avg(price) by city", "This tracks price by product.", "city"],
+  ]) {
+    const api = load({ oneShot: async () => ({ results: [{ ai_result_1: text }] }) });
+    const result = await api.askModel("Explain this search", [], toolkit, [], signal(), spl);
+    assert.ok(!result.explanation.includes(text));
+    assert.ok(result.explanation.includes("one series column per retained " + field + " value"));
+  }
 });
 
 test("ranked follow-ups keep descending adverse metrics and describe the corrected result", async () => {
