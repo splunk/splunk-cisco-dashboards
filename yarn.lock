@@ -5095,6 +5095,11 @@ hash-it@^5.0.2:
   resolved "https://registry.npmjs.org/hash-it/-/hash-it-5.0.2.tgz#8cc981944964a5124f74f1065af0c0a5d182d556"
   integrity sha512-csU3E/a9QEmEgPPxoShVuMcFWM329IGioEPRvYVBv3r5BFrU8pCfnk3jGEVvriAcwqd+nl6KsNhPPjg8MUzkhQ==
 
+hash-it@^7.1.1:
+  version "7.1.1"
+  resolved "https://registry.yarnpkg.com/hash-it/-/hash-it-7.1.1.tgz#00bb41c5550b440cea65f0675ab4cf62e2db8ff0"
+  integrity sha512-YnOSQIqlxGbaLHUljdlj8o+xWe8USTidhFsmXxeWNYYwZudM1/t9WC9oDxDTVMX6BxM23ORUBH3MIjNRoEdElw==
+
 hasown@^2.0.2, hasown@^2.0.3, hasown@^2.0.4:
   version "2.0.4"
   resolved "https://registry.npmjs.org/hasown/-/hasown-2.0.4.tgz#8c62d8cb90beb2aad5d0a5b67581ad9854c3f003"
