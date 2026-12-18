@@ -29,7 +29,7 @@ import { ArrowUp, Maximize2, Minimize2, Plus } from '@/common/icons/SuiIcon';
 import { isSearchBaseInstalled } from '@/common/lib/searchbase';
 import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import {
-    askAiIntent, askModel, askWorkspace, isWorkspaceQuestion, canValidateDraft, checkGeneratedDraft, createAskAiDraftId, draftNexusAccountCount, explainSimpleStats, getAskAiSettings, isNexusAccountCountQuestion,
+    askAiSetupUrl, askAiIntent, askModel, askWorkspace, isWorkspaceQuestion, canValidateDraft, checkGeneratedDraft, createAskAiDraftId, draftNexusAccountCount, explainSimpleStats, getAskAiSettings, isNexusAccountCountQuestion,
     isTileExplanation, saveDraftToSearchbase, validateDraft,
     type AskAiSettings, type AssistantTurn, type AssistantPanel, type DraftCheck,
 } from '@/common/services/askAiToolkit';
@@ -145,6 +145,15 @@ const ChatComposer = styled.div`
     }
 
     box-sizing: border-box;
+`;
+
+const ModelChoice = styled.div`
+    min-width: 0;
+    max-width: 100%;
+    margin-inline-end: auto;
+    color: ${variables.contentColorMuted};
+    overflow-wrap: anywhere;
+    & > *, & button { max-width: 100%; }
 `;
 
 const ComposerActions = styled(ActionRow)`
@@ -308,6 +317,7 @@ interface DraftReview {
 }
 
 interface ChatTurn extends AssistantTurn {
+    connectionLabel?: string;
     investigation?: Investigation;
     id: number;
     overview?: boolean;
@@ -553,6 +563,17 @@ export default function AskAi({
     const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
 
     const [settings, setSettings] = useState<AskAiSettings>();
+    const [selection, setSelection] = useState('');
+    const [switchTo, setSwitchTo] = useState('');
+    const toolkit = settings?.provider === 'toolkit';
+    const approvedNames = toolkit ? [settings.connection, ...(settings.additional ?? [])]
+        .filter(name => !settings.available || settings.available.some(item => item.name === name)) : [];
+    const connection = selection || settings?.connection || '';
+    const currentModel = settings?.available?.find(item => item.name === connection);
+    const activeLabel = toolkit ? [currentModel?.model, currentModel?.effort].filter(Boolean).join(' · ') || connection : settings?.standaloneId;
+    const detail = toolkit ? [currentModel?.provider || 'AI Toolkit', connection, currentModel?.model, currentModel?.effort].filter(Boolean).join(' · ')
+        : `Standalone AI · ${settings?.standaloneId}`;
+    const needsChoice = toolkit && !approvedNames.includes(connection);
     const [conversation, setConversation] = useState<ChatTurn[]>([]);
     const reviewingClassification = open && conversation.some((turn) => turn.draftReview?.addingToSearchbase);
     useEffect(() => {
@@ -601,8 +622,9 @@ export default function AskAi({
     const drawerRevision = useRef(0);
     const returnFocusToAction = useRef<number | null>(null);
     const modelRequest = useRef<AbortController | null>(null);
-    const canAskAi = Boolean(settings?.enabled && settings.canUseModel);
-    useEffect(() => { onReady?.(canAskAi); }, [canAskAi, onReady]);
+    const canAskAi = Boolean(settings?.enabled && settings.canUseModel && (!toolkit || approvedNames.length));
+    const settingsEnabled = useRef(false);
+    useEffect(() => { settingsEnabled.current = canAskAi; onReady?.(canAskAi); }, [canAskAi, onReady]);
     const launcherLabel = canAskAi ? 'Ask AI' : 'Find searches';
 
     const cancelFinderTimer = useCallback(() => {
@@ -638,13 +660,23 @@ export default function AskAi({
 
     useEffect(() => {
         let active = true;
-        void getAskAiSettings().then((current) => {
-            if (active) {
+        let requestId = 0;
+        const refresh = async () => {
+            requestId += 1;
+            const id = requestId;
+            const current = await getAskAiSettings().catch(() => undefined);
+            if (active && current && requestId === id) {
                 transferFocus.current = document.activeElement === finderInput.current;
                 setSettings(current);
             }
-        }).catch(() => {});
+        };
+        void refresh();
+        const returned = () => {
+            if (!settingsEnabled.current) {void refresh();}
+        };
+        window.addEventListener('focus', returned);
         return () => {
+            window.removeEventListener('focus', returned);
             active = false;
             pending.current = null;
             modelRequest.current?.abort();
@@ -668,6 +700,8 @@ export default function AskAi({
             cancelFinderTimer();
             setPhase(null);
             setConversation([]);
+            setSelection('');
+            setSwitchTo('');
             setQuestion('');
             setFocusTile(undefined);
             setResult(null);
@@ -687,7 +721,12 @@ export default function AskAi({
         const request = {};
         pending.current = request;
         nextResultToFocus.current = null;
-        const modelMode = useModel && canAskAi && settings;
+        if (useModel && canAskAi && (needsChoice || switchTo)) {
+            pending.current = null;
+            setFeedback({ error: true, text: 'Choose an available connection before sending.' });
+            return;
+        }
+        const modelMode = useModel && canAskAi && settings && { ...settings, connection };
         if (modelMode) {
             conversationSequence.current += 1;
         }
@@ -730,7 +769,8 @@ export default function AskAi({
         if (turnId !== undefined) {
             setConversation((turns) => [
                 ...(retrying ? turns.slice(0, -1) : turns),
-                { id: turnId, question: submitted, explanationSpl, panel, overview },
+                { id: turnId, question: submitted, explanationSpl, panel, overview,
+                    connectionLabel: countNexusAccounts ? undefined : detail },
             ].slice(-CHAT_TURN_LIMIT));
             if (selectedSpl === undefined) {setQuestion('');}
             chatInput.current?.focus({ preventScroll: selectedSpl === undefined });
@@ -1038,6 +1078,8 @@ export default function AskAi({
     };
 
     const clear = () => {
+        setSwitchTo('');
+        setSelection('');
         setFocusTile(undefined);
         cancelFinderTimer();
         pending.current = null;
@@ -1181,7 +1223,7 @@ export default function AskAi({
         <Button appearance="primary" label={askButtonLabel}
             icon={dock && askButtonLabel === 'Send' ? <ArrowUp aria-hidden="true" /> : undefined}
             hideLabel={Boolean(dock && askButtonLabel === 'Send')}
-            disabled={!question.trim() || adding || draftBusy}
+            disabled={!question.trim() || adding || draftBusy || (canAskAi && (needsChoice || Boolean(switchTo)))}
             onClick={() => { void findMatches(question, true); }} />;
     const questionForm = (
         <form // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- The form handles composition and Enter from either input.
@@ -1411,6 +1453,7 @@ export default function AskAi({
                 <Heading level={2} variant="title4" tabIndex={latest ? -1 : undefined}
                     elementRef={latest ? latestReplyHeading : undefined}>
                     Ask AI{latest && <ScreenReaderContent> latest reply</ScreenReaderContent>}
+                    {turn.connectionLabel && !turn.investigation?.problem && !reply.localExplanation && <Tooltip content={turn.connectionLabel} wrapContent />}
                 </Heading>
                 {draft && draftSpl !== undefined ? (
                     <>
@@ -1624,6 +1667,26 @@ export default function AskAi({
     const suggestionsDisabled = Boolean(question.trim()) || loading || adding || draftBusy;
     const explainTile = <Button appearance="secondary" label="Explain this tile" disabled={suggestionsDisabled}
         onClick={() => { void findMatches('Explain this tile and its output fields.', true); }} />;
+    const selectConnection = (next: string) => {
+        if (!approvedNames.includes(next) || next === connection || loading || adding || draftBusy) {return;}
+        if (conversation.length) {setSwitchTo(next);}
+        else {setSelection(next);}
+        setFeedback(null);
+    };
+    const connectionPicker = toolkit && (approvedNames.length > 1 || needsChoice) ? (
+        <Select appearance="subtle" inline labelText="Model, reasoning and connection" value={needsChoice ? '' : connection}
+            disabled={loading || adding || draftBusy || reviewingClassification}
+            placeholder="Choose a connection" toggleContent="optionLabel"
+            onChange={(_, data) => selectConnection(String(data.value))}>
+            {approvedNames.map(name => {
+                const item = settings.available?.find(option => option.name === name);
+                const label = [item?.model, item?.effort].filter(Boolean).join(' · ') || name;
+                return <Select.Option key={name} value={name} label={label}
+                    description={[item?.provider, item && name, name === settings.connection && 'Default'].filter(Boolean).join(' · ')}
+                    descriptionPosition="bottom" />;
+            })}
+        </Select>
+    ) : <>{activeLabel} <Tooltip content={detail} wrapContent /></>;
     const composer = (
         <ChatComposer>
             <ActivityStatus role="status">
@@ -1638,10 +1701,21 @@ export default function AskAi({
                 <Button appearance="subtle" label="Clear tile" disabled={loading} onClick={() => { setFocusTile(undefined); focusComposer(); }} />
             </ActionRow>}
             {questionForm}
-            <ComposerActions>
+            {switchTo ? <div>
+                <p role="status">Start a new chat with {switchTo}? This clears earlier messages and drafts. They won’t be sent to the new connection.</p>
+                <ActionRow>
+                    <Button label="Switch and start new chat" appearance="primary" onClick={() => {
+                        clear();
+                        setSelection(switchTo);
+                        setQuestion(question);
+                    }} />
+                    <Button label="Cancel" onClick={() => { setSwitchTo(''); setFeedback(null); }} />
+                </ActionRow>
+            </div> : <ComposerActions>
+                <ModelChoice>{connectionPicker}</ModelChoice>
                 {answer && <Button appearance="subtle" label="Read latest reply" onClick={() => latestReplyHeading.current?.focus()} />}
                 {(!dock || askButtonLabel !== 'Send') && sendAction}
-            </ComposerActions>
+            </ComposerActions>}
         </ChatComposer>
     );
     const suggestedTile = dock && panels?.[0];
@@ -1686,6 +1760,10 @@ export default function AskAi({
             <Body>
                 <Content ref={drawerContent}>
                     {!canAskAi && <>
+                        {settings?.writable && !settings.enabled &&
+                            <Link appearance="standalone" to={askAiSetupUrl()} openInNewContext>Set up Ask AI</Link>}
+                        {settings && !settings.enabled && !settings.writable && <p>Ask your administrator to set up Ask AI.</p>}
+                        {settings?.enabled && toolkit && <p>Ask your administrator to check your AI Toolkit access and approved connections.</p>}
                         <p>Find existing searches in Searchbase by topic, product, or monitoring goal.</p>
                         {questionForm}
                     </>}

@@ -48,7 +48,7 @@ async function render(t, file, overrides, props = {}) {
   Drawer.Body = ({ children }) => h("main", null, children);
   const settings = { enabled: true, writable: true, canUseToolkit: true, canUseModel: true, provider: "toolkit", connection: "approved", standaloneId: "" };
   const service = {
-    getAskAiSettings: async () => settings, aiToolkitUrl: () => "/connections",
+    getAskAiSettings: async () => settings, aiToolkitUrl: () => "/connections", askAiSetupUrl: () => "/setup?setup=1&tool=ask-ai#ask-ai",
     isValidAiConnection: (name) => Boolean(name), isNexusAccountCountQuestion: () => false,
     askAiIntent: () => "draft", isTileExplanation: (text) => text.startsWith("Explain this tile"),
     isWorkspaceQuestion: (text) => /this workspace|which tiles/i.test(text),
@@ -781,4 +781,64 @@ test("an entirely collapsed workspace explains why no tiles are available withou
   assert.equal(calls, 0);
   assert.match(ui.text(), /No eligible tiles are visible/);
   assert.equal(input.value, "What does this workspace show?");
+});
+
+const toolkitSettings = {
+  enabled: true, writable: true, canUseToolkit: true, canUseModel: true, provider: "toolkit", connection: "fast", standaloneId: "",
+  available: ["fast", "deep"].map((name, i) => ({ name, model: "Model A", effort: i ? "High" : "Low", provider: "Local" })),
+};
+
+test("setup verifies each selected connection before saving the default and extras together", async t => {
+  const tests = [], saves = [];
+  let fail = true;
+  const ui = await render(t, "AskAiSetup", {
+    getAskAiSettings: async () => toolkitSettings,
+    testAskAiConnection: async ({ connection }) => {
+      tests.push(connection);
+      if (fail && connection === "deep") throw Error("offline");
+    },
+    saveAskAiSettings: async (...args) => saves.push(args),
+  });
+  await ui.click("Add connection");
+  assert.ok(ui.disabled(ui.button("Test and enable")));
+  await ui.choose(2, "deep");
+  await ui.click("Test and enable");
+  assert.match(ui.text(), /failed for deep/);
+  assert.deepEqual(tests, ["fast", "deep"]);
+  assert.deepEqual(saves, []);
+  fail = false;
+  await ui.click("Make default");
+  await ui.click("Test and enable");
+  assert.deepEqual(tests.slice(2), ["deep", "fast"]);
+  assert.deepEqual(saves, [["toolkit", "deep", true, ["fast"]]]);
+  await ui.click("Remove");
+  await ui.click("Test and enable");
+  assert.deepEqual(saves[1], ["toolkit", "deep", true, []]);
+});
+
+test("switching reasoning presets requires confirmation and isolates the previous chat", async t => {
+  const calls = [];
+  const ui = await render(t, "AskAi", {
+    withDock: true, getAskAiSettings: async () => ({ ...toolkitSettings, additional: ["deep"] }),
+    askWorkspace: async (...args) => { calls.push(args); return { explanation: "Previous answer", tiles: [] }; },
+  }, workspace);
+  await ui.click("Ask AI");
+  assert.match(ui.text(), /Model A · High/);
+  await ui.click("What does this workspace show?");
+  assert.equal(calls[0][5].connection, "fast");
+  await ui.choose(1, "deep");
+  await ui.click("Cancel");
+  assert.match(ui.text(), /Previous answer/);
+  await ui.choose(1, "deep");
+  await ui.click("Switch and start new chat");
+  assert.doesNotMatch(ui.text(), /Previous answer/);
+  await ui.click("What does this workspace show?");
+  assert.equal(calls[1][5].connection, "deep");
+  assert.deepEqual(calls[1][4], []);
+});
+
+test("Find searches links administrators directly to Ask AI setup when disabled", async t => {
+  const ui = await render(t, "AskAi", { withDock: true, getAskAiSettings: async () => ({ enabled: false, writable: true }) }, workspace);
+  await ui.click("Find searches");
+  assert.ok(ui.get('a[href*="tool=ask-ai"]'));
 });

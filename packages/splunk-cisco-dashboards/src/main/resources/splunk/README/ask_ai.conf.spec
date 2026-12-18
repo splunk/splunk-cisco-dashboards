@@ -20,3 +20,8 @@ api_model = <string>
 connection = <string>
 * The name of an existing LLM connection configured in Splunk AI Toolkit.
 * The app stores the name only. Provider credentials are managed in AI Toolkit.
+
+additional_connections = <string>
+* Comma-separated additional AI Toolkit connection names approved for Ask AI.
+* The connection setting remains the default. Leave empty for one connection.
+* Set model and supported reasoning effort in AI Toolkit. Do not store credentials here.

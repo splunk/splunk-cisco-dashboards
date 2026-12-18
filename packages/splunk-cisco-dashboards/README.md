@@ -11,6 +11,7 @@ networking pillars and workplace scenarios.
 ### 1.1.20 (unreleased)
 
 - In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. The right-side map adjusts to the available space and moves below the tiles in narrow layouts. If you pan or zoom, resizing the panel keeps your chosen view. On smaller screens the panel can overlap part of the dashboard.
+- Administrators can approve several AI Toolkit connections and choose a default. Use the control below your message to switch models or reasoning levels. Switching connections starts a new chat after confirmation.
 - **Ask AI (Preview)** can suggest where to look based on the names of visible tiles and sections. A workspace summary cannot verify current values or how recently data arrived. Select a cited tile to find it on the dashboard and ask about its SPL. Open a tile’s menu and select **Ask AI about this tile** to start there.
 - Use the sun or moon next to the full-screen button to switch the workspace and the open assistant between light and dark mode.
 - In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.

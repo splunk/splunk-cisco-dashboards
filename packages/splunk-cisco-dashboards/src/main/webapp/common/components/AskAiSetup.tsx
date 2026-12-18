@@ -85,7 +85,8 @@ const SetupSurface = styled.div`
 
 export default function AskAiSetup() {
     const [settings, setSettings] = useState<AskAiSettings>();
-    const [connection, setConnection] = useState('');
+    const [names, setNames] = useState(['']);
+    const [connection] = names;
     const [provider, setProvider] = useState<AiProvider>('toolkit');
     const [standaloneId, setStandaloneId] = useState('');
     const [models, setModels] = useState<string[]>();
@@ -99,12 +100,12 @@ export default function AskAiSetup() {
     const [error, setError] = useState('');
     useEffect(() => {
         let mounted = true;
-        getAskAiSettings().then((current) => {
+        getAskAiSettings(true).then((current) => {
             if (!mounted) {
                 return;
             }
             setSettings(current);
-            setConnection(current.connection);
+            setNames([current.connection, ...(current.additional ?? [])]);
             setStandaloneId(current.standaloneId);
             setProvider(current.provider);
         }).catch(() => {
@@ -139,18 +140,20 @@ export default function AskAiSetup() {
         return () => controller.abort();
     }, [toolkit]);
     const name = toolkit ? connection.trim() : standaloneId;
-    const invalidName = toolkit && Boolean(name) && !isValidAiConnection(name);
+    const approved = names.map(item => item.trim());
+    const valid = approved.every(isValidAiConnection) && new Set(approved).size === approved.length;
     const clearMessages = () => {
         setNotice('');
         setError('');
     };
-    const ready = toolkit ? settings?.canUseToolkit && isValidAiConnection(name) : models?.includes(name);
+    const ready = toolkit ? settings?.canUseToolkit && valid : models?.includes(name);
 
     async function update(enable: boolean) {
         if (updating.current || !settings?.writable || (enable && !ready)) {return;}
         const controller = new AbortController();
         probe.current = controller;
         let testing = enable;
+        let testingName = '';
         const disablingFromButton = !enable && document.activeElement === disableButton.current;
         updating.current = true;
         setBusy(true);
@@ -158,26 +161,39 @@ export default function AskAiSetup() {
         setNotice('');
         try {
             if (enable) {
-                await testAskAiConnection({ provider, connection: connection.trim(), standaloneId },
-                    AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]));
-                if (controller.signal.aborted) {return;}
+                for (const candidate of toolkit ? approved : [name]) {
+                    testingName = candidate;
+                    setNotice(`Testing ${candidate}…`);
+                    // eslint-disable-next-line no-await-in-loop -- Limit inference to one request and stop at the first failure.
+                    await testAskAiConnection({ provider, connection: toolkit ? candidate : connection.trim(), standaloneId },
+                        AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]));
+                    if (controller.signal.aborted) {return;}
+                }
                 testing = false;
             }
-            await saveAskAiSettings(provider, name, enable);
+            if (toolkit && enable) {
+                await saveAskAiSettings(provider, name, true, approved.slice(1));
+                setNames(approved);
+            } else {
+                await saveAskAiSettings(provider, name, enable);
+            }
             setSettings(enable ? {
                 ...settings, enabled: true, provider, canUseModel: true,
                 connection: toolkit ? name : settings.connection,
+                additional: toolkit ? approved.slice(1) : settings.additional,
                 standaloneId: toolkit ? settings.standaloneId : name,
             } : { ...settings, enabled: false });
-            setNotice(enable ? 'Connection verified. Ask AI is enabled.' : 'Ask AI is disabled. Find searches remains available.');
+            const success = toolkit && names.length > 1 ? `Verified ${names.length} connections. Ask AI is enabled.` : 'Connection verified. Ask AI is enabled.';
+            setNotice(enable ? success : 'Ask AI is disabled. Find searches remains available.');
             if (disablingFromButton) {
                 requestAnimationFrame(() => {
                     if (document.activeElement === document.body) {providerButton.current?.focus();}
                 });
             }
         } catch {
+            setNotice('');
             setError(testing
-                ? 'The model test failed. Check availability and your access to the connection. The settings are unchanged.'
+                ? `The model test failed for ${testingName}. Check availability and access. The settings are unchanged.`
                 : 'Could not confirm the change. Refresh this page to check your settings and permissions.');
         } finally {
             updating.current = false;
@@ -195,7 +211,7 @@ export default function AskAiSetup() {
                     <li><strong>Choose a model.</strong> Install Splunk AI Toolkit if needed. In Connections, create or select an approved LLM connection.</li>
                     <li><strong>Share the connection.</strong> Open Edit permissions, set sharing to <strong>App</strong>, grant <strong>Read</strong> to each role that needs Ask AI, and save.</li>
                     <li><strong>Grant the command capability.</strong> In Splunk Settings → Roles, give those roles <code>apply_ai_commander_command</code>.</li>
-                    <li><strong>Test the connection.</strong> Enter its name below and select Test and enable. The sample prompt contains no catalog or customer data.</li>
+                    <li><strong>Test the connection.</strong> Choose a default and add any other approved connections. Configure the model and reasoning effort in AI Toolkit for each connection. Select Test and enable. The sample prompt contains no catalog or customer data.</li>
                 </ol>
                 <div className="ask-ai-actions ask-ai-links">
                     <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext><span className="link-label">Open AI Toolkit</span></Link>
@@ -209,7 +225,7 @@ export default function AskAiSetup() {
             </div>
         </CollapsiblePanel>}
         {error && <Message type="error" role="alert">{error}</Message>}
-        {notice && <Message type="success" role="status">{notice}</Message>}
+        {notice && <Message type={busy ? "info" : "success"} role="status">{notice}</Message>}
         {!settings && !error && <p role="status">Loading Ask AI settings…</p>}
         {settings && <form onSubmit={(event) => { event.preventDefault(); void update(true); }}>
             <p role="status"><strong>Workspace connection</strong><br />
@@ -233,10 +249,48 @@ export default function AskAiSetup() {
                     : <>Your account is missing the <code>apply_ai_commander_command</code> capability. Ask your administrator to grant it to your role and confirm that your role has Read access to the model connection in AI Toolkit.</>}
             </p>}
             {!settings.writable && <p>Only an app administrator can change these settings.</p>}
-            {toolkit ? <ControlGroup label="AI Toolkit connection name" help="Enter the name as it appears in AI Toolkit Connections."
-                error={invalidName ? 'Start with a letter or number. Use up to 80 letters, numbers, spaces, periods, underscores or hyphens.' : undefined}>
-                <Text value={connection} error={invalidName} onChange={(_, { value }) => { clearMessages(); setConnection(value); }} disabled={busy || !settings.writable} />
-            </ControlGroup> : <>
+            {toolkit ? <>
+                <p>Choose a default connection. For each model or reasoning level you want to offer, add a separate connection from AI Toolkit.</p>
+                {names.map((value, index) => {
+                    const duplicate = approved.indexOf(approved[index]) !== index;
+                    const disabled = busy || !settings.writable;
+                    const change = (next: string) => {
+                        clearMessages();
+                        setNames(names.map((item, i) => i === index ? next : item));
+                    };
+                    const options = settings.available;
+                    const invalidName = value && !isValidAiConnection(value.trim());
+                    const nameError = invalidName ? 'Start with a letter or number. Use up to 80 letters, numbers, spaces, periods, underscores or hyphens.' : undefined;
+                    // eslint-disable-next-line react/no-array-index-key -- Keep each input mounted while its connection name is edited.
+                    return <div key={index}>
+                        <ControlGroup label={index ? `Connection ${index + 1}` : 'Default AI Toolkit connection'}
+                            help={options?.length ? undefined : 'Enter the exact connection name from AI Toolkit.'}
+                            error={duplicate ? 'Choose a different connection.' : nameError}>
+                            {options?.length ? <Select value={value} disabled={disabled}
+                                onChange={(_, data) => change(String(data.value))}>
+                                <Select.Option value="" label="Choose a connection" />
+                                {value && !options.some(item => item.name === value) &&
+                                    <Select.Option value={value} label={`${value} (unlisted)`} />}
+                                {options.map(item => <Select.Option key={item.name} value={item.name} label={item.name}
+                                    disabled={item.name !== value && approved.includes(item.name)}
+                                    description={[item.provider, item.model, item.effort].filter(Boolean).join(' · ')} descriptionPosition="bottom" />)}
+                            </Select> : <Text value={value} disabled={disabled} onChange={(_, data) => change(data.value)} />}
+                        </ControlGroup>
+                        {index > 0 && <div className="ask-ai-actions">
+                            <Button type="button" appearance="subtle" label="Make default" disabled={disabled || !valid}
+                                onClick={() => { clearMessages(); setNames([value, ...names.filter((_, i) => i !== index)]); }} />
+                            <Button type="button" appearance="subtle" label="Remove" disabled={disabled}
+                                onClick={() => { clearMessages(); setNames(names.filter((_, i) => i !== index)); }} />
+                        </div>}
+                    </div>;
+                })}
+                <div className="ask-ai-actions">
+                    <Button type="button" appearance="secondary" label="Add connection" disabled={busy || !settings.writable || !valid ||
+                        Boolean(settings.available?.length && settings.available.every(item => approved.includes(item.name)))}
+                        onClick={() => { clearMessages(); setNames([...names, '']); }} />
+                    {settings.writable && settings.enabled && <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext>Manage connections in AI Toolkit</Link>}
+                </div>
+            </> : <>
                 {!accessError && <p role="status">
                     {!models && 'Checking Standalone AI access…'}
                     {models?.length === 0 && 'No models are available to your account. Check your model configuration and access.'}
@@ -255,9 +309,9 @@ export default function AskAiSetup() {
             <div className="ask-ai-actions">
                 <Button appearance="primary" aria-describedby="ask-ai-save-help" label={busy ? 'Working…' : 'Test and enable'} type="submit"
                     disabled={busy || !settings.writable || !ready} />
-                <span id="ask-ai-save-help">Tests with a sample prompt and saves the connection for all workspaces on success.</span>
+                <span id="ask-ai-save-help">Sends a sample prompt to each selection. Settings apply to all workspaces only after every test passes.</span>
             </div>
-            {settings.enabled && <div className="ask-ai-actions"><Button appearance="secondary" label="Disable Ask AI" elementRef={disableButton} disabled={busy || !settings.writable}
+            {settings.enabled && <div className="ask-ai-actions"><Button type="button" appearance="secondary" label="Disable Ask AI" elementRef={disableButton} disabled={busy || !settings.writable}
                     onClick={() => { void update(false); }} /></div>}
         </form>}
     </SetupSurface>;

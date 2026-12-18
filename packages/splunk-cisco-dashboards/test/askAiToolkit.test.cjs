@@ -1089,3 +1089,29 @@ test("a six-section workspace can cite its last tile without disclosing any sear
   assert.doesNotMatch(prompt, /private-id-|index=pii/);
   assert.deepEqual(answer.tiles, [{ id: "private-id-53", title: "Metric 54", section: "Section 5" }]);
 });
+
+test("Toolkit discovery keeps approved metadata only, supports setup and clears removed connections", async () => {
+  let post;
+  const api = load({ fetch: async (url, init) => {
+    if (init.method === "POST") { post = Object.fromEntries(init.body); return new Response(); }
+    if (url.includes("current-context")) return Response.json({ entry: [{ content: {
+      username: "analyst", capabilities: ["list_ai_commander_config", "apply_ai_commander_command"],
+    } }] });
+    if (url.includes("configs/")) return Response.json({ entry: [{ acl: { can_write: true },
+      content: { enabled: "1", connection: "fast", additional_connections: " deep,fast,deep,bad!,other" } }] });
+    assert.equal(url, "/Splunk_ML_Toolkit/mltk/list_connections?output_mode=json");
+    return Response.json({ result: ["fast", "deep", "unapproved"].map(name => ({
+      name, model: "M", provider: "P", llm_params: { reasoning_effort: "HIGH" }, secret: "omit",
+    })) });
+  } });
+  const settings = await api.getAskAiSettings();
+  assert.deepEqual(settings.additional, ["deep", "other"]);
+  assert.deepEqual(settings.available, ["fast", "deep"].map(name => ({ name, model: "M", provider: "P", effort: "High" })));
+  assert.equal((await api.getAskAiSettings(true)).available.length, 3);
+  await assert.rejects(api.saveAskAiSettings("toolkit", "fast", true, ["fast"]));
+  await assert.rejects(api.saveAskAiSettings("toolkit", "fast", true, ["a,b"]));
+  await api.saveAskAiSettings("toolkit", "fast", true, ["deep", "other"]);
+  assert.equal(post.additional_connections, "deep,other");
+  await api.saveAskAiSettings("toolkit", "fast", true, []);
+  assert.equal(post.additional_connections, "");
+});

@@ -21,13 +21,22 @@ const NEXUS_ACCOUNT_COUNT_SPL = [
 ].join('\n');
 
 interface ConfigEntry {
-    content?: { enabled?: string | boolean; provider?: string; connection?: string; standalone_model?: string; capabilities?: string[] };
+    content?: { enabled?: string | boolean; provider?: string; connection?: string; additional_connections?: string; username?: string; standalone_model?: string; capabilities?: string[] };
     acl?: { can_write?: string | number | boolean };
 }
 
 export type AiProvider = 'toolkit' | 'standalone';
 
+export interface ToolkitConnection {
+    name: string;
+    model: string;
+    provider: string;
+    effort: string;
+}
+
 export interface AskAiSettings {
+    additional?: string[];
+    available?: ToolkitConnection[];
     provider: AiProvider;
     standaloneId: string;
     canUseToolkit: boolean;
@@ -131,7 +140,27 @@ export const isValidAiConnection = (connection: string): boolean => VALID_CONNEC
 
 const settingsUrl = () => createRESTURL('configs/conf-ask_ai/model?output_mode=json', SETTINGS_NAMESPACE);
 
-export async function getAskAiSettings(): Promise<AskAiSettings> {
+// Ask Toolkit as the signed-in user. Never resolve a connection or retain
+// endpoint details, credentials, agent settings or unrelated connection types.
+async function listToolkitConnections(username: string): Promise<ToolkitConnection[]> {
+    const url = createRESTURL('mltk/list_connections?output_mode=json', { app: TOOLKIT_APP, owner: username });
+    const response = await fetch(url, { ...getDefaultFetchInit(), signal: AbortSignal.timeout(5000) });
+    if (!response.ok || response.redirected) {throw new Error('Connection list unavailable.');}
+    const data = await response.json();
+    if (!Array.isArray(data?.result)) {throw new Error('Unexpected connection list.');}
+    const choices = new Map<string, ToolkitConnection>();
+    for (const row of data.result) {
+        const { name, provider, model, llm_params: params } = row ?? {};
+        if (typeof name !== 'string' || !isValidAiConnection(name) ||
+            typeof model !== 'string' || !model.trim() || typeof provider !== 'string' || !provider.trim()) {continue;}
+        const raw = String(params?.reasoning_effort ?? '').toLowerCase();
+        const effort = ['low', 'medium', 'high'].includes(raw) ? raw[0].toUpperCase() + raw.slice(1) : '';
+        choices.set(name, { name, provider, model, effort });
+    }
+    return [...choices.values()];
+}
+
+export async function getAskAiSettings(setup = false): Promise<AskAiSettings> {
     const init = getDefaultFetchInit();
     const [settingsResponse, contextResponse] = await Promise.all([
         fetch(settingsUrl(), init),
@@ -155,7 +184,14 @@ export async function getAskAiSettings(): Promise<AskAiSettings> {
     }
     const enabled = !retired && [true, '1', 'true'].includes(entry?.content?.enabled ?? false) &&
         (provider === 'toolkit' ? isValidAiConnection(connection) : validStandaloneId(standaloneId));
-    const canUseToolkit = context.entry?.[0]?.content?.capabilities?.includes(EXECUTE_AI) ?? false;
+    const user = context.entry?.[0]?.content;
+    const canUseToolkit = user?.capabilities?.includes(EXECUTE_AI) ?? false;
+    const additional = [...new Set((entry?.content?.additional_connections || '').split(',')
+        .map(value => value.trim()).filter(value => isValidAiConnection(value) && value !== connection))];
+    const writable = [true, 1, '1', 'true'].includes(entry?.acl?.can_write ?? false);
+    const discover = (setup && writable) || (enabled && provider === 'toolkit' && canUseToolkit);
+    const available = discover && user?.username && user.capabilities?.includes('list_ai_commander_config')
+        ? await listToolkitConnections(user.username).catch(() => undefined) : undefined;
     let canUseModel = canUseToolkit;
     if (provider === 'standalone') {
         canUseModel = enabled && await standaloneAccess(AbortSignal.timeout(8000), standaloneId)
@@ -163,16 +199,26 @@ export async function getAskAiSettings(): Promise<AskAiSettings> {
     }
     return {
         enabled, provider, connection, standaloneId, canUseToolkit, canUseModel,
-        writable: [true, 1, '1', 'true'].includes(entry?.acl?.can_write ?? false),
+        writable,
+        ...(additional.length ? { additional } : {}),
+        ...(available ? { available: setup && writable ? available :
+            available.filter(item => item.name === connection || additional.includes(item.name)) } : {}),
     };
 }
 
-export async function saveAskAiSettings(provider: AiProvider, name: string, enabled: boolean): Promise<void> {
+export async function saveAskAiSettings(provider: AiProvider, name: string, enabled: boolean, additional?: string[]): Promise<void> {
     if (enabled && !((provider === 'toolkit' && isValidAiConnection(name)) || (provider === 'standalone' && validStandaloneId(name)))) {
         throw new Error('Invalid Ask AI connection.');
     }
     const body = new URLSearchParams({ enabled: enabled ? '1' : '0' });
     if (enabled) {
+        if (provider === 'toolkit' && additional) {
+            if (additional.some(value => !isValidAiConnection(value) || value.trim() !== value) ||
+                new Set([name, ...additional]).size !== additional.length + 1) {
+                throw new Error('Invalid or duplicate Toolkit connection.');
+            }
+            body.set('additional_connections', additional.join(','));
+        }
         body.set('provider', provider);
         body.set(provider === 'toolkit' ? 'connection' : 'standalone_model', name);
     }
@@ -1103,4 +1149,9 @@ export async function saveDraftToSearchbase(
 export const aiToolkitUrl = (): string => {
     const locale = window.location.pathname.match(/^\/([a-z]{2}-[A-Z]{2})\//)?.[1] || 'en-US';
     return `/${locale}/app/${TOOLKIT_APP}/connections`;
+};
+
+export const askAiSetupUrl = (): string => {
+    const prefix = window.location.pathname.split('/app/')[0];
+    return `${prefix}/app/${INSIGHTS_APP_ID}/setup?setup=1&tool=ask-ai#ask-ai`;
 };
