@@ -24,6 +24,7 @@ export interface Investigation {
     sources: string[];
     fields: string[];
     types: string[];
+    sourceHints?: string[];
     indexes: string[];
     notes: string[];
     problem?: string;
@@ -157,6 +158,16 @@ async function rows(search: string, range: Range, signal: AbortSignal): Promise<
     return result.results ?? [];
 }
 
+async function sourceHints(index: string, window: Range, signal: AbortSignal): Promise<string[]> {
+    const params = new URLSearchParams({ source_hints: '1', index, earliest: window.earliest, latest: window.latest });
+    const url = createRESTURL(`scd_ask_ai?${params}`, { app: INSIGHTS_APP_ID, owner: 'nobody' });
+    const response = await fetch(url, { ...getDefaultFetchInit(), cache: 'no-store', redirect: 'error',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(2500)]) });
+    if (!response.ok) {return [];}
+    const { hints: names } = await response.json();
+    return Array.isArray(names) ? names.slice(0, 20).filter(v => typeof v === 'string' && identifier.test(v)) : [];
+}
+
 export async function discover(scope: Scope, records: readonly SearchbaseRecord[], range: Range | undefined, cancel: AbortSignal, previous?: Investigation) {
     const evidence: Investigation = { scope, fields: [], types: [], indexes: [], notes: [], sources: [] };
     cancel.throwIfAborted();
@@ -209,6 +220,9 @@ export async function discover(scope: Scope, records: readonly SearchbaseRecord[
         evidence.notes.push('No matching source hints found in the available definitions.');
         return evidence;
     }
+    // Bucket metadata is advisory. Never turn a partial page into an SPL filter.
+    const hintsForIndex = filters.index && evidence.indexes.length && !filters.sourcetype && window.earliest && window.latest
+        ? sourceHints(filters.index, window, signal).catch(() => []) : undefined;
     const clause = evidence.types.map(t => `sourcetype="${t}"`).join(' OR ');
     const typeFilter = clause ? ` (${clause})` : '';
     const predicate = `index=${evidence.indexes.length ? `"${evidence.indexes[0]}"` : '*'}${typeFilter}`;
@@ -234,6 +248,14 @@ export async function discover(scope: Scope, records: readonly SearchbaseRecord[
     } catch {
         cancel.throwIfAborted();
         evidence.notes.push('Splunk metadata checks were unavailable or timed out.');
+    }
+    if (hintsForIndex) {
+        const names = await hintsForIndex;
+        cancel.throwIfAborted();
+        if (names.length) {
+            evidence.sourceHints = names;
+            evidence.notes.push(`MCP sourcetype suggestions for ${filters.index} · ${names.join(', ')}`);
+        }
     }
     return evidence;
 }

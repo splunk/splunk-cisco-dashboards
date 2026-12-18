@@ -57,6 +57,23 @@ class GatewayTest(unittest.TestCase):
         return self.handler.handle(json.dumps(dict(session=dict(authtoken="caller"),
             system_authtoken="system", method=method, query=[["discover", "1"]], payload=json.dumps(data))))
 
+    def test_scoped_metadata_uses_caller_and_only_returns_safe_names(self):
+        def lookup(index="payments"):
+            return gateway._serve(dict(session=dict(authtoken="caller"), system_authtoken="system",
+                method="GET", query=dict(source_hints="1", index=index, earliest="-24h@h", latest="now")))
+        with patch.object(gateway.rest, "simpleRequest", create=True) as call:
+            self.assertEqual(lookup(), {"hints": []})
+            self.user["capabilities"].append("mcp_tool_execute")
+            self.assertEqual(lookup("*"), {"hints": []})
+            call.assert_not_called()
+            call.return_value = MagicMock(status=200), json.dumps({"entry": [
+                {"content": dict(index_scope=[idx], sourcetype=name, definitions=["private"])}
+                for idx, name in [("payments", "pay:log"), ("other", "wrong"), ("payments", "bad | delete")]]})
+            self.assertEqual(lookup(), {"hints": ["pay:log"]})
+            self.assertEqual(call.call_args.kwargs["sessionKey"], "caller")
+            call.side_effect = TimeoutError()
+            self.assertEqual(lookup(), {"hints": []})
+
     def test_permission_rechecked_for_each_request(self):
         self.assertEqual(self.request()["payload"], {"response": "answer"})
         self.user.clear()

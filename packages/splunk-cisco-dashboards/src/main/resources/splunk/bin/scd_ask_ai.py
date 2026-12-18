@@ -109,6 +109,31 @@ def _complete(model_id, prompt, config, token):
     return text
 
 
+def _source_hints(query, user):
+    # Use the caller's session for the local MCP Server metadata endpoint.
+    # Never use the app's system token or return counts and saved definitions.
+    index = query.get("index", "")
+    start, end = query.get("earliest", ""), query.get("latest", "")
+    boundary = r"(?:now|[0-9]{1,11}(?:[.][0-9]+)?|-[0-9]{1,6}[smhdw](?:@[smhdw])?)"
+    if (not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]{0,79}", index)
+            or not all(re.fullmatch(boundary, value) for value in (start, end))
+            or start in ("0", "now")):
+        return []
+    args = dict(index=index, earliest_time=start, latest_time=end, count="20", output_mode="json")
+    response, data = rest.simpleRequest("/services/mcp_sourcetypes", sessionKey=user,
+                                        getargs=args, rawResult=True, timeout=2)
+    if response.status != 200 or len(data) > MAX_BYTES:
+        return []
+    hints = []
+    for entry in json.loads(data)["entry"][:20]:
+        row = entry["content"]
+        name = row.get("sourcetype")
+        if (row.get("index_scope") == [index] and isinstance(name, str)
+                and re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_:.-]{0,79}", name) and name not in hints):
+            hints.append(name)
+    return hints
+
+
 def _serve(request):
     user = request.get("session", {}).get("authtoken")
     context = _read("/services/authentication/current-context", user)
@@ -120,6 +145,16 @@ def _serve(request):
     active = config.get("provider") == "standalone" and str(config.get("enabled")).lower() in ("true", "1")
     selected = config.get("standalone_model", "") if active else ""
     if request["method"] == "GET":
+        query = dict(request.get("query") or [])
+        if query.get("source_hints") == "1":
+            if ("mcp_tool_execute" not in context.get("capabilities", [])
+                    or str(config.get("enabled")).lower() not in ("true", "1")):
+                return {"hints": []}
+            try:
+                return {"hints": _source_hints(query, user)}
+            except Exception:
+                # Optional app missing, inaccessible, or slow. Keep normal discovery.
+                return {"hints": []}
         ids = [selected] if selected else []
         if admin and dict(request.get("query") or []).get("discover") == "1":
             ids = []

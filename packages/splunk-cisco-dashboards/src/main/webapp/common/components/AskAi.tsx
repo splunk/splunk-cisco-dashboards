@@ -860,7 +860,7 @@ export default function AskAi({
                             submitted, examples, modelMode, conversation.map(conversationTurn),
                             AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
                             explanationSpl, { workspace: context, range: scopedRange, panel, eventBase, evidence: investigation && {
-                                indexes: investigation.indexes, sourcetypes: investigation.types, fields: investigation.fields.slice(0, eventBase ? 100 : 45),
+                                sourceHints: investigation.sourceHints, indexes: investigation.indexes, sourcetypes: investigation.types, fields: investigation.fields.slice(0, eventBase ? 100 : 45),
                                 individualEvents: investigation.scope.events, filters: investigation.scope.filters,
                             } }, () => onPhase('receiving'),
                         ).catch((error) => {

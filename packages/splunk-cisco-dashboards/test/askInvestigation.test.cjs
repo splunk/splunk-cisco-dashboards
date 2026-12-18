@@ -26,7 +26,7 @@ function load({ fetch = async () => Response.json({ entry: [] }), query } = {}) 
       return { results: await query(params.search) };
     } },
     "@splunk/splunk-utils/url": { createRESTURL: (route, ns) => {
-      assert.deepEqual(ns, { owner: "-", app: "-" });
+      assert.deepEqual(ns, route.startsWith("scd_ask_ai?") ? { owner: "nobody", app: "workspace" } : { owner: "-", app: "-" });
       return route;
     } },
     "../lib/constants": { INSIGHTS_APP_ID: "workspace" },
@@ -244,4 +244,24 @@ test("controller mapping hints use sampled names and preserve explicitly named f
   const explicit = api.investigationScope("Show all events for index=dc fabric=site-4");
   assert.deepEqual(api.investigationScope("Use apic_host=edge-2", explicit).filters,
     { index: "dc", fabric: "site-4", apic_host: "edge-2" });
+});
+
+test("MCP suggestions are scoped, optional and never restrict the event search", async () => {
+  for (const available of [true, false]) {
+    const urls = [];
+    const api = load({ query, fetch: async url => {
+      if (!url.startsWith("scd_ask_ai?")) return Response.json({ entry: [] });
+      urls.push(url);
+      if (!available) throw new Error("timeout");
+      return Response.json({ hints: ["payment:log", "bad | delete"] });
+    } });
+    const e = await api.discover(api.investigationScope("Show all logs index=payments status=denied"), [], range, signal);
+    assert.equal(urls.length, 1);
+    assert.deepEqual(Object.fromEntries(new URLSearchParams(urls[0].split("?")[1])),
+      { source_hints: "1", index: "payments", ...range });
+    assert.deepEqual(e.sourceHints, available ? ["payment:log"] : undefined);
+    assert.doesNotMatch(api.applyScope(wrong, e).search.spl, /sourcetype|payment:log/);
+    await api.discover(api.investigationScope("Show all logs index=payments sourcetype=card"), [], range, signal);
+    assert.equal(urls.length, 1);
+  }
 });

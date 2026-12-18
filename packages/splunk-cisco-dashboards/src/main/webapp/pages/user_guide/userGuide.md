@@ -12,6 +12,7 @@ Splunk Secure Networking Essentials provides Cisco-focused dashboards, configura
 
 Use the app to:
 
+- **Ask AI (Preview)** can suggest sourcetypes when you investigate a specific index, for example `Show all logs index=payments status=denied`. With Splunk MCP Server 2.2 and the `mcp_tool_execute` capability, up to 20 names from the selected time range can go to the configured model. Suggestions may include overlapping time buckets and do not restrict the search. Standard discovery continues if MCP is unavailable.
 - Review executive health, risk, experience, and operational signals in Insights Workspaces.
 - Investigate identity, infrastructure, segmentation, firewall, data-center, application, and workplace telemetry in Dashboard Studio views.
 - Open a panel's exact search and active time range in Splunk Search.
