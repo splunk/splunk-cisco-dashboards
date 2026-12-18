@@ -211,6 +211,7 @@ const ChatStarters = styled.section`
 
 const ContextBar = styled.div`
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     padding: ${variables.spacingSmall} ${variables.spacingMedium};
     border-bottom: 1px solid ${variables.borderColorWeak};
     overflow: auto;
@@ -218,16 +219,20 @@ const ContextBar = styled.div`
     dl { margin: 0; }
     dl > div {
         display: grid;
-        grid-template-columns: minmax(5rem, 28%) 1fr;
+        grid-template-columns: 6.5em minmax(0, 1fr);
         gap: ${variables.spacingSmall};
         margin-block: ${variables.spacingXSmall};
     }
-    dt { font-weight: ${variables.fontWeightSemiBold}; }
+    dt { color: ${variables.contentColorMuted}; }
     dd { margin: 0; min-width: 0; }
     flex: 0 1 auto;
     box-sizing: border-box;
 
-    p { margin: ${variables.spacingSmall} 0; }
+    p {
+        border-top: 1px solid ${variables.borderColorWeak};
+        padding-top: ${variables.spacingSmall};
+        margin: ${variables.spacingSmall} 0 0;
+    }
 `;
 
 const SearchStatus = styled.div`
@@ -1689,6 +1694,11 @@ export default function AskAi({
         </Message>
     );
 
+    const tileCount = panels?.length ?? 0;
+    const sectionCount = new Set(panels?.map(panel => panel.section)).size;
+    const tileSummary = tileCount
+        ? `${tileCount} ${tileCount === 1 ? 'tile' : 'tiles'} ${sectionCount === 1 ? 'in 1 section' : `across ${sectionCount} sections`}`
+        : 'No visible tiles';
     const tileSelect = panels && panels.length > 0 && (
         <ControlGroup label="Ask about a visible tile (optional)" hideLabel={Boolean(dock)}
             help={dock ? undefined : 'The model receives the tile’s SPL, without its results.'}>
@@ -1818,15 +1828,17 @@ export default function AskAi({
                         title={`Reading ${selectedPanel ? 'selected tile' : 'workspace'} · ${range?.label ?? 'Last 24 hours'}`}>
                         <dl>
                             <div><dt>Workspace</dt><dd>{context}</dd></div>
-                            {selectedPanel && <div><dt>Selected</dt><dd>{selectedPanel.section} · {selectedPanel.title}</dd></div>}
-                            <div><dt>Tiles</dt><dd>{panels?.slice(0, 80).map(item => item.title).join(' · ') || 'None visible'}</dd></div>
-                            <div><dt>Connection</dt><dd>{detail}</dd></div>
+                            {selectedPanel ? <>
+                                <div><dt>Section</dt><dd>{selectedPanel.section}</dd></div>
+                                <div><dt>Tile</dt><dd>{selectedPanel.title}</dd></div>
+                            </> : <div><dt>Scope</dt><dd>{tileSummary}</dd></div>}
+                            <div><dt>Connection</dt><dd>{toolkit ? connection : detail}</dd></div>
                         </dl>
                         <p>
-                            {settings?.provider === 'standalone' ? 'Standalone AI' : 'AI Toolkit'} receives your question, recent replies,
-                            workspace name, time range and relevant tile and section names. Selecting a tile includes its SPL.
-                            Search questions can include search definitions and index, sourcetype and field names.
-                            Event results stay in Splunk.
+                            {toolkit ? 'AI Toolkit' : 'Standalone AI'} receives your question, recent replies, time range,
+                            workspace, section and tile names, and the selected tile’s SPL.
+                            Searches may include definitions and index, sourcetype and field names.
+                            <strong> Event results stay in Splunk.</strong>
                         </p>
                     </CollapsiblePanel>
                 </ContextBar>

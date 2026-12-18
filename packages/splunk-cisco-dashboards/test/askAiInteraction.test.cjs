@@ -585,6 +585,25 @@ test("a workspace dock is nonmodal and keeps a separate width across drag, keybo
   assert.equal(launcher.getAttribute("aria-expanded"), "false");
 });
 
+test("workspace details summarize the scope and leave the full tile list in the picker", async (t) => {
+  const panels = Array.from({ length: 18 }, (_, i) => ({
+    id: String(i), title: "Device health " + i, section: "Group " + (i % 5), spl: "index=devices",
+  }));
+  const ui = await render(t, "AskAi", { withDock: true }, { ...workspace, panels });
+  await ui.click("Ask AI");
+  await ui.click("Reading workspace · Last 24 hours");
+  const details = () => Array.from(ui.get("dl").querySelectorAll("dd"), el => el.textContent);
+  assert.deepEqual(details(), ["Network", "18 tiles across 5 sections", "approved"]);
+  assert.equal(ui.get("select").options.length, 19);
+  await ui.choose(0, "17");
+  assert.deepEqual(details(), ["Network", "Group 2", "Device health 17", "approved"]);
+  await ui.choose(0, "");
+  await ui.mount({ panels: workspace.panels });
+  assert.equal(details()[1], "1 tile in 1 section");
+  await ui.mount({ panels: [] });
+  assert.equal(details()[1], "No visible tiles");
+});
+
 test("workspace questions bypass search discovery, cite the chosen tile and keep its exact SPL for the next explanation", async (t) => {
   const original = win.innerWidth;
   win.innerWidth = 1440;
