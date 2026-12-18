@@ -19,10 +19,10 @@
         "test": "node --test packages/splunk-cisco-dashboards/test/*.test.cjs && node scripts/test_build_deploy_contract.cjs && python3 -m unittest discover -s scripts -p 'test_*build*.py'"
     },
     "resolutions": {
-        "@splunk/react-ui": "5.19.0",
+        "@splunk/react-ui": "5.19.1",
         "@splunk/react-icons": "5.18.0",
-        "@splunk/themes": "1.14.0",
-        "@splunk/ui-utils": "1.15.0",
+        "@splunk/themes": "1.15.0",
+        "@splunk/ui-utils": "1.16.0",
         "qs": "^6.16.0",
         "form-data": "^2.5.4",
         "dompurify": "^3.5.0",

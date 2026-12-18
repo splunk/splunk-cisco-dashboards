@@ -5,8 +5,8 @@ const fs = require('node:fs');
 
 const bundle = require.resolve('@splunk/charting-bundle');
 const digest = (source) => crypto.createHash('sha256').update(source).digest('hex');
-const originalDigest = '3c29649947cf5df470f272952a2312317c892febfd981f54cb5dd08c2233383f';
-const patchedDigest = '8cb26921152937eb91057062d14a0002459780915fec53d28e94432413fc9f9f';
+const originalDigest = '580786a19c2c982b0deae961c3e249de673095811dc1a8e5c4737b9d229d70d1';
+const patchedDigest = '9f5c14afb223ee6b1149dc43b40be67f70c1dfa1de04b4406d089054431ed6ab';
 const source = fs.readFileSync(bundle, 'utf8');
 
 if (digest(source) !== patchedDigest) {
