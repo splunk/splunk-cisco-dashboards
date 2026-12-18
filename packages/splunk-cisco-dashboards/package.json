@@ -121,7 +121,7 @@
         "html-webpack-plugin": "^5.5.3",
         "minimizer-webpack-plugin": "^5.15.0",
         "postcss": "^8.5.34",
-        "postcss-loader": "^7.3.4",
+        "postcss-loader": "^8.2.2",
         "style-loader": "^4.0.0",
         "stylelint": "^15.11.0",
         "tailwindcss": "^4.3.5",
