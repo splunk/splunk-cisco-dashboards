@@ -2,13 +2,13 @@
 
 ## Current compatibility requirements
 
-The dashboard workspace uses React 18.3.1, Dashboard 29.10.0 and Visualization
+The dashboard workspace uses React 18.3.1, Dashboard 29.10.1 and Visualization
 28.10.2. Keep the direct visualization packages on the same patch release so
 the renderer, canvas and shared context agree. Match the workspace's Splunk UI,
 icons and themes versions in the root Yarn resolutions.
 
 During installation, patch-package applies the braces mitigation and a Dashboard
-Core 29.10.0 fix. The layout waits for its resize detector’s first width before
+Core 29.10.1 fix. The layout waits for its resize detector’s first width before
 mounting the canvas. When upgrading Dashboard Core, verify tab saves and
 reloads without a layout-scale warning before removing the patch.
 `scripts/patch_charting_bundle.cjs` verifies the SHA-256 of the published
