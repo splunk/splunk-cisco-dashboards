@@ -8,6 +8,25 @@ networking pillars and workplace scenarios.
 
 ## Release notes
 
+### 1.1.20 (unreleased)
+
+- **Ask AI (Preview)** can suggest sourcetypes when you investigate a specific index, for example `Show all logs index=payments status=denied`. With Splunk MCP Server 2.2 and the `mcp_tool_execute` capability, up to 20 names from the selected time range can go to the configured model. Suggestions may include overlapping time buckets and do not restrict the search. Standard discovery continues if MCP is unavailable.
+- In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. The right-side map adjusts to the available space and moves below the tiles in narrow layouts. If you pan or zoom, resizing the panel keeps your chosen view. On smaller screens the panel can overlap part of the dashboard.
+- Administrators can approve several AI Toolkit connections and choose a default. Use the control below your message to switch models or reasoning levels. Switching connections starts a new chat after confirmation.
+- **Ask AI (Preview)** can suggest where to look based on the names of visible tiles and sections. A workspace summary cannot verify current values or how recently data arrived. Select a cited tile to find it on the dashboard and ask about its SPL. Open a tile’s menu and select **Ask AI about this tile** to start there.
+- Use the sun or moon next to the full-screen button to switch the workspace and the open assistant between light and dark mode.
+- In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.
+- All seven setup steps share a progress rail and footer. In the optional Ask AI step, expand **Setup instructions** to review connection permissions and Toolkit links. The instructions open automatically for first-time setup.
+- Improved text and input contrast in Ask AI setup when switching between light and dark mode.
+- Ask AI (Preview) can check shared saved searches, dashboards and populated field names for investigations. Expand **Sources and checks** to review the evidence. A supported calendar day in your request takes precedence over the workspace time picker for that draft.
+- Follow-ups for the same day can reuse recent source checks. Ask AI drafts handle the latest state per object, rankings within groups and follow-up limits more consistently.
+- New drafts use the **Custom** category, **Search** sub-category and **Ask AI** tag unless they cite a Searchbase source. Review these settings under **Classification** before saving.
+- Ask AI separates output fields, calculation steps and time-bucket details for supported charts. Inline SPL uses syntax highlighting. Search details now distinguish numbered actions and execution steps from search metadata. If the model cannot explain a supported split timechart, Ask AI can show a labeled summary from the selected SPL.
+- Ask AI explains time buckets and series columns for simple `timechart` searches with a `by` field. When you request `stats` or `timechart` in a draft, Ask AI omits conflicting aggregations from Searchbase examples.
+- **Ask AI (Preview)** keeps your existing Splunk AI Toolkit connection. Administrators can also connect directly to local Ollama or an approved OpenAI-compatible service without installing an AI app. Tile explanations distinguish automatic time buckets from fixed intervals.
+- Select a visible workspace tile to explain its SPL directly. You can stop a request and keep editing your question. Ask AI checks supported drafts for syntax and can request one correction. If the correction changes the initial search filters, you keep the original draft.
+- Ask AI now explains questions such as “What does this SPL return?” using the supplied SPL, the preceding draft, or the Searchbase search it just recommended. You can include a time range in the follow-up question.
+
 ### 1.1.10
 
 Dashboard Manager now preserves added and renamed tabs when you save a dashboard on Splunk Enterprise 9.4 or later.

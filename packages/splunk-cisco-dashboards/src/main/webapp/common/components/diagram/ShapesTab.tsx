@@ -530,7 +530,18 @@ interface StencilImportInventory {
     nestedVisioPackages: number;
 }
 
-const collectStencilEntries = (rootEntries: Record<string, Uint8Array>): StencilImportInventory => {
+const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
+const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
+const MAX_EXPANDED_BYTES = 128 * 1024 * 1024;
+const MAX_ARCHIVE_ENTRIES = 8192;
+
+class StencilArchiveLimitError extends Error {
+    constructor() {
+        super('That archive exceeds the stencil import limits. Split it into smaller packages.');
+    }
+}
+
+const collectStencilEntries = (archive: Uint8Array): StencilImportInventory => {
     const inventory: StencilImportInventory = {
         entries: new Map(),
         containsVisioStencil: false,
@@ -538,6 +549,21 @@ const collectStencilEntries = (rootEntries: Record<string, Uint8Array>): Stencil
         failedVisioPackages: 0,
         nestedVisioPackages: 0,
     };
+    let expandedBytes = 0;
+    let entryCount = 0;
+    const unpack = (bytes: Uint8Array) => unzipSync(bytes, {
+        filter: ({ compression, originalSize, size }) => {
+            // Stored entries copy the compressed length. Deflate allocates the declared output length.
+            const length = compression === 0 ? size : originalSize;
+            expandedBytes += length;
+            entryCount += 1;
+            if (!Number.isSafeInteger(length) || length < 0 || length > MAX_ENTRY_BYTES ||
+                expandedBytes > MAX_EXPANDED_BYTES || entryCount > MAX_ARCHIVE_ENTRIES) {
+                throw new StencilArchiveLimitError();
+            }
+            return true;
+        },
+    });
     const collect = (entries: Record<string, Uint8Array>, prefix: string) => {
         const labelByPath = visioImageLabels(entries);
         if (labelByPath.size > 0) {
@@ -562,8 +588,11 @@ const collectStencilEntries = (rootEntries: Record<string, Uint8Array>): Stencil
                 }
                 try {
                     inventory.nestedVisioPackages += 1;
-                    collect(unzipSync(file), nestedPath);
-                } catch {
+                    collect(unpack(file), nestedPath);
+                } catch (error) {
+                    if (error instanceof StencilArchiveLimitError) {
+                        throw error;
+                    }
                     inventory.failedVisioPackages += 1;
                 }
                 continue;
@@ -579,14 +608,14 @@ const collectStencilEntries = (rootEntries: Record<string, Uint8Array>): Stencil
             });
         }
     };
-    collect(rootEntries, '');
+    collect(unpack(archive), '');
     return inventory;
 };
 
 const importCustomStencilsFromZip = (
     bytes: Uint8Array
 ): ImportedStencilResult => {
-    const inventory = collectStencilEntries(unzipSync(bytes));
+    const inventory = collectStencilEntries(bytes);
     const {entries} = inventory;
     const entryPaths = Array.from(entries.keys());
     const byLowerPath = new Map<string, string>();
@@ -1103,8 +1132,11 @@ export const ShapesTab: React.FC<{
             return;
         }
         try {
-            const bytes = new Uint8Array(await file.arrayBuffer());
             const directImageMediaType = stencilImageMediaType(file.name, file.type);
+            if (!directImageMediaType && file.size > MAX_ARCHIVE_BYTES) {
+                throw new StencilArchiveLimitError();
+            }
+            const bytes = new Uint8Array(await file.arrayBuffer());
             const result = directImageMediaType
                 ? importCustomStencilImage(bytes, file.name, directImageMediaType)
                 : importCustomStencilsFromZip(bytes);
@@ -1126,8 +1158,9 @@ export const ShapesTab: React.FC<{
             const stored = saveCustomStencils(merged);
             setCustomStencils(merged);
             setImportMessage(importSuccessMessage(result, stored));
-        } catch {
+        } catch (error) {
             setImportMessage(
+                error instanceof StencilArchiveLimitError ? error.message :
                 'Could not read that file. Import a ZIP, SVG, PNG, or browser-readable .vssx/.vsdx package.'
             );
         }

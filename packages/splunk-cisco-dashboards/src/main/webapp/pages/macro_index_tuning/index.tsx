@@ -6,6 +6,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { getDefaultFetchInit } from "@splunk/splunk-utils/fetch";
 import { versionLabel } from "@splunk/splunk-utils/config";
 import TimeRangeDropdown from "@splunk/react-time-range/Dropdown";
@@ -30,7 +31,6 @@ import Typography from '@splunk/react-ui/Typography';
 import { variables } from '@splunk/themes';
 import styled from 'styled-components';
 import { SplSyntax } from '@/common/components/SplSyntax';
-import AskAiSetup from "@/common/components/AskAiSetup";
 
 import { useAppThemeControls } from '@/common/theme/AppThemeProvider';
 
@@ -2188,6 +2188,7 @@ const SETUP_FLOW_STEPS = [
   "Welcome",
   "Verify readiness",
   "Review packages",
+  "Set up Ask AI (optional)",
   "Configure data",
   "Tune CIM models",
   "Review & finish",
@@ -2253,11 +2254,6 @@ const SetupEndpointContainer = styled.div`
   background: transparent;
   color: var(--scd-setup-muted);
 
-  &.is-finish:not(.is-complete) ${SetupEndpointMarker} {
-    border-color: var(--scd-setup-warning-muted);
-    color: var(--scd-setup-warning);
-  }
-
   &.is-complete ${SetupEndpointMarker} {
     border-color: var(--scd-setup-positive);
     background: var(--scd-setup-positive-surface);
@@ -2283,6 +2279,12 @@ const SetupProgressDesktop = styled.div`
   display: grid;
   min-inline-size: 0;
   gap: ${variables.spacingMedium};
+`;
+
+const SetupRailLabel = styled.span`
+  font-size: ${variables.fontSizeLarge};
+  line-height: ${variables.lineHeightSnug};
+  font-weight: ${variables.fontWeightSemiBold};
 `;
 
 const SetupVerticalStepBar = styled.div`
@@ -2421,7 +2423,7 @@ function SetupProgressRail({
   );
   const steps = SETUP_FLOW_STEPS.map((label, index) => (
     <StepBar.Step key={label} stepId={index}>
-      {label}
+      <SetupRailLabel>{label}</SetupRailLabel>
     </StepBar.Step>
   ));
   const compactSteps = SETUP_FLOW_STEPS.map((label, index) => (
@@ -2560,9 +2562,41 @@ function SetupFlowShell({
     ? "Setup complete"
     : `Step ${activeStep} of ${SETUP_FLOW_STEPS.length}`;
   const darkMode = colorScheme === "dark";
+  const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!isIntegratedSetupView()) { return undefined; }
+    const syncHeading = () => {
+      setFooterSlot(document.getElementById("scd-setup-tuning-footer"));
+      window.dispatchEvent(new CustomEvent("scd:tuning-heading", {
+        detail: { step: complete ? SETUP_FLOW_STEPS.length + 1 : activeStep, title, description },
+      }));
+    };
+    syncHeading();
+    window.addEventListener("scd:tuning-visible", syncHeading);
+    return () => window.removeEventListener("scd:tuning-visible", syncHeading);
+  }, [activeStep, complete, title, description]);
+
   return (
     <>
-      <main
+      {isIntegratedSetupView() ? <>
+        <section ref={surfaceRef} className="grid min-w-0 gap-4 sui-color-active">
+          {typeof pendingChangeCount === "number" && <div className="text-sm sui-color-default">
+            <strong>Draft plan · {pendingChangeCount} pending</strong> {pendingChangeDetail}
+          </div>}
+          {children}
+        </section>
+        {footerSlot && createPortal(<>
+          <div className="scd-setup__action-status">
+            <div className="scd-setup__step-kicker">{progressLabel}</div>
+            <p className="scd-setup__action-note" role="status">{status}</p>
+          </div>
+          <div className="scd-setup__action-buttons">
+            {!complete && <Button appearance="secondary" label="Cancel setup"
+              elementRef={abandonButtonRef} onClick={() => setShowAbandonConfirmation(true)} />}
+            {actions}
+          </div>
+        </>, footerSlot)}
+      </> : <main
         ref={surfaceRef}
         className={`${darkMode ? "scd-admin-dark scd-c3-atmosphere" : ""} sui-bg-page sui-color-active`}
       >
@@ -2606,7 +2640,7 @@ function SetupFlowShell({
                     </div>
                     <small>
                       {pendingChangeCount
-                        ? pendingChangeDetail || "Nothing is saved until Step 6 confirmation."
+                        ? pendingChangeDetail || "Nothing is saved until Step 7 confirmation."
                         : "Nothing is queued to save."}
                     </small>
                   </SetupDraftSummary>
@@ -2659,7 +2693,7 @@ function SetupFlowShell({
           </SetupActionFooter>
           </section>
         </div>
-      </main>
+      </main>}
       <Modal
         open={showAbandonConfirmation}
         onRequestClose={() => setShowAbandonConfirmation(false)}
@@ -2689,10 +2723,6 @@ function SetupFlowShell({
 }
 
 export default function MacroIndexTuningPage(): JSX.Element {
-  return window.location.hash === "#ask-ai" ? <AskAiSetup /> : <MacroIndexTuning />;
-}
-
-function MacroIndexTuning(): JSX.Element {
   const setupMode = isInitialSetupMode();
   const integratedSetupView = isIntegratedSetupView();
   const { colorScheme, setColorScheme } = useAppThemeControls();
@@ -3227,7 +3257,7 @@ function MacroIndexTuning(): JSX.Element {
       shouldSaveAdhocDefinition ? "1 performance" : "",
     ].filter(Boolean);
     return parts.length
-      ? `${parts.join(" · ")} · Not saved until Step 6 confirmation.`
+      ? `${parts.join(" · ")} · Not saved until Step 7 confirmation.`
       : "Nothing is queued to save.";
   }, [
     setupCimRowsToSave.length,
@@ -3667,7 +3697,7 @@ function MacroIndexTuning(): JSX.Element {
       );
       if (!discoveryIndexes.length) {
         throw new Error(
-          "No concrete indexes are available from Configure data. Return to Step 4, run the routing scan, and retry CIM discovery.",
+          "No concrete indexes are available from Configure data. Return to Step 5, run the routing scan, and retry CIM discovery.",
         );
       }
 
@@ -4295,14 +4325,14 @@ function MacroIndexTuning(): JSX.Element {
     summariesOnlyBlocked,
   ]);
 
-  const returnToSetupPackages = useCallback(() => {
+  const returnToSetupStep = useCallback((step: number) => {
     if (integratedSetupView) {
       window.dispatchEvent(
-        new CustomEvent("scd:setup-step", { detail: { step: 3 } }),
+        new CustomEvent("scd:setup-step", { detail: { step } }),
       );
       return;
     }
-    window.location.assign(`${splunkAppViewUrl(APP_SETUP_VIEW)}?setup=1`);
+    window.location.assign(`${splunkAppViewUrl(APP_SETUP_VIEW)}?setup=1&step=${step}`);
   }, [integratedSetupView]);
 
   const navigateSetupRoute = useCallback((route: string) => {
@@ -5287,7 +5317,7 @@ function MacroIndexTuning(): JSX.Element {
 
     return (
       <SetupFlowShell
-        activeStep={6}
+        activeStep={7}
         complete
         title="Setup complete"
         description={
@@ -5482,7 +5512,7 @@ function MacroIndexTuning(): JSX.Element {
     }
     return (
       <SetupFlowShell
-        activeStep={4}
+        activeStep={5}
         title="Configure data"
         description="Confirm the detected index routing and choose how dashboard searches should run."
         status={routingStatus}
@@ -5493,10 +5523,10 @@ function MacroIndexTuning(): JSX.Element {
         actions={(
           <>
             <Button
-              onClick={returnToSetupPackages}
+              onClick={() => returnToSetupStep(4)}
               appearance="secondary"
               icon={<ArrowLeft aria-hidden="true" size={16} />}
-              label="Back to Review packages"
+              label="Back to Set up Ask AI"
             />
             <Button
               onClick={continueToCim}
@@ -5883,9 +5913,9 @@ function MacroIndexTuning(): JSX.Element {
 
     return (
       <SetupFlowShell
-        activeStep={5}
+        activeStep={6}
         title="Review CIM data models to tune"
-        description="Discovery checks which configured indexes contain events mapped into each CIM data model and automatically selects every match. Clear any allowlist you want to leave unchanged. Nothing is saved until Step 6."
+        description="Discovery checks which configured indexes contain events mapped into each CIM data model and automatically selects every match. Clear any allowlist you want to leave unchanged. Nothing is saved until Step 7."
         status={cimStatus}
         pendingChangeCount={setupChanges.length}
         pendingChangeDetail={setupPendingChangeDetail}
@@ -6185,7 +6215,7 @@ function MacroIndexTuning(): JSX.Element {
     return (
       <>
         <SetupFlowShell
-        activeStep={6}
+        activeStep={7}
         title="Review & finish"
         description="Confirm the choices below. Nothing is saved until you finish setup."
         status={reviewStatus}
@@ -7426,7 +7456,7 @@ function MacroIndexTuning(): JSX.Element {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={returnToSetupPackages}
+              onClick={() => returnToSetupStep(3)}
               className={`${lightButtonBase} sui-border-default sui-bg-section sui-color-default sui-hover-border-info sui-hover-color-info`}
             >
               <ArrowLeft size={16} />
@@ -7763,7 +7793,7 @@ function MacroIndexTuning(): JSX.Element {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={returnToSetupPackages}
+              onClick={() => returnToSetupStep(3)}
               className={`${lightButtonBase} sui-border-default sui-bg-section sui-color-default sui-hover-border-info sui-hover-color-info`}
             >
               <ArrowLeft size={16} />

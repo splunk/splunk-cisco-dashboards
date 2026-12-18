@@ -1248,7 +1248,7 @@ export const SignalRailTicker: React.FC<SignalRailTickerProps> = ({
               )}
             >
               {staticMode ? (
-                <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
+                <div className="scd-signal-rail-grid grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3" data-count={row.length}>
                   {row.map((kpi) => (
                     <KpiItem
                       key={kpi.id}

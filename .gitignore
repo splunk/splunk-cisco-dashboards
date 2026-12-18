@@ -31,6 +31,7 @@
 /icons/
 /packages/splunk-cisco-dashboards/docs/
 /packages/splunk-cisco-dashboards/test/*
+!/packages/splunk-cisco-dashboards/test/stencilArchiveLimits.test.cjs
 !/packages/splunk-cisco-dashboards/test/sharedVisualizationDefaults.test.cjs
 !/packages/splunk-cisco-dashboards/test/dashboardAuditRepairs.test.cjs
 !/packages/splunk-cisco-dashboards/test/dashboardTimeInputs.test.cjs
@@ -39,7 +40,12 @@
 !/packages/splunk-cisco-dashboards/test/refinedSignalRail.test.cjs
 !/packages/splunk-cisco-dashboards/test/factoryReset.test.cjs
 !/packages/splunk-cisco-dashboards/test/askSearchbase.test.cjs
+!/packages/splunk-cisco-dashboards/test/askInvestigation.test.cjs
+!/packages/splunk-cisco-dashboards/test/askAiInteraction.test.cjs
+!/packages/splunk-cisco-dashboards/test/askAiGateway.test.py
+!/packages/splunk-cisco-dashboards/test/askAiQuality.test.cjs
 !/packages/splunk-cisco-dashboards/test/tailwindIsolation.test.cjs
+!/packages/splunk-cisco-dashboards/test/topologyViewport.test.cjs
 /tests/
 
 # Operating-system, editor, and document artifacts.

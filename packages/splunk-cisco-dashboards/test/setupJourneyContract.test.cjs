@@ -140,7 +140,7 @@ test("CIM is a staged step and only the final review saves setup", () => {
     "const finishInitialSetup = useCallback(async () => {",
   );
   const finishEnd = tuner.indexOf(
-    "const returnToSetupPackages = useCallback",
+    "const returnToSetupStep = useCallback",
     finishStart,
   );
   const finishFlow = tuner.slice(finishStart, finishEnd);
@@ -277,7 +277,12 @@ test("the journey has explicit completion, sequential navigation, and compact pr
   assert.doesNotMatch(tuner, /role="progressbar"/);
   assert.match(bootstrap, /Back to Welcome/);
   assert.match(bootstrap, /Back to Verify readiness/);
-  assert.match(tuner, /Back to Review packages/);
+  assert.match(bootstrap, /Back to Review packages/);
+  assert.match(bootstrap, /Continue to Configure data/);
+  assert.match(tuner, /Back to Set up Ask AI/);
+  for (const source of [bootstrap, tuner]) {
+    assert.match(source, /"Review packages",\s*"Set up Ask AI \(optional\)",\s*"Configure data",\s*"Tune CIM models",\s*"Review & finish",/);
+  }
   assert.match(tuner, /Back to Configure data/);
   assert.match(tuner, /Back to CIM/);
   assert.match(styles, /@container setup-root \(max-width: 1280px\)/);

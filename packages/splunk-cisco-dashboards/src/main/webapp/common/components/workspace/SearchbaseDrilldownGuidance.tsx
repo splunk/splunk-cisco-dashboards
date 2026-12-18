@@ -1,6 +1,7 @@
 import React from 'react';
 import Badge from '@splunk/react-ui/Badge';
 import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
+import Heading from '@splunk/react-ui/Heading';
 import { variables } from '@splunk/themes';
 import DOMPurify from 'dompurify';
 import styled from 'styled-components';
@@ -37,30 +38,70 @@ interface MetadataBlockProps {
 
 const InlineGuidance = styled.div`
     display: grid;
-    gap: ${variables.spacingMedium};
+    grid-template-columns: minmax(0, 1fr);
+    gap: ${variables.spacingSmall};
+
+    section {
+        display: grid;
+        gap: ${variables.spacingSmall};
+        padding-block: ${variables.spacingSmall};
+    }
+
+    section + section {
+        border-top: 1px solid ${variables.borderColorWeak};
+        padding-top: ${variables.spacingMedium};
+    }
 `;
 
 const InlineMetadataBody = styled.div`
     line-height: ${variables.lineHeightNormal};
+    overflow-wrap: anywhere;
+
+    strong, b {
+        color: ${variables.contentColorDefault};
+        font-weight: ${variables.fontWeightSemiBold};
+    }
+
+    code {
+        color: ${variables.syntaxColorKeyword};
+        font-family: ${variables.monoFontFamily};
+        white-space: pre-wrap;
+    }
+
+    pre { white-space: pre-wrap; }
 
     p + p, li + li { margin-block-start: ${variables.spacingSmall}; }
     ul, ol {
-        margin-block: ${variables.spacingSmall};
-        padding-inline-start: ${variables.spacingLarge};
+        margin-block: 0;
+        padding-inline-start: ${variables.spacingXLarge};
     }
     ul { list-style: disc; }
     ol { list-style: decimal; }
+    li::marker {
+        font-weight: ${variables.fontWeightSemiBold};
+        color: ${variables.contentColorDefault};
+    }
     a {
         color: ${variables.contentColorLink};
         text-decoration: underline;
     }
 `;
 
-const InlineMetadataHeading = styled.h4`
-    color: ${variables.contentColorDefault};
-    font-weight: ${variables.fontWeightSemiBold};
-    margin: 0 0 ${variables.spacingXSmall};
-`;
+// Older entries encode numbered instructions as one paragraph with line
+// breaks. Only convert a complete sequence, before the normal sanitization.
+function numberedGuidance(value: string, actions: boolean): string | undefined {
+    const paragraph = /^<p>(.*?)<\/p>$/is.exec(value?.trim());
+    if (!paragraph || /<\/?p\b/i.test(paragraph[1])) {return undefined;}
+    const lines = paragraph[1].split(/<br\s*\/?\s*>/i);
+    if (actions && !/^<b>Suggested Actions<\/b>$/i.test(lines.shift()?.trim() ?? '')) {return undefined;}
+    const items = [];
+    for (const line of lines) {
+        const match = /^<b>(\d+)\.?<\/b>\s+(.+)$/is.exec(line.trim());
+        if (!match || Number(match[1]) !== items.length + 1) {return undefined;}
+        items.push(`<li>${match[2]}</li>`);
+    }
+    return items.length ? `<ol>${items.join('')}</ol>` : undefined;
+}
 
 const openMetadataLinksInNewTabs = (html: string): string => {
     if (!html || typeof document === 'undefined') {return html;}
@@ -88,7 +129,7 @@ const MetadataBlock: React.FC<MetadataBlockProps> = ({ title, html, appearance }
     if (appearance === 'inline') {
         return (
             <section>
-                <InlineMetadataHeading>{title}</InlineMetadataHeading>
+                <Heading level={4} variant="title4">{title}</Heading>
                 {/* eslint-disable-next-line react/no-danger */}
                 <InlineMetadataBody dangerouslySetInnerHTML={{ __html: html }} />
             </section>
@@ -135,15 +176,22 @@ export const SearchbaseDrilldownGuidance: React.FC<SearchbaseDrilldownGuidancePr
 }) => {
     const [expanded, setExpanded] = React.useState(defaultExpanded);
     const guidanceId = React.useId();
-    const sanitized = React.useMemo(
-        () => ({
-            description: sanitizeMetadataHtml(metadata.description),
-            explanation: sanitizeMetadataHtml(metadata.explanation),
-            solution: sanitizeMetadataHtml(metadata.solution),
-            relatedInfo: sanitizeMetadataHtml(metadata.relatedInfo),
-            executionPlan: sanitizeMetadataHtml(metadata.executionPlan),
-        }),
-        [metadata]
+    const { sanitized, solutionTitle } = React.useMemo(
+        () => {
+            const actions = appearance === 'inline' && numberedGuidance(metadata.solution, true);
+            const steps = appearance === 'inline' && numberedGuidance(metadata.executionPlan, false);
+            return {
+                solutionTitle: actions ? 'Suggested actions' : 'Solution',
+                sanitized: {
+                    description: sanitizeMetadataHtml(metadata.description),
+                    explanation: sanitizeMetadataHtml(metadata.explanation),
+                    solution: sanitizeMetadataHtml(actions || metadata.solution),
+                    relatedInfo: sanitizeMetadataHtml(metadata.relatedInfo),
+                    executionPlan: sanitizeMetadataHtml(steps || metadata.executionPlan),
+                },
+            };
+        },
+        [metadata, appearance]
     );
     const sectionCount = Object.values(sanitized).filter(Boolean).length;
 
@@ -153,7 +201,7 @@ export const SearchbaseDrilldownGuidance: React.FC<SearchbaseDrilldownGuidancePr
         const sections = [
             ['Description', sanitized.description],
             ['Explanation', sanitized.explanation],
-            ['Solution', sanitized.solution],
+            [solutionTitle, sanitized.solution],
         ];
         const supplementary = [
             ['Related information', sanitized.relatedInfo],

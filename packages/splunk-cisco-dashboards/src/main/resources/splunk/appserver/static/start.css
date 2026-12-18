@@ -14,6 +14,16 @@ body {
     background: var(--scd-paper);
 }
 
+/* The wizard supplies its own heading from the first step. */
+.dashboard:has(#scd-setup-root) > .dashboard-header {
+    display: none !important;
+}
+
+.dashboard-layout-row-column:has(#scd-setup-root) {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
 .dashboard-body,
 .dashboard-row,
 .dashboard-cell,
@@ -176,6 +186,14 @@ body {
     margin: 0;
     font-size: 18px;
     line-height: 1.25;
+}
+
+#scd-setup-root .scd-setup__section > h2 {
+    color: var(--scd-setup-text);
+}
+
+#scd-setup-root .scd-setup__section > p:not(.scd-setup__eyebrow) {
+    color: var(--scd-setup-default);
 }
 
 .scd-setup__section-heading {
@@ -1499,7 +1517,7 @@ body {
 }
 
 /*
- * Guided six-step setup.
+ * Guided seven-step setup.
  *
  * The progress rail stays stable while each stage presents one decision. Raw
  * evidence, installed packages, and advanced guidance remain collapsed until
@@ -1645,8 +1663,8 @@ body {
 }
 
 #scd-setup-root .scd-setup__endpoint.is-finish:not(.is-complete) .scd-setup__endpoint-marker {
-    border-color: var(--scd-setup-warning-muted);
-    color: var(--scd-setup-warning);
+    border-color: var(--scd-setup-border-strong);
+    color: var(--scd-setup-muted);
 }
 
 #scd-setup-root .scd-setup__endpoint.is-complete .scd-setup__endpoint-marker {
@@ -1698,12 +1716,13 @@ body {
     height: 30px;
     flex: 0 0 30px;
     place-items: center;
-    border: 2px solid var(--scd-setup-border-strong);
+    border: 1px solid var(--scd-setup-border-strong);
     border-radius: 50%;
     background: var(--scd-setup-surface);
     color: var(--scd-setup-muted);
-    font-size: var(--sui-font-size-small, 12px);
-    font-weight: 800;
+    font-size: 16px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
 }
 
 #scd-setup-root .scd-setup__step-copy {
@@ -1713,7 +1732,7 @@ body {
     min-width: 0;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     border: 0;
     border-radius: 0;
     font-size: inherit;
@@ -1727,7 +1746,7 @@ body {
 
 #scd-setup-root .scd-setup__step-copy small {
     color: var(--scd-setup-subdued);
-    font-size: var(--sui-font-size-small, 12px);
+    font-size: 13px;
     line-height: 1.3;
 }
 
@@ -1764,21 +1783,22 @@ body {
 
 #scd-setup-root .scd-setup__step-copy strong {
     color: var(--scd-setup-muted);
-    font-size: 13px;
-    line-height: 1.25;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.3;
     white-space: normal;
 }
 
 #scd-setup-root .scd-setup__step-item.is-current .scd-setup__step-control {
     border-color: var(--scd-setup-accent);
     background: var(--scd-setup-selected);
-    box-shadow: inset 3px 0 0 var(--scd-setup-accent);
+    box-shadow: none;
 }
 
 #scd-setup-root .scd-setup__step-item.is-current .scd-setup__step-marker {
     border-color: var(--scd-setup-accent);
-    background: var(--scd-setup-surface);
-    color: var(--scd-setup-accent);
+    background: var(--scd-setup-accent);
+    color: var(--scd-setup-surface);
 }
 
 #scd-setup-root .scd-setup__step-item.is-current .scd-setup__step-copy strong,
@@ -2160,6 +2180,7 @@ body {
 
 .scd-setup__action-buttons {
     display: flex;
+    min-height: 36px;
     max-width: 100%;
     flex-wrap: wrap;
     align-items: center;
@@ -2242,8 +2263,8 @@ body {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    /* Steps 1–3 render before React mounts. Give their compatibility rail the
-     * same container-driven compact layout used by Steps 4–6 so switching
+    /* Steps 1–4 render before React mounts. Give their compatibility rail the
+     * same container-driven compact layout used by Steps 5–7 so switching
      * runtimes never changes the navigation from vertical to horizontal. */
     #scd-setup-root .scd-setup__sidebar:not(.scd-setup__sidebar--react) {
         display: grid;
@@ -2338,6 +2359,20 @@ body {
     #scd-setup-root .scd-setup__scan-controls,
     #scan-root .scd-setup__scan-controls {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Keep the shared wizard frame stable while each step scrolls inside it. */
+#scd-setup-root .scd-setup__shell {
+    height: calc(100dvh - 144px);
+    min-height: 0;
+    /* Keep focus-driven scrolling inside the content pane. */
+    overflow: clip;
+}
+
+@container setup-root (max-width: 1280px) {
+    #scd-setup-root .scd-setup__shell {
+        grid-template-rows: auto minmax(0, 1fr);
     }
 }
 
@@ -2461,8 +2496,7 @@ html.scd-setup-light-page body {
 }
 
 #scd-setup-root.scd-setup-theme-light .scd-setup__endpoint-marker,
-#scd-setup-root.scd-setup-theme-light .scd-setup__step-marker,
-#scd-setup-root.scd-setup-theme-light .scd-setup__step-control {
+#scd-setup-root.scd-setup-theme-light .scd-setup__step-marker {
     background: #ffffff;
 }
 
@@ -2687,4 +2721,28 @@ html.scd-setup-light-page body {
     #scd-setup-root .scd-setup__stage .scd-setup__brand {
         flex-direction: column;
     }
+}
+
+
+#scd-setup-root section.scd-setup__ask-ai {
+    width: min(76ch, 100%);
+    margin-inline: auto;
+}
+
+#scd-setup-root .scd-setup__sidebar {
+    overflow-y: auto;
+}
+
+#scd-setup-root .scd-setup__tuning-footer {
+    display: contents;
+}
+
+#scd-setup-root #scan-root {
+    min-height: 0;
+    width: min(1080px, 100%);
+    margin-inline: auto;
+}
+
+#scd-setup-root .scd-setup__content {
+    scrollbar-gutter: stable both-edges;
 }

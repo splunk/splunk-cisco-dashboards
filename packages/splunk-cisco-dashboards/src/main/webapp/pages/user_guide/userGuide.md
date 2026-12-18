@@ -1,7 +1,7 @@
 ---
 exportTitle: Splunk Secure Networking Essentials User Guide
 contentOwner: splunk-cisco-dashboards
-version: 1.1.10
+version: 1.1.20
 lastUpdated: December 2026
 ---
 <!-- Single source of truth for the in-product User Guide and release history. -->
@@ -12,6 +12,7 @@ Splunk Secure Networking Essentials provides Cisco-focused dashboards, configura
 
 Use the app to:
 
+- **Ask AI (Preview)** can suggest sourcetypes when you investigate a specific index, for example `Show all logs index=payments status=denied`. With Splunk MCP Server 2.2 and the `mcp_tool_execute` capability, up to 20 names from the selected time range can go to the configured model. Suggestions may include overlapping time buckets and do not restrict the search. Standard discovery continues if MCP is unavailable.
 - Review executive health, risk, experience, and operational signals in Insights Workspaces.
 - Investigate identity, infrastructure, segmentation, firewall, data-center, application, and workplace telemetry in Dashboard Studio views.
 - Open a panel's exact search and active time range in Splunk Search.
@@ -35,6 +36,26 @@ Use the app to:
 
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
+::: release Unreleased | Version 1.1.20
+
+- In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. The right-side map adjusts to the available space and moves below the tiles in narrow layouts. If you pan or zoom, resizing the panel keeps your chosen view. On smaller screens the panel can overlap part of the dashboard.
+- Administrators can approve several AI Toolkit connections and choose a default. Use the control below your message to switch models or reasoning levels. Switching connections starts a new chat after confirmation.
+- **Ask AI (Preview)** can suggest where to look based on the names of visible tiles and sections. A workspace summary cannot verify current values or how recently data arrived. Select a cited tile to find it on the dashboard and ask about its SPL. Open a tile’s menu and select **Ask AI about this tile** to start there.
+- Use the sun or moon next to the full-screen button to switch the workspace and the open assistant between light and dark mode.
+- In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.
+- All seven setup steps share a progress rail and footer. In the optional Ask AI step, expand **Setup instructions** to review connection permissions and Toolkit links. The instructions open automatically for first-time setup.
+- Improved text and input contrast in Ask AI setup when switching between light and dark mode.
+- Ask AI (Preview) can check shared saved searches, dashboards and populated field names for investigations. Expand **Sources and checks** to review the evidence. A supported calendar day in your request takes precedence over the workspace time picker for that draft.
+- Follow-ups for the same day can reuse recent source checks. Ask AI drafts handle the latest state per object, rankings within groups and follow-up limits more consistently.
+- New drafts use the **Custom** category, **Search** sub-category and **Ask AI** tag unless they cite a Searchbase source. Review these settings under **Classification** before saving.
+- Ask AI separates output fields, calculation steps and time-bucket details for supported charts. Inline SPL uses syntax highlighting. Search details now distinguish numbered actions and execution steps from search metadata. If the model cannot explain a supported split timechart, Ask AI can show a labeled summary from the selected SPL.
+- Ask AI explains time buckets and series columns for simple `timechart` searches with a `by` field. When you request `stats` or `timechart` in a draft, Ask AI omits conflicting aggregations from Searchbase examples.
+- **Ask AI (Preview)** keeps your existing Splunk AI Toolkit connection. Administrators can also connect directly to local Ollama or an approved OpenAI-compatible service without installing an AI app. Tile explanations distinguish automatic time buckets from fixed intervals.
+- Select a visible workspace tile to explain its SPL directly. You can stop a request and keep editing your question. Ask AI checks supported drafts for syntax and can request one correction. If the correction changes the initial search filters, you keep the original draft.
+- Ask AI now explains questions such as “What does this SPL return?” using the supplied SPL, the preceding draft, or the Searchbase search it just recommended. You can include a time range in the follow-up question.
+
+:::
+
 ::: release Release Notes | December 2026 - Version 1.1.10
 
 Dashboard Manager now preserves added and renamed tabs when you save a dashboard on Splunk Enterprise 9.4 or later.
@@ -43,7 +64,7 @@ Dashboard Manager now preserves added and renamed tabs when you save a dashboard
 
 ::: release Release Notes | December 2026 - Version 1.1.0
 
-- **Find searches and Ask AI (Preview):** Find existing Searchbase searches and add them to a workspace section. When an administrator enables an AI Toolkit model connection, authorized users can also explain, draft, and refine SPL from the same button. Open **Setup > Review packages > Set up Ask AI** to test and enable a connection.
+- **Find searches and Ask AI (Preview):** Find existing Searchbase searches and add them to a workspace section. When an administrator enables an AI Toolkit model connection, authorized users can also explain, draft, and refine SPL from the same button. Open **Setup > Review packages > Set up Ask AI (optional)** to test and enable a connection.
 - **Review Ask AI drafts in Search:** Review the draft SPL, then select **Open in Search** to run it with the workspace time range. For a single-aggregation `timechart` split by a field, the results have one column per returned series. The column names depend on the data.
 - **Workspace drilldowns:** Open a tile’s drilldown to view full-height results. Switch between named views when there are related searches, or open **Search guidance** for the active view. Returning to results restores your table sort and scroll position.
 - **Searchbase links:** Opening a saved search from the app starts at **Basic Information**.
@@ -501,16 +522,17 @@ Distributed and Splunk Cloud deployments must use their normal app-management pr
 
 ### Complete initial Setup
 
-Setup contains six stages:
+Setup contains seven stages:
 
 1. **Welcome:** review what Setup changes and start the guided flow.
 2. **Verify readiness:** check the Splunk environment and required capabilities.
 3. **Review packages:** confirm which supporting apps and add-ons are installed and enabled.
-4. **Configure data:** scan a bounded time range, review routing macro proposals, and choose the search-performance mode.
-5. **Tune CIM models:** run one bounded discovery search per CIM data model. Models backed by matching data are selected automatically; clear any allow list that you want to leave unchanged. You can select **Skip CIM tuning** when no model remains selected.
-6. **Review & finish:** compare current and proposed values, then select **Save changes and finish**. Setup persists every reviewed user-tunable app routing macro and matched CIM allow list to the owning app's local configuration, including definitions that currently match a shipped default. TA-owned Cisco DC Networking macros and the Cisco Enterprise Networking sourcetype allow-list macro remain outside this user-driven save path.
+4. **Set up Ask AI (optional):** test and enable a model connection, or select **Continue to Configure data** to skip this step. A successful test saves the connection immediately.
+5. **Configure data:** scan a bounded time range, review routing macro proposals, and choose the search-performance mode.
+6. **Tune CIM models:** run one bounded discovery search per CIM data model. Models backed by matching data are selected automatically; clear any allow list that you want to leave unchanged. You can select **Skip CIM tuning** when no model remains selected.
+7. **Review & finish:** compare current and proposed values, then select **Save changes and finish**. Setup persists every reviewed user-tunable app routing macro and matched CIM allow list to the owning app's local configuration, including definitions that currently match a shipped default. TA-owned Cisco DC Networking macros and the Cisco Enterprise Networking sourcetype allow-list macro remain outside this user-driven save path.
 
-Nothing is written until the final confirmation. Canceling Setup discards the draft plan.
+Routing and CIM changes are saved at final confirmation. Canceling Setup discards that draft.
 
 ### Upgrade the app
 
@@ -584,7 +606,7 @@ Primary app macros use definitions such as `index IN (network, security)`. CIM a
 
 CIM discovery is separate from source-type discovery because it evaluates each model's root CIM tags against the configured indexes before reading or changing saved allowlists. It runs one search per data model, allows two searches in flight, preserves completed results, reports progress, and allows cancellation. A slow or unavailable model therefore does not block all other models.
 
-Every model backed by matching data enters the Step 6 draft automatically. Clear a model only when you want its saved allow list to remain unchanged. Use a short range first; expand the range only when representative tagged data is missing.
+Every model backed by matching data enters the Step 7 draft automatically. Clear a model only when you want its saved allow list to remain unchanged. Use a short range first; expand the range only when representative tagged data is missing.
 
 ### Review acceleration
 
@@ -766,11 +788,44 @@ Workspace managers can publish a tile style from **Configure tile > Chart style 
 
 ### Find, draft, and save a search with Ask AI (Preview)
 
-Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. To enable model-backed conversations, an administrator opens **Setup > Review packages > Set up Ask AI**, enters the AI Toolkit connection name, and selects **Test and enable**. Users need access to that connection and the `apply_ai_commander_command` capability. Questions, recent replies, and selected search definitions go to the configured model. Searchbase matches remain available if the model is unavailable.
+Select **Ask AI** or **Find searches** in the workspace toolbar. The workspace stays interactive while the panel is open. On a narrow screen the panel can cover part of the workspace. Close the panel with the **X** or press Escape inside it. Reopen it to continue the same chat while you stay on the page.
 
-Ask a question, then send a follow-up to refine the draft. Expand **View draft SPL** to check the data source, fields, and calculation. **Validate SPL** checks syntax. For example, a host-wide memory metric includes other processes on the host. To measure Splunk itself, verify that the query selects Splunk process telemetry.
+For more room to read SPL, select **Widen** or drag the left edge of the panel. With a keyboard, tab to the resize handle and press the left arrow to widen the panel or the right arrow to narrow it. Select **Reset width** to return to the default. The panel fits smaller windows automatically and restores your preferred width when space allows. Ask AI and Find searches share your preferred workspace panel width in this browser.
 
-Select **Open in Search** to run the displayed SPL with the workspace time range. With write access, select **Add to Searchbase**, review the name, description, and SPL, and expand **Classification** to select a category and one of its sub-categories, or edit the tags. Select **Save to Searchbase** when ready. Splunk checks the syntax before saving. The confirmation names the saved search. Select **Open in Searchbase** to view its **Basic Information**. To place a saved match, choose a workspace section and select **Add for me** for this browser or **Add for everyone** for the shared layout if you manage that workspace.
+Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. To enable Ask AI, an administrator opens **Setup > Step 4 > Set up Ask AI (optional)** and selects one provider.
+
+- **Splunk AI Toolkit** is the default. In **AI Toolkit > Connections**, open **Edit permissions** for the connection, set sharing to **App**, grant **Read** to each intended role and save. In **Splunk Settings > Roles**, grant those roles the `apply_ai_commander_command` capability. In Step 4, choose the default connection. Use **Add connection** for each additional model or reasoning level configured as a separate connection in AI Toolkit. If the list is unavailable, enter the exact connection names. When Ask AI is off, administrators can also open **Set up Ask AI** from **Find searches**.
+- **Standalone AI** uses the app’s own connection. Select a model from the list. Administrators can test a connection. Other users need the `search` and `ssne_use_ask_ai` capabilities. No AI Toolkit installation is needed for this option.
+  - **Local Ollama** requires a running Ollama service on the Splunk Enterprise search head at `127.0.0.1:11434` with the chosen local model installed. In a cluster, provision each search head. A laptop running Ollama cannot serve a remote search head through this address.
+  - **OpenAI-compatible** requires a service supporting bearer authentication and HTTPS chat completions at `/v1/chat/completions` on port 443. An administrator sets `api_host` (lowercase public DNS hostname only) and `api_model` under `[model]` in the app’s local `ask_ai.conf`. In Splunk secure credential storage for this app, create an app-shared password with realm `ssne_ask_ai`, the hostname as username and the API token as password. Restrict credential access to administrators. Never put tokens in configuration files. Confirm outbound access and provider approval before testing. Direct connections are in Preview and have not been qualified on Splunk Cloud.
+  - If Splunk cannot find the Standalone AI endpoint after an install or upgrade, ask your administrator to check whether the search head needs a restart to load the new routes. Retry Step 4 after the routes are active.
+  - If a prior preview connection is unavailable, select and test an available provider. If the model stops responding, check the service and access, then retry. No automatic switch occurs.
+
+Select **Test and enable** to send a sample prompt to each selected connection. Settings apply to all workspaces only after every test succeeds. In Ask AI, use the picker below your message to choose an available connection. Confirming a switch clears earlier messages and drafts. Save any drafts you need first. Switching providers preserves the previous connection name. **Disable Ask AI** leaves **Find searches** available. You can also skip this step with **Continue to Configure data**.
+
+Expand **What Ask AI can see** to review the scope. Ask AI can send your question, recent conversation, workspace name, selected time range, tile and section names, the selected tile’s SPL, relevant Searchbase definitions, and selected index, sourcetype and field names to the selected model. It does not attach event results. Check your question and SPL for sensitive values. If the model is unavailable, you can still use matching Searchbase searches. Ask AI will not send your request to the other provider.
+
+Start with **What does this workspace show?** or ask which tiles cover a topic. Workspace summaries use up to 80 eligible tile names and their sections. They cannot tell you the latest values or whether a metric is healthy. Even when the time range ends at **Now**, check the latest event timestamp to see how recent the data is.
+
+Select a tile under **On this workspace** to focus it on the dashboard and use it for follow-up questions. A reference becomes unavailable if its tile is no longer visible.
+
+To explain a specific metric, select **Ask AI about this tile** from its menu or choose it from the list at the top of the panel. Only eligible Searchbase tiles on the current page of expanded sections appear. Select **Explain this tile** or type a question. Follow up with a request such as “Group this by site instead.”
+
+**Clear tile** removes the selected definition from future requests. **New chat** clears the conversation. **Stop** stops waiting and restores your question if you have not typed a new one. The provider may still complete the request.
+
+Expand **Search details** on a Searchbase match to read the description, explanation and guidance. Expand **Search metadata** for tags, the default visualization and the Search ID. If a model response is unavailable, Ask AI can describe supported single-measure time charts grouped by a field directly from their SPL. This summary does not run the search.
+
+For supported charts, review **Output fields** and **How it works** in the reply. If the reply defines the fields, expand **What the fields mean**. Expand **Time buckets and empty results** to check how Splunk handles gaps and fallback rows. Expand **Tile SPL** to compare the explanation with the original search.
+
+For an event investigation, include a source, an identifier and one calendar day. For example, ask “Show all logs for index=payments status=failed on 2026-12-05.” Ask AI checks a limited set of shared saved searches and dashboards visible to your role. It can run metadata searches and sample field names from up to 100 events in Splunk. Ask AI ignores empty fields when suggesting filters and keeps filters you specify explicitly. A follow-up in the same chat can reuse source and field names for up to one minute when the source and calendar day stay the same. It does not run the dashboard searches or send those dashboard definitions or sampled events to the model.
+
+Expand **Sources and checks** to review the source hints and sampled fields. A missing or empty field in a sample may have values in other events. Check that the suggested fields identify the intended objects. For rankings, verify the grouping and sort direction before using the results. When Ask AI uses a text match for an unconfirmed fabric, check the controller mapping before attributing events. Follow up with “Use apic_host=controller-1” if that is the mapped controller, or “Show across all fabrics” to compare the device across fabrics. Use **New chat** for an unrelated investigation.
+
+Ask AI checks supported draft syntax in Splunk without running the search. If Splunk rejects the syntax, Ask AI may send the question and draft to the same model once for correction. The corrected SPL must pass another syntax check. Always review the fields, filters and calculation before running a draft. A syntax check cannot confirm that the search answers your question.
+
+Expand **View draft SPL** to review the search. Use **Validate SPL** when available to check the syntax again. For example, a host-wide memory metric includes other processes on the host. To measure Splunk itself, verify that the query selects Splunk process telemetry.
+
+Select **Open in Search** to run the displayed SPL. For a dated investigation, check the day shown on the draft. It runs from midnight to the following midnight in your Splunk time zone. The timestamps stay in the SPL if you save it. Otherwise the workspace time picker applies unless the SPL specifies a time range. With write access, select **Add to Searchbase**, review the name, description, and SPL, and expand **Classification** to select a category and one of its sub-categories, or edit the tags. A draft can inherit the classification of its cited Searchbase source. Otherwise it starts with **Custom**, **Search** and the **Ask AI** tag. Select **Save to Searchbase** when ready. Splunk checks the syntax before saving. The confirmation names the saved search. Select **Open in Searchbase** to view its **Basic Information**. To place a saved match, choose a workspace section and select **Add for me** for this browser or **Add for everyone** for the shared layout if you manage that workspace.
 
 ### Configure the Signal Rail
 

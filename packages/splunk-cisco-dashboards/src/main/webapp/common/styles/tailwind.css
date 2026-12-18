@@ -196,6 +196,26 @@ body.scd-overview-active .panel-body,
   background-image: none !important;
 }
 
+/* Share the lower-edge glow across the glass Signal Rail and section KPI tiles. */
+#scan-root .scd-overview-page[data-rail-glow='true'] [data-variant='one-cisco-glass'] .scd-signal-rail-item,
+#scan-root .scd-overview-page[data-tile-glow='true'] .scd-workspace-kpi-tile {
+  background-image:
+    radial-gradient(ellipse 34% 47% at 26% 112%, color-mix(in srgb, var(--scd-c3-orange) var(--scd-kpi-glow-strength, 60%), transparent), transparent),
+    radial-gradient(ellipse 43% 54% at 56% 112%, color-mix(in srgb, var(--scd-c3-lavender) var(--scd-kpi-glow-strength, 60%), transparent), transparent),
+    radial-gradient(ellipse 43% 48% at 86% 110%, color-mix(in srgb, var(--scd-c3-cyan-bright) var(--scd-kpi-glow-strength, 60%), transparent), transparent);
+}
+
+#scan-root .scd-overview-page[data-color-scheme='light'] {
+  --scd-kpi-glow-strength: 36%;
+}
+
+@media (forced-colors: active), (prefers-reduced-transparency: reduce) {
+  #scan-root .scd-overview-page[data-rail-glow='true'] [data-variant='one-cisco-glass'] .scd-signal-rail-item,
+  #scan-root .scd-overview-page[data-tile-glow='true'] .scd-workspace-kpi-tile {
+    background-image: none;
+  }
+}
+
 /* Dense investigation content uses solid theme surfaces. */
 .scd-workspace-modal-surface,
 [data-app-color-scheme='dark'] .scd-workspace-modal-surface {
@@ -216,12 +236,66 @@ body.scd-overview-active .panel-body,
 }
 
 
+/* The dock shares the workspace height and stays outside dashboard exports.
+ * Measure available dashboard space after Splunk navigation and the dock. */
+#scan-root .scd-assistant-layout {
+  display: flex;
+  position: relative;
+  min-width: 0;
+  container: workspace-shell / inline-size;
+}
+
+#scan-root .scd-assistant-slot {
+  flex: none;
+  height: 100%;
+}
+
+#scan-root .scd-assistant-layout > .scd-overview-page {
+  container: workspace-content / inline-size;
+  flex: 1 1 auto;
+}
+
+/* When a row no longer fits, balance the cards instead of leaving one
+ * stranded. Each card needs 180px and the grid has a 12px gap. */
+@container workspace-content (564px <= width < 1140px) {
+  #scan-root .scd-signal-rail-grid[data-count="6"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container workspace-content (564px <= width < 948px) {
+  #scan-root .scd-signal-rail-grid[data-count="5"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+#scan-root [data-workspace-tile]:focus {
+  outline: 2px solid var(--sui-focus-color);
+  outline-offset: -2px;
+}
+
+/* On a tablet, keep the dock usable without squeezing the dashboard or
+ * placing a backdrop over the remainder of the page. */
+@container workspace-shell (width < 1100px) {
+  #scan-root .scd-assistant-slot:not(:empty) {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 1;
+  }
+}
+
 /* Preserve the page title and primary time/refresh actions before secondary
  * layout controls at narrower desktop widths. Every hidden option remains
  * available from the dashboard actions menu. */
-@media (max-width: 1279px) {
+@container workspace-content (width < 1160px) {
   #scan-root .scd-header-map-layout,
   #scan-root .scd-header-refresh-rate {
+    display: none;
+  }
+}
+
+@container workspace-content (width < 840px) {
+  #scan-root .scd-header-app-version {
     display: none;
   }
 }
@@ -292,17 +366,20 @@ body.scd-overview-active .panel-body,
   padding: 0 !important;
 }
 
-/*
- * Overview has enough room for the right-side map before Tailwind's
- * stock xl breakpoint. Keeping the split active down to ~1120px makes
- * MacBook-width browser windows resize more predictably.
- */
-@media (min-width: 1120px) {
+/* The original 1120px window leaves about 952px after Splunk navigation
+ * and gutters. Measure the available workspace so resizing Ask AI can stack
+ * the map. Size containment must switch with the split, never the viewport. */
+@container workspace-content (width >= 952px) {
   #scan-root .scd-overview-split[data-map-position="right"] {
     flex-direction: row;
   }
 
   #scan-root .scd-overview-metrics[data-map-position="right"] {
+    /* Let the map and its footer set row height, not the sum of all tiles. */
+    contain: size;
+    /* Anchor absolute accessibility labels inside the scrolling column.
+     * Otherwise their static positions extend the outer map scroller. */
+    position: relative;
     flex-shrink: 0;
     width: var(--scd-left-pct);
   }

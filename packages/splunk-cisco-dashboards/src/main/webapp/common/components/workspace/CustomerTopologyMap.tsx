@@ -80,6 +80,7 @@ import {
   MAX_CUSTOMER_TOPOLOGY_SITE_ALIASES,
   MAX_CUSTOMER_TOPOLOGY_SITES,
 } from "@/common/lib/customerTopologyBounds";
+import { observeTopologyViewport } from "@/common/lib/topologyViewport";
 import {
   readUserScopedStorageItem,
   userScopedStorageKey,
@@ -4852,7 +4853,13 @@ const MapFrame: React.FC<MapFrameProps> = ({ topology, autoFitSites }) => {
     topology.map.minZoom,
   );
   const [[minLat, minLng], [maxLat, maxLng]] = effectiveBounds;
-  const lastAutoFitSitesKeyRef = useRef<string | null>(null);
+  const points = validTopologySites(autoFitSites ?? []);
+  const latitudes = points.map((site) => site.lat);
+  const longitudes = points.map((site) => site.lng);
+  const south = Math.min(...latitudes);
+  const north = Math.max(...latitudes);
+  const west = Math.min(...longitudes);
+  const east = Math.max(...longitudes);
 
   // Track the last view we *programmatically* set so subsequent renders
   // that re-derive the same center/zoom don't fight the user's manual
@@ -4890,84 +4897,20 @@ const MapFrame: React.FC<MapFrameProps> = ({ topology, autoFitSites }) => {
   }, [centerLat, centerLng, map, zoom]);
 
   useEffect(() => {
-    const container = map.getContainer();
-    let animationFrame = 0;
-    let lastWidth = 0;
-    let lastHeight = 0;
-
-    const invalidate = () => {
-      animationFrame = 0;
-      const rect = container.getBoundingClientRect();
-      const width = Math.round(rect.width);
-      const height = Math.round(rect.height);
-      if (width === lastWidth && height === lastHeight) {
-        return;
-      }
-      lastWidth = width;
-      lastHeight = height;
-      map.invalidateSize({
-        animate: false,
-        pan: false,
-        debounceMoveend: true,
-      });
-    };
-
-    const scheduleInvalidate = () => {
-      if (animationFrame) {
-        return;
-      }
-      animationFrame = window.requestAnimationFrame(invalidate);
-    };
-
-    scheduleInvalidate();
-    const observer = new ResizeObserver(scheduleInvalidate);
-    observer.observe(container);
-    return () => {
-      if (animationFrame) {window.cancelAnimationFrame(animationFrame);}
-      observer.disconnect();
-    };
-  }, [map]);
-
-  useEffect(() => {
-    map.setMinZoom(effectiveMinZoom);
-    if (map.getZoom() < effectiveMinZoom) {
-      map.setZoom(effectiveMinZoom, { animate: false });
-    }
-  }, [effectiveMinZoom, map]);
-
-  useEffect(() => {
     const nextBounds = L.latLngBounds([minLat, minLng], [maxLat, maxLng]);
     if (nextBounds.isValid()) {
       map.setMaxBounds(nextBounds);
     }
   }, [map, minLat, minLng, maxLat, maxLng]);
 
+  // Re-arm automatic fitting only when the geographic extent changes.
+  // Telemetry updates alone must leave a manually panned or zoomed view alone.
   useEffect(() => {
-    if (!autoFitSites || autoFitSites.length === 0) {
-        return;
-    }
-    const usable = validTopologySites(autoFitSites);
-    if (usable.length === 0) {
-        return;
-    }
-    // Fit once per coordinate set so asynchronously arriving sites are included
-    // without refitting on ordinary renders or fighting subsequent user navigation.
-    const sitesKey = usable
-      .map((site) => `${site.id}:${site.lat}:${site.lng}`)
-      .sort()
-      .join("|");
-    if (lastAutoFitSitesKeyRef.current === sitesKey) {
-        return;
-    }
-    const bounds = L.latLngBounds(
-      usable.map((site) => [site.lat, site.lng] as [number, number]),
-    );
-    if (!bounds.isValid()) {
-        return;
-    }
-    map.fitBounds(bounds, { padding: [48, 48], animate: false, maxZoom: 9 });
-    lastAutoFitSitesKeyRef.current = sitesKey;
-  }, [autoFitSites, map]);
+    const bounds = Number.isFinite(south)
+      ? L.latLngBounds([south, west], [north, east])
+      : undefined;
+    return observeTopologyViewport(map, effectiveMinZoom, bounds);
+  }, [map, effectiveMinZoom, south, west, north, east]);
 
   return null;
 };
@@ -6899,7 +6842,8 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
     resolvedTopology.map.minZoom,
   );
   const resolvedSiteSpread = topologySiteSpread(resolvedTopology.sites);
-  const shouldAutoFitGlobalTopology =
+  const shouldAutoFitSites =
+    activeTopology.sites.length === 0 ||
     resolvedTopology.map.fitSitesOnLoad === true ||
     resolvedSiteSpread.latSpan > 45 ||
     resolvedSiteSpread.lngSpan > 120;
@@ -7286,6 +7230,8 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
           maxBounds={bounds}
           maxBoundsViscosity={0.85}
           minZoom={effectiveMinZoom}
+          trackResize={false}
+          zoomSnap={shouldAutoFitSites ? 0.25 : 1}
           maxZoom={resolvedTopology.map.maxZoom}
           style={{ height: "100%", width: "100%" }}
           zoomControl={false}
@@ -7295,9 +7241,7 @@ export const CustomerTopologyMap: React.FC<CustomerTopologyMapProps> = ({
         >
           <MapFrame
             topology={resolvedTopology}
-            autoFitSites={
-              shouldAutoFitGlobalTopology || activeTopology.sites.length === 0 ? resolvedTopology.sites : undefined
-            }
+            autoFitSites={shouldAutoFitSites ? resolvedTopology.sites : undefined}
           />
           <MapViewCapture onViewChange={updateCurrentMapView} />
           <MapClickCapture

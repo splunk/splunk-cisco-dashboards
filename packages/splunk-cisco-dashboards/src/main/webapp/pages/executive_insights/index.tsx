@@ -73,7 +73,7 @@ import {
 } from "../dashboardbuilder/aiCanvasIntegration";
 import AskAi from "@/common/components/AskAi";
 import { WORKSPACE_ADD_HELP } from "@/common/components/workspace/workspaceAddHelp";
-import { Activity, RefreshCw, Download, Keyboard, RotateCcw, Settings2, Edit3, Upload, X, CheckCircle2, ChevronDown, AlertCircle, ClipboardCheck, ArrowRight, ArrowUp, ArrowDown, ArrowUpDown, Search, Shield, ShieldKeyhole, Plus, Eye, EyeOff, Trash2, PanelBottom, PanelRight, PanelRightClose, PanelTop, Sparkles, Globe, FingerprintNodes, ServerBrackets, GlobeDivision, ColumnArrowsLeftRight, RobotFaceSparkle, Servers, NodeModel, WallBricks, RobotFaceWrench, Building2, Maximize2, Minimize2, type SuiIcon } from "@/common/icons/SuiIcon";
+import { Activity, RefreshCw, Download, Keyboard, RotateCcw, Settings2, Edit3, Upload, X, CheckCircle2, ChevronDown, AlertCircle, ClipboardCheck, ArrowRight, ArrowUp, ArrowDown, ArrowUpDown, Search, Shield, ShieldKeyhole, Plus, Eye, EyeOff, Trash2, PanelBottom, PanelRight, PanelRightClose, PanelTop, Sparkles, Globe, FingerprintNodes, ServerBrackets, GlobeDivision, ColumnArrowsLeftRight, RobotFaceSparkle, Servers, NodeModel, WallBricks, RobotFaceWrench, Building2, Maximize2, Minimize2, Sun, Moon, type SuiIcon } from "@/common/icons/SuiIcon";
 import { useAppThemeControls } from "@/common/theme/AppThemeProvider";
 import AppearanceMenuItems from "@/common/components/AppearanceMenuItems";
 import { secureNetworkingEssentialsCatalogUrl } from "@/common/lib/appCatalogUrl";
@@ -182,6 +182,7 @@ import {
   sectionIdsForWorkspace,
   toWorkspaceDefinitionInput,
   userScopedStorageKey,
+  workspaceStorageKey,
   type InsightsWorkspace,
   type WorkspaceId,
   type WorkspaceSourceId,
@@ -221,6 +222,11 @@ import {
   saveFactoryTileConfig,
 } from "@/common/services/searchbaseTileConfigService";
 import { useInsightsWorkspacePermissions } from "@/common/hooks/useInsightsWorkspacePermissions";
+import {
+  MAX_METRICS_SHARE as SPLIT_MAX,
+  MIN_METRICS_SHARE as SPLIT_MIN,
+  maxMetricsShare,
+} from "@/common/lib/topologyViewport";
 import { cn } from "@/common/lib/utils";
 
 // =============================================================================
@@ -2632,6 +2638,35 @@ interface InsightsWorkspaceRuntimeProps {
   ) => void;
 }
 
+function useKpiGlow(workspaceId: WorkspaceId, surface: "rail" | "tiles") {
+  const key = workspaceStorageKey(`scd.kpiGlow.${surface}`, workspaceId);
+  const read = useCallback(() => {
+    try {
+      return window.localStorage.getItem(key) === "on";
+    } catch {
+      return false;
+    }
+  }, [key]);
+  const [enabled, setEnabled] = useState(read);
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key === key || event.key === null) {setEnabled(read());}
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [key, read]);
+  const update = useCallback((next: boolean) => {
+    setEnabled(next);
+    try {
+      if (next) {window.localStorage.setItem(key, "on");}
+      else {window.localStorage.removeItem(key);}
+    } catch {
+      // The choice still applies to the current view when storage is unavailable.
+    }
+  }, [key]);
+  return [enabled, update] as const;
+}
+
 const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   workspace: insightsWorkspace,
   workspaces,
@@ -2645,7 +2680,11 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   // ------------------------------ Theme ------------------------------
   const { inputBorderWidth, inputHeight, spacingSmall, spacingXSmall } =
     useSplunkTheme();
-  const { colorScheme, canChooseColorScheme } = useAppThemeControls();
+  const { colorScheme, canChooseColorScheme, setColorScheme } = useAppThemeControls();
+  const nextScheme = colorScheme === "dark" ? "light" : "dark";
+  const [assistantDock, setAssistantDock] = useState<HTMLDivElement | null>(null);
+  const [assistantReady, setAssistantReady] = useState(false);
+  const [tileRequest, setTileRequest] = useState<{ id: string; trigger: HTMLElement | null }>();
   const tilePagerHeight =
     Number.parseFloat(inputHeight) +
     Number.parseFloat(spacingXSmall) * 2 +
@@ -3220,6 +3259,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     setConcurrency: setSearchConcurrency,
     reset: resetSearchConcurrency,
   } = usePersistedSearchConcurrency(insightsWorkspace.id);
+  const [railGlow, setRailGlow] = useKpiGlow(insightsWorkspace.id, "rail");
+  const [tileGlow, setTileGlow] = useKpiGlow(insightsWorkspace.id, "tiles");
   const [focusedSection, setFocusedSection] = useState<SectionId | null>(null);
   const [sectionTilePages, setSectionTilePages] = useState<
     Partial<Record<SectionId, number>>
@@ -3670,39 +3711,14 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   const isVerticalSplit = mapVisible && mapPosition !== "right";
 
   // ------------------------------ Layout split (tiles ↔ map) ------------------------------
-  // Percentage of the container allocated to the tile column,
-  // regardless of layout mode. In `right` mode the splitter is the
-  // thin vertical handle between the two side-by-side columns — drag
-  // it left to widen the map, right to widen the tiles. In `below` /
-  // `above` modes the same percentage controls vertical share: drag
-  // the horizontal handle up/down to rebalance heights. (In `above`
-  // mode the axis is inverted because tiles sit at the visual bottom
-  // — see `onMove` below.) Default 58.33% matches the previous fixed
-  // 7-of-12 grid so the page boots identically until the user
-  // reaches for the handle. Persisted to localStorage so the
-  // operator's preference survives reloads.
-  //
-  // Clamped 35–80% to keep both columns usable: below 35% and the
-  // tiles can't even fit one row of headlines without truncating;
-  // above 80% and the map collapses to a slim band that's hard to
-  // read region labels on. The same range applies vertically — at
-  // 35% map (= 65% tiles) the map height drops to ~280px on a
-  // standard 1080p display, which is the bottom of "still useful".
-  //
-  // Default 66.67% (Build 83): metrics get 2/3 of the width, map
-  // gets 1/3. Pairs with the shared workspace default of `right` to put the
-  // headline KPI rails on the left and the topology map as the
-  // anchor visual on the right at boot. Earlier revisions used
-  // 58.33% (= 7/12, matching the legacy fixed grid), but that left
-  // the map column too wide for an exec view where the metrics are
-  // the primary read.
+  // The stored percentage sets tile width for a right-side map and
+  // tile height for an above/below map. Only the live right-side layout
+  // needs an additional bound as the dashboard and Ask AI change width.
   const SPLIT_KEY = userScopedStorageKey(
     `scd_overview_split_pct.${insightsWorkspace.id}`,
   );
   const SPLIT_DEFAULT = 66.67;
-  const SPLIT_MIN = 35;
-  const SPLIT_MAX = 80;
-  const [leftPct, setLeftPct] = useState<number>(() => {
+  const [preferredLeftPct, setLeftPct] = useState<number>(() => {
     if (typeof window === "undefined") {
         return SPLIT_DEFAULT;
     }
@@ -3722,19 +3738,33 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         return;
     }
     try {
-      window.localStorage.setItem(SPLIT_KEY, String(leftPct));
+      window.localStorage.setItem(SPLIT_KEY, String(preferredLeftPct));
     } catch {
       // localStorage may be disabled (private mode / quota); the
       // split still works for the session, we just can't
       // persist it. No-op rather than spamming console.errors.
     }
-  }, [SPLIT_KEY, leftPct]);
+  }, [SPLIT_KEY, preferredLeftPct]);
 
   // While the splitter is being dragged, every mousemove updates the
   // percentage. We keep the handler attached to the window (not the
   // splitter element) so the drag survives the cursor leaving the
   // 4px-wide handle — same UX pattern as VS Code panel resizers.
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
+  const [rightSplitLimit, setRightSplitLimit] = useState(SPLIT_MAX);
+  useLayoutEffect(() => {
+    const split = splitContainerRef.current;
+    if (!split || activeMapPosition !== "right") {
+      return undefined;
+    }
+    const measure = () => setRightSplitLimit(maxMetricsShare(split.clientWidth));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(split);
+    return () => observer.disconnect();
+  }, [activeMapPosition]);
+  const splitLimit = activeMapPosition === "right" ? rightSplitLimit : SPLIT_MAX;
+  const leftPct = Math.min(preferredLeftPct, splitLimit);
   const [dragging, setDragging] = useState(false);
   const beginDrag = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -3769,7 +3799,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         const rawPct = ((ev.clientY - rect.top) / rect.height) * 100;
         pct = mapPosition === "above" ? 100 - rawPct : rawPct;
       }
-      const clamped = Math.max(SPLIT_MIN, Math.min(SPLIT_MAX, pct));
+      const clamped = Math.max(SPLIT_MIN, Math.min(splitLimit, pct));
       setLeftPct(clamped);
     };
     const onUp = () => setDragging(false);
@@ -3791,7 +3821,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
       document.body.style.cursor = prevCursor;
       document.body.style.userSelect = prevUserSelect;
     };
-  }, [dragging, mapPosition, isVerticalSplit]);
+  }, [dragging, mapPosition, isVerticalSplit, splitLimit]);
   // Keyboard nudge: arrow keys ±1, Shift+arrow ±5. Double-click
   // restores the default split. Both make the handle keyboard- and
   // touch-friendly without hijacking page-level shortcuts.
@@ -3809,11 +3839,11 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   const onSplitterKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       const step = e.shiftKey ? 5 : 1;
-      const clamp = (p: number) => Math.max(SPLIT_MIN, Math.min(SPLIT_MAX, p));
+      const clamp = (p: number) => Math.max(SPLIT_MIN, Math.min(splitLimit, p));
       if (mapPosition === "right") {
         if (e.key === "ArrowLeft") {
           e.preventDefault();
-          setLeftPct((p) => clamp(p - step));
+          setLeftPct((p) => clamp(Math.min(p, splitLimit) - step));
         } else if (e.key === "ArrowRight") {
           e.preventDefault();
           setLeftPct((p) => clamp(p + step));
@@ -3834,10 +3864,10 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         setLeftPct(SPLIT_MIN);
       } else if (e.key === "End") {
         e.preventDefault();
-        setLeftPct(SPLIT_MAX);
+        setLeftPct(splitLimit);
       }
     },
-    [SPLIT_MIN, SPLIT_MAX, mapPosition],
+    [splitLimit, mapPosition],
   );
   const resetSplit = useCallback(() => setLeftPct(SPLIT_DEFAULT), []);
   const verticalMapMinHeight = compactDensity
@@ -4475,6 +4505,37 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     >;
   }, [insightsWorkspace, sectionTitles]);
 
+  // Share visible labels for navigation and only the selected definition
+  // for explanations. Values and event results stay out of model requests.
+  const assistantPanels = useMemo(() => {
+    if (isDrilldownOpen || !runtimeSearchbaseById || !runtimeSearchbaseByName) {return [];}
+    // The visible IDs follow the user's section, page and tile ordering.
+    const byId = new Map(renderMetricConfig.map(cfg => [cfg.id, cfg]));
+    return Array.from(visibleMetricIds).flatMap((id) => {
+      const cfg = byId.get(id);
+      if (!cfg ||
+          (focusedSection ? focusedSection !== cfg.section : collapsedSections[cfg.section])) {return [];}
+      const record = resolveSearchbaseRecordForConfig(cfg, runtimeSearchbaseById, runtimeSearchbaseByName);
+      if (!record?.search.trim() || record.searchHidden || record.searchInternal ||
+          /^\s*\|?\s*makeresults\b/i.test(record.search)) {return [];}
+      return [{
+        id: cfg.id,
+        title: cfg.label || record.searchName,
+        section: effectiveSectionMeta[cfg.section]?.title || cfg.section,
+        spl: record.search,
+      }];
+    });
+  }, [renderMetricConfig, visibleMetricIds, runtimeSearchbaseById, runtimeSearchbaseByName, effectiveSectionMeta, collapsedSections, focusedSection, isDrilldownOpen]);
+
+  const revealAssistantTile = (id: string) => {
+    const tile = Array.from(exportRef.current?.querySelectorAll<HTMLElement>("[data-workspace-tile]") ?? [])
+      .find((element) => element.dataset.workspaceTile === id);
+    if (!tile) {return false;}
+    tile.scrollIntoView({ block: "center", inline: "nearest" });
+    tile.focus({ preventScroll: true });
+    return true;
+  };
+
   const addTilePickerState = useMemo(() => {
     const pickerSection = addTileSection ?? lastAddTileSection;
     if (!pickerSection) {
@@ -4839,6 +4900,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     setSectionTilePages({});
     setShowAllTileSections({});
     resetSearchConcurrency();
+    setRailGlow(false);
+    setTileGlow(false);
     setLeftPct(SPLIT_DEFAULT);
     setMapPosition(insightsWorkspace.mapPosition);
     setMapVisible(insightsWorkspace.mapVisible);
@@ -4871,6 +4934,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     resetAllSectionPresentation,
     resetAllSectionTileOrder,
     resetSearchConcurrency,
+    setRailGlow,
+    setTileGlow,
     SPLIT_KEY,
     SPLIT_DEFAULT,
     setLeftPct,
@@ -5190,19 +5255,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   }, [closeHelp, helpOpen]);
 
   // ------------------------------ Render ------------------------------
-  let mapLayoutClass;
-  if (mapVisible) {
-    if (mapPosition === "right") {
-      mapLayoutClass = "flex-col xl:flex-row";
-    } else if (mapPosition === "above") {
-      mapLayoutClass = "flex-col-reverse";
-    } else {
-      mapLayoutClass = "flex-col";
-    }
-  } else {
-    mapLayoutClass = "flex-col";
-  }
+  const mapLayoutClass = activeMapPosition === "above" ? "flex-col-reverse" : "flex-col";
   return (
+    <div className="scd-assistant-layout" style={dashboardShellStyle}>
     <div
       ref={exportRef}
       style={dashboardShellStyle}
@@ -5214,6 +5269,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         "scd-one-cisco-spotlight-canvas sui-bg-page sui-color-default",
       )}
       data-color-scheme={colorScheme}
+      data-rail-glow={railGlow || undefined}
+      data-tile-glow={tileGlow || undefined}
     >
       {workspaceError && (
         <Message type="error" role="alert" onRequestRemove={() => setWorkspaceError(undefined)}>
@@ -5351,6 +5408,11 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             showLabel
             context={effectiveTitle}
             contextId={insightsWorkspace.id}
+            dock={assistantDock}
+            onReady={setAssistantReady}
+            tileRequest={tileRequest}
+            onReveal={revealAssistantTile}
+            panels={assistantPanels}
             range={timeRange}
             canManageWorkspace={canManageWorkspaceConfig}
             destinations={insightsWorkspace.sections.map(({ id, title }) => ({
@@ -5423,6 +5485,15 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             }
             onClick={togglePresentationMode}
           />
+          {canChooseColorScheme && (
+            <Button
+              appearance="subtle"
+              hideLabel
+              label={`Switch to ${nextScheme} mode`}
+              icon={colorScheme === "dark" ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+              onClick={() => setColorScheme(nextScheme)}
+            />
+          )}
           <Button
             appearance="subtle"
             className="scd-header-app-version"
@@ -5555,6 +5626,15 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
               {canChooseColorScheme && (
                 <AppearanceMenuItems onSelect={() => closeHeaderActions()} />
               )}
+              <Menu.Heading>KPI glow</Menu.Heading>
+              <Menu.Item selectable selectableAppearance="checkbox" selected={railGlow}
+                onClick={() => {setRailGlow(!railGlow); closeHeaderActions();}}>
+                Signal Rail glass cards
+              </Menu.Item>
+              <Menu.Item selectable selectableAppearance="checkbox" selected={tileGlow}
+                onClick={() => {setTileGlow(!tileGlow); closeHeaderActions();}}>
+                Section KPI tiles
+              </Menu.Item>
               {overrideCount > 0 && (
                 <Menu.Item
                   description={`${overrideCount} customised`}
@@ -5604,6 +5684,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 startAdornment={<Keyboard aria-hidden="true" />}
               >
                 Keyboard shortcuts
+              </Menu.Item>
+              <Menu.Item to={appCatalogUrl} openInNewContext onClick={() => closeHeaderActions()}>
+                App details and upgrades · {APP_VERSION_LABEL}
               </Menu.Item>
             </Menu>
           </Dropdown>
@@ -5713,11 +5796,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 cards from touching the chrome border) and the splitter
                 drives column widths from there.
 
-                Below ~1120px the layout collapses to a single stacked
-                column so the splitter never strands the map or tiles in
-                a slim phone-sized strip. The exact breakpoint lives in
-                tailwind.css because it sits between Tailwind's stock lg
-                and xl stops. */}
+                Right-side layout is controlled by the width available after
+                navigation and the assistant, in the workspace container query. */}
       <main
         className="scd-overview-drilldown-stage w-full flex-1 overflow-hidden"
         data-workspace-drilldown-open={activeDetailTable !== null}
@@ -5732,22 +5812,6 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             ref={splitContainerRef}
             data-map-position={activeMapPosition}
             className={cn(
-              // Map placement is now operator-configurable. Three
-              // modes are wired to the segmented control in the
-              // map card header (default `below`):
-              //   • right  — original split-pane behaviour, side-
-              //              by-side at xl+, stacked below on
-              //              smaller widths. Drag splitter to
-              //              rebalance.
-              //   • below  — tiles on top, map below. No
-              //              breakpoint switch — same layout at
-              //              every width.
-              //   • above  — same as below but with the column
-              //              order reversed so the map sits on
-              //              top. Uses `flex-col-reverse` rather
-              //              than rearranging the JSX so the
-              //              splitter logic stays attached to
-              //              its sibling.
               // Fill the viewport when content is short, but allow the split
               // row to grow to the map and KPI cards' natural height.
               "scd-overview-split flex gap-2 min-h-full relative",
@@ -5755,39 +5819,10 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             )}
             style={splitStyle}
           >
-            {/* Left column — configurable metric sections.
-                          In right mode at xl+ widths the column width is
-                          driven by the --scd-left-pct CSS variable, which
-                          the splitter updates on drag. In below/above modes
-                          the column is full-width and its *height* is
-                          driven by `leftPct` via an inline flex-basis (we
-                          can't reuse the CSS var because Tailwind's
-                          responsive variants don't conditionally swap
-                          width vs height cleanly). The map column then
-                          takes the remainder via `flex-1`, which gives
-                          the same drag-to-resize feel vertically as the
-                          existing right-mode splitter delivers
-                          horizontally. */}
-            <OverviewMetricsColumn
-              // overflow-y-auto: when the viewport is too short
-              // to fit visible sections at their min-h-[180px]
-              // floor (plus ticker + header +
-              // gap), the metric column scrolls vertically
-              // instead of squishing the chart canvases below
-              // readability. The map column keeps its own
-              // height so the topology stays anchor-visible.
-              // Below xl in `right` mode, the layout has
-              // already collapsed to a stacked column anyway,
-              // so this overflow rule applies in every mode.
-              // overflow-x-hidden prevents a horizontal
-              // scrollbar from showing up due to the cards'
-              // shadow bleed at narrow widths.
-              className={cn(
-                "scd-overview-metrics flex flex-col gap-3 min-h-0 min-w-0 w-full overflow-y-auto overflow-x-hidden",
-                mapVisible && mapPosition === "right"
-                  ? "xl:w-[var(--scd-left-pct)] xl:flex-shrink-0"
-                  : "",
-              )}
+            {/* In split view only the metric column scrolls when its sections
+                are taller than the map. Keep the column sizing in one place. */}
+            <div
+              className="scd-overview-metrics flex flex-col gap-3 min-h-0 min-w-0 w-full overflow-y-auto overflow-x-hidden"
               data-map-position={activeMapPosition}
               style={verticalMetricsStyle}
             >
@@ -6024,6 +6059,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                                 id={cfg.id}
                                 ariaLabel={cfg.label}
                                 tileAction={{
+                                  ask: assistantReady && assistantPanels.some(panel => panel.id === cfg.id)
+                                    ? (trigger) => setTileRequest({ id: cfg.id, trigger })
+                                    : undefined,
                                   kind: isLocalAddition ? "remove" : "hide",
                                   label: isLocalAddition
                                     ? `Remove ${cfg.label}`
@@ -6036,16 +6074,11 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                                         )
                                       : handleHideTileFromSection(cfg),
                                 }}
-                                className={
-                                  wrapTiles
-                                    ? cn(
-                                        "min-w-[240px] md:min-w-[250px]",
-                                        renderCompactHeight
-                                          ? "min-h-[124px]"
-                                          : "min-h-[148px]",
-                                      )
-                                    : undefined
-                                }
+                                className={cn(
+                                  "scd-workspace-kpi-tile",
+                                  wrapTiles && "min-w-[240px] md:min-w-[250px]",
+                                  wrapTiles && (renderCompactHeight ? "min-h-[124px]" : "min-h-[148px]"),
+                                )}
                               >
                                 <MetricCard
                                   cfg={cfg}
@@ -6095,7 +6128,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                   </DashboardSection>
                 );
               })}
-            </OverviewMetricsColumn>
+            </div>
 
             {/* The SUI-tokenized rule remains the interactive split control. */}
             {mapVisible && (
@@ -6106,40 +6139,27 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 aria-label="Resize tiles vs map"
                 aria-valuenow={Math.round(leftPct)}
                 aria-valuemin={SPLIT_MIN}
-                aria-valuemax={SPLIT_MAX}
+                aria-valuemax={splitLimit}
                 title="Drag to resize · arrows ±1% · double-click to reset"
                 onMouseDown={beginDrag}
                 onKeyDown={onSplitterKeyDown}
                 onDoubleClick={resetSplit}
                 className={cn(
                   "scd-overview-splitter focus:outline-none",
-                  // Right mode hides the splitter on sub-xl
-                  // widths because the layout collapses to a
-                  // single column there. Vertical modes
-                  // never collapse, so the splitter is
-                  // always visible in those.
-                  mapPosition === "right" && "hidden xl:block",
+                  mapPosition === "right" && "hidden",
                 )}
                 $horizontal={isVerticalSplit}
                 data-map-position={mapPosition}
               />
             )}
 
-            {/* Map column.
-                          right mode: width is the complement of leftPct
-                          on xl+, full width below xl. below/above modes:
-                          full width, height is the complement of leftPct
-                          because the tiles column carries an explicit
-                          flex-basis of leftPct% and the map fills the
-                          remainder via flex-1. Both columns set min-w-0
-                          so a long word in a metric label or a wide map
-                          tile can't blow the column wider than its
-                          share. */}
+            {/* The map fills the remaining width in split view and the
+                remaining height in above/below layouts. */}
             {mapVisible && (
               <div
                 className={cn(
                   "scd-overview-map flex flex-col min-h-0 min-w-0 w-full",
-                  mapPosition === "right" ? "xl:flex-1" : "flex-1",
+                  mapPosition !== "right" && "flex-1",
                 )}
                 data-map-position={mapPosition}
                 data-map-height={mapHeightMode}
@@ -6639,6 +6659,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         onLayoutChange={setVisibleSections}
         onResetLayout={resetAllSectionLayout}
       />
+    </div>
+    <div ref={setAssistantDock} className="scd-assistant-slot" />
     </div>
   );
 };
@@ -7776,15 +7798,6 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
 // =============================================================================
 // Tiny KPI card under the map
 // =============================================================================
-
-const OverviewMetricsColumn = styled.div`
-  @media (width >= 1120px) {
-    &[data-map-position="right"] {
-      /* In split view, the map and its KPI cards set the row height. */
-      contain: size;
-    }
-  }
-`;
 
 const SplitSeparator = styled.hr<{ $horizontal: boolean }>`
   position: relative;
