@@ -1541,6 +1541,14 @@ function scdSetupTransition(root, renderStep) {
   root.querySelector("h1")?.focus({ preventScroll: true });
 }
 
+function scdSetupAiShortcut() {
+  return {
+    label: "Set up Ask AI",
+    secondary: true,
+    href: `${window.location.pathname}?setup=1&tool=ask-ai#ask-ai`,
+  };
+}
+
 function scdSetupRenderWelcomeStep(root) {
   scdSetupSetActiveStep(root, 1);
   scdSetupSetHeaderCopy(
@@ -1586,11 +1594,7 @@ function scdSetupRenderWelcomeStep(root) {
   scdSetupRenderActions(
     root,
     [
-      ...(root.scdSetupState?.configured ? [{
-        label: "Set up Ask AI",
-        secondary: true,
-        href: `${window.location.pathname}?setup=1&tool=ask-ai#ask-ai`,
-      }] : []),
+      ...(root.scdSetupState?.configured ? [scdSetupAiShortcut()] : []),
       {
         label: "Start setup",
         // eslint-disable-next-line no-use-before-define
@@ -2503,6 +2507,9 @@ function scdSetupLoad(root, configured) {
     ),
   );
   content.appendChild(loading);
+  if (configured) {
+    scdSetupRenderActions(root, [scdSetupAiShortcut()], "You can set up Ask AI without waiting for discovery.", true);
+  }
 
   Promise.all([
     scdSetupDiscoverCiscoData()

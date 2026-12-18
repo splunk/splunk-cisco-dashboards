@@ -2757,6 +2757,6 @@ html.scd-setup-light-page body {
 }
 
 /* Splunk Web and the setup wizard can use different color schemes. */
-#scd-setup-root.scd-setup-theme-light .scd-setup__ask-ai scd-ask-ai-setup p {
+#scd-setup-root[data-color-scheme] .scd-setup__ask-ai scd-ask-ai-setup p {
     color: var(--scd-setup-text);
 }

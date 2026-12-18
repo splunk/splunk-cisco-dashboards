@@ -837,6 +837,12 @@ test("configured AI shortcut skips discovery and cannot advance installation", (
   assert.doesNotMatch(direct, /scdSetupShowTuningStep/);
 });
 
-test("Ask AI uses the setup page foreground when the surrounding Splunk theme is dark", () => {
-  assert.match(styles, /#scd-setup-root\.scd-setup-theme-light \.scd-setup__ask-ai scd-ask-ai-setup p\s*\{\s*color: var\(--scd-setup-text\);/);
+test("Ask AI uses the setup page foreground in both themes, including after switching back", () => {
+  assert.match(styles, /#scd-setup-root\[data-color-scheme\] \.scd-setup__ask-ai scd-ask-ai-setup p\s*\{\s*color: var\(--scd-setup-text\);/);
+});
+
+test("only configured installs offer immediate AI setup during package discovery", () => {
+  const loading = bootstrap.slice(bootstrap.indexOf("function scdSetupLoad(root, configured)"), bootstrap.indexOf("function scdSetupRender(root, configured)"));
+  assert.match(loading, /if \(configured\) \{\s*scdSetupRenderActions\(root, \[scdSetupAiShortcut\(\)\]/);
+  assert.ok(loading.indexOf("scdSetupAiShortcut()") < loading.indexOf("scdSetupDiscoverCiscoData()"));
 });
