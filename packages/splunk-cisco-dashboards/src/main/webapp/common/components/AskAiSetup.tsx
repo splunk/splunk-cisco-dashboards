@@ -22,7 +22,7 @@ import {
 
 const SetupSurface = styled.div`
     display: grid;
-    gap: ${variables.spacingLarge};
+    gap: ${variables.spacingMedium};
     max-width: 100%;
     & section, & .ai-stack {
         min-width: 0;
@@ -53,16 +53,18 @@ const SetupSurface = styled.div`
     & p { margin: 0; line-height: ${variables.lineHeightNormal}; }
     & .ai-title { margin-inline-end: auto; }
     & form { min-width: 0; }
-    padding: ${variables.spacingLarge} 0;
+    & .ai-steps { overflow-x: auto; min-width: 0; }
+    /* The surrounding Splunk page applies its own paragraph color. */
+    #scd-setup-root & p { color: ${variables.contentColorDefault}; }
     & form {
         display: grid;
         gap: ${variables.spacingMedium};
     }
-    & ol {
+    & .ai-access-list {
         list-style: decimal;
         padding-inline-start: 1.5rem;
     }
-    & li + li { margin-top: ${variables.spacingMedium}; }
+    & .ai-access-list li + li { margin-top: ${variables.spacingMedium}; }
     & .ask-ai-actions {
         display: flex;
         flex-wrap: wrap;
@@ -71,7 +73,7 @@ const SetupSurface = styled.div`
     }
     color: ${variables.contentColorDefault};
 
-    & form > p, & #ask-ai-save-help, & li {
+    & form > p, & #ask-ai-save-help, & .ai-access-list li {
         color: ${variables.contentColorActive};
         font-size: max(1rem, 16px);
         line-height: 1.55;
@@ -307,7 +309,10 @@ export default function AskAiSetup() {
     };
     const closeWizard = () => {
         navigate('Setup', false);
-        requestAnimationFrame(() => (launch.current ?? panel.current)?.focus());
+        requestAnimationFrame(() => {
+            (launch.current ?? panel.current)?.focus({ preventScroll: true });
+            panel.current?.closest('.scd-setup__content')?.scrollTo({ top: 0 });
+        });
     };
     if (!settings) {
         return <SetupSurface>{error ? <Message type="error" role="alert">{error}</Message>
@@ -419,7 +424,7 @@ export default function AskAiSetup() {
         {toolkit ? <>
             <p>{settings.canUseToolkit ? 'You can run the AI Toolkit command.' : 'Your account needs permission to run the AI Toolkit command.'}
                 {' '}Each user also needs read access to the selected connection.</p>
-            <ol>
+            <ol className="ai-access-list">
                 <li>In AI Toolkit, open Connections → Edit permissions. Choose App sharing and grant Read to the intended roles.</li>
                 <li>In Splunk Settings → Roles, grant those roles <code>apply_ai_commander_command</code>.</li>
             </ol>
@@ -463,6 +468,7 @@ export default function AskAiSetup() {
     };
     const overview = <section>
         <div className="ask-ai-actions">
+            <AskAiIcon />
             <div className="ai-title">
                 <Heading level={2} variant="title2">{enabled ? <>Ask AI is enabled with {settings.provider === 'toolkit' ? 'AI Toolkit' : 'Standalone AI'} using <span className="ai-current">{saved[0]}</span>.</> : 'Set up Ask AI'}</Heading>
                 <p>{enabled ? 'Choose a model in Ask AI to change it for your chat.' : 'Connect a model now or skip this step and use Find searches.'}</p>
@@ -490,10 +496,6 @@ export default function AskAiSetup() {
     </section>;
 
     return <SetupSurface>
-        <div className="ask-ai-actions">
-            <AskAiIcon />
-            <Heading level={2} variant="title2">Ask AI setup</Heading>
-        </div>
         <TabBar aria-label="Ask AI sections" activeTabId={tab} autoActivate={false}
             onChange={(_, data) => { if (data.selectedTabId) {navigate(data.selectedTabId, false);} }}>
             {tabs.map(item => <TabBar.Tab key={item} id={`ai-tab-${item}`} tabId={item}
@@ -511,9 +513,11 @@ export default function AskAiSetup() {
                     {step !== 'Done' && !hosted && <Button label="Skip to advanced" disabled={busy} onClick={() => navigate('Connections')} />}
                     <Button label="Close wizard" appearance="subtle" disabled={busy} onClick={closeWizard} />
                 </div>
-                <StepBar activeStepId={stepIndex} aria-label="Connection steps">
-                    {steps.map((item, index) => <StepBar.Step key={item} stepId={index}>{item}</StepBar.Step>)}
-                </StepBar>
+                <div className="ai-steps">
+                    <StepBar activeStepId={stepIndex} aria-label="Connection steps">
+                        {steps.map((item, index) => <StepBar.Step key={item} stepId={index}>{item}</StepBar.Step>)}
+                    </StepBar>
+                </div>
                 {step === 'Welcome' && <>
                     <Heading level={3} variant="title3">Welcome to Ask AI</Heading>
                     <p>Choose a provider, review who has access, and run a first test. Your current settings stay in place until you finish.</p>

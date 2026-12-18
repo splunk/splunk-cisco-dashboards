@@ -2307,7 +2307,7 @@ function scdSetupRenderAskAiScreen(root, direct = false) {
   } else {
     scdSetupSetActiveStep(root, 4);
   }
-  scdSetupSetHeaderCopy(root, direct ? "Ask AI" : "Set up Ask AI (optional)", direct
+  scdSetupSetHeaderCopy(root, direct ? "Ask AI setup" : "Set up Ask AI (optional)", direct
     ? "Connect, authorize and test a model for your workspaces."
     : "Connect a model now or skip this step. You can return from your workspace.");
   const content = root.querySelector(".scd-setup__content");

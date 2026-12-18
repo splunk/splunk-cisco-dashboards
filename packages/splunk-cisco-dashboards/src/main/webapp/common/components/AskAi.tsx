@@ -125,7 +125,13 @@ const DrawerTitle = styled.div`
     overflow-wrap: anywhere;
 
     h2 { margin: 0; }
-    span { color: ${variables.contentColorMuted}; }
+    span {
+        display: block;
+        color: ${variables.contentColorMuted};
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
 `;
 
 const ChatComposer = styled.div`
@@ -153,7 +159,7 @@ const ModelChoice = styled.div`
     flex-wrap: wrap;
     gap: ${variables.spacingSmall};
     & > div { min-width: 0; }
-    & small { display: block; font-size: inherit; }
+    & small { display: block; font-size: inherit; color: ${variables.contentColorDefault}; }
     min-width: 0;
     max-width: 100%;
     margin-inline-end: auto;
@@ -482,7 +488,7 @@ function SearchDrawer({ open, close, trigger, title, context, children, dock, pa
         {dock && <AskAiIcon />}
         <DrawerTitle>
             <Heading level={2} variant="title3" elementRef={headingRef} tabIndex={-1}>{title}</Heading>
-            <span id={description}>{context}</span>
+            <span id={description} title={context}>{context}</span>
         </DrawerTitle>
         {headerAction}
         {canResize && <Button appearance="subtle"
@@ -1285,14 +1291,14 @@ export default function AskAi({
         >
             <ControlGroup hideLabel={Boolean(dock && canAskAi)} label={canAskAi ? 'Message Ask AI' : 'What are you looking for?'} help={canAskAi ? <>
                 {!dock && !conversation.length && <>{settings?.provider === 'standalone' ? 'Standalone AI' : 'AI Toolkit'} receives your question, recent replies, workspace name, time range, selected definitions and relevant index, sourcetype and field names. Event results stay in Splunk.<br /></>}
-                Enter to send. Shift+Enter for a new line.
+                {(!dock || !conversation.length) && 'Enter to send. Shift+Enter for a new line.'}
             </> : 'Results update as you type. Try “WAN packet loss”.'}>
                 {canAskAi ? (
                     <TextArea
                         inputRef={chatInput}
                         placeholder={selectedPanel ? `Ask about ${selectedPanel.title}…` : `Ask about ${context}…`}
                         endAdornment={dock && askButtonLabel === 'Send' ? sendAction : undefined}
-                        rowsMin={2}
+                        rowsMin={dock ? 1 : 2}
                         rowsMax={4}
                         maxLength={ASK_SEARCHBASE_QUESTION_LIMIT}
                         value={question}
@@ -1742,7 +1748,6 @@ export default function AskAi({
             </div>
         </> : <div><small>Model</small>{settings?.standaloneId}</div>}
         <Tooltip content={detail} wrapContent />
-        {settings?.writable && <Link appearance="standalone" to={askAiSetupUrl()} openInNewContext>Set up Ask AI</Link>}
     </>;
     const composer = (
         <ChatComposer>
@@ -1773,6 +1778,7 @@ export default function AskAi({
                 </ActionRow>
             </div> : <ComposerActions>
                 <ModelChoice>{connectionPicker}</ModelChoice>
+                {settings?.writable && <Link appearance="standalone" to={askAiSetupUrl()} openInNewContext>Set up Ask AI</Link>}
                 {answer && <Button appearance="subtle" label="Read latest reply" onClick={() => latestReplyHeading.current?.focus()} />}
                 {(!dock || askButtonLabel !== 'Send') && sendAction}
             </ComposerActions>}
@@ -1809,7 +1815,7 @@ export default function AskAi({
                 <ContextBar>
                     {tileSelect}
                     <CollapsiblePanel appearance="subtle" inset={false}
-                        title={`Reading ${selectedPanel?.title || context} · ${range?.label ?? 'Last 24 hours'}`}>
+                        title={`Reading ${selectedPanel ? 'selected tile' : 'workspace'} · ${range?.label ?? 'Last 24 hours'}`}>
                         <dl>
                             <div><dt>Workspace</dt><dd>{context}</dd></div>
                             {selectedPanel && <div><dt>Selected</dt><dd>{selectedPanel.section} · {selectedPanel.title}</dd></div>}
