@@ -836,3 +836,7 @@ test("configured AI shortcut skips discovery and cannot advance installation", (
   assert.match(direct, /Return to workspace/);
   assert.doesNotMatch(direct, /scdSetupShowTuningStep/);
 });
+
+test("Ask AI uses the setup page foreground when the surrounding Splunk theme is dark", () => {
+  assert.match(styles, /#scd-setup-root\.scd-setup-theme-light \.scd-setup__ask-ai scd-ask-ai-setup p\s*\{\s*color: var\(--scd-setup-text\);/);
+});
