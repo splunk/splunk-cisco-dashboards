@@ -30,6 +30,7 @@ const nestedAst = (depth) => {
 
 test("the lockfile retains patched versions for all released Dependabot fixes", () => {
   const minimumVersions = {
+    "css-what": [8, 1, 0],
     dompurify: [3, 4, 16],
     "fast-uri": [3, 1, 8],
     "source-map-js": [1, 2, 2],
@@ -54,6 +55,27 @@ test("the lockfile retains patched versions for all released Dependabot fixes", 
     }
   }
   assert.doesNotMatch(lockfile, /^sprintf-js@/m);
+});
+
+test("each semver release line includes the range parser fix", () => {
+  const entries = lockfile.split("\n\n").filter((entry) => entry.startsWith("semver@"));
+  assert.ok(entries.length);
+  for (const entry of entries) {
+    const version = entry.match(/\n  version "([0-9]+\.[0-9]+\.[0-9]+)"/)?.[1];
+    assert.ok(version, "expected a stable semver release");
+    const [major, minor, patch] = version.split(".").map(Number);
+    const floor = { 5: [7, 3], 6: [3, 2], 7: [8, 6] }[major];
+    assert.ok(
+      major > 7 || (floor && (minor > floor[0] || (minor === floor[0] && patch >= floor[1]))),
+      `semver ${version} lacks the range parser fix`,
+    );
+  }
+});
+
+test("webpack error formatting works with the patched CSS parser", () => {
+  const PrettyError = require("pretty-error");
+  const output = new PrettyError().render(new Error("dashboard compilation failed"));
+  assert.match(output, /dashboard compilation failed/);
 });
 
 test("the braces mitigation is pinned and applied automatically on installation", () => {
