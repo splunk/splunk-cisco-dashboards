@@ -1078,15 +1078,10 @@
   dependencies:
     eslint-visitor-keys "^3.4.3"
 
-"@eslint-community/regexpp@^4.12.2":
+"@eslint-community/regexpp@^4.12.2", "@eslint-community/regexpp@^4.6.1":
   version "4.12.4"
   resolved "https://registry.yarnpkg.com/@eslint-community/regexpp/-/regexpp-4.12.4.tgz#b1717296e3e9814785ada3e3b0e431ac67253af3"
   integrity sha512-1qH3WeISXHFS8P3QI0lntHlMrlfTh1OarxlRbPNDEkSCqoyXC3apBE7MDyRKOL8HpuW48aQtff30wvEFww/4ww==
-
-"@eslint-community/regexpp@^4.6.1":
-  version "4.12.2"
-  resolved "https://registry.yarnpkg.com/@eslint-community/regexpp/-/regexpp-4.12.2.tgz#bccdf615bcf7b6e8db830ec0b8d21c9a25de597b"
-  integrity sha512-EriSTlt5OC9/7SXkRSCAhfSxxoSUgBm33OH+IkwbdpgoqsSsUg7y3uh+IICI/Qg4BBWr3U2i39RpmycbxMq4ew==
 
 "@eslint/eslintrc@^2.1.4":
   version "2.1.4"
@@ -1391,12 +1386,12 @@
   resolved "https://registry.npmjs.org/@rtsao/scc/-/scc-1.1.0.tgz#927dd2fae9bc3361403ac2c7a00c32ddce9ad7e8"
   integrity sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g==
 
-"@splunk/async-dynamic-options-evaluator@^28.10.2":
-  version "28.10.2"
-  resolved "https://registry.yarnpkg.com/@splunk/async-dynamic-options-evaluator/-/async-dynamic-options-evaluator-28.10.2.tgz#b6d77857f5f9b442d0f06061b0f0a158ee365175"
-  integrity sha512-A1km2aIim4xxGQWLFKPfItnlqiZQFUZalB8WJvvmckqlvA+nrz4KYmmhrh7HFOzzpqVTWBc68Xf2d8vroGSQMg==
+"@splunk/async-dynamic-options-evaluator@^28.10.2", "@splunk/async-dynamic-options-evaluator@^28.10.3":
+  version "28.10.3"
+  resolved "https://registry.yarnpkg.com/@splunk/async-dynamic-options-evaluator/-/async-dynamic-options-evaluator-28.10.3.tgz#c999f4824af8f7c58a2fcb9ded23217f15038aef"
+  integrity sha512-RDh17N6Ix88EhyMCrI9NuFrGFFsMCHZc/2fdan5kXpisZAWYJIzCDf4tgkZ9DR7tEOKTXA4vLQFwPvoeFBOzMA==
   dependencies:
-    "@splunk/visualization-encoding" "^28.10.2"
+    "@splunk/visualization-encoding" "^28.10.3"
 
 "@splunk/babel-preset@^4.0.0":
   version "4.0.0"
@@ -1409,10 +1404,10 @@
     "@babel/preset-env" "^7.2.0"
     "@babel/preset-react" "^7.0.0"
 
-"@splunk/charting-bundle@^28.10.2":
-  version "28.10.2"
-  resolved "https://registry.yarnpkg.com/@splunk/charting-bundle/-/charting-bundle-28.10.2.tgz#f9b00996d8c83a1bf21bea19fa8bcaaf3a881f63"
-  integrity sha512-2lP8ZeRSQjPoMscKghmODkN+ei5yR44DLfNrKJPjOpU9UveNTF6MyQuJny+213G99Zr9RE01AA+yOaKc/THytQ==
+"@splunk/charting-bundle@^28.10.3":
+  version "28.10.3"
+  resolved "https://registry.yarnpkg.com/@splunk/charting-bundle/-/charting-bundle-28.10.3.tgz#7ab38d0eccd5bd6eb891c3ab390227f160698fee"
+  integrity sha512-BnTmQQqolQeiz0dxFcKt7B9HXOmxzMh9dG9WaGrftzgVzHHtPi+lwcChXLHxEumbVkq45rCESIwziRxTL8oE7g==
 
 "@splunk/dashboard-action-buttons@29.10.1":
   version "29.10.1"
@@ -1831,10 +1826,19 @@
     "@splunk/ui-utils" "^1.6.0"
     lodash "^4.17.14"
 
-"@splunk/react-events-viewer@^28.10.2":
-  version "28.10.2"
-  resolved "https://registry.yarnpkg.com/@splunk/react-events-viewer/-/react-events-viewer-28.10.2.tgz#c4e951963f505e609f145bc61ba29fc119ab1815"
-  integrity sha512-TX2LqidqcDP6G+uApo+gn1iQ8kWQw+mnmGPf6h3u1klfRzBi1Vkd1OH8BwYVBRXCtPrIGsX6IbLZSZuIOcFRXg==
+"@splunk/moment@^0.8.0":
+  version "0.8.0"
+  resolved "https://registry.yarnpkg.com/@splunk/moment/-/moment-0.8.0.tgz#1d317053e4d4ff741810cbc15914a243ef83fffc"
+  integrity sha512-ZgvDSuvGBWVnDxJZdToPyXTXinkLJK7IgCmnGdM5skRKAkFv1bGFZ0dJ09LD2ZQJer6jQUivvdye+83jALMspQ==
+  dependencies:
+    "@splunk/splunk-utils" "^4.2.0"
+    "@splunk/ui-utils" "^1.16.0"
+    lodash "^4.18.1"
+
+"@splunk/react-events-viewer@^28.10.3":
+  version "28.10.3"
+  resolved "https://registry.yarnpkg.com/@splunk/react-events-viewer/-/react-events-viewer-28.10.3.tgz#f1d58374c61a8129d2f53766f8f70f66d60d9c09"
+  integrity sha512-RnjOPu/cvIYaowYXUmAoB2RPs5KqDGOVvsY8wybmDUT1KBtX9ALsybJ+3KqJbdJykEaIXyInsTPMCa94m6ONyw==
   dependencies:
     "@babel/runtime" "^7.29.10"
     "@splunk/moment" "^0.7.0"
@@ -1847,10 +1851,10 @@
     prop-types "^15.8.1"
     use-sync-external-store "^1.6.0"
 
-"@splunk/react-field-summary@^28.10.2":
-  version "28.10.2"
-  resolved "https://registry.yarnpkg.com/@splunk/react-field-summary/-/react-field-summary-28.10.2.tgz#b8cb08ac829e99f2aaf2697f4df03866c1783b2e"
-  integrity sha512-JX3t9BD83X2hsK9VKwe1AL1P3RcAHEKv7HRh2zolT2YHnhGrnQy5LRC/eXEdNXCNRMDrtAVDD9e7gHu1lUEswA==
+"@splunk/react-field-summary@^28.10.3":
+  version "28.10.3"
+  resolved "https://registry.yarnpkg.com/@splunk/react-field-summary/-/react-field-summary-28.10.3.tgz#d6a91f9116ead91aff38131e4d37512aa6a75e55"
+  integrity sha512-bhqlADf/lzs+T6PPy+YBlpFkENl7mf3j4WG+i3A2TBs57CgxfXVxOYinQapAtKZHycZd33ZBfGMFtfNQgAEcAg==
   dependencies:
     "@babel/runtime" "^7.29.10"
     "@splunk/react-icons" "^5.15.0"
@@ -1868,15 +1872,15 @@
     lodash "^4.18.1"
     prop-types "^15.6.2"
 
-"@splunk/react-page@^8.6.0":
-  version "8.6.0"
-  resolved "https://registry.yarnpkg.com/@splunk/react-page/-/react-page-8.6.0.tgz#5d29d3497a35054403e174afed3b24113308ca67"
-  integrity sha512-HUOcbLhPiVJBoYjBi3Ckhuv5oZgMdYuHZLAmpANyubS8zWkuHdt+0WetOGt7WPl2HgAYBqCWVMW49Y4zZmSVJA==
+"@splunk/react-page@^8.6.1":
+  version "8.6.1"
+  resolved "https://registry.yarnpkg.com/@splunk/react-page/-/react-page-8.6.1.tgz#10826b1a4395624596420a8d9299578eba089c23"
+  integrity sha512-uXaHCosiROfXICKdT/WaSiMDgyxgQXGS9JKZz3AZKA6PbpS54iF2KQIQ8y0fbd1Q7WyLP2EalIdhUTU59kM96w==
   dependencies:
-    "@splunk/react-ui" "^5.19.0"
+    "@splunk/react-ui" "^5.19.1"
     "@splunk/splunk-utils" "^4.2.0"
-    "@splunk/themes" "^1.14.0"
-    "@splunk/ui-utils" "^1.15.0"
+    "@splunk/themes" "^1.15.0"
+    "@splunk/ui-utils" "^1.16.0"
     "@types/prop-types" "^15.7.14"
     prop-types "^15.6.2"
     scriptjs "^2.5.8"
@@ -1929,7 +1933,7 @@
     prop-types "^15.6.2"
     react-flip-move "^3.0.1"
 
-"@splunk/react-ui@5.19.0", "@splunk/react-ui@^5.10.0", "@splunk/react-ui@^5.12.0", "@splunk/react-ui@^5.16.0", "@splunk/react-ui@^5.18.1", "@splunk/react-ui@^5.19.0", "@splunk/react-ui@^5.9.0":
+"@splunk/react-ui@5.19.0", "@splunk/react-ui@5.19.1", "@splunk/react-ui@^5.10.0", "@splunk/react-ui@^5.12.0", "@splunk/react-ui@^5.16.0", "@splunk/react-ui@^5.18.1", "@splunk/react-ui@^5.19.1", "@splunk/react-ui@^5.9.0":
   version "5.19.0"
   resolved "https://registry.yarnpkg.com/@splunk/react-ui/-/react-ui-5.19.0.tgz#f401647f1b4f5e7a917a1f88afeb14b85950b577"
   integrity sha512-oFF7T6KHQLNHdrntn8JbVK6xQVDo7D7XTpSdvVMWktYinmcvDsPvwkGhwFbbWTmqDpAeDYQFWqHll5GKgLxeNw==
@@ -1991,7 +1995,7 @@
     postcss-styled-syntax "^0.6.4"
     stylelint-config-standard "^34.0.0"
 
-"@splunk/themes@1.14.0", "@splunk/themes@^1.13.0", "@splunk/themes@^1.13.1", "@splunk/themes@^1.14.0", "@splunk/themes@^1.6.0", "@splunk/themes@^1.7.1", "@splunk/themes@^1.9.0":
+"@splunk/themes@1.14.0", "@splunk/themes@1.15.0", "@splunk/themes@^1.13.0", "@splunk/themes@^1.13.1", "@splunk/themes@^1.14.0", "@splunk/themes@^1.15.0", "@splunk/themes@^1.6.0", "@splunk/themes@^1.7.1", "@splunk/themes@^1.9.0":
   version "1.14.0"
   resolved "https://registry.yarnpkg.com/@splunk/themes/-/themes-1.14.0.tgz#2ac5a168c47e35f3c39375ff26e17a66954aa2c5"
   integrity sha512-6+O08io/wUUR97OLpeA/hC6MiO2O/gV4afw1DdEj4WkcySfO/WYXzjuh8+PTQ7hx3nz4zhngHBczdU5WdWE8rg==
@@ -2012,7 +2016,7 @@
     "@splunk/ui-utils" "^1.8.0"
     lodash "^4.17.21"
 
-"@splunk/ui-utils@1.15.0", "@splunk/ui-utils@^1.12.0", "@splunk/ui-utils@^1.14.0", "@splunk/ui-utils@^1.15.0", "@splunk/ui-utils@^1.6.0", "@splunk/ui-utils@^1.8.0":
+"@splunk/ui-utils@1.15.0", "@splunk/ui-utils@1.16.0", "@splunk/ui-utils@^1.12.0", "@splunk/ui-utils@^1.14.0", "@splunk/ui-utils@^1.15.0", "@splunk/ui-utils@^1.16.0", "@splunk/ui-utils@^1.6.0", "@splunk/ui-utils@^1.8.0":
   version "1.15.0"
   resolved "https://registry.yarnpkg.com/@splunk/ui-utils/-/ui-utils-1.15.0.tgz#98db8932ed3bbb0d3a952f2fc741963a183c2fcd"
   integrity sha512-/YD3Tp5+yLRT2f2kH17ewss5aX9kOJPzVMBVTn+esuPAPQQT0Xt+ts7NuzqyOnz7J2A56MmAFioegUzXF09T9w==
@@ -2020,53 +2024,53 @@
     keycode "^2.1.9"
     lodash "^4.18.1"
 
-"@splunk/visualization-canvas@^28.10.2":
-  version "28.10.2"
-  resolved "https://registry.yarnpkg.com/@splunk/visualization-canvas/-/visualization-canvas-28.10.2.tgz#df784d62b316235388deffda55daec248056831c"
-  integrity sha512-SXl4/ik64O1AKaYIj+PcAEOUMPyXSjjQjCcvvm7e9FcMVTlysxxqXhC4felN82Y61nsFwnbeW9jPOBAwlxOnRQ==
+"@splunk/visualization-canvas@^28.10.3":
+  version "28.10.3"
+  resolved "https://registry.yarnpkg.com/@splunk/visualization-canvas/-/visualization-canvas-28.10.3.tgz#219bec7af232b3577c24a646fa2e714f33cdf51d"
+  integrity sha512-FIi6vZtbMnKiaDsnWNuSQWlraK1hB1XRt0JsMZIbzpdxWFuvpE98Dg/ubfArSWxdpkn7/c0ESYGha0B3Du86xg==
   dependencies:
     "@splunk/react-icons" "^5.15.0"
     "@splunk/react-ui" "^5.16.0"
     "@splunk/themes" "^1.13.0"
     "@splunk/ui-utils" "^1.15.0"
-    "@splunk/visualizations-shared" "^28.10.2"
+    "@splunk/visualizations-shared" "^28.10.3"
     lodash "^4.18.1"
     string-format-obj "^1.1.1"
     temporal-polyfill "^0.1.1"
     uplot "^1.6.31"
     uplot-react "^1.2.4"
 
-"@splunk/visualization-color-palettes@28.10.2", "@splunk/visualization-color-palettes@^28.10.2":
-  version "28.10.2"
-  resolved "https://registry.yarnpkg.com/@splunk/visualization-color-palettes/-/visualization-color-palettes-28.10.2.tgz#04d2cd4c22692ed78b7f4fd339da629cf3e72544"
-  integrity sha512-/nNXz6PuZY3RS7E27OVKrFdcWpizQ+zaYHVRnC3DvFXc7zxscy0+48hr+ujzyc9tqCo0UcQLh+hFWGPLUh53NA==
+"@splunk/visualization-color-palettes@28.10.3", "@splunk/visualization-color-palettes@^28.10.2", "@splunk/visualization-color-palettes@^28.10.3":
+  version "28.10.3"
+  resolved "https://registry.yarnpkg.com/@splunk/visualization-color-palettes/-/visualization-color-palettes-28.10.3.tgz#ceba1a8c6aaa1d8711dda9604023c3a2d7e7e04a"
+  integrity sha512-wpCZaGPmV9Uq44BzfX7MjMTLSZSBqBXZCfSLo6wHFpIw4nwT+IE4WSIh79kwAgHYHrShlbxn9hzyIS8w0tWfgw==
   dependencies:
     "@splunk/ui-utils" "^1.15.0"
 
-"@splunk/visualization-context@28.10.2":
-  version "28.10.2"
-  resolved "https://registry.yarnpkg.com/@splunk/visualization-context/-/visualization-context-28.10.2.tgz#935afd6302ea834a2943c116d3569d8626d5d725"
-  integrity sha512-ByEwuxuSBTXGLWjcdskOLnLgmzekCfg4M2Ym6Geg/LJu5wsLq+grWRZ7DswE7BgKludURTYo3BQGgxoU821Xgg==
+"@splunk/visualization-context@28.10.3":
+  version "28.10.3"
+  resolved "https://registry.yarnpkg.com/@splunk/visualization-context/-/visualization-context-28.10.3.tgz#c9e6af193b688a9e72944e64cf7ee33217eafc58"
+  integrity sha512-6IbW5l4ADin1mI7Dl+qqE1TbB8n5UYRBAEKSASgzOxXwe3+XbQzxtXAFHFifHlapi7R49wJFZvaks216uKmW2w==
   dependencies:
     "@splunk/ui-utils" "^1.15.0"
     uuid-v4 "^0.1.0"
 
-"@splunk/visualization-encoding@28.10.2", "@splunk/visualization-encoding@^28.10.2":
-  version "28.10.2"
-  resolved "https://registry.yarnpkg.com/@splunk/visualization-encoding/-/visualization-encoding-28.10.2.tgz#c0510b42432c2eea97afd07ac2b85e66add37176"
-  integrity sha512-fCF8TeFEjJgI1HCGBhIvWUKZqKXjr1T2VDJ5muaxmkJ2kRASwA0S9xuZwtqtQziffmSTQtD09L/CBrnjZ5XaUw==
+"@splunk/visualization-encoding@28.10.3", "@splunk/visualization-encoding@^28.10.2", "@splunk/visualization-encoding@^28.10.3":
+  version "28.10.3"
+  resolved "https://registry.yarnpkg.com/@splunk/visualization-encoding/-/visualization-encoding-28.10.3.tgz#97b5ad1be36d28a3d75000024b7ca0d63ac5da60"
+  integrity sha512-KhV6yOtDCBfHF5ZGaVxeQPSomBAqldxi8CHt7PcJwc2eZu1ojN5qSlSDdp6n2xXczUUPU/gV2mD6TPKesxPkBw==
   dependencies:
     "@splunk/moment" "^0.7.0"
-    "@splunk/visualization-schemas" "^28.10.2"
+    "@splunk/visualization-schemas" "^28.10.3"
     chroma-js "^3.2.0"
     lodash "^4.18.1"
     nearley "^2.20.1"
     numbro "2.5.0"
 
-"@splunk/visualization-icons@28.10.2", "@splunk/visualization-icons@^28.10.2":
-  version "28.10.2"
-  resolved "https://registry.yarnpkg.com/@splunk/visualization-icons/-/visualization-icons-28.10.2.tgz#9569a8285c26e7200655dbc2af6111e762bba147"
-  integrity sha512-FtIloSWYGeAoeUfw6oN3ee9uMATqQV/A6J/wTW7xlKD0X2MDV3HV/fQFGyzIOra3WE4DUk3U+NbIic5t6qer4Q==
+"@splunk/visualization-icons@28.10.3", "@splunk/visualization-icons@^28.10.2", "@splunk/visualization-icons@^28.10.3":
+  version "28.10.3"
+  resolved "https://registry.yarnpkg.com/@splunk/visualization-icons/-/visualization-icons-28.10.3.tgz#64e0edc51c43b76a9729e8f66420311455dc09ce"
+  integrity sha512-JE2wuJuzREgmIYaqBtLvbv1gtG5EiQCz7JIjW8DIJcrhWzdgJBWvych2kfNPJMIJ0QUa+r7Hzx/2rRabghJpsA==
   dependencies:
     "@splunk/react-icons" "^5.15.0"
     "@splunk/ui-utils" "^1.15.0"
@@ -2080,64 +2084,64 @@
     "@splunk/visualization-schemas" "^28.10.2"
     lodash "^4.18.1"
 
-"@splunk/visualization-schemas@^28.10.2":
-  version "28.10.2"
-  resolved "https://registry.yarnpkg.com/@splunk/visualization-schemas/-/visualization-schemas-28.10.2.tgz#5bd3d12c6a1857bc9fc3895d4a173b4dc067a9ef"
-  integrity sha512-fe57bkQQmMZCJ2zQ4kL2Fkl+hCBG5dMZrR4LclXc0xzpUrpcfj/7HVB+hSZ+MWaZ/H105tuIy9mOZsADW1OhTA==
+"@splunk/visualization-schemas@^28.10.2", "@splunk/visualization-schemas@^28.10.3":
+  version "28.10.3"
+  resolved "https://registry.yarnpkg.com/@splunk/visualization-schemas/-/visualization-schemas-28.10.3.tgz#2c81266ac13c10e28c264e52f873ee51bae32e80"
+  integrity sha512-z0w8SNWW4gNJU14j+LDWPTDehJ/rqcbgb0H8XMve+YtlTdq6f7YU+72BBE9MQmKge0uA1YRF2JOz5EE3NNuTow==
   dependencies:
-    "@splunk/visualization-color-palettes" "^28.10.2"
+    "@splunk/visualization-color-palettes" "^28.10.3"
     "@types/json-schema" "^7.0.15"
 
-"@splunk/visualization-themes@28.10.2", "@splunk/visualization-themes@^28.10.2":
-  version "28.10.2"
-  resolved "https://registry.yarnpkg.com/@splunk/visualization-themes/-/visualization-themes-28.10.2.tgz#47ee0154d6e915c3709a0b28012f363746497933"
-  integrity sha512-etoJNV9XQll2tkFoOeN6C524wSKl1rIVq3eAN+n+qPZOQIrhup6kBjr12TDkuw39CMDqXzwB2gBDqchN7DngaA==
+"@splunk/visualization-themes@28.10.3", "@splunk/visualization-themes@^28.10.2", "@splunk/visualization-themes@^28.10.3":
+  version "28.10.3"
+  resolved "https://registry.yarnpkg.com/@splunk/visualization-themes/-/visualization-themes-28.10.3.tgz#77f65ce775ccffef2d547b0f13500c4eb2a09550"
+  integrity sha512-QG+Dh2ML8D/U95KZ3CanAQRnPzixnPqszHWXpNcB2CFsmWqfWIc37ThqdF3Dp5L8XipX9UsD5Y5E/RZ+wvSlgw==
   dependencies:
     "@splunk/themes" "^1.13.0"
     lodash "^4.18.1"
 
-"@splunk/visualizations-shared@28.10.2", "@splunk/visualizations-shared@^28.10.2":
-  version "28.10.2"
-  resolved "https://registry.yarnpkg.com/@splunk/visualizations-shared/-/visualizations-shared-28.10.2.tgz#d0e346650933405870a2d514d8ec5d3b49d45c1f"
-  integrity sha512-A2Xm3V2zn+xW0X41Piv6Xm+y9++c65iZUzd3pOWv3pdDNxIHU7bSvrNGMwqD6lQf8hr2GcRm8zTn3G3smaKt4A==
+"@splunk/visualizations-shared@28.10.3", "@splunk/visualizations-shared@^28.10.2", "@splunk/visualizations-shared@^28.10.3":
+  version "28.10.3"
+  resolved "https://registry.yarnpkg.com/@splunk/visualizations-shared/-/visualizations-shared-28.10.3.tgz#c53c382e6e5f6bbd4146db4698f382dd786c1efa"
+  integrity sha512-CB70y9Nc485WQPT2nOlpT9wK9N22eAzxxWzjzlp3pUReT3nLIBA5nENbijGk/34v1V5CgjXX3iSrU8lzaaCkrA==
   dependencies:
     "@loki/create-async-callback" "^0.35.1"
     "@splunk/moment" "^0.7.0"
     "@splunk/react-ui" "^5.16.0"
     "@splunk/themes" "^1.13.0"
     "@splunk/ui-utils" "^1.15.0"
-    "@splunk/visualization-encoding" "^28.10.2"
-    "@splunk/visualization-schemas" "^28.10.2"
+    "@splunk/visualization-encoding" "^28.10.3"
+    "@splunk/visualization-schemas" "^28.10.3"
     chroma-js "^3.2.0"
     lodash "^4.18.1"
     numeral "^2.0.6"
     prop-types "^15.8.1"
     xmlserializer "^0.6.1"
 
-"@splunk/visualizations@28.10.2", "@splunk/visualizations@^28.10.2":
-  version "28.10.2"
-  resolved "https://registry.yarnpkg.com/@splunk/visualizations/-/visualizations-28.10.2.tgz#c4c32fc03c20ab60aa88e5d83358c7e72518dad2"
-  integrity sha512-HSNXb8d1XC9PXObA0eq6nvj34r+BsmDgvLQZ/qebDRE0WVHUHhgFrG1T6ruL9PPbITbgdNUOZ4n4lH4E+0Cj1A==
+"@splunk/visualizations@28.10.3", "@splunk/visualizations@^28.10.2":
+  version "28.10.3"
+  resolved "https://registry.yarnpkg.com/@splunk/visualizations/-/visualizations-28.10.3.tgz#49eef1bb7d0e788828f4dc462ae829dbefe3f9d4"
+  integrity sha512-bWDmjYwcu0PeqNAKW4ZVPGs4LkioBmGsTa43YwBLi2lDmhSr2F9O4W0Q8JTHaHYpnmcByAwAMnY6V4flHLNjOA==
   dependencies:
     "@babel/runtime" "^7.29.10"
-    "@splunk/async-dynamic-options-evaluator" "^28.10.2"
-    "@splunk/charting-bundle" "^28.10.2"
+    "@splunk/async-dynamic-options-evaluator" "^28.10.3"
+    "@splunk/charting-bundle" "^28.10.3"
     "@splunk/moment" "^0.7.0"
-    "@splunk/react-events-viewer" "^28.10.2"
-    "@splunk/react-field-summary" "^28.10.2"
+    "@splunk/react-events-viewer" "^28.10.3"
+    "@splunk/react-field-summary" "^28.10.3"
     "@splunk/react-icons" "^5.15.0"
     "@splunk/react-ui" "^5.16.0"
     "@splunk/splunk-utils" "^3.4.0"
     "@splunk/themes" "^1.13.0"
     "@splunk/time-range-utils" "^3.4.1"
     "@splunk/ui-utils" "^1.15.0"
-    "@splunk/visualization-canvas" "^28.10.2"
-    "@splunk/visualization-color-palettes" "^28.10.2"
-    "@splunk/visualization-encoding" "^28.10.2"
-    "@splunk/visualization-icons" "^28.10.2"
-    "@splunk/visualization-schemas" "^28.10.2"
-    "@splunk/visualization-themes" "^28.10.2"
-    "@splunk/visualizations-shared" "^28.10.2"
+    "@splunk/visualization-canvas" "^28.10.3"
+    "@splunk/visualization-color-palettes" "^28.10.3"
+    "@splunk/visualization-encoding" "^28.10.3"
+    "@splunk/visualization-icons" "^28.10.3"
+    "@splunk/visualization-schemas" "^28.10.3"
+    "@splunk/visualization-themes" "^28.10.3"
+    "@splunk/visualizations-shared" "^28.10.3"
     "@xmldom/xmldom" "^0.9.12"
     chroma-js "^3.2.0"
     colorjs.io "^0.6.1"
@@ -2606,100 +2610,100 @@
   dependencies:
     "@types/node" "*"
 
-"@typescript-eslint/eslint-plugin@8.75.0":
-  version "8.75.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/eslint-plugin/-/eslint-plugin-8.75.0.tgz#7045ff4a17879d96700ba4c24e26ceb29447ba4f"
-  integrity sha512-v5P+L8ewNJEfnuJ7wxiSeBGsMc+iExY2nqAk5Yc57VPWBtZTh6PpNvnUlZ+KqqeWGPKjOe6S+aHkZVePCzrA/Q==
+"@typescript-eslint/eslint-plugin@8.76.0":
+  version "8.76.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/eslint-plugin/-/eslint-plugin-8.76.0.tgz#7978bc7c121910c774cd2dee4c7d437688cd3fd8"
+  integrity sha512-zZlTnZBaPtAuFcbFsFjUU5DcAj47rn4YH6I1gmIt9KqWYwsSjVDM6Sw/HlahpynfX/a2tTu3ybRCqUeuLMWS2g==
   dependencies:
     "@eslint-community/regexpp" "^4.12.2"
-    "@typescript-eslint/scope-manager" "8.75.0"
-    "@typescript-eslint/type-utils" "8.75.0"
-    "@typescript-eslint/utils" "8.75.0"
-    "@typescript-eslint/visitor-keys" "8.75.0"
+    "@typescript-eslint/scope-manager" "8.76.0"
+    "@typescript-eslint/type-utils" "8.76.0"
+    "@typescript-eslint/utils" "8.76.0"
+    "@typescript-eslint/visitor-keys" "8.76.0"
     ignore "^7.0.5"
     natural-compare "^1.4.0"
     ts-api-utils "^2.5.0"
 
-"@typescript-eslint/parser@8.75.0":
-  version "8.75.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/parser/-/parser-8.75.0.tgz#ad7f5f23b776bdd91288f4527d38f2619155481b"
-  integrity sha512-mhMAw99nJSrdPR+UWSy7UDvBGpfMGE9hPujCEY1vmYKj4QHos5numYOkRn+5qRmHyKX5LVjBtHVNZZNU+rmHJQ==
+"@typescript-eslint/parser@8.76.0":
+  version "8.76.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/parser/-/parser-8.76.0.tgz#a4f0caf854c169eb84229986c6d6e9d9d2d93b7c"
+  integrity sha512-3eGOjslPhz/9Z+UMVI7G/4zPc1PseTX6OufRtD9kdEOyTLNgisAAMFs/3AdMUHzigs+Cdnqz74CsOKJcSouk6g==
   dependencies:
-    "@typescript-eslint/scope-manager" "8.75.0"
-    "@typescript-eslint/types" "8.75.0"
-    "@typescript-eslint/typescript-estree" "8.75.0"
-    "@typescript-eslint/visitor-keys" "8.75.0"
+    "@typescript-eslint/scope-manager" "8.76.0"
+    "@typescript-eslint/types" "8.76.0"
+    "@typescript-eslint/typescript-estree" "8.76.0"
+    "@typescript-eslint/visitor-keys" "8.76.0"
     debug "^4.4.3"
 
-"@typescript-eslint/project-service@8.75.0":
-  version "8.75.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/project-service/-/project-service-8.75.0.tgz#e328a468f40f0e6fecb6ba3ea009d3d55ae3b377"
-  integrity sha512-3D9zcinMobQCS9X/hdSJORXEgdzG57172peZak1I3bJiHQaZqBFyhDWdf+oUUcnOtytrL/vCZGUqGF40QsfEIQ==
+"@typescript-eslint/project-service@8.76.0":
+  version "8.76.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/project-service/-/project-service-8.76.0.tgz#ee3650f9cc5ff0d26e269dd570bae9af64b0d0fe"
+  integrity sha512-2gboj5OdZnSy8fa18oda9Tq1Ci12bkES1zKI1CGS3a2jHWaFQblglQdH6jbupOp7edEcEhrEG4Z03NaX4zEVpg==
   dependencies:
-    "@typescript-eslint/tsconfig-utils" "^8.75.0"
-    "@typescript-eslint/types" "^8.75.0"
+    "@typescript-eslint/tsconfig-utils" "^8.76.0"
+    "@typescript-eslint/types" "^8.76.0"
     debug "^4.4.3"
 
-"@typescript-eslint/scope-manager@8.75.0":
-  version "8.75.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/scope-manager/-/scope-manager-8.75.0.tgz#34d36ba4b96ff3428d524ea29caa3c91795c87df"
-  integrity sha512-c3F79eSLeoPUA1fHaazW9yaGGWms685tI776J97YYaQhcf+k5FggeOeQdc8TAkXixsSOMSbwFkCzCG21Dc/xeg==
+"@typescript-eslint/scope-manager@8.76.0":
+  version "8.76.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/scope-manager/-/scope-manager-8.76.0.tgz#71e9acd48ef97c39ff410126233ba95a274c0feb"
+  integrity sha512-KVbsme1Zf4klZYq/1gzE3J2jtE/k34FrFv/Fx7il62SkIaL+d+nMOKDK8fe4wuaDpcAFMWsV5lZQeCdpV6AKfA==
   dependencies:
-    "@typescript-eslint/types" "8.75.0"
-    "@typescript-eslint/visitor-keys" "8.75.0"
+    "@typescript-eslint/types" "8.76.0"
+    "@typescript-eslint/visitor-keys" "8.76.0"
 
-"@typescript-eslint/tsconfig-utils@8.75.0", "@typescript-eslint/tsconfig-utils@^8.75.0":
-  version "8.75.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/tsconfig-utils/-/tsconfig-utils-8.75.0.tgz#e96c7d3bd898708923bc148bf8d0248a73724c34"
-  integrity sha512-e5qNxB9FM2WS11K68FG6wG8IOqu7chP+UF8a9iRE3qqUCn3xyJfTYtwV9UGkkjeYnIfRRhEKgAKLUuEJw/Wb5A==
+"@typescript-eslint/tsconfig-utils@8.76.0", "@typescript-eslint/tsconfig-utils@^8.76.0":
+  version "8.76.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/tsconfig-utils/-/tsconfig-utils-8.76.0.tgz#a45114b42d6a01bc97083abdd0f22120e0cee11c"
+  integrity sha512-YMfqFYyL+K7X+yE2n+NTgDbctdSfZUF4WkAb0KUFskdY59JSxLWfes7H891oRsDnUbG2RJR3IOy/krOlUsvr4A==
 
-"@typescript-eslint/type-utils@8.75.0":
-  version "8.75.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/type-utils/-/type-utils-8.75.0.tgz#2cc2cd8fb42cddc48586e6957f8653327dc36a53"
-  integrity sha512-Btuk2h4MGSPwgwssHV7NNwhZMobMD6X37SMsIazKc83g4jDqocXsAlCaR0HZP/ro/pxsleEqpIUujWu7qZRnyQ==
+"@typescript-eslint/type-utils@8.76.0":
+  version "8.76.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/type-utils/-/type-utils-8.76.0.tgz#1278c6fa8a460c7cd8fe8b92ae1d054254104285"
+  integrity sha512-Jg1Ssxg6AwIv9oHJ3KjH2UPM00SwCg457s2cVxRcdsuE6Mh1ufdpRgnjOlpKNaitfUHIcPreu1UVD2ZhVZLiEg==
   dependencies:
-    "@typescript-eslint/types" "8.75.0"
-    "@typescript-eslint/typescript-estree" "8.75.0"
-    "@typescript-eslint/utils" "8.75.0"
+    "@typescript-eslint/types" "8.76.0"
+    "@typescript-eslint/typescript-estree" "8.76.0"
+    "@typescript-eslint/utils" "8.76.0"
     debug "^4.4.3"
     ts-api-utils "^2.5.0"
 
-"@typescript-eslint/types@8.75.0", "@typescript-eslint/types@^8.75.0":
-  version "8.75.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/types/-/types-8.75.0.tgz#2470bb0d809db2a7dd0d769dbddc7cf97a5feb54"
-  integrity sha512-bDZr54iF5Mv8+sgb4bMmR/mnEDW2MC8Ge0ZtCTWyHNOtNgYWrV4QzJsw6/pTXmpduX6TSKKExuX/ylh4rFIePg==
+"@typescript-eslint/types@8.76.0", "@typescript-eslint/types@^8.76.0":
+  version "8.76.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/types/-/types-8.76.0.tgz#36d520c0bc722bd506ead95fee46f5a7876cf502"
+  integrity sha512-24hyaXm6fNuSu0vsfyRuhVRqh0EVlKEu0cSswcC2+j/1TwZgEkiP7ubE+u9D4NRO0HyUpdC/I6K+BrFfG4VU+g==
 
-"@typescript-eslint/typescript-estree@8.75.0":
-  version "8.75.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/typescript-estree/-/typescript-estree-8.75.0.tgz#0af1ba46965bbedb99aca55c14c7ebe155444feb"
-  integrity sha512-/YV664D7yeU8cQDrEFZTBJQYJVHcCBS1KF5SvpxBdrLlSxC1Y/UYFZ63sg5EvsKa4ttmyVtWJ6esDn0oiShwiw==
+"@typescript-eslint/typescript-estree@8.76.0":
+  version "8.76.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/typescript-estree/-/typescript-estree-8.76.0.tgz#7dd14d3d362c4f5bdf0f1a32b27f40c2897513c8"
+  integrity sha512-EMNEt7arO9LBf2STCerEOuEmw8MPdIt3LDBAbvPM3w4vSrJomCto6p2kZ4QGUvPH8dEV86FyHLeZ5hEJ3Yoj7g==
   dependencies:
-    "@typescript-eslint/project-service" "8.75.0"
-    "@typescript-eslint/tsconfig-utils" "8.75.0"
-    "@typescript-eslint/types" "8.75.0"
-    "@typescript-eslint/visitor-keys" "8.75.0"
+    "@typescript-eslint/project-service" "8.76.0"
+    "@typescript-eslint/tsconfig-utils" "8.76.0"
+    "@typescript-eslint/types" "8.76.0"
+    "@typescript-eslint/visitor-keys" "8.76.0"
     debug "^4.4.3"
     minimatch "^11.0.1"
     semver "^7.7.3"
     tinyglobby "^0.2.15"
     ts-api-utils "^2.5.0"
 
-"@typescript-eslint/utils@8.75.0":
-  version "8.75.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/utils/-/utils-8.75.0.tgz#32d00dcea90d5ca6929916e4752169e543f3f04b"
-  integrity sha512-VEYPv7w9qaqhXWmrueSMdKvlMUyPKYzXuIaJNQsns/l/fcS/2mZ3RmL1RyW9fnO3Q+odgu7SF/Qv1idQigaAlQ==
+"@typescript-eslint/utils@8.76.0":
+  version "8.76.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/utils/-/utils-8.76.0.tgz#4e7be3cd4086834c5ba9a3c3df7cfb3855c5480d"
+  integrity sha512-jFiCteg98LbMXBmGG9/5LKd2o9YrM030MzvxST6mWAIZcVCAIqIqWq9R3OhUiglBWujn4DVwJid5dG3Afckq6g==
   dependencies:
     "@eslint-community/eslint-utils" "^4.9.1"
-    "@typescript-eslint/scope-manager" "8.75.0"
-    "@typescript-eslint/types" "8.75.0"
-    "@typescript-eslint/typescript-estree" "8.75.0"
+    "@typescript-eslint/scope-manager" "8.76.0"
+    "@typescript-eslint/types" "8.76.0"
+    "@typescript-eslint/typescript-estree" "8.76.0"
 
-"@typescript-eslint/visitor-keys@8.75.0":
-  version "8.75.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/visitor-keys/-/visitor-keys-8.75.0.tgz#cfac9f8fd7fb9fff65249d2ef4cf5df9082047d2"
-  integrity sha512-uuz/zMKujKQzgU4k5ehS/H85l1tWgRq6W4Lk2YsQqPeNwM4YuiP1ri/jlhow3UZvGOdbVuphzKLojMml5YTEJQ==
+"@typescript-eslint/visitor-keys@8.76.0":
+  version "8.76.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/visitor-keys/-/visitor-keys-8.76.0.tgz#17a9d43aed71d2775309fbacc50e679701e8e801"
+  integrity sha512-6UpwGN+GRJHab+ultfBzfKzUMZL4yaRAWvcpZt/l8ZavFItPL25s+c+NmhkodlvngWmvVcrWMG6/g+aRClQmjg==
   dependencies:
-    "@typescript-eslint/types" "8.75.0"
+    "@typescript-eslint/types" "8.76.0"
     eslint-visitor-keys "^5.0.0"
 
 "@uiw/copy-to-clipboard@~1.0.12":
@@ -2745,6 +2749,11 @@
   version "1.4.0"
   resolved "https://registry.yarnpkg.com/@ungap/structured-clone/-/structured-clone-1.4.0.tgz#5e2e1374c0a30b5a42e8b083523a225c6945f88a"
   integrity sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==
+
+"@vscode/diff@0.0.2-145":
+  version "0.0.2-145"
+  resolved "https://registry.yarnpkg.com/@vscode/diff/-/diff-0.0.2-145.tgz#e7980d81e30a8408033d36f1daadff056761855d"
+  integrity sha512-atPcmNrAU4B8OsbrmqYlHbZREt//m8z52o400YA8uuvq3Be5wnmIhLoLqhMum7Jv7kRC0FE+m3WAUbaZF681wg==
 
 "@webassemblyjs/ast@1.14.1", "@webassemblyjs/ast@^1.14.1":
   version "1.14.1"
@@ -4152,7 +4161,7 @@ domhandler@^4.0.0, domhandler@^4.2.0, domhandler@^4.3.1:
   dependencies:
     domelementtype "^2.2.0"
 
-dompurify@^3.3.1, dompurify@^3.4.17, dompurify@^3.5.0:
+dompurify@3.4.17, dompurify@^3.3.1, dompurify@^3.4.17, dompurify@^3.5.0:
   version "3.5.1"
   resolved "https://registry.yarnpkg.com/dompurify/-/dompurify-3.5.1.tgz#554f0ec067e61a0952c4d922e4a89b0809331558"
   integrity sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==
@@ -4851,12 +4860,12 @@ fraction.js@^5.3.4:
   resolved "https://registry.npmjs.org/fraction.js/-/fraction.js-5.3.4.tgz#8c0fcc6a9908262df4ed197427bdeef563e0699a"
   integrity sha512-1X1NTtiJphryn/uLQz3whtY6jK3fTqoE3ohKs0tT+Ujr1W59oopxmoEh7Lu5p6vBaPbgoM0bzveAW4Qi5RyWDQ==
 
-framer-motion@15.0.2:
-  version "15.0.2"
-  resolved "https://registry.yarnpkg.com/framer-motion/-/framer-motion-15.0.2.tgz#e5461d0a953af32a9c994e8bdeac11e1820eaacf"
-  integrity sha512-/yY8W6Fkgno4UreORp3I/DzVa2IBCjMWEZ4/c0QdYApKpsBaVY1eRRVbLMh1DviJsZvl/hCDCkrjMGXec2dgsw==
+framer-motion@15.0.3:
+  version "15.0.3"
+  resolved "https://registry.yarnpkg.com/framer-motion/-/framer-motion-15.0.3.tgz#998a7d77341d1a4f928712ac05ca26bd83942f0e"
+  integrity sha512-JTZdDOaGU8bSoBSuZfgd6ChDjS69q3ikNblzl0BCzYAT54thl14AO3/l8vzJDZljazP1/Kf7AviquG89TkpJVA==
   dependencies:
-    motion-dom "15.0.2"
+    motion-dom "15.0.3"
     motion-utils "15.0.0"
 
 fs-extra@^10.0.0:
@@ -6232,6 +6241,11 @@ markdown-table@^3.0.0:
   resolved "https://registry.npmjs.org/markdown-table/-/markdown-table-3.0.4.tgz#fe44d6d410ff9d6f2ea1797a3f60aa4d2b631c2a"
   integrity sha512-wiYz4+JrLyb/DqW2hkFJxP7Vd7JuTDm77fvbM8VfEQdmSMqcImWeeRbHwZjBjIFki/VaMK2BhFi7oUUZeM5bqw==
 
+marked@14.0.0:
+  version "14.0.0"
+  resolved "https://registry.yarnpkg.com/marked/-/marked-14.0.0.tgz#79a1477358a59e0660276f8fec76de2c33f35d83"
+  integrity sha512-uIj4+faQ+MgHgwUW1l2PsPglZLOLOT1uErt06dAPtx2kjteLAkbsd/0FiYg/MGS+i7ZKLb7w2WClxHkzOOuryQ==
+
 math-intrinsics@^1.1.0:
   version "1.1.0"
   resolved "https://registry.npmjs.org/math-intrinsics/-/math-intrinsics-1.1.0.tgz#a0dd74be81e2aa5c2f27e65ce283605ee4e2b7f9"
@@ -7150,10 +7164,10 @@ minimist@^1.2.0, minimist@^1.2.6, minimist@^1.2.8:
   resolved "https://registry.npmjs.org/minimist/-/minimist-1.2.8.tgz#c1a464e7693302e082a075cee0c057741ac4772c"
   integrity sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==
 
-minimizer-webpack-plugin@^5.14.0, minimizer-webpack-plugin@^5.16.1:
-  version "5.16.1"
-  resolved "https://registry.yarnpkg.com/minimizer-webpack-plugin/-/minimizer-webpack-plugin-5.16.1.tgz#6dd77baebba01b32a407463217dc623d12642d22"
-  integrity sha512-GTAiZx8Bhk8J2chYwvErMUKUvXc1JFs4FVgCAYpI7KJjlM/Eyd2iuLbbtK/wJ2CaP28Bpj3ALMglESW930wE1g==
+minimizer-webpack-plugin@^5.14.0, minimizer-webpack-plugin@^5.16.2:
+  version "5.16.2"
+  resolved "https://registry.yarnpkg.com/minimizer-webpack-plugin/-/minimizer-webpack-plugin-5.16.2.tgz#262faf74327a365695aabbaf70ae3774e43104e5"
+  integrity sha512-qmfj7mgZ5d70MBx5pzX9kFuOo2CKJl5Vsg+deZsVWtnAhNcxCEjhfVIDJlyNotDOcxFVdgaHjhAvjDG1/TuHSQ==
   dependencies:
     jest-worker "^27.4.5"
     schema-utils "^4.8.5"
@@ -7164,7 +7178,16 @@ moment@^2.31.0:
   resolved "https://registry.yarnpkg.com/moment/-/moment-2.31.0.tgz#6e19184e8005a9dfc61c9351263d4d6ea2ace7aa"
   integrity sha512-0acOTfMiWOheYS4eoWb80yYMb/JLvVv9SHbs2PehaDzfUG0Bw855SKyk0IKTnPGa5+U2bmi3W68l1+sGLX/pvw==
 
-monaco-editor@0.52.2, monaco-editor@^0.52.2:
+monaco-editor@0.58.0:
+  version "0.58.0"
+  resolved "https://registry.yarnpkg.com/monaco-editor/-/monaco-editor-0.58.0.tgz#d0d8b439b377c46829daf1cf7a06510c7afcabb2"
+  integrity sha512-Lj5hlfT4zdM5GSG9VxTHslWnwibGBvO6d9Mq/+9zmb1CkTZnib4+uAZUKl1zg+tMHRgY2OGax6hHKZNBtldR1g==
+  dependencies:
+    "@vscode/diff" "0.0.2-145"
+    dompurify "3.4.17"
+    marked "14.0.0"
+
+monaco-editor@^0.52.2:
   version "0.52.2"
   resolved "https://registry.npmjs.org/monaco-editor/-/monaco-editor-0.52.2.tgz#53c75a6fcc6802684e99fd1b2700299857002205"
   integrity sha512-GEQWEZmfkOGLdd3XK8ryrfWz3AIP8YymVXiPHEdewrUq7mh0qrKrfHLNCXcbB6sTnMLnOZ3ztSiKcciFUkIJwQ==
@@ -7174,10 +7197,10 @@ moo@^0.5.0:
   resolved "https://registry.npmjs.org/moo/-/moo-0.5.3.tgz#dfcdb40ff6f1a03c34af5df7f9717cecfa88c38c"
   integrity sha512-m2fmM2dDm7GZQsY7KK2cme8agi+AAljILjQnof7p1ZMDe6dQ4bdnSMx0cPppudoeNv5hEFQirN6u+O4fDE0IWA==
 
-motion-dom@15.0.2:
-  version "15.0.2"
-  resolved "https://registry.yarnpkg.com/motion-dom/-/motion-dom-15.0.2.tgz#c6ddd71e82c36ceeea9a3581343676f28bc84865"
-  integrity sha512-fFpgpfgrANJ7Xp+MY7USe//PCHPXMsWOq7udKFP0qhNLsv8+r/vTm3qTMQZL5NWKNtxBltDUNvIA2UZMFCql9g==
+motion-dom@15.0.3:
+  version "15.0.3"
+  resolved "https://registry.yarnpkg.com/motion-dom/-/motion-dom-15.0.3.tgz#f080383e9543e94db0770145de58742807ef27ae"
+  integrity sha512-eqM+FHP/Xs49ZkeDbb6FTUeq/XETWiUgKESk5eMRhPYU2F0rg9plGEjMDw9q6+5GNSHjtl8VeOVJdCfHF5qsRQ==
   dependencies:
     motion-utils "15.0.0"
 
@@ -7186,12 +7209,12 @@ motion-utils@15.0.0:
   resolved "https://registry.yarnpkg.com/motion-utils/-/motion-utils-15.0.0.tgz#6268964f69f3764e30f0a3323874c8279b77a2ef"
   integrity sha512-n1UOgSR8ec3XouH9/QG9JCPYgnzzETEAYtbb1CzMHgm2n2hz+udAY30PzyecDOsSBd8Mh7ZdOq3VwyqQieAnFg==
 
-motion@^15.0.2:
-  version "15.0.2"
-  resolved "https://registry.yarnpkg.com/motion/-/motion-15.0.2.tgz#c64f352b5e59e2a010310fea72e3029a59aeadf3"
-  integrity sha512-rMvRwalAK0f36b/6QJKeGQIPTJrkqt54+Nf2bXsxouavWMt7T+bRvWe7k43do1S+GXYWINNHkOuAUGRNXF5fhg==
+motion@^15.0.3:
+  version "15.0.3"
+  resolved "https://registry.yarnpkg.com/motion/-/motion-15.0.3.tgz#6e9fe04ce4d80c3935491977f11f6afd9f320970"
+  integrity sha512-TNEN/ALprlMM/uhPSZyTnf3volbuE383YZ2U54Vs46KMahPt6nUu6uE5/d/S3IkGgkFiF4Eo/x4bbgjP/8JBgQ==
   dependencies:
-    framer-motion "15.0.2"
+    framer-motion "15.0.3"
 
 mri@^1.1.0:
   version "1.2.0"
