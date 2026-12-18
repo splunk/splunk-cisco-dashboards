@@ -107,3 +107,16 @@ export async function standaloneCompletion(prompt: string, id: string, signal: A
     if (!response.ok) {throw new Error('Standalone AI request failed.');}
     return readCompletion(response, onText);
 }
+
+// The wizard never reads credentials back or uses a customer question as a probe.
+export async function configureHostedModel(host: string, model: string, secret: string, save: boolean, signal: AbortSignal) {
+    if (window.location.protocol !== 'https:') {throw new Error('Use HTTPS for provider setup.');}
+    const init = getDefaultFetchInit();
+    const headers = new Headers(init.headers);
+    headers.set('Content-Type', 'application/json; charset=UTF-8');
+    const response = await fetch(createRESTURL('scd_ask_ai', namespace), {
+        ...init, method: 'POST', redirect: 'error', cache: 'no-store', signal, headers,
+        body: JSON.stringify({ action: save ? 'save_hosted' : 'test_hosted', host, model, secret }),
+    });
+    if (!response.ok || (await response.json()).verified !== true) {throw new Error('Hosted setup failed.');}
+}

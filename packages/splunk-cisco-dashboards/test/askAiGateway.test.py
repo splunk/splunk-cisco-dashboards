@@ -112,6 +112,36 @@ class GatewayTest(unittest.TestCase):
         self.assertEqual(self.request(model=REMOTE)["status"], 403)
         self.assertEqual(self.send_mock.call_count, 1)
 
+    def test_setup_only_takes_admin_fixed_probe_and_creates_a_host_bound_secret(self):
+        def setup(**overrides):
+            data = dict(action="test_hosted", host=HOST, model="chat", secret="fixture")
+            data.update(overrides)
+            return gateway._serve(dict(session=dict(authtoken="caller"),
+                system_authtoken="system", method="POST", payload=json.dumps(data)))
+
+        with patch.object(gateway.rest, "simpleRequest", create=True) as call:
+            with self.assertRaises(PermissionError):
+                setup()
+            self.user = {"roles": ["admin"]}
+            for params in [dict(prompt="injected"), dict(host="local/test"), dict(secret="a\nb"), dict(model="")]:
+                with self.assertRaises(ValueError):
+                    setup(**params)
+            self.send_mock.assert_not_called()
+            self.assertEqual(setup(), {"verified": True})
+            self.assertEqual(self.send_mock.call_args.args[1]["messages"][0]["content"], gateway.PROBE)
+            call.assert_not_called()
+            call.return_value = (MagicMock(status=201), b"")
+            self.assertEqual(setup(action="save_hosted"), {"verified": True})
+            self.assertEqual(call.call_args.args, (gateway.BASE + "storage/passwords",))
+            self.assertEqual(call.call_args.kwargs["sessionKey"], "caller")
+            self.assertEqual(call.call_args.kwargs["postargs"],
+                             {"name": HOST, "realm": "ssne_ask_ai", "password": "fixture"})
+            call.reset_mock()
+            self.send_mock.side_effect = TimeoutError()
+            with self.assertRaises(TimeoutError):
+                setup(action="save_hosted")
+            call.assert_not_called()
+
     def test_private_addresses_and_redirects_refused(self):
         with patch.object(gateway.socket, "getaddrinfo", return_value=[(0, 0, 0, 0, ("127.0.0.1", 443))]):
             for host in ["bad/path", "127.0.0.1", HOST]:

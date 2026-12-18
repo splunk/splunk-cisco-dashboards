@@ -1477,7 +1477,7 @@ function scdSetupRenderCapabilities(parent, capabilities) {
   parent.appendChild(grid);
 }
 
-function scdSetupRenderActions(root, buttons, message) {
+function scdSetupRenderActions(root, buttons, message, direct = false) {
   const actions = root.querySelector(".scd-setup__actions");
   actions.textContent = "";
   const statusGroup = scdSetupElement("div", "scd-setup__action-status");
@@ -1495,19 +1495,22 @@ function scdSetupRenderActions(root, buttons, message) {
   statusGroup.appendChild(statusMessage);
   actions.appendChild(statusGroup);
   const buttonGroup = scdSetupElement("div", "scd-setup__action-buttons");
-  [
-    {
+  const cancel = {
       label: "Cancel setup",
       secondary: true,
       onClick: (event) => scdSetupConfirmAbandon(root, event.currentTarget),
-    },
-    ...buttons,
-  ].forEach((buttonConfig) => {
+    };
+  (direct ? buttons : [cancel, ...buttons]).forEach((buttonConfig) => {
     const button = scdSetupElement(
-      "button",
+      buttonConfig.href ? "a" : "button",
       `scd-setup__button${buttonConfig.secondary ? " is-secondary" : ""}`,
       buttonConfig.label,
     );
+    if (buttonConfig.href) {
+      button.href = buttonConfig.href;
+      buttonGroup.appendChild(button);
+      return;
+    }
     button.type = "button";
     if (buttonConfig.disabled) {
       button.setAttribute("aria-disabled", "true");
@@ -1583,6 +1586,11 @@ function scdSetupRenderWelcomeStep(root) {
   scdSetupRenderActions(
     root,
     [
+      ...(root.scdSetupState?.configured ? [{
+        label: "Set up Ask AI",
+        secondary: true,
+        href: `${window.location.pathname}?setup=1&tool=ask-ai#ask-ai`,
+      }] : []),
       {
         label: "Start setup",
         // eslint-disable-next-line no-use-before-define
@@ -2289,10 +2297,19 @@ function scdSetupRenderPackageReviewStep(root) {
   );
 }
 
-function scdSetupRenderAskAiScreen(root) {
-  window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=4`);
-  scdSetupSetActiveStep(root, 4);
-  scdSetupSetHeaderCopy(root, "Set up Ask AI (optional)", "Choose a model connection or continue directly to data configuration.");
+function scdSetupRenderAskAiScreen(root, direct = false) {
+  if (!direct) {
+    window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=4`);
+  }
+  if (direct) {
+    root.querySelector(".scd-setup__shell").classList.add("scd-setup__shell--ai");
+    root.querySelector(".scd-setup__sidebar").remove();
+  } else {
+    scdSetupSetActiveStep(root, 4);
+  }
+  scdSetupSetHeaderCopy(root, direct ? "Ask AI" : "Set up Ask AI (optional)", direct
+    ? "Connect, authorize and test a model for your workspaces."
+    : "Connect a model now or skip this step. You can return from your workspace.");
   const content = root.querySelector(".scd-setup__content");
   const screen = scdSetupElement("section", "scd-setup__ask-ai");
   const status = scdSetupElement("div", "", "Loading Ask AI settings…");
@@ -2300,20 +2317,31 @@ function scdSetupRenderAskAiScreen(root) {
   screen.appendChild(status);
   content.replaceChildren(screen);
   content.scrollTop = 0;
-  const { dataRows, appEntries, errors } = root.scdSetupState;
-  const blocked = scdSetupBlockingPackages(scdSetupResolvePrerequisites(dataRows, appEntries), errors).length > 0;
-  scdSetupRenderActions(root, [{
-    label: "Back to Review packages",
-    secondary: true,
-    onClick: () => {
-      window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=3`);
-      scdSetupTransition(root, scdSetupRenderPackageReviewStep);
-    },
-  }, {
-    label: "Continue to Configure data",
-    disabled: blocked,
-    onClick: () => scdSetupShowTuningStep(root),
-  }], blocked ? "Return to Review packages to resolve required packages before configuring data." : "You can continue without configuring Ask AI.");
+  if (direct) {
+    scdSetupRenderActions(root, [{
+      label: "Open full setup",
+      secondary: true,
+      href: `${window.location.pathname}?setup=1`,
+    }, {
+      label: "Return to workspace",
+      href: scdSetupHomeUrl(window.location.pathname),
+    }], "Changes apply only when you enable or disable Ask AI.", true);
+  } else {
+    const { dataRows, appEntries, errors } = root.scdSetupState;
+    const blocked = scdSetupBlockingPackages(scdSetupResolvePrerequisites(dataRows, appEntries), errors).length > 0;
+    scdSetupRenderActions(root, [{
+      label: "Back to Review packages",
+      secondary: true,
+      onClick: () => {
+        window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=3`);
+        scdSetupTransition(root, scdSetupRenderPackageReviewStep);
+      },
+    }, {
+      label: "Continue to Configure data",
+      disabled: blocked,
+      onClick: () => scdSetupShowTuningStep(root),
+    }], blocked ? "Return to Review packages to resolve required packages before configuring data." : "You can continue without configuring Ask AI.");
+  }
 
   const mountPanel = () => {
     if (!screen.isConnected) { return; }
@@ -2550,7 +2578,12 @@ function scdSetupRender(root, configured) {
   stage.appendChild(scdSetupElement("footer", "scd-setup__actions"));
   shell.appendChild(stage);
   mountRoot.appendChild(shell);
-  scdSetupLoad(mountRoot, configured);
+  // The AI shortcut never advances the installer or bypasses package checks.
+  if (configured && scdSetupIsAskAiLink()) {
+    scdSetupRenderAskAiScreen(mountRoot, true);
+  } else {
+    scdSetupLoad(mountRoot, configured);
+  }
 }
 
 function scdSetupStart() {

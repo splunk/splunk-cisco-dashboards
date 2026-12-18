@@ -77,6 +77,42 @@ def _hosted_id(config):
     return None
 
 
+def _hosted_completion(host, model, prompt, key):
+    data = _request("/v1/chat/completions", {
+        "model": model, "messages": [{"role": "user", "content": prompt}],
+        "stream": False, "temperature": 0, "max_tokens": 4096,
+    }, host, key)
+    choice = data["choices"][0]
+    if choice["finish_reason"] != "stop":
+        raise OSError()
+    return choice["message"]["content"]
+
+
+def _setup_hosted(data, user):
+    # As in Insights Suite's LLM catalog, credentials live in storage/passwords.
+    # Create only, with the signed-in administrator's permissions. A new
+    # connection can never rotate a key used by an existing connection.
+    if set(data) != {"action", "host", "model", "secret"}:
+        raise ValueError()
+    host, model, secret = data["host"], data["model"], data["secret"]
+    if (not isinstance(host, str) or len(host) > 253
+            or not re.fullmatch(r"(?:[a-z0-9][a-z0-9-]{0,62}\.)+[a-z]{2,63}", host)
+            or not isinstance(model, str) or not MODEL.fullmatch(model)
+            or not isinstance(secret, str) or not re.fullmatch(r"[!-~]{1,4096}", secret)):
+        raise ValueError()
+    answer = _hosted_completion(host, model, PROBE, secret)
+    if not isinstance(answer, str) or not answer.strip():
+        raise OSError()
+    if data["action"] == "save_hosted":
+        response, _ = rest.simpleRequest(
+            BASE + "storage/passwords", sessionKey=user, method="POST",
+            postargs={"realm": "ssne_ask_ai", "name": host, "password": secret},
+            getargs={"output_mode": "json"}, rawResult=True)
+        if response.status not in (200, 201):
+            raise OSError()
+    return {"verified": True}
+
+
 def _complete(model_id, prompt, config, token):
     messages = [{"role": "user", "content": prompt}]
     if model_id.startswith("ollama:") and model_id in _local_models():
@@ -96,12 +132,7 @@ def _complete(model_id, prompt, config, token):
         secret = _read(BASE + "storage/passwords/" + quote(credential, safe=""), token)
         if secret.get("realm") != "ssne_ask_ai" or secret.get("username") != host or not secret.get("clear_password"):
             raise PermissionError()
-        data = _request("/v1/chat/completions", {"model": model, "messages": messages,
-                        "stream": False, "temperature": 0, "max_tokens": 4096}, host, secret["clear_password"])
-        choice = data["choices"][0]
-        if choice["finish_reason"] != "stop":
-            raise OSError()
-        text = choice["message"]["content"]
+        text = _hosted_completion(host, model, prompt, secret["clear_password"])
     else:
         raise PermissionError()
     if not isinstance(text, str) or not text.strip() or len(text) > 65536:
@@ -173,6 +204,10 @@ def _serve(request):
     if len(raw) > 180000:
         raise ValueError()
     data = json.loads(raw)
+    if isinstance(data, dict) and data.get("action") in ("test_hosted", "save_hosted"):
+        if not admin:
+            raise PermissionError()
+        return _setup_hosted(data, user)
     if not isinstance(data, dict) or set(data) != {"model", "prompt", "test"}:
         raise ValueError()
     model, prompt = data["model"], data["prompt"]

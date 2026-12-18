@@ -829,3 +829,10 @@ test("field-dependent Intersight searches stay raw until model children are popu
     assert.doesNotMatch(search, /datamodel=Cisco_Intersight/);
   }
 });
+
+test("configured AI shortcut skips discovery and cannot advance installation", () => {
+  assert.match(bootstrap, /if \(configured && scdSetupIsAskAiLink\(\)\) \{\s*scdSetupRenderAskAiScreen\(mountRoot, true\);\s*\} else \{\s*scdSetupLoad\(mountRoot, configured\)/);
+  const direct = bootstrap.slice(bootstrap.indexOf('label: "Open full setup"'), bootstrap.indexOf('const mountPanel', bootstrap.indexOf('function scdSetupRenderAskAiScreen'))).split('} else {')[0];
+  assert.match(direct, /Return to workspace/);
+  assert.doesNotMatch(direct, /scdSetupShowTuningStep/);
+});

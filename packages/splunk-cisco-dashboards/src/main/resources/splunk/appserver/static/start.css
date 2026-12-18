@@ -2725,7 +2725,7 @@ html.scd-setup-light-page body {
 
 
 #scd-setup-root section.scd-setup__ask-ai {
-    width: min(76ch, 100%);
+    width: min(1080px, 100%);
     margin-inline: auto;
 }
 
@@ -2745,4 +2745,13 @@ html.scd-setup-light-page body {
 
 #scd-setup-root .scd-setup__content {
     scrollbar-gutter: stable both-edges;
+}
+
+#scd-setup-root .scd-setup__shell.scd-setup__shell--ai {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+}
+
+#scd-setup-root .scd-setup__shell--ai .scd-setup__step-kicker {
+    display: none;
 }

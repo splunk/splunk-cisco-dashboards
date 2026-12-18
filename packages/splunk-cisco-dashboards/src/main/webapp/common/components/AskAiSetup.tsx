@@ -2,13 +2,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { variables } from '@splunk/themes';
 import Button from '@splunk/react-ui/Button';
-import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
+import Card from '@splunk/react-ui/Card';
+import RadioList from '@splunk/react-ui/RadioList';
+import StepBar from '@splunk/react-ui/StepBar';
+import Checkbox from '@splunk/react-ui/Checkbox';
+import TabBar from '@splunk/react-ui/TabBar';
+import Heading from '@splunk/react-ui/Heading';
 import ControlGroup from '@splunk/react-ui/ControlGroup';
 import Link from '@splunk/react-ui/Link';
 import Message from '@splunk/react-ui/Message';
 import Select from '@splunk/react-ui/Select';
 import Text from '@splunk/react-ui/Text';
-import { standaloneAccess } from '../services/standaloneGateway';
+import AskAiIcon from '@/common/components/AskAiIcon';
+import { configureHostedModel, standaloneAccess } from '../services/standaloneGateway';
 import {
     aiToolkitUrl, getAskAiSettings, isValidAiConnection, saveAskAiSettings, testAskAiConnection,
     type AskAiSettings, type AiProvider,
@@ -17,7 +23,36 @@ import {
 const SetupSurface = styled.div`
     display: grid;
     gap: ${variables.spacingLarge};
-    max-width: 76ch;
+    max-width: 100%;
+    & section, & .ai-stack {
+        min-width: 0;
+        display: grid;
+        gap: ${variables.spacingMedium};
+    }
+    & section {
+        padding: ${variables.spacingLarge};
+        border-radius: ${variables.borderRadius};
+        background: ${variables.backgroundColorSection};
+        border: 1px solid ${variables.borderColorWeak};
+        overflow-wrap: anywhere;
+    }
+    & .ai-progress {
+        display: flex;
+        gap: ${variables.spacingMedium};
+        flex-wrap: wrap;
+        border-top: 1px solid ${variables.borderColorWeak};
+        padding-top: ${variables.spacingMedium};
+    }
+    & .ai-progress strong, & .ai-current { color: ${variables.contentColorAccentStrong}; }
+    & .ai-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+        gap: ${variables.spacingMedium};
+    }
+    & .ai-card[data-active="true"] { border-color: ${variables.contentColorAccentStrong}; }
+    & p { margin: 0; line-height: ${variables.lineHeightNormal}; }
+    & .ai-title { margin-inline-end: auto; }
+    & form { min-width: 0; }
     padding: ${variables.spacingLarge} 0;
     & form {
         display: grid;
@@ -34,24 +69,9 @@ const SetupSurface = styled.div`
         align-items: center;
         gap: ${variables.spacingMedium};
     }
-    & .ask-ai-links { column-gap: ${variables.spacingLarge}; }
-    & .ask-ai-links a {
-        color: ${variables.contentColorAccentStrong};
-        font-size: max(1rem, 16px);
-        font-weight: 600;
-        padding-block: 0.375em;
-    }
-    & .ask-ai-links a span.link-label {
-        text-decoration: underline;
-        text-underline-offset: 0.18em;
-    }
-    & .ask-ai-links a:focus-visible {
-        outline: 2px solid currentColor;
-        outline-offset: 2px;
-    }
     color: ${variables.contentColorDefault};
 
-    & .ask-ai-instructions p, & form > p, & #ask-ai-save-help, & li {
+    & form > p, & #ask-ai-save-help, & li {
         color: ${variables.contentColorActive};
         font-size: max(1rem, 16px);
         line-height: 1.55;
@@ -61,7 +81,7 @@ const SetupSurface = styled.div`
         color: ${variables.contentColorAccentStrong};
         border: 0;
         padding: 0.1em 0.3em;
-        font-weight: 600;
+        font-weight: ${variables.fontWeightSemiBold};
         font-size: 1em;
         overflow-wrap: anywhere;
     }
@@ -83,7 +103,27 @@ const SetupSurface = styled.div`
     }
 `;
 
+const tabs = ['Setup', 'Connections', 'Access'];
+// AiSetupWizard's endpoint and key steps are only needed for a new hosted
+// connection. Toolkit manages both, and Ollama uses the search head loopback.
+const wizardSteps = ['Welcome', 'Provider', 'Endpoint', 'Model', 'Key', 'Access', 'Test', 'Done'] as const;
+type Step = typeof wizardSteps[number];
+
 export default function AskAiSetup() {
+    const [tab, setTab] = useState('Setup');
+    const [step, setStep] = useState<Step>();
+    const [hosted, setHosted] = useState(false);
+    const [host, setHost] = useState('');
+    const [model, setModel] = useState('');
+    const [secretInput, setSecretInput] = useState('');
+    const secure = window.location.protocol === 'https:';
+    const steps = wizardSteps.filter(item => hosted || (item !== 'Endpoint' && item !== 'Key'));
+    const [consent, setConsent] = useState(false);
+    const [tested, setTested] = useState(false);
+    const [verified, setVerified] = useState(false);
+    const panel = useRef<HTMLDivElement>(null);
+    const wizard = useRef<HTMLElement>(null);
+    const launch = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
     const [settings, setSettings] = useState<AskAiSettings>();
     const [names, setNames] = useState(['']);
     const [connection] = names;
@@ -94,7 +134,6 @@ export default function AskAiSetup() {
     const probe = useRef<AbortController>();
     const [busy, setBusy] = useState(false);
     const updating = useRef(false);
-    const providerButton = useRef<HTMLButtonElement>(null);
     const disableButton = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
     const [notice, setNotice] = useState('');
     const [error, setError] = useState('');
@@ -116,7 +155,7 @@ export default function AskAiSetup() {
 
     const toolkit = provider === 'toolkit';
     useEffect(() => {
-        if (toolkit) {return undefined;}
+        if (toolkit || hosted) {return undefined;}
         const controller = new AbortController();
         setModels(undefined);
         setAccessError('');
@@ -138,18 +177,25 @@ export default function AskAiSetup() {
                 }
             });
         return () => controller.abort();
-    }, [toolkit]);
-    const name = toolkit ? connection.trim() : standaloneId;
+    }, [toolkit, hosted]);
+    const endpointValid = host.length <= 253 && /^(?:[a-z0-9][a-z0-9-]{0,62}\.)+[a-z]{2,63}$/.test(host);
+    const modelValid = /^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,150}$/.test(model);
+    const keyValid = secure && /^[!-~]{1,4096}$/.test(secretInput);
+    const modelId = hosted ? `openai:${host}:${model}` : standaloneId;
+    const name = toolkit ? connection.trim() : modelId;
     const approved = names.map(item => item.trim());
     const valid = approved.every(isValidAiConnection) && new Set(approved).size === approved.length;
     const clearMessages = () => {
+        setTested(false);
+        setConsent(false);
         setNotice('');
         setError('');
     };
-    const ready = toolkit ? settings?.canUseToolkit && valid : models?.includes(name);
+    const standaloneReady = hosted ? endpointValid && modelValid && keyValid : models?.includes(name);
+    const ready = toolkit ? settings?.canUseToolkit && valid && (!settings.available?.length || approved.every(id => settings.available?.some(item => item.name === id))) : standaloneReady;
 
-    async function update(enable: boolean) {
-        if (updating.current || !settings?.writable || (enable && !ready)) {return;}
+    async function update(enable: boolean, testOnly = false) {
+        if (updating.current || !settings?.writable || (enable && (!ready || !consent))) {return;}
         const controller = new AbortController();
         probe.current = controller;
         let testing = enable;
@@ -160,7 +206,19 @@ export default function AskAiSetup() {
         setError('');
         setNotice('');
         try {
-            if (enable) {
+            if (hosted && enable) {
+                testingName = host;
+                setNotice(testOnly ? 'Testing the endpoint…' : 'Verifying the connection and storing the key…');
+                await configureHostedModel(host, model, secretInput, !testOnly,
+                    AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]));
+                if (controller.signal.aborted) {return;}
+                if (testOnly) {
+                    setTested(true);
+                    setNotice('The endpoint responded. Finish setup to verify again and store the new key in Splunk.');
+                    return;
+                }
+                setSecretInput('');
+            } else if (enable && !tested) {
                 for (const candidate of toolkit ? approved : [name]) {
                     testingName = candidate;
                     setNotice(`Testing ${candidate}…`);
@@ -169,8 +227,13 @@ export default function AskAiSetup() {
                         AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]));
                     if (controller.signal.aborted) {return;}
                 }
-                testing = false;
+                if (testOnly) {
+                    setTested(true);
+                    setNotice('All selected connections responded. Select Finish setup to enable Ask AI for all workspaces.');
+                    return;
+                }
             }
+            testing = false;
             if (toolkit && enable) {
                 await saveAskAiSettings(provider, name, true, approved.slice(1));
                 setNames(approved);
@@ -183,15 +246,33 @@ export default function AskAiSetup() {
                 additional: toolkit ? approved.slice(1) : settings.additional,
                 standaloneId: toolkit ? settings.standaloneId : name,
             } : { ...settings, enabled: false });
+            if (hosted) {
+                setStandaloneId(name);
+                setHosted(false);
+            }
+            setVerified(enable);
+            setTested(false);
+            setConsent(false);
+            if (step && enable) {
+                setStep('Done');
+                requestAnimationFrame(() => wizard.current?.focus());
+            }
             const success = toolkit && names.length > 1 ? `Verified ${names.length} connections. Ask AI is enabled.` : 'Connection verified. Ask AI is enabled.';
             setNotice(enable ? success : 'Ask AI is disabled. Find searches remains available.');
             if (disablingFromButton) {
                 requestAnimationFrame(() => {
-                    if (document.activeElement === document.body) {providerButton.current?.focus();}
+                    if (document.activeElement === document.body) {panel.current?.focus();}
                 });
             }
         } catch {
             setNotice('');
+            if (hosted && !testOnly) {
+                setTested(false);
+                setSecretInput('');
+                setError(testing ? 'Could not verify the endpoint or create its key. Check your access and whether a key already exists for this host.'
+                    : 'The new key was stored, but enabling the connection could not be confirmed. Check your settings before retrying.');
+                return;
+            }
             setError(testing
                 ? `The model test failed for ${testingName}. Check availability and access. The settings are unchanged.`
                 : 'Could not confirm the change. Refresh this page to check your settings and permissions.');
@@ -201,55 +282,81 @@ export default function AskAiSetup() {
         }
     }
 
-    return <SetupSurface>
-        {(settings || error) && <CollapsiblePanel key={settings?.enabled ? 'configured' : 'first-time'}
-            title="Setup instructions" defaultOpen={!settings?.enabled}>
-            <div className="ask-ai-instructions">
-                <p>Ask AI is optional. Find searches is available whether Ask AI is on or off.</p>
-                {toolkit ? <>
-                <ol>
-                    <li><strong>Choose a model.</strong> Install Splunk AI Toolkit if needed. In Connections, create or select an approved LLM connection.</li>
-                    <li><strong>Share the connection.</strong> Open Edit permissions, set sharing to <strong>App</strong>, grant <strong>Read</strong> to each role that needs Ask AI, and save.</li>
-                    <li><strong>Grant the command capability.</strong> In Splunk Settings → Roles, give those roles <code>apply_ai_commander_command</code>.</li>
-                    <li><strong>Test the connection.</strong> Choose a default and add any other approved connections. Configure the model and reasoning effort in AI Toolkit for each connection. Select Test and enable. The sample prompt contains no catalog or customer data.</li>
-                </ol>
-                <div className="ask-ai-actions ask-ai-links">
-                    <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext><span className="link-label">Open AI Toolkit</span></Link>
-                    <Link appearance="standalone" to="https://splunkbase.splunk.com/app/2890" openInNewContext><span className="link-label">Get AI Toolkit on Splunkbase</span></Link>
-                </div>
-                </> : <p>Use a local Ollama model on the search head or an administrator-configured OpenAI-compatible endpoint.
-                    Grant the <code>ssne_use_ask_ai</code> capability to roles that need access.
-                    Select a model below and choose Test and enable.</p>}
-                <p>Ask AI sends your question, recent conversation, workspace name, time range, selected search definitions and relevant index, sourcetype and field names
-                    to the chosen model. A syntax error can trigger one correction request. Indexed events stay in Splunk.</p>
-            </div>
-        </CollapsiblePanel>}
+    // Adapted from AiSetupWizard and SetupOverview in Insights Suite. The
+    // authority for keys and grants here is Splunk or Toolkit, never the browser.
+    const move = (next: Step) => {
+        clearMessages();
+        setStep(next);
+        requestAnimationFrame(() => wizard.current?.focus());
+    };
+    const resetDraft = () => {
+        if (!settings) {return;}
+        setNames([settings.connection, ...(settings.additional ?? [])]);
+        setStandaloneId(settings.standaloneId);
+        setProvider(settings.provider);
+    };
+    const navigate = (next: string, focus = true) => {
+        if (updating.current) {return;}
+        clearMessages();
+        if (next !== 'Connections') {resetDraft();}
+        setStep(undefined);
+        setHosted(false);
+        setSecretInput('');
+        setTab(next);
+        if (focus) {requestAnimationFrame(() => panel.current?.focus());}
+    };
+    const closeWizard = () => {
+        navigate('Setup', false);
+        requestAnimationFrame(() => (launch.current ?? panel.current)?.focus());
+    };
+    if (!settings) {
+        return <SetupSurface>{error ? <Message type="error" role="alert">{error}</Message>
+            : <p role="status">Loading Ask AI settings…</p>}</SetupSurface>;
+    }
+    const { writable, enabled } = settings;
+    const saved = settings.provider === 'toolkit'
+        ? [settings.connection, ...(settings.additional ?? [])].filter(Boolean)
+        : [settings.standaloneId].filter(Boolean);
+    const describes = (id: string) => {
+        const option = settings.available?.find(item => item.name === id);
+        return option ? [option.provider, option.model, option.effort].filter(Boolean).join(' · ') : id;
+    };
+    const sessionAllowed = settings.canUseModel && (settings.provider !== 'toolkit'
+        || !settings.available || settings.available.some(item => saved.includes(item.name)));
+    const selected = toolkit ? approved : [name];
+    const accessLabel = sessionAllowed ? 'Your session has access' : 'Check access';
+    const enabledLabel = verified ? 'Test passed' : 'Enabled';
+    const connectionState = (index: number) => {
+        if (!enabled) {return 'Disabled';}
+        return index === 0 ? 'Default' : 'Available in Ask AI';
+    };
+    const progress = [
+        { label: 'Connect', text: `${saved.length} saved connection${saved.length === 1 ? '' : 's'}` },
+        { label: 'Authorize', text: enabled ? accessLabel : 'Pending' },
+        { label: 'Ready', text: enabled ? enabledLabel : 'Off' },
+    ];
+    const notifications = <>
         {error && <Message type="error" role="alert">{error}</Message>}
-        {notice && <Message type={busy ? "info" : "success"} role="status">{notice}</Message>}
-        {!settings && !error && <p role="status">Loading Ask AI settings…</p>}
-        {settings && <form onSubmit={(event) => { event.preventDefault(); void update(true); }}>
-            <p role="status"><strong>Workspace connection</strong><br />
-                {settings.enabled ? <>Ask AI is enabled with {settings.provider === 'toolkit' ? 'AI Toolkit' : 'Standalone AI'} using <code>{settings.provider === 'toolkit' ? settings.connection : settings.standaloneId}</code>.</> : 'Ask AI is off.'}
-            </p>
-            <ControlGroup label="AI provider" help="Only the selected provider receives requests after a successful test.">
-                <Select value={provider} disabled={busy || !settings.writable} elementRef={providerButton}
-                    onChange={(_, { value }) => {
-                        clearMessages();
-                        setModels(undefined);
-                        setAccessError('');
-                        setProvider(value === 'standalone' ? 'standalone' : 'toolkit');
-                    }}>
-                    <Select.Option value="toolkit" label="Splunk AI Toolkit" />
-                    <Select.Option value="standalone" label="Standalone AI" />
-                </Select>
-            </ControlGroup>
-            {toolkit && <p><strong>Your account access</strong><br />
-                {settings.canUseToolkit
-                    ? 'You have permission to run the AI Toolkit command. To use a model, you also need access to its connection in AI Toolkit.'
-                    : <>Your account is missing the <code>apply_ai_commander_command</code> capability. Ask your administrator to grant it to your role and confirm that your role has Read access to the model connection in AI Toolkit.</>}
-            </p>}
-            {!settings.writable && <p>Only an app administrator can change these settings.</p>}
-            {toolkit ? <>
+        {notice && <Message type={busy ? 'info' : 'success'} role="status">{notice}</Message>}
+    </>;
+    const refreshConnections = async () => {
+        if (updating.current) {return;}
+        updating.current = true;
+        setBusy(true);
+        clearMessages();
+        try {
+            const current = await getAskAiSettings(true);
+            setSettings(current);
+            setNotice(current.available?.length ? 'AI Toolkit connections refreshed.' : 'No connections listed. Check access in AI Toolkit.');
+        } catch {
+            setError('Could not refresh AI Toolkit connections. Try again.');
+        } finally {
+            updating.current = false;
+            setBusy(false);
+        }
+    };
+    const allSelected = Boolean(settings.available?.length && settings.available.every(item => approved.includes(item.name)));
+    const connectionFields = toolkit ? <>
                 <p>Choose a default connection. For each model or reasoning level you want to offer, add a separate connection from AI Toolkit.</p>
                 {names.map((value, index) => {
                     const duplicate = approved.indexOf(approved[index]) !== index;
@@ -284,11 +391,13 @@ export default function AskAiSetup() {
                         </div>}
                     </div>;
                 })}
+                {writable && allSelected && <p>To add another model or reasoning level, create a connection in AI Toolkit, then refresh this list.</p>}
                 <div className="ask-ai-actions">
-                    <Button type="button" appearance="secondary" label="Add connection" disabled={busy || !settings.writable || !valid ||
-                        Boolean(settings.available?.length && settings.available.every(item => approved.includes(item.name)))}
+                    <Button type="button" appearance="secondary" label="Add connection" disabled={busy || !settings.writable || !valid || allSelected}
                         onClick={() => { clearMessages(); setNames([...names, '']); }} />
-                    {settings.writable && settings.enabled && <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext>Manage connections in AI Toolkit</Link>}
+                    {writable && <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext>Open AI Toolkit</Link>}
+                    {writable && <Button label="Refresh list" appearance="subtle" type="button" disabled={busy} onClick={() => { void refreshConnections(); }} />}
+                    {writable && !settings.available?.length && <Link appearance="standalone" to="https://splunkbase.splunk.com/app/2890" openInNewContext>Get AI Toolkit on Splunkbase</Link>}
                 </div>
             </> : <>
                 {!accessError && <p role="status">
@@ -304,15 +413,180 @@ export default function AskAiSetup() {
                         {models.map((id) => <Select.Option key={id} value={id} label={id} />)}
                     </Select>
                 </ControlGroup>}
-            </>}
-
-            <div className="ask-ai-actions">
-                <Button appearance="primary" aria-describedby="ask-ai-save-help" label={busy ? 'Working…' : 'Test and enable'} type="submit"
-                    disabled={busy || !settings.writable || !ready} />
-                <span id="ask-ai-save-help">Sends a sample prompt to each selection. Settings apply to all workspaces only after every test passes.</span>
+            </>;
+    const access = <div className="ai-stack">
+        <Heading level={3} variant="title3">Who can use Ask AI?</Heading>
+        {toolkit ? <>
+            <p>{settings.canUseToolkit ? 'You can run the AI Toolkit command.' : 'Your account needs permission to run the AI Toolkit command.'}
+                {' '}Each user also needs read access to the selected connection.</p>
+            <ol>
+                <li>In AI Toolkit, open Connections → Edit permissions. Choose App sharing and grant Read to the intended roles.</li>
+                <li>In Splunk Settings → Roles, grant those roles <code>apply_ai_commander_command</code>.</li>
+            </ol>
+            <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext>Open AI Toolkit</Link>
+        </> : <p>In Splunk Settings → Roles, grant <code>search</code> and <code>ssne_use_ask_ai</code> to the intended roles.
+            Only administrators can discover and test Standalone AI models.</p>}
+        <p>Access to indexed data stays subject to each user’s Splunk permissions. Connecting a model does not grant new permissions.</p>
+    </div>;
+    const approval = <>
+        <p id="ask-ai-save-help">The test sends a short sample prompt to each selection without customer data.
+            Settings apply to all workspaces after every test succeeds and you save.</p>
+        <ControlGroup label="Endpoint approval" hideLabel>
+            <Checkbox checked={consent} disabled={busy} onChange={() => {
+                setConsent(!consent);
+                setTested(false);
+                setNotice('');
+            }}>My organization approves these connections for the data Ask AI sends.</Checkbox>
+        </ControlGroup>
+    </>;
+    const stepIndex = step ? steps.indexOf(step) : -1;
+    const selectedModel = hosted ? modelValid : Boolean(ready);
+    const chosen = toolkit ? valid && (!settings.available?.length ||
+        approved.every(id => settings.available?.some(item => item.name === id))) : selectedModel;
+    const canContinue = (step !== 'Model' || chosen) && (step !== 'Access' || ready)
+        && (step !== 'Endpoint' || endpointValid) && (step !== 'Key' || keyValid);
+    const selectProvider = (value: AiProvider, newHosted = false) => {
+        setSecretInput('');
+        setHosted(newHosted);
+        clearMessages();
+        setAccessError('');
+        if (value !== provider) {setModels(undefined);}
+        setProvider(value);
+    };
+    const addConnection = () => {
+        resetDraft();
+        if (settings.provider === 'toolkit' && settings.connection &&
+            (!settings.available || settings.available.some(item => !saved.includes(item.name)))) {
+            setNames([...saved, '']);
+        }
+        move('Welcome');
+    };
+    const overview = <section>
+        <div className="ask-ai-actions">
+            <div className="ai-title">
+                <Heading level={2} variant="title2">{enabled ? <>Ask AI is enabled with {settings.provider === 'toolkit' ? 'AI Toolkit' : 'Standalone AI'} using <span className="ai-current">{saved[0]}</span>.</> : 'Set up Ask AI'}</Heading>
+                <p>{enabled ? 'Choose a model in Ask AI to change it for your chat.' : 'Connect a model now or skip this step and use Find searches.'}</p>
             </div>
-            {settings.enabled && <div className="ask-ai-actions"><Button type="button" appearance="secondary" label="Disable Ask AI" elementRef={disableButton} disabled={busy || !settings.writable}
-                    onClick={() => { void update(false); }} /></div>}
-        </form>}
+            <Button label="Set up access" appearance={enabled ? 'primary' : 'secondary'} onClick={() => navigate('Access')} />
+            {writable && <Button label={saved.length ? 'Add a connection' : 'Get started'} appearance={enabled ? 'secondary' : 'primary'}
+                elementRef={launch} onClick={addConnection} />}
+            <Button label="Manage connections" appearance="subtle" onClick={() => navigate('Connections')} />
+        </div>
+        <div className="ai-progress" role="group" aria-label="Setup progress">
+            {progress.map(item => <span key={item.label}><strong>{item.label}</strong> · {item.text}</span>)}
+        </div>
+        {saved.length > 0 && <div className="ai-cards" role="group" aria-label="Saved AI connections">
+            {saved.map((id, i) => <Card key={id} className="ai-card" data-active={enabled && i === 0}><Card.Body>
+                <strong>{id}</strong>
+                <p>{describes(id) !== id && describes(id)}</p>
+                <span className="ai-current">{connectionState(i)}</span>
+                {writable && i > 0 && <Button label={`Make ${id} default`} appearance="subtle" onClick={() => {
+                    resetDraft();
+                    setNames([id, ...saved.filter(value => value !== id)]);
+                    navigate('Connections');
+                }} />}
+            </Card.Body></Card>)}
+        </div>}
+    </section>;
+
+    return <SetupSurface>
+        <div className="ask-ai-actions">
+            <AskAiIcon />
+            <Heading level={2} variant="title2">Ask AI setup</Heading>
+        </div>
+        <TabBar aria-label="Ask AI sections" activeTabId={tab} autoActivate={false}
+            onChange={(_, data) => { if (data.selectedTabId) {navigate(data.selectedTabId, false);} }}>
+            {tabs.map(item => <TabBar.Tab key={item} id={`ai-tab-${item}`} tabId={item}
+                label={item} ariaControls="ai-panel" disabled={busy} />)}
+        </TabBar>
+        <Message type="warning" role="note"><strong>Protect confidential company data.</strong> Use an approved endpoint.
+            Your question, recent replies, workspace and time range, selected SPL and source names can leave your environment.
+            Indexed event results stay in Splunk.</Message>
+        {!writable && <p>Only an app administrator can change these settings.</p>}
+        <div role="tabpanel" id="ai-panel" aria-labelledby={`ai-tab-${tab}`} ref={panel} tabIndex={0} className="ai-stack">
+            {tab === 'Setup' && !step && overview}
+            {tab === 'Setup' && step && <section ref={wizard} tabIndex={-1} aria-label={`Step ${stepIndex + 1} of ${steps.length}, ${step}`}>
+                <div className="ask-ai-actions">
+                    <div className="ai-title"><Heading level={2} variant="title2">{step === 'Done' ? 'Setup complete' : 'Connect Ask AI'}</Heading></div>
+                    {step !== 'Done' && !hosted && <Button label="Skip to advanced" disabled={busy} onClick={() => navigate('Connections')} />}
+                    <Button label="Close wizard" appearance="subtle" disabled={busy} onClick={closeWizard} />
+                </div>
+                <StepBar activeStepId={stepIndex} aria-label="Connection steps">
+                    {steps.map((item, index) => <StepBar.Step key={item} stepId={index}>{item}</StepBar.Step>)}
+                </StepBar>
+                {step === 'Welcome' && <>
+                    <Heading level={3} variant="title3">Welcome to Ask AI</Heading>
+                    <p>Choose a provider, review who has access, and run a first test. Your current settings stay in place until you finish.</p>
+                </>}
+                {step === 'Provider' && <>
+                    <Heading level={3} variant="title3">Choose your provider</Heading>
+                    <ControlGroup label="AI provider" hideLabel>
+                        <RadioList value={hosted ? 'hosted' : provider} onChange={(_, { value }) =>
+                            selectProvider(value === 'toolkit' ? 'toolkit' : 'standalone', value === 'hosted')}>
+                            <RadioList.Option value="toolkit" description="Use existing AI Toolkit connections. Each can specify a different model and reasoning level.">Splunk AI Toolkit</RadioList.Option>
+                            <RadioList.Option value="standalone" description="Use a local Ollama model or a configured OpenAI-compatible HTTPS endpoint.">Standalone AI</RadioList.Option>
+                            <RadioList.Option value="hosted" disabled={!secure} description={secure ? 'Add a new hosted Standalone AI endpoint and key.' : 'Open Splunk Web over HTTPS to enter a new provider key.'}>OpenAI-compatible API</RadioList.Option>
+                        </RadioList>
+                    </ControlGroup>
+                </>}
+                {step === 'Endpoint' && <ControlGroup label="Endpoint hostname"
+                    help="Enter a public DNS hostname only. Ask AI uses HTTPS on port 443 and /v1/chat/completions."
+                    error={host && !endpointValid ? 'Enter a hostname without a protocol, path or port.' : undefined}>
+                    <Text error={Boolean(host && !endpointValid)} value={host} placeholder="api.example.com" onChange={(_, { value }) => {
+                        setHost(value.trim().toLowerCase());
+                        setSecretInput('');
+                    }} />
+                </ControlGroup>}
+                {step === 'Model' && (hosted ? <ControlGroup label="Default model" help="Enter the exact model ID from your provider."
+                    error={model && !modelValid ? 'Enter a valid model ID.' : undefined}>
+                    <Text error={Boolean(model && !modelValid)} value={model} onChange={(_, { value }) => setModel(value.trim())} />
+                </ControlGroup> : connectionFields)}
+                {step === 'Key' && <ControlGroup label="Provider key"
+                    error={secretInput && !keyValid ? 'Use up to 4,096 printable ASCII characters without spaces or line breaks.' : undefined}
+                    help={`This key is only sent to ${host}. Finish setup stores it in Splunk credential storage. Existing keys cannot be replaced here.`}>
+                    <Text error={Boolean(secretInput && !keyValid)} type="password" autoComplete="new-password" value={secretInput} placeholder="Paste provider key or token"
+                        onChange={(_, { value }) => setSecretInput(value)} />
+                </ControlGroup>}
+                {step === 'Access' && access}
+                {step === 'Test' && <>
+                    <Heading level={3} variant="title3">Run a first test</Heading>
+                    {selected.map(id => <p key={id}>{id}{describes(id) !== id && ` · ${describes(id)}`}</p>)}
+                    {approval}
+                </>}
+                {notifications}
+                {step === 'Done' && <p>Return to the workspace and open Ask AI. Choose a model below your message.</p>}
+                <div className="ask-ai-actions">
+                    {step !== 'Done' && <Button label="Back" disabled={busy || !stepIndex} onClick={() => move(steps[stepIndex - 1])} />}
+                    {step === 'Test' && <Button appearance="primary" label={tested ? 'Finish setup' : 'Run first test'}
+                        disabled={busy || !consent || !ready} onClick={() => { void update(true, !tested); }} />}
+                    {step !== 'Done' && step !== 'Test' && <Button appearance="primary" label="Continue"
+                        disabled={!canContinue} onClick={() => move(steps[stepIndex + 1])} />}
+                    {step === 'Done' && <Button label="View connections" appearance="primary" onClick={() => navigate('Connections')} />}
+                </div>
+            </section>}
+            {tab === 'Access' && <section>{access}</section>}
+            {tab === 'Connections' && <section>
+                <Heading level={2} variant="title2">Manage connections</Heading>
+                <form onSubmit={event => {event.preventDefault(); void update(true);}}>
+                    <ControlGroup label="AI provider" help="Only the selected provider receives requests after you enable it.">
+                        <Select value={provider} disabled={busy || !writable} onChange={(_, { value }) => selectProvider(value === 'standalone' ? 'standalone' : 'toolkit')}>
+                            <Select.Option value="toolkit" label="Splunk AI Toolkit" />
+                            <Select.Option value="standalone" label="Standalone AI" />
+                        </Select>
+                    </ControlGroup>
+                    {connectionFields}
+                    {toolkit && !settings.canUseToolkit && <p>Check your command permissions under Access.</p>}
+                    {writable && approval}
+                    {notifications}
+                    <div className="ask-ai-actions">
+                        <Button appearance="primary" aria-describedby="ask-ai-save-help" label={busy ? 'Working…' : 'Test and enable'} type="submit"
+                            disabled={busy || !writable || !ready || !consent} />
+                        <Button label="Cancel" type="button" disabled={busy} onClick={closeWizard} />
+                        {enabled && writable && <Button type="button" appearance="secondary" label="Disable Ask AI" elementRef={disableButton} disabled={busy}
+                            onClick={() => { void update(false); }} />}
+                    </div>
+                </form>
+            </section>}
+        </div>
     </SetupSurface>;
 }

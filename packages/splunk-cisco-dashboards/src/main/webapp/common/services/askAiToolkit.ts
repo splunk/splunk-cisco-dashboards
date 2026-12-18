@@ -144,7 +144,7 @@ const settingsUrl = () => createRESTURL('configs/conf-ask_ai/model?output_mode=j
 // endpoint details, credentials, agent settings or unrelated connection types.
 async function listToolkitConnections(username: string): Promise<ToolkitConnection[]> {
     const url = createRESTURL('mltk/list_connections?output_mode=json', { app: TOOLKIT_APP, owner: username });
-    const response = await fetch(url, { ...getDefaultFetchInit(), signal: AbortSignal.timeout(5000) });
+    const response = await fetch(url, { ...getDefaultFetchInit(), signal: AbortSignal.timeout(15000) });
     if (!response.ok || response.redirected) {throw new Error('Connection list unavailable.');}
     const data = await response.json();
     if (!Array.isArray(data?.result)) {throw new Error('Unexpected connection list.');}
@@ -218,6 +218,11 @@ export async function saveAskAiSettings(provider: AiProvider, name: string, enab
                 throw new Error('Invalid or duplicate Toolkit connection.');
             }
             body.set('additional_connections', additional.join(','));
+        }
+        if (provider === 'standalone' && name.startsWith('openai:')) {
+            const [, host, ...model] = name.split(':');
+            body.set('api_host', host);
+            body.set('api_model', model.join(':'));
         }
         body.set('provider', provider);
         body.set(provider === 'toolkit' ? 'connection' : 'standalone_model', name);
@@ -610,9 +615,19 @@ function promptContext(context: AssistantContext | undefined, selectedSpl?: stri
 
 // Keep the expected response shape after the input. Otherwise smaller
 // models can echo the last JSON object, including catalog metadata.
+// Adapt the assistant's ANSWER_RULES for plain text inside validated JSON.
+// Our replies never need to contain model-generated HTML.
+const ANSWER_RULES = [
+    'Reply in the language of the question.',
+    'Never invent numbers, names or settings that are not in the context.',
+    'Open the explanation with one short sentence that answers the question directly.',
+    'When a detail is missing for several items, say it once after the list, never in each item.',
+].join(' ');
+
 function modelPrompt(instructions: string, data: object, format: string): string {
     return [
         instructions,
+        ANSWER_RULES,
         'Request data follows. Do not repeat this data as the answer.',
         JSON.stringify(data),
         'Now answer the question. Replace the placeholder values. Return ONLY an object in this format:',

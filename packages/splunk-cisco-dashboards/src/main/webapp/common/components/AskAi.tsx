@@ -148,6 +148,12 @@ const ChatComposer = styled.div`
 `;
 
 const ModelChoice = styled.div`
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: ${variables.spacingSmall};
+    & > div { min-width: 0; }
+    & small { display: block; font-size: inherit; }
     min-width: 0;
     max-width: 100%;
     margin-inline-end: auto;
@@ -203,6 +209,15 @@ const ContextBar = styled.div`
     border-bottom: 1px solid ${variables.borderColorWeak};
     overflow: auto;
     max-height: 35%;
+    dl { margin: 0; }
+    dl > div {
+        display: grid;
+        grid-template-columns: minmax(5rem, 28%) 1fr;
+        gap: ${variables.spacingSmall};
+        margin-block: ${variables.spacingXSmall};
+    }
+    dt { font-weight: ${variables.fontWeightSemiBold}; }
+    dd { margin: 0; min-width: 0; }
     flex: 0 1 auto;
     box-sizing: border-box;
 
@@ -564,13 +579,25 @@ export default function AskAi({
 
     const [settings, setSettings] = useState<AskAiSettings>();
     const [selection, setSelection] = useState('');
+    const [confirmClear, setConfirmClear] = useState(false);
     const [switchTo, setSwitchTo] = useState('');
     const toolkit = settings?.provider === 'toolkit';
     const approvedNames = toolkit ? [settings.connection, ...(settings.additional ?? [])]
         .filter(name => !settings.available || settings.available.some(item => item.name === name)) : [];
     const connection = selection || settings?.connection || '';
     const currentModel = settings?.available?.find(item => item.name === connection);
-    const activeLabel = toolkit ? [currentModel?.model, currentModel?.effort].filter(Boolean).join(' · ') || connection : settings?.standaloneId;
+    const modelChoices = approvedNames.map(name => settings?.available?.find(item => item.name === name)
+        ?? { name, model: '', effort: '', provider: '' });
+    // Each choice is an approved connection. Do not synthesize model parameters
+    // or group unknown connections together when Toolkit metadata is unavailable.
+    const family = (item: typeof modelChoices[number]) => item.model ? JSON.stringify([item.provider, item.model]) : item.name;
+    const families = new Map<string, typeof modelChoices>();
+    for (const item of modelChoices) {
+        const key = family(item);
+        families.set(key, [...(families.get(key) ?? []), item]);
+    }
+    const currentPreset = modelChoices.find(item => item.name === connection);
+    const presets = currentPreset ? families.get(family(currentPreset)) ?? [] : [];
     const detail = toolkit ? [currentModel?.provider || 'AI Toolkit', connection, currentModel?.model, currentModel?.effort].filter(Boolean).join(' · ')
         : `Standalone AI · ${settings?.standaloneId}`;
     const needsChoice = toolkit && !approvedNames.includes(connection);
@@ -624,6 +651,8 @@ export default function AskAi({
     const modelRequest = useRef<AbortController | null>(null);
     const canAskAi = Boolean(settings?.enabled && settings.canUseModel && (!toolkit || approvedNames.length));
     const settingsEnabled = useRef(false);
+    const hasChat = useRef(false);
+    useEffect(() => { hasChat.current = conversation.length > 0; }, [conversation]);
     useEffect(() => { settingsEnabled.current = canAskAi; onReady?.(canAskAi); }, [canAskAi, onReady]);
     const launcherLabel = canAskAi ? 'Ask AI' : 'Find searches';
 
@@ -661,18 +690,18 @@ export default function AskAi({
     useEffect(() => {
         let active = true;
         let requestId = 0;
-        const refresh = async () => {
+        const refresh = async (initial = false) => {
             requestId += 1;
             const id = requestId;
             const current = await getAskAiSettings().catch(() => undefined);
-            if (active && current && requestId === id) {
+            if (active && current && requestId === id && (initial || (!hasChat.current && !pending.current))) {
                 transferFocus.current = document.activeElement === finderInput.current;
                 setSettings(current);
             }
         };
-        void refresh();
+        void refresh(true);
         const returned = () => {
-            if (!settingsEnabled.current) {void refresh();}
+            if (!settingsEnabled.current || (!hasChat.current && !pending.current)) {void refresh();}
         };
         window.addEventListener('focus', returned);
         return () => {
@@ -701,6 +730,7 @@ export default function AskAi({
             setPhase(null);
             setConversation([]);
             setSelection('');
+            setConfirmClear(false);
             setSwitchTo('');
             setQuestion('');
             setFocusTile(undefined);
@@ -714,7 +744,7 @@ export default function AskAi({
 
     async function findMatches(query: string, useModel = false, selectedSpl?: string, focusedPanel = selectedPanel) {
         const submitted = query.trim();
-        if (!submitted || pending.current || adding || draftBusy || composing.current) {
+        if (confirmClear || !submitted || pending.current || adding || draftBusy || composing.current) {
             return;
         }
         cancelFinderTimer();
@@ -1078,8 +1108,8 @@ export default function AskAi({
     };
 
     const clear = () => {
+        setConfirmClear(false);
         setSwitchTo('');
-        setSelection('');
         setFocusTile(undefined);
         cancelFinderTimer();
         pending.current = null;
@@ -1186,6 +1216,7 @@ export default function AskAi({
             pending.current = null;
             setPhase(null);
         }
+        setConfirmClear(false);
         setOpen(false);
     }, [cancelFinderTimer, canAskAi]);
 
@@ -1223,7 +1254,7 @@ export default function AskAi({
         <Button appearance="primary" label={askButtonLabel}
             icon={dock && askButtonLabel === 'Send' ? <ArrowUp aria-hidden="true" /> : undefined}
             hideLabel={Boolean(dock && askButtonLabel === 'Send')}
-            disabled={!question.trim() || adding || draftBusy || (canAskAi && (needsChoice || Boolean(switchTo)))}
+            disabled={confirmClear || !question.trim() || adding || draftBusy || (canAskAi && (needsChoice || Boolean(switchTo)))}
             onClick={() => { void findMatches(question, true); }} />;
     const questionForm = (
         <form // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- The form handles composition and Enter from either input.
@@ -1612,7 +1643,8 @@ export default function AskAi({
                     </ActionRow>
                 ) : null}
                 {turn.investigation && (
-                    <CollapsiblePanel appearance="subtle" inset={false} title="Sources and checks">
+                    <CollapsiblePanel appearance="subtle" inset={false} title={turn.investigation.sourceHints?.length
+                        ? 'Sources and checks · MCP sourcetypes used' : 'Sources and checks'}>
                         <p>Shared definitions suggest possible sources. Field names come from a sample of up to 100 events. The draft has not run.</p>
                         {turn.investigation.sources.map(name => <p key={name}>{name}</p>)}
                         <p>Indexes · {turn.investigation.indexes.join(', ') || 'Unconfirmed'}</p>
@@ -1673,20 +1705,45 @@ export default function AskAi({
         else {setSelection(next);}
         setFeedback(null);
     };
-    const connectionPicker = toolkit && (approvedNames.length > 1 || needsChoice) ? (
-        <Select appearance="subtle" inline labelText="Model, reasoning and connection" value={needsChoice ? '' : connection}
-            disabled={loading || adding || draftBusy || reviewingClassification}
-            placeholder="Choose a connection" toggleContent="optionLabel"
-            onChange={(_, data) => selectConnection(String(data.value))}>
-            {approvedNames.map(name => {
-                const item = settings.available?.find(option => option.name === name);
-                const label = [item?.model, item?.effort].filter(Boolean).join(' · ') || name;
-                return <Select.Option key={name} value={name} label={label}
-                    description={[item?.provider, item && name, name === settings.connection && 'Default'].filter(Boolean).join(' · ')}
-                    descriptionPosition="bottom" />;
-            })}
-        </Select>
-    ) : <>{activeLabel} <Tooltip content={detail} wrapContent /></>;
+    const pickerDisabled = loading || adding || draftBusy || reviewingClassification;
+    const connectionPicker = <>
+        {toolkit ? <>
+            <div>
+                <small>Model</small>
+                <Select inline labelText="Model" value={currentPreset ? family(currentPreset) : ''}
+                    disabled={pickerDisabled} placeholder="Choose a model" toggleContent="optionLabel"
+                    onChange={(_, data) => {
+                        const options = families.get(String(data.value));
+                        const match = options?.find(item => item.effort === currentPreset?.effort) ?? options?.[0];
+                        if (match) {selectConnection(match.name);}
+                    }}>
+                    {[...families].map(([key, options]) => {
+                        const first = options[0];
+                        return <Select.Option key={key} value={key} label={first.model || first.name}
+                            description={[first.provider, ...options.map(item => item.name)].filter(Boolean).join(' · ')}
+                            descriptionPosition="bottom" />;
+                    })}
+                </Select>
+            </div>
+            <div>
+                <small>Reasoning</small>
+                <Select inline labelText="Reasoning" value={currentPreset?.name ?? ''} disabled={pickerDisabled || !currentPreset}
+                    placeholder="Choose a model" toggleContent="optionLabel"
+                    onChange={(_, data) => selectConnection(String(data.value))}>
+                    {presets.map(item => {
+                        const duplicate = presets.some(other => other.name !== item.name && other.effort === item.effort);
+                        const level = item.effort || 'Connection default';
+                        return <Select.Option key={item.name} value={item.name}
+                            label={duplicate ? `${level} · ${item.name}` : level}
+                            description={`${item.name}${item.name === settings.connection ? ' · Default' : ''}`}
+                            descriptionPosition="bottom" />;
+                    })}
+                </Select>
+            </div>
+        </> : <div><small>Model</small>{settings?.standaloneId}</div>}
+        <Tooltip content={detail} wrapContent />
+        {settings?.writable && <Link appearance="standalone" to={askAiSetupUrl()} openInNewContext>Set up Ask AI</Link>}
+    </>;
     const composer = (
         <ChatComposer>
             <ActivityStatus role="status">
@@ -1701,15 +1758,18 @@ export default function AskAi({
                 <Button appearance="subtle" label="Clear tile" disabled={loading} onClick={() => { setFocusTile(undefined); focusComposer(); }} />
             </ActionRow>}
             {questionForm}
-            {switchTo ? <div>
-                <p role="status">Start a new chat with {switchTo}? This clears earlier messages and drafts. They won’t be sent to the new connection.</p>
+            {switchTo || confirmClear ? <div>
+                <p role="status">{switchTo ? `Start a new chat with ${switchTo}? This clears earlier messages and drafts. They won’t be sent to the new connection.`
+                    : `Clear ${conversation.length} question${conversation.length === 1 ? '' : 's'}, replies and unsaved drafts? Saved searches will remain in Searchbase.`}</p>
                 <ActionRow>
-                    <Button label="Switch and start new chat" appearance="primary" onClick={() => {
+                    <Button label={switchTo ? 'Switch and start new chat' : 'Clear conversation'} disabled={adding || draftBusy || loading} appearance="primary" onClick={() => {
                         clear();
-                        setSelection(switchTo);
-                        setQuestion(question);
+                        if (switchTo) {
+                            setSelection(switchTo);
+                            setQuestion(question);
+                        }
                     }} />
-                    <Button label="Cancel" onClick={() => { setSwitchTo(''); setFeedback(null); }} />
+                    <Button label="Cancel" onClick={() => { setConfirmClear(false); setSwitchTo(''); setFeedback(null); focusComposer(); }} />
                 </ActionRow>
             </div> : <ComposerActions>
                 <ModelChoice>{connectionPicker}</ModelChoice>
@@ -1719,10 +1779,12 @@ export default function AskAi({
         </ChatComposer>
     );
     const suggestedTile = dock && panels?.[0];
+    // Page and focused-panel chips follow AssistantDock's label/prompt split.
+    const ask = (label: string, prompt = label) => ({ label, prompt });
     const suggestedQuestions = [
-        ...(suggestedTile ? ['What does this workspace show?', 'Which tiles should I check first?'] : []),
-        'Find a search for WAN packet loss',
-        'Draft SPL for failed logins by hour',
+        ...(suggestedTile ? [ask('What does this workspace show?'), ask('Which tiles should I check first?')] : []),
+        ask('Find a search for WAN packet loss', 'Find a search for WAN packet loss.'),
+        ask('Draft SPL for failed logins by hour', 'Draft SPL for failed logins by hour.'),
     ];
 
     return <>
@@ -1741,13 +1803,19 @@ export default function AskAi({
             dock={dock} panelId={dockId} headingRef={panelHeading} headerAction={canAskAi && conversation.length > 0 &&
                 <Button appearance="subtle" label="New chat" hideLabel={Boolean(dock)}
                     icon={dock ? <Plus aria-hidden="true" /> : undefined}
-                    disabled={loading || adding || draftBusy} onClick={clear} />}>
+                    disabled={loading || adding || draftBusy || Boolean(switchTo)} onClick={() => setConfirmClear(true)} />}>
             {canAskAi && !dock && composer}
             {canAskAi && dock && (
                 <ContextBar>
                     {tileSelect}
                     <CollapsiblePanel appearance="subtle" inset={false}
-                        title={`What Ask AI can see · ${range?.label ?? 'Last 24 hours'}`}>
+                        title={`Reading ${selectedPanel?.title || context} · ${range?.label ?? 'Last 24 hours'}`}>
+                        <dl>
+                            <div><dt>Workspace</dt><dd>{context}</dd></div>
+                            {selectedPanel && <div><dt>Selected</dt><dd>{selectedPanel.section} · {selectedPanel.title}</dd></div>}
+                            <div><dt>Tiles</dt><dd>{panels?.slice(0, 80).map(item => item.title).join(' · ') || 'None visible'}</dd></div>
+                            <div><dt>Connection</dt><dd>{detail}</dd></div>
+                        </dl>
                         <p>
                             {settings?.provider === 'standalone' ? 'Standalone AI' : 'AI Toolkit'} receives your question, recent replies,
                             workspace name, time range and relevant tile and section names. Selecting a tile includes its SPL.
@@ -1760,7 +1828,7 @@ export default function AskAi({
             <Body>
                 <Content ref={drawerContent}>
                     {!canAskAi && <>
-                        {settings?.writable && !settings.enabled &&
+                        {settings?.writable &&
                             <Link appearance="standalone" to={askAiSetupUrl()} openInNewContext>Set up Ask AI</Link>}
                         {settings && !settings.enabled && !settings.writable && <p>Ask your administrator to set up Ask AI.</p>}
                         {settings?.enabled && toolkit && <p>Ask your administrator to check your AI Toolkit access and approved connections.</p>}
@@ -1790,15 +1858,18 @@ export default function AskAi({
                                                 onClick={() => { void findMatches('How is it calculated?', true); }} />}
                                         </ActionRow>
                                     </> : <>
-                                        <Heading level={2} variant="title4">{dock ? 'What would you like to explore?' : 'Try a question'}</Heading>
-                                        {dock && <p>Ask about a tile, find a saved search or draft new SPL. Event results stay in Splunk.</p>}
-                                        {suggestedQuestions.map(prompt => (
-                                            <Button key={prompt} appearance="secondary" inline={false} label={prompt}
+                                        <ActionRow>
+                                            {dock && <AskAiIcon size={20} />}
+                                            <Heading level={2} variant="title4">{dock ? 'What would you like to explore?' : 'Try a question'}</Heading>
+                                        </ActionRow>
+                                        {dock && <p>Ask about {context}, find a saved search or draft SPL. Select a tile to focus your question.</p>}
+                                        {suggestedQuestions.map(({ label, prompt }) => (
+                                            <Button key={label} appearance="secondary" icon={dock ? <AskAiIcon size={14} /> : undefined} inline={false} label={label}
                                                 disabled={suggestionsDisabled}
-                                                onClick={() => { void findMatches(prompt.endsWith('?') ? prompt : `${prompt}.`, true); }} />
+                                                onClick={() => { void findMatches(prompt, true); }} />
                                         ))}
                                         {suggestedTile && (
-                                            <Button appearance="secondary" inline={false} label={`Explain ${suggestedTile.title}`}
+                                            <Button appearance="secondary" icon={<AskAiIcon size={14} />} inline={false} label={`Explain ${suggestedTile.title}`}
                                                 disabled={suggestionsDisabled}
                                                 onClick={() => {
                                                     setFocusTile(suggestedTile);
@@ -1808,7 +1879,7 @@ export default function AskAi({
                                     </>}
                                 </ChatStarters>
                             )}
-                            {conversation.length > 0 && <Transcript aria-label="Conversation">
+                            {conversation.length > 0 && <Transcript aria-label="Conversation" role="log" aria-live="off">
                                 {dock && conversation.length > 1 && (
                                     <CollapsiblePanel appearance="subtle" inset={false} defaultOpen title={`Earlier messages (${conversation.length - 1})`}>
                                         <Content>

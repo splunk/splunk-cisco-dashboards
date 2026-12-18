@@ -24,7 +24,7 @@ const gatewayCode = ts.transpileModule(
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
 ).outputText;
 
-function load({ fetch, oneShot, catalogue = [], username = "codex" } = {}) {
+function load({ fetch, protocol = "https:", oneShot, catalogue = [], username = "codex" } = {}) {
   const service = {};
   const imports = {
     "@splunk/splunk-utils/fetch": { getDefaultFetchInit: () => ({ credentials: "include" }) },
@@ -45,7 +45,7 @@ function load({ fetch, oneShot, catalogue = [], username = "codex" } = {}) {
   };
   const gateway = {};
   imports["./standaloneGateway"] = gateway;
-  new Function("exports", "require", "fetch", gatewayCode)(gateway, (id) => imports[id], fetch);
+  new Function("exports", "require", "fetch", "window", gatewayCode)(gateway, (id) => imports[id], fetch, { location: { protocol } });
   service.gateway = gateway;
   new Function("exports", "require", "fetch", "crypto", outputText)(service, (id) => imports[id], fetch, webcrypto);
   return service;
@@ -1114,4 +1114,32 @@ test("Toolkit discovery keeps approved metadata only, supports setup and clears 
   assert.equal(post.additional_connections, "deep,other");
   await api.saveAskAiSettings("toolkit", "fast", true, []);
   assert.equal(post.additional_connections, "");
+});
+
+test("hosted settings persist the endpoint and model only, including tags with colons", async () => {
+  const posts = [];
+  const api = load({ fetch: async (url, init) => { posts.push(Object.fromEntries(init.body)); return new Response(); } });
+  await api.saveAskAiSettings("standalone", "openai:example.org:team/chat:latest", true);
+  assert.deepEqual(posts, [{ provider: "standalone", enabled: "1", standalone_model: "openai:example.org:team/chat:latest",
+    api_host: "example.org", api_model: "team/chat:latest" }]);
+});
+
+test("hosted setup refuses plaintext transport and never places the key in a URL", async () => {
+  const requests = [];
+  const fetch = async (url, options) => {
+    requests.push([url, options]);
+    return Response.json({ verified: true });
+  };
+  const probe = (protocol, save) => load({ fetch, protocol }).gateway.configureHostedModel(
+    "example.org", "model", "fixture", save, new AbortController().signal);
+  await assert.rejects(probe("http:", false), /HTTPS/);
+  assert.equal(requests.length, 0);
+  await probe("https:", false);
+  await probe("https:", true);
+  assert.deepEqual(requests.map(([, options]) => JSON.parse(options.body).action), ["test_hosted", "save_hosted"]);
+  for (const [url, options] of requests) {
+    assert.equal(url, "/splunk-cisco-dashboards/scd_ask_ai");
+    assert.equal(options.redirect, "error");
+    assert.equal(options.cache, "no-store");
+  }
 });

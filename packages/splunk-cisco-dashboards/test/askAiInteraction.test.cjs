@@ -73,7 +73,7 @@ async function render(t, file, overrides, props = {}) {
       rankAssistantSearchMatches: (rows) => ({ matches: rows, examples: rows }) },
     "@/common/services/askInvestigation": overrides.investigation ?? { investigationScope: () => undefined },
     "@/common/services/askAiToolkit": service, "../services/askAiToolkit": service,
-    "../services/standaloneGateway": { standaloneAccess: overrides.standaloneAccess },
+    "../services/standaloneGateway": { standaloneAccess: overrides.standaloneAccess, configureHostedModel: overrides.configureHostedModel },
   };
   function component(name) {
     const source = fs.readFileSync(path.join(__dirname, "../src/main/webapp/common/components", name + ".tsx"), "utf8");
@@ -107,7 +107,8 @@ async function render(t, file, overrides, props = {}) {
     select.value = value;
     select.dispatchEvent(new win.Event("change", { bubbles: true }));
   });
-  return { get, click, button, choose, mount, dock, disabled, text: () => container.textContent };
+  const approve = () => act(async () => get('input[type="checkbox"]').click());
+  return { get, click, button, choose, mount, dock, disabled, approve, text: () => container.textContent };
 }
 
 test("setup tests the explicitly selected connection, saves once on success and keeps the Toolkit name", async (t) => {
@@ -121,20 +122,25 @@ test("setup tests the explicitly selected connection, saves once on success and 
     },
     saveAskAiSettings: async (...args) => saves.push(args),
   });
+  await ui.click("Manage connections");
   await ui.choose(0, "standalone");
   assert.match(ui.text(), /2 models are available/);
   assert.equal(ui.disabled(ui.button("Test and enable")), true);
   await ui.choose(1, "alpha");
+  await ui.approve();
   await ui.click("Test and enable");
   assert.match(ui.text(), /test failed/);
   assert.deepEqual(saves, []);
   await ui.choose(1, "beta");
   assert.doesNotMatch(ui.text(), /test failed/);
+  await ui.approve();
   await ui.click("Test and enable");
   assert.equal(tests[1].provider, "standalone");
   assert.equal(tests[1].standaloneId, "beta");
   assert.deepEqual(saves, [["standalone", "beta", true]]);
+  await ui.click("Setup");
   assert.match(ui.text(), /enabled with Standalone AI using beta/);
+  await ui.click("Manage connections");
   await ui.choose(0, "toolkit");
   assert.equal(ui.get("input").value, "approved");
   await ui.click("Disable Ask AI");
@@ -144,10 +150,12 @@ test("setup tests the explicitly selected connection, saves once on success and 
 
 test("no standalone models leaves the working Toolkit configuration untouched", async (t) => {
   const ui = await render(t, "AskAiSetup", { standaloneAccess: async () => ({ ids: [] }) });
+  await ui.click("Manage connections");
   await ui.choose(0, "standalone");
   assert.match(ui.text(), /No models are available/);
-  assert.match(ui.text(), /enabled with AI Toolkit using approved/);
   assert.equal(ui.disabled(ui.button("Test and enable")), true);
+  await ui.click("Setup");
+  assert.match(ui.text(), /enabled with AI Toolkit using approved/);
 });
 
 const workspace = { context: "Network", showLabel: true, range: { earliest: "-2h", latest: "now" },
@@ -216,7 +224,7 @@ test("workspace tile, Stop, late answer and context switch are isolated from the
     askModel: async (...args) => { invocation = args; return pending.promise; },
   }, workspace);
   await ui.click("Ask AI");
-  await ui.choose(0, "packet");
+  await ui.choose(2, "packet");
   await ui.click("Explain this tile");
   assert.equal(invocation[6].panel.spl, workspace.panels[0].spl);
   assert.match(ui.text(), /Explaining the selected SPL/);
@@ -228,7 +236,7 @@ test("workspace tile, Stop, late answer and context switch are isolated from the
   assert.doesNotMatch(ui.text(), /stale reply/);
   await ui.mount({ context: "Different workspace" });
   assert.equal(ui.get('textarea:not([aria-hidden="true"])').value, "");
-  assert.equal(ui.get("select").value, "");
+  assert.equal(ui.get('option[value="packet"]').parentElement.value, "");
 });
 
 test("Explain this tile and its retry only use the selected SPL, with no unrelated catalog results", async (t) => {
@@ -243,7 +251,7 @@ test("Explain this tile and its retry only use the selected SPL, with no unrelat
     },
   }, workspace);
   await ui.click("Ask AI");
-  await ui.choose(0, "packet");
+  await ui.choose(2, "packet");
   await ui.click("Explain this tile");
   assert.match(ui.text(), /couldn’t explain this SPL/);
   await ui.click("Try Ask AI again");
@@ -262,7 +270,7 @@ test("Clear tile keeps prior replies but drops the tile definition from follow-u
     },
   }, workspace);
   await ui.click("Ask AI");
-  await ui.choose(0, "packet");
+  await ui.choose(2, "packet");
   await ui.click("Explain this tile");
   await ui.click("Clear tile");
   await act(async () => {
@@ -289,6 +297,10 @@ test("assistant draft keeps Search and Searchbase actions, range and status, and
   assert.equal(url.searchParams.get("q"), "search index=auth | stats count");
   assert.equal(url.searchParams.get("earliest"), "-2h");
   await ui.click("New chat");
+  await ui.click("Cancel");
+  assert.ok(ui.button("New chat"));
+  await ui.click("New chat");
+  await ui.click("Clear conversation");
   assert.doesNotMatch(ui.text(), /drafted/);
 });
 
@@ -359,8 +371,10 @@ test("missing endpoint after installation does not blame the model or change pro
   const ui = await render(t, "AskAiSetup", {
     standaloneAccess: async () => { throw new DOMException("not found", "MissingEndpoint"); },
   });
+  await ui.click("Manage connections");
   await ui.choose(0, "standalone");
   assert.match(ui.text(), /could not find the Standalone AI endpoint/);
+  await ui.click("Setup");
   assert.match(ui.text(), /enabled with AI Toolkit/);
   assert.doesNotMatch(ui.text(), /Could not reach/);
 });
@@ -369,6 +383,7 @@ test("standalone access denial explains role requirements without suggesting end
   const ui = await render(t, "AskAiSetup", {
     standaloneAccess: async () => { throw new DOMException("denied", "AccessDenied"); },
   });
+  await ui.click("Manage connections");
   await ui.choose(0, "standalone");
   assert.match(ui.text(), /Access denied.*ssne_use_ask_ai/);
   assert.doesNotMatch(ui.text(), /Could not reach/);
@@ -381,7 +396,7 @@ test("a dated investigation opens with its own range and retains draft actions",
   const ui = await render(t, "AskAi", {
     investigation: {
       investigationScope: () => ({ day }), eventSearch: () => undefined,
-      discover: async scope => ({ range, scope, fields: ["dn"], sources: [], indexes: [], types: [], notes: [] }),
+      discover: async scope => ({ range, scope, fields: ["dn"], sources: [], indexes: [], types: [], notes: [], sourceHints: ["app:log"] }),
       applyScope: answer => answer,
     },
     askModel: async (_q, _ex, _settings, _chat, _signal, _spl, context) => {
@@ -396,7 +411,7 @@ test("a dated investigation opens with its own range and retains draft actions",
   assert.equal(url.searchParams.get("earliest"), range.earliest);
   assert.equal(url.searchParams.get("latest"), range.latest);
   assert.match(ui.text(), /2026-12-05 .*Splunk time/);
-  assert.match(ui.text(), /Sources and checks/);
+  assert.match(ui.text(), /Sources and checks · MCP sourcetypes used/);
   assert.ok(ui.button("Add to Searchbase"));
 });
 
@@ -431,7 +446,7 @@ test("chart replies separate fields, steps and expandable notes without repeatin
     askModel: async () => ({ explanation: "Plain-text copy", chart }),
   }, workspace);
   await ui.click("Ask AI");
-  await ui.choose(0, "packet");
+  await ui.choose(2, "packet");
   await ui.click("Explain this tile");
   assert.match(ui.text(), /Counts authentication attempts.*Output fields \(4\).*How it works/s);
   assert.doesNotMatch(ui.text(), /Plain-text copy/);
@@ -503,7 +518,7 @@ test("explanation failures distinguish a timeout from unreadable output and reta
     throw Object.assign(new Error("private diagnostics"), { name: attempts === 1 ? "TimeoutError" : "UnreadableReply" });
   } }, workspace);
   await ui.click("Ask AI");
-  await ui.choose(0, "packet");
+  await ui.choose(2, "packet");
   await ui.click("Explain this tile");
   assert.match(ui.text(), /explanation timed out/);
   await ui.click("Try Ask AI again");
@@ -605,6 +620,7 @@ test("workspace questions bypass search discovery, cite the chosen tile and keep
   assert.match(ui.text(), /No longer visible/);
   assert.ok(!ui.button("Clear tile"));
   await ui.click("New chat");
+  await ui.click("Clear conversation");
   assert.doesNotMatch(ui.text(), /Counts events from edges/);
 });
 
@@ -719,7 +735,7 @@ test("receiving provider settings while the user works on the dashboard never st
   const control = win.document.createElement("button");
   ui.dock.parentElement.appendChild(control);
   await act(async () => control.focus());
-  await act(async () => config.resolve({ enabled: true, canUseModel: true, provider: "toolkit" }));
+  await act(async () => config.resolve({ enabled: true, canUseModel: true, provider: "toolkit", connection: "approved" }));
   assert.ok(ui.get("textarea"));
   assert.ok(win.document.activeElement === control);
 });
@@ -740,6 +756,7 @@ test("overview retry recovers and a later workspace change aborts the pending re
   assert.match(ui.text(), /Recovered/);
   assert.doesNotMatch(ui.text(), /Earlier messages/);
   await ui.click("New chat");
+  await ui.click("Clear conversation");
   await ui.click("Which tiles should I check first?");
   await ui.mount({ contextId: "other", context: "Other workspace" });
   await act(async () => later.resolve({ explanation: "Previous workspace", tiles: [] }));
@@ -799,19 +816,23 @@ test("setup verifies each selected connection before saving the default and extr
     },
     saveAskAiSettings: async (...args) => saves.push(args),
   });
+  await ui.click("Manage connections");
   await ui.click("Add connection");
   assert.ok(ui.disabled(ui.button("Test and enable")));
   await ui.choose(2, "deep");
+  await ui.approve();
   await ui.click("Test and enable");
   assert.match(ui.text(), /failed for deep/);
   assert.deepEqual(tests, ["fast", "deep"]);
   assert.deepEqual(saves, []);
   fail = false;
   await ui.click("Make default");
+  await ui.approve();
   await ui.click("Test and enable");
   assert.deepEqual(tests.slice(2), ["deep", "fast"]);
   assert.deepEqual(saves, [["toolkit", "deep", true, ["fast"]]]);
   await ui.click("Remove");
+  await ui.approve();
   await ui.click("Test and enable");
   assert.deepEqual(saves[1], ["toolkit", "deep", true, []]);
 });
@@ -823,13 +844,14 @@ test("switching reasoning presets requires confirmation and isolates the previou
     askWorkspace: async (...args) => { calls.push(args); return { explanation: "Previous answer", tiles: [] }; },
   }, workspace);
   await ui.click("Ask AI");
-  assert.match(ui.text(), /Model A · High/);
+  assert.match(ui.text(), /Model A/);
+  assert.match(ui.text(), /Reasoning.*High/);
   await ui.click("What does this workspace show?");
   assert.equal(calls[0][5].connection, "fast");
-  await ui.choose(1, "deep");
+  await ui.choose(2, "deep");
   await ui.click("Cancel");
   assert.match(ui.text(), /Previous answer/);
-  await ui.choose(1, "deep");
+  await ui.choose(2, "deep");
   await ui.click("Switch and start new chat");
   assert.doesNotMatch(ui.text(), /Previous answer/);
   await ui.click("What does this workspace show?");
@@ -841,4 +863,126 @@ test("Find searches links administrators directly to Ask AI setup when disabled"
   const ui = await render(t, "AskAi", { withDock: true, getAskAiSettings: async () => ({ enabled: false, writable: true }) }, workspace);
   await ui.click("Find searches");
   assert.ok(ui.get('a[href*="tool=ask-ai"]'));
+});
+
+test("guided setup tests before enabling, never writes on cancel, and requires fresh approval after edits", async t => {
+  const tests = [], saves = [];
+  const ui = await render(t, "AskAiSetup", {
+    getAskAiSettings: async () => ({ ...toolkitSettings, enabled: false, connection: "" }),
+    testAskAiConnection: async ({ connection }) => tests.push(connection),
+    saveAskAiSettings: async (...args) => saves.push(args),
+  });
+  await ui.click("Get started");
+  await ui.click("Continue");
+  assert.match(ui.text(), /Splunk AI Toolkit/);
+  await ui.click("Continue");
+  assert.ok(ui.disabled(ui.button("Continue")));
+  await ui.choose(0, "fast");
+  await ui.click("Continue");
+  assert.match(ui.text(), /apply_ai_commander_command/);
+  await ui.click("Continue");
+  assert.ok(ui.disabled(ui.button("Run first test")));
+  await ui.approve();
+  await ui.click("Run first test");
+  assert.deepEqual(tests, ["fast"]);
+  assert.deepEqual(saves, []);
+  await ui.click("Back");
+  await ui.click("Continue");
+  assert.ok(ui.disabled(ui.button("Run first test")));
+  await ui.click("Close wizard");
+  assert.deepEqual(saves, []);
+  await ui.click("Get started");
+  await ui.click("Continue");
+  await ui.click("Continue");
+  await ui.choose(0, "deep");
+  await ui.click("Continue");
+  await ui.click("Continue");
+  await ui.approve();
+  await ui.click("Run first test");
+  await ui.click("Finish setup");
+  assert.deepEqual(saves, [["toolkit", "deep", true, []]]);
+  assert.match(ui.text(), /Setup complete/);
+  await ui.click("View connections");
+  assert.equal(ui.get("select").value, "toolkit");
+});
+
+test("a single approved Toolkit model shows both controls and excludes unapproved connections", async t => {
+  const ui = await render(t, "AskAi", { withDock: true, getAskAiSettings: async () => toolkitSettings }, workspace);
+  await ui.click("Ask AI");
+  assert.match(ui.text(), /Model A.*Reasoning.*Low/);
+  assert.doesNotMatch(ui.text(), /High/);
+  assert.ok(ui.get('a[href*="tool=ask-ai"]'));
+});
+
+test("different models only offer their own reasoning choices and route to the chosen connection", async t => {
+  const calls = [];
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    getAskAiSettings: async () => ({ ...toolkitSettings, additional: ["deep", "second"],
+      available: [...toolkitSettings.available, { name: "second", model: "Model B", provider: "Team", effort: "Medium" }] }),
+    askWorkspace: async (...args) => { calls.push(args[5].connection); return { explanation: "Here", tiles: [] }; },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.choose(1, JSON.stringify(["Team","Model B"]));
+  assert.match(ui.text(), /Reasoning.*Medium/);
+  assert.doesNotMatch(ui.text(), /Reasoning.*High/);
+  await ui.click("What does this workspace show?");
+  assert.deepEqual(calls, ["second"]);
+});
+
+test("refreshing Toolkit lists new connections without changing the default or enabling anything", async t => {
+  let refreshes = 0;
+  const ui = await render(t, "AskAiSetup", {
+    getAskAiSettings: async () => ({ ...toolkitSettings, available: toolkitSettings.available.slice(0, ++refreshes) }),
+  });
+  await ui.click("Manage connections");
+  assert.ok(ui.disabled(ui.button("Add connection")));
+  assert.match(ui.text(), /create a connection in AI Toolkit/);
+  await ui.click("Refresh list");
+  await ui.click("Add connection");
+  assert.match(ui.text(), /deep/);
+  assert.equal(ui.get('option[value="fast"]').parentElement.value, "fast");
+  await ui.click("Cancel");
+  assert.match(ui.text(), /1 saved connection/);
+});
+
+test("the hosted provider wizard requires HTTPS, explicit approval, a test and a separate save", async t => {
+  const initial = win.location.href;
+  win.happyDOM.setURL("https://localhost/en-US/app/test/setup");
+  t.after(() => win.happyDOM.setURL(initial));
+  const actions = [];
+  const ui = await render(t, "AskAiSetup", {
+    getAskAiSettings: async () => ({ ...toolkitSettings, enabled: false, connection: "" }),
+    standaloneAccess: async () => ({ ids: ["openai:example.org:team/chat"] }),
+    configureHostedModel: async (host, model, key, save) => actions.push([host, model, key, save]),
+    saveAskAiSettings: async (...args) => actions.push(args),
+  });
+  const change = async value => act(async () => {
+    const field = ui.get('input:not([type="radio"])');
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, "value").set.call(field, value);
+    field.dispatchEvent(new win.Event("input", { bubbles: true }));
+  });
+  await ui.click("Get started");
+  await ui.click("Continue");
+  await act(async () => ui.get('input[value="hosted"]').click());
+  await ui.click("Continue");
+  await change("https://example.org");
+  assert.ok(ui.disabled(ui.button("Continue")));
+  await change("example.org");
+  await ui.click("Continue");
+  await change("team/chat");
+  await ui.click("Continue");
+  await change("invalid key");
+  assert.ok(ui.disabled(ui.button("Continue")));
+  await change("fixture");
+  await ui.click("Continue");
+  await ui.click("Continue");
+  assert.ok(ui.disabled(ui.button("Run first test")));
+  await ui.approve();
+  await ui.click("Run first test");
+  assert.deepEqual(actions, [["example.org", "team/chat", "fixture", false]]);
+  await ui.click("Finish setup");
+  assert.deepEqual(actions.slice(1), [["example.org", "team/chat", "fixture", true], ["standalone", "openai:example.org:team/chat", true]]);
+  assert.doesNotMatch(ui.text(), /fixture/);
+  assert.match(ui.text(), /Setup complete/);
 });
