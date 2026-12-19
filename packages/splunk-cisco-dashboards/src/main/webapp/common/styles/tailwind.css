@@ -292,30 +292,32 @@ body.scd-overview-active .panel-body,
  * workspace name to a few letters when the assistant is expanded. */
 #scan-root .scd-workspace-brand {
   container: workspace-brand / inline-size;
-  flex-basis: min(100%, 448px);
+  flex-basis: min(100%, 480px);
 }
 
 @container workspace-brand (width < 536px) {
-  #scan-root .scd-c3-toolbar h1 {
-    font-size: 18px;
+  /* Match SUI title2 in the narrow header. Scope this more tightly
+   * than the shared title1 rule in SemanticThemeStyles. */
+  #scan-root .scd-c3-toolbar .scd-workspace-brand [data-sui-heading-variant="title1"] {
+    font-size: 20px;
   }
 }
 
 /* Return space to the title as the workspace narrows. Each secondary
  * control remains available in Dashboard actions. */
-@container workspace-content (width < 1340px) {
+@container workspace-content (width < 1368px) {
   #scan-root .scd-header-map-layout {
     display: none;
   }
 }
 
-@container workspace-content (width < 1200px) {
+@container workspace-content (width < 1232px) {
   #scan-root .scd-header-refresh-rate {
     display: none;
   }
 }
 
-@container workspace-content (width < 1024px) {
+@container workspace-content (width < 1056px) {
   #scan-root .scd-header-app-version {
     display: none;
   }

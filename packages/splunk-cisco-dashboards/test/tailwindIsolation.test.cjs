@@ -59,9 +59,14 @@ test('the workspace toolbar reserves room for its title and moves secondary cont
     const compiled = await stylesheet;
     const breakpoints = {};
     let brand;
+    let narrowTitle;
     compiled.root.walkRules(rule => {
         if (rule.selector.includes('.scd-workspace-brand')) {
             rule.walkDecls('flex-basis', decl => { brand = decl.value; });
+            if (rule.selector.includes('data-sui-heading-variant')) {
+                assert.match(rule.parent.params, /^workspace-brand\s*\(width\s*</);
+                rule.walkDecls('font-size', decl => { narrowTitle = decl.value; });
+            }
         }
         const option = rule.selector.match(/\.scd-header-(map-layout|refresh-rate|app-version)/);
         if (!option) return;
@@ -74,6 +79,7 @@ test('the workspace toolbar reserves room for its title and moves secondary cont
         });
     });
     assert.match(brand, /min\(100%,\s*\d+px\)/);
+    assert.equal(narrowTitle, '20px', 'the compact title overrides the title1 compatibility rule');
     assert.ok(breakpoints['map-layout'] > breakpoints['refresh-rate']);
     assert.ok(breakpoints['refresh-rate'] > breakpoints['app-version']);
     const source = fs.readFileSync(path.resolve(__dirname, '../src/main/webapp/pages/executive_insights/index.tsx'), 'utf8');
