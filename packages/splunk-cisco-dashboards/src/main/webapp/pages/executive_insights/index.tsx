@@ -75,7 +75,7 @@ import AskAi from "@/common/components/AskAi";
 import { WORKSPACE_ADD_HELP } from "@/common/components/workspace/workspaceAddHelp";
 import { Activity, RefreshCw, Download, Keyboard, RotateCcw, Settings2, Edit3, Upload, X, CheckCircle2, ChevronDown, AlertCircle, ClipboardCheck, ArrowRight, ArrowUp, ArrowDown, ArrowUpDown, Search, Shield, ShieldKeyhole, Plus, Eye, EyeOff, Trash2, PanelBottom, PanelRight, PanelRightClose, PanelTop, Sparkles, Globe, FingerprintNodes, ServerBrackets, GlobeDivision, ColumnArrowsLeftRight, RobotFaceSparkle, Servers, NodeModel, WallBricks, RobotFaceWrench, Building2, Maximize2, Minimize2, type SuiIcon } from "@/common/icons/SuiIcon";
 import { useAppThemeControls } from "@/common/theme/AppThemeProvider";
-import WorkspaceThemeMenu from "./WorkspaceThemeMenu";
+import WorkspaceThemeToggle from "./WorkspaceThemeToggle";
 import { clearThemeReloadSettings, reloadWithTheme, themeReloadSettings } from "./themeReload";
 import { secureNetworkingEssentialsCatalogUrl } from "@/common/lib/appCatalogUrl";
 import { buildWorkspaceDrilldownDefinition } from "@/common/lib/dashboardDrilldown";
@@ -5500,7 +5500,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             }
             onClick={togglePresentationMode}
           />
-          <WorkspaceThemeMenu
+          <WorkspaceThemeToggle
             assistantActive={assistantActive}
             reload={() => reloadWithTheme(insightsWorkspace.id, timeRange, autoRefreshSeconds)}
             restoreFocus={Boolean(themeReload)}

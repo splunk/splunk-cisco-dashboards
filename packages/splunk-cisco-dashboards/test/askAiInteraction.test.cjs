@@ -1333,42 +1333,55 @@ test("the workspace can warn before a theme reload even when the current chat is
   assert.deepEqual(activity, [false, true, false, true, false]);
 });
 
+for (const [current, target] of [["Light", "dark"], ["Dark", "light"]]) {
+  test(`one click on ${current} switches to ${target} without a menu`, async t => {
+    const writes = [];
+    let reloads = 0;
+    const ui = await render(t, "../../pages/executive_insights/WorkspaceThemeToggle", {}, {
+      assistantActive: false, reload: () => { reloads++; }, onError: assert.fail,
+    }, {
+      "@/common/theme/AppThemeProvider": { useAppThemeControls: () => ({ colorScheme: current.toLowerCase() }) },
+      "@/common/theme/userTheme": {
+        readAppThemeChoice: () => "splunk",
+        saveAppThemeChoice(value) { writes.push(value); return true; },
+      },
+    });
+    assert.equal(ui.button(current).getAttribute("aria-label"), `${current}. Switch to the ${target} theme`);
+    await ui.click(current);
+    assert.equal(ui.get('[role="menu"]'), null);
+    assert.deepEqual(writes, [target]);
+    assert.equal(reloads, 1);
+  });
+}
+
 test("returning to Splunk waits for the preference and protects a question started during the lookup", async (t) => {
   let resolve;
   const writes = [];
   let reloads = 0;
-  const ui = await render(t, "../../pages/executive_insights/WorkspaceThemeMenu", {}, {
+  const ui = await render(t, "../../pages/executive_insights/WorkspaceThemeToggle", {}, {
     assistantActive: false, reload: () => { reloads++; }, onError: assert.fail,
   }, {
-    "@splunk/react-ui/Dropdown": ({ toggle, children }) => h("div", null, toggle, children),
     "@/common/theme/AppThemeProvider": { useAppThemeControls: () => ({ colorScheme: "dark" }) },
     "@/common/theme/userTheme": {
-      readAppThemeChoice: () => writes.at(-1) ?? "splunk",
+      readAppThemeChoice: () => "dark",
       resolveSplunkTheme: () => new Promise(done => { resolve = done; }),
       saveAppThemeChoice(value) { writes.push(value); return true; },
     },
   });
-  const choose = (label) => act(async () => {
-    const items = ui.get('[role="menu"]').querySelectorAll('[role="menuitemradio"]');
-    Array.from(items).find(item => item.textContent.trim().startsWith(label)).click();
-  });
-  await choose("Dark");
-  assert.deepEqual(writes, ["dark"]);
-  assert.equal(reloads, 0, "pinning the current color should not reload");
-  assert.match(ui.get('[role="status"]').textContent, /set to dark/);
-  const follow = () => choose("Follow Splunk");
+  const follow = () => ui.click("Dark");
   await follow();
+  assert.ok(ui.disabled(ui.button("Dark")));
   assert.match(ui.get('[role="status"]').textContent, /Checking your Splunk theme/);
   await ui.mount({ assistantActive: true });
   await act(async () => resolve("light"));
   assert.match(ui.get('[role="dialog"]').textContent, /clears your Ask AI conversation/);
   await ui.click("Cancel");
   assert.equal(ui.get('[role="dialog"]'), null);
-  assert.deepEqual(writes, ["dark"]);
+  assert.deepEqual(writes, []);
   assert.equal(reloads, 0);
   await follow();
   await act(async () => resolve("light"));
   await ui.click("Reload workspace");
-  assert.deepEqual(writes, ["dark", "splunk"]);
+  assert.deepEqual(writes, ["splunk"]);
   assert.equal(reloads, 1);
 });
