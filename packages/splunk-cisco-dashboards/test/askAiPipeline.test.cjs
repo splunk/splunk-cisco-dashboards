@@ -34,3 +34,12 @@ test("comparisons isolate only changed stages and retain the direction of every 
   assert.equal(pipeline.describeStage("| sort 0 price desc").text, "| sort 0 price desc");
   assert.equal(pipeline.describeStage("| sort 0 -revenue").title, "Rank the results");
 });
+
+test("field chips use the displayed names after a final rename and omit unknown mappings", () => {
+  const base = "index=sample | stats count as attempts, sum(is_failed) as failures by region | eval rate=100*failures/attempts | sort -failures";
+  const fields = tail => pipeline.outputFields(pipeline.stages(base + " | rename " + tail));
+  assert.deepEqual(fields('region as "Region Name", attempts as "Total Auths", failures AS Failed, rate as "Fail Rate %"'),
+    ["Region Name","Total Auths","Failed","Fail Rate %"]);
+  assert.deepEqual(fields('unknown as anything'),[]);
+  assert.deepEqual(fields('fail* as bad*'),[]);
+});

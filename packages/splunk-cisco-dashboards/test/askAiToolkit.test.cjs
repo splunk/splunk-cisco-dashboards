@@ -1192,3 +1192,63 @@ test("model requests prioritize the active draft after a clarification, includin
   assert.match(prompts[1],/unrounded value/);
   assert.match(prompts[1],/Revise lastDraft/);
 });
+
+test("Toolkit can close the outer draft envelope without repairing partial SPL or inventing actions", async () => {
+  const spl = 'index=aaa (status=failed OR status=passed)\n| stats count AS attempts count(eval(status="failed")) AS failures BY device\n| eval "Fail Rate %"=100*failures/attempts\n| sort -failures';
+  const complete = JSON.stringify({ explanation: "Counts by device.", citation: null, draft: { title: "Auth", spl } });
+  const answer = async (text, question = "Include the failure rate too.") => {
+    const api = load({oneShot: async () => ({results:[{ai_result_1:text}]})});
+    return api.askModel(question, [], toolkit, [], signal());
+  };
+  const draft = await answer(complete.slice(0, -1));
+  assert.equal(draft.search.spl, spl);
+  assert.equal(draft.search.title, "Auth");
+  for (const incomplete of [complete.slice(0, -2), complete.slice(0, -6), complete.slice(0, -1) + " unsafe",
+      complete.slice(0, -1).replace('"citation":null', '"citation":1'),
+      complete.slice(0, -1).replace('"title"', '"other":true,"title"')]) {
+    await assert.rejects(answer(incomplete), { name: "UnreadableReply" });
+  }
+  await assert.rejects(answer(complete.slice(0, -1), "Find a search for authentication."), { name: "UnreadableReply" });
+});
+
+test("a final display rename follows a sort on the original metric while complex or intentional sorts stay untouched", async () => {
+  const base = 'index=access | stats count as attempts, sum(failed) as failures by region | eval fail_rate=failures/attempts';
+  const rename = '| rename region as "Region Name", attempts as "Total Auths", failures as "Failed Auths", fail_rate as "Fail Rate %"';
+  const answer = async (spl) => {
+    const api = load({oneShot:async () => resultRow({explanation:"Failures by region.",citation:null,draft:{title:"Failures",spl}})});
+    return (await api.askModel("Draft SPL to rank the regions by failure rate.",[],toolkit,[],signal())).search.spl;
+  };
+  for (const sort of ['| sort -failures', '| sort 0 -fail_rate -failures | head 10', '| sort -fail_rate, -failures']) {
+    assert.equal(await answer(`${base} ${rename} ${sort}`), `${base} ${sort}\n${rename}`);
+  }
+  for (const tail of [
+    '| rename failures as total | sort -total',
+    '| rename region as area, failures as total | sort -area -failures',
+    '| rename failures as attempts, attempts as total | sort -failures',
+    '| rename failures as "* oops" | sort -failures',
+    '| rename failures as total | sort -failures | table region total',
+    '| eval note="| rename failures as total | sort -failures"',
+    '| search [search index=other] | rename failures as total | sort -failures',
+  ]) {
+    const original = `${base} ${tail}`;
+    assert.equal(await answer(original),original);
+  }
+});
+
+test("only transient Toolkit discovery failures allow another lookup on open", async () => {
+  for (const cause of ["timeout", "denied", "empty"]) {
+    const api = load({ fetch: async url => {
+      if (url.includes("current-context")) return Response.json({ entry: [{ content: {
+        username: "analyst", capabilities: ["list_ai_commander_config", "apply_ai_commander_command"],
+      } }] });
+      if (url.includes("configs/")) return Response.json({ entry: [{ content: { enabled: "1", connection: "fast" } }] });
+      if (cause === "timeout") throw new DOMException("slow", "TimeoutError");
+      if (cause === "denied") return new Response(null, { status: 403 });
+      return Response.json({ result: [] });
+    } });
+    const current = await api.getAskAiSettings();
+    assert.equal(current.retryDiscovery, cause === "timeout" ? true : undefined);
+    assert.equal(current.connection, "fast");
+    assert.deepEqual(current.available, cause === "empty" ? [] : undefined);
+  }
+});

@@ -63,6 +63,17 @@ export function outputFields(parts: string[]) {
         } else if (command === 'eval' && fields.length) {
             const name = body.match(/^([a-z_][\w.:-]*)\s*=/i)?.[1];
             if (name && !fields.includes(name)) {fields.push(name);}
+        } else if (command === 'rename' && fields.length) {
+            const renamed = new Map<string, string>();
+            for (const pair of body.split(',')) {
+                const names = /^(\w+)\s+as\s+(?:"([\w %.-]+)"|(\w+))$/i.exec(pair.trim());
+                if (!names || !fields.includes(names[1]) || renamed.has(names[1])) {
+                    fields = [];
+                    break;
+                }
+                renamed.set(names[1], names[2] ?? names[3]);
+            }
+            fields = fields.map(name => renamed.get(name) ?? name);
         } else if (!['where', 'search', 'sort', 'head', 'tail', 'dedup'].includes(command)) {
             fields = [];
         }

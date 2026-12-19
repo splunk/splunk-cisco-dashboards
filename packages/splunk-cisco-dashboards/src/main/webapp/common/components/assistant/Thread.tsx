@@ -132,7 +132,9 @@ export function nextQuestion(turn: ChatTurn, draft: ChatTurn) {
     // A quoted value like "Failed_Attempts" is not a denominator. Follow
     // the actual count alias (e.g. total_auths) through subsequent commands.
     const attempts = stats.match(/\bcount\s+as\s+([a-z_]\w*)\b/i)?.[1];
-    const rate = parts.map(part => part.match(/^\|\s*eval\s+(\w*(?:rate|pct|percentage))\s*=/i)?.[1]).find(Boolean);
+    const rate = parts.map(part =>
+        part.match(/^\|\s*eval\s+["']?([\w ]*(?:rate|pct|percentage)(?:\s*%)?)["']?\s*=/i)?.[1]
+    ).find(Boolean);
     if (!rate) {return 'Include the failure rate too.';}
     if (!attempts) {return undefined;}
     const minimum = parts.some(part => /^\|\s*(?:where|search)\s/i.test(part)
@@ -140,7 +142,7 @@ export function nextQuestion(turn: ChatTurn, draft: ChatTurn) {
     if (!minimum) {
         if (!turn.relatedDraftId) {return 'Why include total attempts?';}
         if (/device/i.test(stats)) {return 'Only include devices with at least 100 attempts.';}
-    } else if (!parts.some(part => /^\|\s*sort\s/i.test(part) && new RegExp(`\\b${rate}\\b`, 'i').test(part))) {
+    } else if (!parts.some(part => /^\|\s*sort\s/i.test(part) && part.toLowerCase().includes(rate.toLowerCase()))) {
         return 'Rank them by failure rate instead.';
     }
     return undefined;

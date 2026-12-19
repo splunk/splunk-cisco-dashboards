@@ -218,10 +218,12 @@ const REVIEW_WIDTH = 632 + DOCK_INSET;
 const EXPAND_AT = (CHAT_WIDTH + REVIEW_WIDTH) / 2;
 const DOCK_MAX = 720;
 const DOCK_THRESHOLD = 1100;
+// Three 180px cards, two 12px gaps and the workspace gutters still fit.
+const MIN_WORKSPACE_WIDTH = 600;
 const WIDTH_KEY = 'scd:ask-ai:width';
 const DOCK_WIDTH_KEY = 'scd:ask-ai:dock-width';
 
-function readDrawerWidth(minimum: number, key: string, initial: number): number {
+function readDrawerWidth(minimum: number, key: string): number | undefined {
     try {
         if (getCurrentSplunkUsername()) {
             const value = Number(window.localStorage.getItem(userScopedStorageKey(key)));
@@ -230,7 +232,7 @@ function readDrawerWidth(minimum: number, key: string, initial: number): number 
     } catch {
         // Storage is optional in restricted browsers.
     }
-    return initial;
+    return undefined;
 }
 
 // Keep drag updates local so large conversations and SPL previews don't rerender.
@@ -249,14 +251,17 @@ function SearchDrawer({ open, close, trigger, title, context, children, dock, pa
     const minimum = dock !== undefined ? DOCK_WIDTH : DEFAULT_WIDTH;
     const widthKey = dock !== undefined ? DOCK_WIDTH_KEY : WIDTH_KEY;
     const initial = dock !== undefined ? CHAT_WIDTH : DEFAULT_WIDTH;
-    const [preferred, setPreferred] = useState(() => readDrawerWidth(minimum, widthKey, initial));
-    const [expanded, setExpanded] = useState(preferred >= (dock !== undefined ? EXPAND_AT : REVIEW_WIDTH));
+    const [preferred, setPreferred] = useState(() => readDrawerWidth(minimum, widthKey));
+    const [expanded, setExpanded] = useState((preferred ?? initial) >= (dock !== undefined ? EXPAND_AT : REVIEW_WIDTH));
     const [viewport, setViewport] = useState(window.innerWidth);
-    // Reserve room for the workspace on desktop. The slot floats on smaller screens.
+    // Keep the compact chat narrow on smaller desktops so Expand still
+    // has room to grow. Below the docking threshold the panel floats.
+    const desktop = dock && viewport >= DOCK_THRESHOLD;
+    const compact = desktop ? Math.min(initial, DOCK_WIDTH + viewport - DOCK_THRESHOLD) : initial;
     const limit = dock
-        ? Math.min(DOCK_MAX, viewport >= DOCK_THRESHOLD ? viewport - (DOCK_THRESHOLD - DOCK_WIDTH) : viewport)
+        ? Math.min(DOCK_MAX, desktop ? viewport - MIN_WORKSPACE_WIDTH : viewport)
         : Math.max(DEFAULT_WIDTH, Math.floor(viewport * 0.8));
-    const width = Math.min(preferred, limit, viewport);
+    const width = Math.min(preferred ?? compact, limit, viewport);
     const canResize = limit > minimum;
     const description = useId();
 
@@ -302,7 +307,7 @@ function SearchDrawer({ open, close, trigger, title, context, children, dock, pa
         // viewport temporarily clamps the rendered width of either view.
         const value = expand === undefined ? Math.max(minimum, Math.min(Math.round(requested), limit)) : requested;
         setExpanded(expand ?? value >= (dock ? EXPAND_AT : REVIEW_WIDTH));
-        setPreferred(value);
+        setPreferred(expand === false ? undefined : value);
         pendingWidth.current = value;
         if (!dragging) {saveWidth();}
     };
@@ -432,6 +437,10 @@ export default function AskAi({
         } else if (modelFailed === 'unreadable') {
             modelFailureMessage = 'The model returned an empty or unreadable explanation. Try again or review the original search.';
         }
+    } else if (modelFailed === 'unreadable') {
+        modelFailureMessage = 'The model returned an empty or incomplete answer. Try Ask AI again.';
+    } else if (modelFailed === 'timeout') {
+        modelFailureMessage = 'The model timed out. Try Ask AI again.';
     } else if (result?.records.length) {
         modelFailureMessage = 'Ask AI couldn’t answer. Use the Searchbase matches below or try Ask AI again.';
     } else {
@@ -482,6 +491,21 @@ export default function AskAi({
             modelRequest.current?.abort();
         };
     }, [settingsRevision]);
+
+    // Retry a transient metadata failure once on open. Enrich the picker
+    // without switching the user's connection or resetting an active chat.
+    useEffect(() => {
+        if (!open || !toolkit || !settings.retryDiscovery || !canAskAi) {return undefined;}
+        let active = true;
+        void getAskAiSettings().then(fresh => {
+            if (active && fresh.provider === 'toolkit' && fresh.enabled && fresh.canUseModel &&
+                fresh.connection === settings.connection && fresh.available?.some(item => item.name === connection)) {
+                setSettings(previous => previous === settings
+                    ? { ...settings, available: fresh.available, retryDiscovery: false } : previous);
+            }
+        }).catch(() => { /* Keep displaying the approved connection by name. */ });
+        return () => {active = false;};
+    }, [open, settings, toolkit, connection, canAskAi]);
 
     useEffect(() => {
         if (!open) {

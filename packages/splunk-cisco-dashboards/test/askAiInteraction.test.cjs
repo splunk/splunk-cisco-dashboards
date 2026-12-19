@@ -586,7 +586,7 @@ test("a workspace dock is nonmodal and keeps a separate width across drag, keybo
     win.dispatchEvent(new win.Event("resize"));
   });
   await viewport(1200);
-  assert.equal(width(), "480px");
+  assert.equal(width(), "600px");
   await viewport(330);
   assert.equal(width(), "330px");
   assert.ok(!ui.button("Resize west"));
@@ -602,6 +602,17 @@ test("a workspace dock is nonmodal and keeps a separate width across drag, keybo
   assert.equal(width(), "468px");
   assert.equal(win.localStorage.getItem(key), null);
   assert.equal(win.localStorage.getItem(oldKey), "810");
+  await viewport(1112);
+  assert.equal(width(), "392px");
+  await ui.click("Expand");
+  assert.equal(width(), "512px");
+  await ui.click("Collapse");
+  assert.equal(width(), "392px");
+  await viewport(1244);
+  assert.equal(width(), "468px");
+  await ui.click("Expand");
+  assert.equal(width(), "644px");
+  await ui.click("Collapse");
   await viewport(360);
   await ui.click("Expand");
   assert.equal(width(), "360px");
@@ -1237,4 +1248,56 @@ test("draft suggestions follow the actual count alias past a filtered sample", a
   await ui.click("Rank them by failure rate instead.");
   assert.doesNotMatch(ui.text(), /Why include total attempts/);
   assert.equal(ui.button("Rank them by failure rate instead."), undefined);
+});
+
+test("an incomplete draft gives an actionable error without blaming the catalogue", async t => {
+  const ui = await render(t, "AskAi", {withDock: true, askModel: async () => {
+    throw Object.assign(new Error("private provider response"), { name: "UnreadableReply" });
+  }}, workspace);
+  await ui.click("Ask AI");
+  await ui.send("Draft a search by device");
+  assert.match(ui.text(), /empty or incomplete answer/);
+  assert.doesNotMatch(ui.text(), /private provider|Try a shorter question/);
+  assert.ok(ui.button("Try Ask AI again"));
+});
+
+test("a slow Toolkit picker recovers on open without interrupting a conversation or changing its connection", async t => {
+  const retry = Promise.withResolvers();
+  let reads = 0;
+  const calls = [];
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    getAskAiSettings: async () => ++reads === 1
+      ? { ...toolkitSettings, available: undefined, retryDiscovery: true } : retry.promise,
+    askWorkspace: async (...args) => {
+      calls.push(args[5].connection);
+      return { explanation: "Current answer", tiles: [] };
+    },
+  }, workspace);
+  assert.equal(reads, 1);
+  await ui.click("Ask AI");
+  assert.match(ui.text(), /fast/);
+  await ui.click("What does this workspace show?");
+  await act(async () => retry.resolve(toolkitSettings));
+  assert.equal(reads, 2);
+  assert.match(ui.text(), /Current answer/);
+  assert.match(ui.text(), /Model A · Low/);
+  assert.deepEqual(calls, ["fast"]);
+  await ui.click("Model and reasoning");
+  assert.doesNotMatch(ui.text(), /High/);
+});
+
+test("a repeated metadata timeout keeps the named connection and avoids a retry loop", async t => {
+  let reads = 0;
+  const ui = await render(t, "AskAi", {
+    withDock: true, getAskAiSettings: async () => {
+      reads++;
+      return { ...toolkitSettings, available: undefined, retryDiscovery: true };
+    },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.click("Model and reasoning");
+  assert.match(ui.text(), /fast/);
+  assert.doesNotMatch(ui.text(), /Model A/);
+  assert.equal(reads, 2);
 });

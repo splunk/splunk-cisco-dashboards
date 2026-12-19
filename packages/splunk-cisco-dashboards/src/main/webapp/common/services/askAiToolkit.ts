@@ -37,6 +37,7 @@ export interface ToolkitConnection {
 export interface AskAiSettings {
     additional?: string[];
     available?: ToolkitConnection[];
+    retryDiscovery?: boolean;
     provider: AiProvider;
     standaloneId: string;
     canUseToolkit: boolean;
@@ -190,8 +191,13 @@ export async function getAskAiSettings(setup = false): Promise<AskAiSettings> {
         .map(value => value.trim()).filter(value => isValidAiConnection(value) && value !== connection))];
     const writable = [true, 1, '1', 'true'].includes(entry?.acl?.can_write ?? false);
     const discover = (setup && writable) || (enabled && provider === 'toolkit' && canUseToolkit);
+    let retryDiscovery = false;
     const available = discover && user?.username && user.capabilities?.includes('list_ai_commander_config')
-        ? await listToolkitConnections(user.username).catch(() => undefined) : undefined;
+        ? await listToolkitConnections(user.username).catch(error => {
+            // A slow Toolkit can still run the approved connection by name.
+            retryDiscovery = error?.name === 'TimeoutError' || error instanceof TypeError;
+            return undefined;
+        }) : undefined;
     let canUseModel = canUseToolkit;
     if (provider === 'standalone') {
         canUseModel = enabled && await standaloneAccess(AbortSignal.timeout(8000), standaloneId)
@@ -201,6 +207,7 @@ export async function getAskAiSettings(setup = false): Promise<AskAiSettings> {
         enabled, provider, connection, standaloneId, canUseToolkit, canUseModel,
         writable,
         ...(additional.length ? { additional } : {}),
+        ...(retryDiscovery ? { retryDiscovery } : {}),
         ...(available ? { available: setup && writable ? available :
             available.filter(item => item.name === connection || additional.includes(item.name)) } : {}),
     };
@@ -662,10 +669,10 @@ function draftGuidance(question: string, previous?: string) {
             if (/\b(?:rank|order|sort|highest|lowest|worst|top)\b/i.test(question)) {
                 rules.push('Rank by the requested rate before rounding. Use the corresponding count descending to break ties. Preserve the existing minimum and row limit.');
             } else {
-                rules.push('Adding a rate adds a column only. Keep the prior count alias for the subset, the same sort command and the same row limit. Never replace a count ranking with a rate ranking just because a rate was added.');
+                rules.push('Adding a rate adds a column only. Use simple field aliases, without adding display renames or tables. Keep the prior count alias for the subset, the same sort command and the same row limit. Never replace a count ranking with a rate ranking just because a rate was added.');
             }
         }
-        rules.push('Keep its sort direction, metric, filters and aggregation unless the request changes them. To limit results, sort first then use head N. Worst loss, latency or error rates mean the highest values first. Use a minus sign on the sort key, for example | sort 0 -metric | head 3.');
+        rules.push('Sort and filter before display renames. Keep its sort direction, metric, filters and aggregation unless the request changes them. To limit results, sort first then use head N. Worst loss, latency or error rates mean the highest values first. Use a minus sign on the sort key, for example | sort 0 -metric | head 3.');
     }
     return rules;
 }
@@ -695,6 +702,31 @@ function reviewRanking(question: string, previous: string, spl: string) {
     };
 }
 
+// Some model responses rename aggregate fields for display, then sort
+// using the old aliases. Splunk parses this but the sort keys no longer
+// exist. Move only an unambiguous final display rename past that sort.
+function rankBeforeDisplay(spl: string): string {
+    const end = /\|\s*rename\s+([^|]+?)\s*(\|\s*sort\s+(?:\d+\s+)?([+-]?\w+(?:[\s,]+[+-]?\w+)*))(\s*\|\s*head\s+\d+)?$/i.exec(spl);
+    if (!end || !canValidateDraft(spl)) {return spl;}
+    const [, columns, sort, fields, limit = ''] = end;
+    const sources = new Set<string>();
+    const targets = new Set<string>();
+    for (const pair of columns.split(',')) {
+        const names = /^(\w+)\s+as\s+(?:"([\w %.-]+)"|(\w+))$/i.exec(pair.trim());
+        if (!names) {return spl;}
+        const target = names[2] ?? names[3];
+        if (sources.has(names[1]) || targets.has(target)) {return spl;}
+        sources.add(names[1]);
+        targets.add(target);
+    }
+    const keys = fields.split(/[\s,]+/).map(field => field.replace(/^[+-]/, ''));
+    if (![...sources].every(name => !targets.has(name)) ||
+        !keys.some(name => sources.has(name)) || keys.some(name => targets.has(name))) {
+        return spl;
+    }
+    return `${spl.slice(0, end.index)}${sort}${limit}\n| rename ${columns}`;
+}
+
 function responseShape(intent: 'draft' | 'explain' | 'find'): string {
     if (intent === 'draft') {
         return '{"explanation":"how this search answers the question","citation":null,"draft":{"title":"short search name","spl":"complete read-only SPL"}}';
@@ -703,6 +735,25 @@ function responseShape(intent: 'draft' | 'explain' | 'find'): string {
         return '{"explanation":"why the matching search fits or what is missing","citation":null,"draft":null}';
     }
     return '{"explanation":"explain selectedSpl in plain language including output fields","citation":null,"draft":null}';
+}
+
+// Some Toolkit models close the nested draft but omit the outer brace.
+// Only close that envelope after a complete, quoted SPL value and closed
+// draft object. Never infer missing SPL, strip trailing text or repair a stream.
+function parseModelResponse(body: string, toolkitDraft: boolean) {
+    try {
+        return JSON.parse(body);
+    } catch (error) {
+        if (!toolkitDraft || !/^\s*\{/.test(body) || !/"\s*\}\s*$/.test(body)) {throw error;}
+        const complete = JSON.parse(`${body}}`);
+        if (Object.keys(complete).sort().join(',') !== 'citation,draft,explanation'
+            || complete.citation !== null
+            || !complete.draft || Object.keys(complete.draft).sort().join(',') !== 'spl,title'
+            || typeof complete.draft.title !== 'string' || typeof complete.draft.spl !== 'string') {
+            throw error;
+        }
+        return complete;
+    }
 }
 
 export async function askModel(
@@ -918,7 +969,7 @@ export async function askModel(
         draft?: { title?: unknown; spl?: unknown };
     };
     try {
-        parsed = JSON.parse(body);
+        parsed = parseModelResponse(body, intent === 'draft' && resolved.provider === 'toolkit');
     } catch {
         // Plain-language clarification is useful on its own. Structured
         // recommendations and draft actions still require valid JSON.
@@ -951,6 +1002,9 @@ export async function askModel(
         }
     }
     let explanation = parsed.explanation.trim().slice(0, 4000);
+    if (intent === 'draft' && proposed) {
+        proposed.spl = rankBeforeDisplay(proposed.spl);
+    }
     if (intent === 'draft' && proposed && lastDraft) {
         const reviewed = reviewRanking(question, lastDraft, proposed.spl);
         if (reviewed) {
