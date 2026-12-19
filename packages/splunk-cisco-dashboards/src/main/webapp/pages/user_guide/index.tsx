@@ -1,18 +1,13 @@
 /* eslint-disable react/jsx-filename-extension */
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@splunk/react-ui/Button";
-import Dropdown from "@splunk/react-ui/Dropdown";
-import Menu from "@splunk/react-ui/Menu";
 import {
     Download,
     ExternalLink,
     LifeBuoy,
-    Moon,
     Search,
     SlidersHorizontal,
-    Sun,
 } from '@/common/icons/SuiIcon';
-import AppearanceMenuItems from "@/common/components/AppearanceMenuItems";
 import { APP_VERSION_LABEL } from "@/common/lib/buildInfo";
 import { useAppThemeControls } from "@/common/theme/AppThemeProvider";
 import guideMarkdown from "./userGuide.md";
@@ -301,14 +296,11 @@ function GuidePageToc({
 }
 
 export default function UserGuidePage(): JSX.Element {
-  const { canChooseColorScheme, colorScheme } = useAppThemeControls();
+  const { colorScheme } = useAppThemeControls();
   const setupTuningUrl = `${appUrl("setup")}?setup=1#tune-indexes`;
   const guideContentRef = useRef<HTMLDivElement | null>(null);
   const matchesRef = useRef<HTMLElement[]>([]);
   const currentSearchIndexRef = useRef(-1);
-  const appearanceToggleRef = useRef<
-    HTMLAnchorElement | HTMLButtonElement
-  >(null);
   const [activeSection, setActiveSection] = useState<string>(
     GUIDE_SECTIONS[0].id,
   );
@@ -320,12 +312,6 @@ export default function UserGuidePage(): JSX.Element {
   const [searchStatus, setSearchStatus] = useState("");
   const [searchMatches, setSearchMatches] = useState(0);
   const [currentSearchIndex, setCurrentSearchIndex] = useState(-1);
-  const [appearanceMenuOpen, setAppearanceMenuOpen] = useState(false);
-  const closeAppearanceMenu = useCallback(() => {
-    setAppearanceMenuOpen(false);
-    window.setTimeout(() => appearanceToggleRef.current?.focus(), 0);
-  }, []);
-
   useEffect(() => {
     document.documentElement.classList.add("scd-overview-active");
     document.body.classList.add("scd-overview-active");
@@ -693,33 +679,6 @@ export default function UserGuidePage(): JSX.Element {
                 </h1>
               </div>
               <div className="scd-guide-hero-actions scd-guide-no-print">
-                {canChooseColorScheme ? (
-                  <Dropdown
-                    defaultPlacement="below"
-                    focusToggleReasons={["escapeKey", "tabKey", "toggleClick"]}
-                    open={appearanceMenuOpen}
-                    onRequestClose={() => setAppearanceMenuOpen(false)}
-                    onRequestOpen={() => setAppearanceMenuOpen(true)}
-                    toggle={
-                      <Button
-                        appearance="secondary"
-                        elementRef={appearanceToggleRef}
-                        icon={
-                          colorScheme === "light" ? (
-                            <Sun aria-hidden="true" size={17} />
-                          ) : (
-                            <Moon aria-hidden="true" size={17} />
-                          )
-                        }
-                        label="Appearance"
-                      />
-                    }
-                  >
-                    <Menu>
-                      <AppearanceMenuItems onSelect={closeAppearanceMenu} />
-                    </Menu>
-                  </Dropdown>
-                ) : null}
                 <Button
                   appearance="secondary"
                   icon={<Download size={17} />}

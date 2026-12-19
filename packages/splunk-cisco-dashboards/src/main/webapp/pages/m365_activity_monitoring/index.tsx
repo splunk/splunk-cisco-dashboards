@@ -46,7 +46,7 @@ import {
 } from '@/common/icons/SuiIcon';
 import { cn } from '@/common/lib/utils';
 import ThemeAwareSearch from '@/common/components/ThemeAwareSearch';
-import { C3_VISUALIZATION_COLORS } from '@/common/theme/c3VisualizationPalette';
+import { resolveSeriesColor, visualizationPalette } from '@/common/theme/c3VisualizationPalette';
 import { APP_VERSION_LABEL } from '@/common/lib/buildInfo';
 import {
     authTrend,
@@ -249,6 +249,8 @@ const FilterBar: React.FC<FilterBarProps> = ({ filters }) => (
 );
 
 const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label }) => {
+    const theme = useSplunkTheme();
+    const colors = visualizationPalette(theme.colorScheme);
     if (!active || !payload?.length) {
         return null;
     }
@@ -271,7 +273,7 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label })
                                 className="h-2 w-2 rounded-full"
                                 style={{
                                     backgroundColor:
-                                        item.color ?? C3_VISUALIZATION_COLORS.info,
+                                        item.color ?? colors.info,
                                 }}
                             />
                             {formatTooltipName(item.name ?? item.dataKey)}
@@ -404,6 +406,7 @@ const ChartLegend: React.FC<{ items: Array<{ name: string; color: string }> }> =
 
 const Overview: React.FC = () => {
     const theme = useSplunkTheme();
+    const colors = visualizationPalette(theme.colorScheme);
     return (
         <div className="space-y-6">
         <FilterBar
@@ -430,16 +433,16 @@ const Overview: React.FC = () => {
                     <AreaChart data={overviewTimeline} margin={chartMargins}>
                         <defs>
                             <linearGradient id="m365Exchange" x1="0" x2="0" y1="0" y2="1">
-                                <stop offset="0%" stopColor={C3_VISUALIZATION_COLORS.info} stopOpacity={0.45} />
-                                <stop offset="100%" stopColor={C3_VISUALIZATION_COLORS.info} stopOpacity={0.03} />
+                                <stop offset="0%" stopColor={colors.info} stopOpacity={0.45} />
+                                <stop offset="100%" stopColor={colors.info} stopOpacity={0.03} />
                             </linearGradient>
                             <linearGradient id="m365Teams" x1="0" x2="0" y1="0" y2="1">
-                                <stop offset="0%" stopColor={C3_VISUALIZATION_COLORS.positive} stopOpacity={0.4} />
-                                <stop offset="100%" stopColor={C3_VISUALIZATION_COLORS.positive} stopOpacity={0.03} />
+                                <stop offset="0%" stopColor={colors.positive} stopOpacity={0.4} />
+                                <stop offset="100%" stopColor={colors.positive} stopOpacity={0.03} />
                             </linearGradient>
                             <linearGradient id="m365Azure" x1="0" x2="0" y1="0" y2="1">
-                                <stop offset="0%" stopColor={C3_VISUALIZATION_COLORS.lavender} stopOpacity={0.42} />
-                                <stop offset="100%" stopColor={C3_VISUALIZATION_COLORS.lavender} stopOpacity={0.03} />
+                                <stop offset="0%" stopColor={colors.lavender} stopOpacity={0.42} />
+                                <stop offset="100%" stopColor={colors.lavender} stopOpacity={0.03} />
                             </linearGradient>
                         </defs>
                         <CartesianGrid stroke={theme.borderColor} strokeDasharray="3 4" opacity={0.55} />
@@ -461,7 +464,7 @@ const Overview: React.FC = () => {
                             fill="url(#m365Exchange)"
                             name="Exchange"
                             stackId="1"
-                            stroke={C3_VISUALIZATION_COLORS.info}
+                            stroke={colors.info}
                             strokeWidth={1.6}
                             type="monotone"
                         />
@@ -470,7 +473,7 @@ const Overview: React.FC = () => {
                             fill="url(#m365Teams)"
                             name="Teams"
                             stackId="1"
-                            stroke={C3_VISUALIZATION_COLORS.positive}
+                            stroke={colors.positive}
                             strokeWidth={1.6}
                             type="monotone"
                         />
@@ -479,7 +482,7 @@ const Overview: React.FC = () => {
                             fill="url(#m365Azure)"
                             name="Azure AD"
                             stackId="1"
-                            stroke={C3_VISUALIZATION_COLORS.lavender}
+                            stroke={colors.lavender}
                             strokeWidth={1.6}
                             type="monotone"
                         />
@@ -488,7 +491,7 @@ const Overview: React.FC = () => {
                 </ResponsiveContainer>
             </Panel>
             <HorizontalBarPanel
-                color={C3_VISUALIZATION_COLORS.info}
+                color={colors.info}
                 data={topOperations}
                 title="Top Operations"
             />
@@ -499,6 +502,10 @@ const Overview: React.FC = () => {
 
 const ExecutiveSummary: React.FC = () => {
     const theme = useSplunkTheme();
+    const colors = visualizationPalette(theme.colorScheme);
+    const distribution = workloadDistribution.map(item => ({
+        ...item, color: resolveSeriesColor(item.color, theme.colorScheme),
+    }));
     return (
         <div className="space-y-6">
         <FilterBar filters={[{ label: 'Workload', value: 'All' }]} />
@@ -516,7 +523,7 @@ const ExecutiveSummary: React.FC = () => {
                     <PieChart>
                         <Tooltip content={<CustomTooltip />} />
                         <Pie
-                            data={workloadDistribution}
+                            data={distribution}
                             dataKey="value"
                             innerRadius="58%"
                             outerRadius="82%"
@@ -524,13 +531,13 @@ const ExecutiveSummary: React.FC = () => {
                             stroke={theme.backgroundColorSection}
                             strokeWidth={3}
                         >
-                            {workloadDistribution.map((entry) => (
+                            {distribution.map((entry) => (
                                 <Cell key={entry.name} fill={entry.color} />
                             ))}
                         </Pie>
                     </PieChart>
                 </ResponsiveContainer>
-                <ChartLegend items={workloadDistribution} />
+                <ChartLegend items={distribution} />
             </Panel>
             <Panel
                 title="Authentication Trends (30 Days)"
@@ -558,7 +565,7 @@ const ExecutiveSummary: React.FC = () => {
                             dataKey="successful"
                             dot={false}
                             name="Successful Logins"
-                            stroke={C3_VISUALIZATION_COLORS.positive}
+                            stroke={colors.positive}
                             strokeWidth={2}
                             type="monotone"
                         />
@@ -566,7 +573,7 @@ const ExecutiveSummary: React.FC = () => {
                             dataKey="failed"
                             dot={false}
                             name="Failed Logins"
-                            stroke={C3_VISUALIZATION_COLORS.critical}
+                            stroke={colors.critical}
                             strokeWidth={2}
                             type="monotone"
                         />
@@ -581,6 +588,7 @@ const ExecutiveSummary: React.FC = () => {
 
 const ClientSummary: React.FC = () => {
     const theme = useSplunkTheme();
+    const colors = visualizationPalette(theme.colorScheme);
     return (
         <div className="space-y-6">
         <FilterBar
@@ -602,8 +610,8 @@ const ClientSummary: React.FC = () => {
                 <AreaChart data={clientActivity} margin={chartMargins}>
                     <defs>
                         <linearGradient id="m365ClientActivity" x1="0" x2="0" y1="0" y2="1">
-                            <stop offset="0%" stopColor={C3_VISUALIZATION_COLORS.cyan} stopOpacity={0.5} />
-                            <stop offset="100%" stopColor={C3_VISUALIZATION_COLORS.cyan} stopOpacity={0.03} />
+                            <stop offset="0%" stopColor={colors.cyan} stopOpacity={0.5} />
+                            <stop offset="100%" stopColor={colors.cyan} stopOpacity={0.03} />
                         </linearGradient>
                     </defs>
                     <CartesianGrid stroke={theme.borderColor} strokeDasharray="3 4" opacity={0.55} />
@@ -624,7 +632,7 @@ const ClientSummary: React.FC = () => {
                         dataKey="events"
                         fill="url(#m365ClientActivity)"
                         name="Events"
-                        stroke={C3_VISUALIZATION_COLORS.cyan}
+                        stroke={colors.cyan}
                         strokeWidth={1.8}
                         type="monotone"
                     />
@@ -632,8 +640,8 @@ const ClientSummary: React.FC = () => {
             </ResponsiveContainer>
         </Panel>
         <div className="grid gap-6 xl:grid-cols-2">
-            <HorizontalBarPanel color={C3_VISUALIZATION_COLORS.positive} data={topUsers} title="Top 10 Active Users" />
-            <HorizontalBarPanel color={C3_VISUALIZATION_COLORS.caution} data={topClientIps} title="Top 10 Client IPs" />
+            <HorizontalBarPanel color={colors.positive} data={topUsers} title="Top 10 Active Users" />
+            <HorizontalBarPanel color={colors.caution} data={topClientIps} title="Top 10 Client IPs" />
         </div>
         </div>
     );

@@ -1861,37 +1861,6 @@ body {
     gap: var(--sui-spacing-large, 1rem);
 }
 
-#scd-setup-root .scd-setup__theme-control {
-    display: inline-flex;
-    min-height: 36px;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 8px;
-    color: var(--scd-setup-default);
-    font-size: var(--sui-font-size-small, 12px);
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-#scd-setup-root .scd-setup__theme-icon {
-    display: block;
-    width: 16px;
-    height: 16px;
-    flex: 0 0 16px;
-}
-
-#scd-setup-root .scd-setup__theme-toggle {
-    width: 18px;
-    height: 18px;
-    margin: 0;
-    accent-color: var(--scd-setup-accent);
-}
-
-#scd-setup-root .scd-setup__theme-toggle:focus-visible {
-    outline: 2px solid var(--scd-setup-focus);
-    outline-offset: 3px;
-}
-
 #scd-setup-root .scd-setup__stage .scd-setup__header h1 {
     font-size: clamp(24px, 2.4vw, 32px);
 }

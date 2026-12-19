@@ -445,7 +445,8 @@ assert.match(pageSource, /new URLSearchParams\(window\.location\.search\)/);
 assert.match(pageSource, /window\.history\.pushState/);
 assert.match(pageSource, /<WorkspaceModalShell/);
 assert.match(pageSource, /<SearchbaseDrilldownGuidance/);
-assert.match(pageSource, /<AppearanceMenuItems/);
+assert.doesNotMatch(pageSource, /AppearanceMenuItems/);
+assert.match(pageSource, /colorScheme/);
 assert.match(pageSource, /aria-sort=/);
 assert.match(pageSource, /No matching evidence/);
 assert.match(pageSource, /count:\s*0/);
@@ -453,7 +454,7 @@ assert.match(pageSource, /DETAIL_PAGE_SIZE/);
 assert.doesNotMatch(pageSource, /visibleColumns\(searchState\.rows\)[\s\S]{0,180}\.slice\(0,\s*9\)/);
 assert.match(chartSource, /aria-pressed=/);
 assert.match(chartSource, /isAnimationActive=\{false\}/);
-assert.match(chartSource, /LIGHT_SAFE_SERIES_COLORS/);
+assert.match(chartSource, /resolveSeriesColor\(/);
 assert.match(chartSource, /minimum \$\{formatValue/);
 assert.match(chartSource, /connectNulls=\{card\.connectNulls\}/);
 assert.match(chartSource, /card\.rankLimit \?\? 10/);
@@ -469,7 +470,7 @@ assert.doesNotMatch(
   "The proof must not embed the Dashboard Studio runtime",
 );
 
-assert.match(renderSource, /allowColorSchemeChoice:\s*true/);
+assert.doesNotMatch(renderSource, /allowColorSchemeChoice/);
 assert.match(renderSource, /secure-networking-pillars\.css/);
 assert.match(pageStyles, /@media \(max-width: 820px\)/);
 assert.match(pageStyles, /@media \(prefers-reduced-motion: reduce\)/);
@@ -816,11 +817,15 @@ let allVisibleTrendCount = 0;
 for (const fileName of studioViewFiles) {
   const source = fs.readFileSync(path.join(studioViewsPath, fileName), "utf8");
   const definition = JSON.parse(source.match(/<!\[CDATA\[([\s\S]*?)\]\]>/)[1]);
-  assert.match(
-    source,
-    /<dashboard\s+version="2"[^>]*theme="dark"/,
-    `${fileName} must declare the dark Studio theme`,
-  );
+  if (fileName === "studio_expandable_search_example.xml") {
+    assert.doesNotMatch(source, /<dashboard[^>]*theme=|"(?:fontColor|backgroundColor)"/);
+  } else {
+    assert.match(
+      source,
+      /<dashboard\s+version="2"[^>]*theme="dark"/,
+      `${fileName} must preserve the managed Studio story's authored dark palette`,
+    );
+  }
 
   for (const [visualizationId, visualization] of Object.entries(
     definition.visualizations || {},

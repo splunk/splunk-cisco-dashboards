@@ -180,7 +180,11 @@ body.scd-overview-active .panel-body,
   visibility: hidden;
 }
 
-#scan-root .scd-c3-atmosphere {
+#scan-root[data-app-color-scheme="light"] .scd-c3-atmosphere {
+  background-color: var(--sui-background-page) !important;
+}
+
+#scan-root[data-app-color-scheme="dark"] .scd-c3-atmosphere {
   background-color: #0b1118 !important;
   background-image: url("/static/app/splunk-cisco-dashboards/c3-atmosphere.svg") !important;
   background-position: center top !important;

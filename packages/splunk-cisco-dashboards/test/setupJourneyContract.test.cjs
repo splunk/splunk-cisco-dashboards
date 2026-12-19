@@ -289,13 +289,11 @@ test("the journey has explicit completion, sequential navigation, and compact pr
   assert.match(styles, /#scd-setup-root button\.scd-setup__step-control:focus-visible/);
 });
 
-test("setup appearance persists across the static and React steps", () => {
-  const storageKey = "splunk-cisco-dashboards:setup-color-scheme";
-  assert.match(bootstrap, new RegExp(storageKey));
-  assert.match(tuner, new RegExp(storageKey));
-  assert.match(bootstrap, /Light mode/);
-  assert.match(tuner, /Light mode/);
-  assert.match(tunerRender, /allowColorSchemeChoice: true/);
+test("the static setup, AI and tuning steps inherit Splunk's appearance", () => {
+  assert.doesNotMatch([bootstrap, tuner, tunerRender].join("\n"), /setup-color-scheme|allowColorSchemeChoice/);
+  assert.match(bootstrap, /window\.DASHBOARD_THEME/);
+  assert.match(bootstrap, /askAi\.dataset\.colorScheme = colorScheme/);
+  assert.match(tuner, /const lightMode = colorScheme === "light"/);
   assert.match(styles, /\.scd-setup-theme-light/);
   assert.match(styles, /html\.scd-setup-light-page/);
 });
@@ -388,7 +386,7 @@ test("guided setup colors are isolated from legacy progress and vivid SUI status
     /\n\.scd-setup__stage \.scd-setup__(?:header|content|actions)/,
   );
   assert.doesNotMatch(styles, /\n\.scd-setup__theme-control\s*{/);
-  assert.match(tuner, /const SetupThemeControl = styled\.div/);
+  assert.doesNotMatch(tuner, /SetupThemeControl/);
   assert.match(tuner, /<Message\s+appearance="fill"/s);
 });
 

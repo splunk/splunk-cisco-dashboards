@@ -1,6 +1,9 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import layout from '@splunk/react-page/18';
+import { prepareDashboardTheme } from './theme/classicTheme';
+import { themeDashboardLinks } from './theme/navigationTheme';
+import { resolveUserTheme, shellColorScheme } from './theme/userTheme';
 import AppThemeProvider from './theme/AppThemeProvider';
 
 /**
@@ -31,16 +34,20 @@ export default function mountPage(PageComponent) {
             reactRoot = createRoot(el);
         }
         reactRoot.render(
-            <AppThemeProvider>
+            <AppThemeProvider colorScheme={shellColorScheme(window)}>
                 <PageComponent />
             </AppThemeProvider>
         );
     };
 
-    tryMount();
+    void prepareDashboardTheme().then(ready => {
+        if (ready) {
+            tryMount();
+        }
+    });
 }
 
-export function renderAsPage(pageElement, options = {}) {
+export async function renderAsPage(pageElement, options = {}) {
     const {
         hideAppBar = false,
         navLayout = 'auto',
@@ -48,8 +55,10 @@ export function renderAsPage(pageElement, options = {}) {
         ...layoutOptions
     } = options;
 
+    const colorScheme = await resolveUserTheme();
+    themeDashboardLinks(colorScheme);
     layout(
-        <AppThemeProvider>
+        <AppThemeProvider colorScheme={colorScheme}>
             {pageElement}
         </AppThemeProvider>,
         {
@@ -57,7 +66,7 @@ export function renderAsPage(pageElement, options = {}) {
             hideAppBar,
             navLayout,
             pageTitle,
-            theme: 'dark',
+            theme: colorScheme,
             themeDensity: 'comfortable',
             themeFamily: 'prisma',
         }

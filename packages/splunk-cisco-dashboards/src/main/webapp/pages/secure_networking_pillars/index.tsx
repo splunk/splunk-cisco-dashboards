@@ -20,7 +20,6 @@ import TabLayout from '@splunk/react-ui/TabLayout';
 import { variables } from '@splunk/themes';
 import { keySearchResults } from '@/common/lib/searchResultKeys';
 
-import AppearanceMenuItems from '@/common/components/AppearanceMenuItems';
 import {
     SearchbaseDrilldownGuidance,
     type SearchbaseDrilldownMetadata,
@@ -1112,7 +1111,6 @@ const SecureNetworkingPillarsPage = (): JSX.Element => {
                             >
                                 Open {activeDefinition.dashboardTitle} in Studio
                             </Menu.Item>
-                            <AppearanceMenuItems onSelect={() => setActionsOpen(false)} />
                         </Menu>
                     </Dropdown>
                 </div>

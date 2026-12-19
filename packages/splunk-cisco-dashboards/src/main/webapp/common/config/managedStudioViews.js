@@ -41,6 +41,15 @@ export const MANAGER_ROUTED_STUDIO_VIEW_NAMES = new Set([
   "workplace_spaces_intelligence",
 ]);
 
+// Catalyst Operations uses the packaged palette, but has its own sizing
+// rules and is intentionally outside the generic width-fit group.
+export const hasPackagedStudioPalette = (viewName, app) =>
+  app === INSIGHTS_APP_ID && (
+    DASHBOARD_MANAGER_FRAMEWORK_VIEW_NAMES.has(viewName) ||
+    MANAGER_ROUTED_STUDIO_VIEW_NAMES.has(viewName) ||
+    viewName === "netops_catalyst_operations"
+  );
+
 export const DASHBOARD_MANAGER_EXTENSION_TYPES = new Set([
   "ds.searchbase",
   "input.simpleTimePicker",

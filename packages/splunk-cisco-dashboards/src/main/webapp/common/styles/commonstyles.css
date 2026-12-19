@@ -4648,6 +4648,11 @@ body.dashboardbuilder-navigation-hidden header[class*='HeaderStyles__HeaderWrapp
 body.dashboardbuilder-navigation-hidden nav[class*='NavPanelStyles__NavPanelWrapper'] {
     display: none !important;
 }
+.dashboardbuilderview-light,
+.dashboard-manager-page-light,
+.dashboard-builder-themed-modal-light {
+    color-scheme: light;
+}
 .dashboardbuilderview-dark,
 .dashboard-manager-page-dark,
 .dashboard-builder-themed-modal-dark {
@@ -5684,51 +5689,15 @@ body.dashboard-builder-modal-portal-dark
     [class*='ModalLayerStyles__StyledClickAwayOverlay'] {
     background: rgba(2, 6, 23, 0.72) !important;
 }
+/* WorkspaceModalShell supplies the active Splunk palette in its portal. */
 .dashboard-builder-drilldown-modal {
-    --sui-background-page: #131a23;
-    --sui-background-section: #1c2738;
-    --sui-background-popup: #202c3b;
-    --sui-content-active: #ecf0f5;
-    --sui-content-default: #d6dee8;
-    --sui-content-muted: #a6adb6;
-    --sui-content-link: #8fc5ff;
-    --sui-content-info: #7dd3fc;
-    --sui-border: rgb(100 116 139 / 58%);
-    --sui-interactive-border: #649ef5;
-    --sui-interactive-hover: rgb(100 158 245 / 12%);
-    --sui-interactive-selected: rgb(100 158 245 / 18%);
-    --sui-focus-color: #8fc5ff;
-    --dashboard-builder-modal-background: #1c2738;
-    --dashboard-builder-modal-background-section: #131a23;
-    --dashboard-builder-modal-content-active: #ecf0f5;
-    --dashboard-builder-modal-content-default: #d6dee8;
-    --dashboard-builder-modal-content-muted: #a6adb6;
-    --dashboard-builder-modal-border: rgb(100 116 139 / 58%);
-    --dashboard-builder-modal-border-weak: rgb(100 116 139 / 34%);
-}
-.dashboard-builder-drilldown-modal.sui-bg-section,
-.dashboard-builder-drilldown-modal .sui-bg-section {
-    background-color: #1c2738 !important;
-}
-.dashboard-builder-drilldown-modal .sui-bg-page {
-    background-color: #131a23 !important;
-}
-.dashboard-builder-drilldown-modal.sui-color-active,
-.dashboard-builder-drilldown-modal .sui-color-active {
-    color: #ecf0f5 !important;
-}
-.dashboard-builder-drilldown-modal .sui-color-default {
-    color: #d6dee8 !important;
-}
-.dashboard-builder-drilldown-modal .sui-color-muted {
-    color: #a6adb6 !important;
-}
-.dashboard-builder-drilldown-modal.sui-border-weak,
-.dashboard-builder-drilldown-modal .sui-border-weak {
-    border-color: rgb(100 116 139 / 34%) !important;
-}
-.dashboard-builder-drilldown-modal .sui-border-default {
-    border-color: rgb(100 116 139 / 58%) !important;
+    --dashboard-builder-modal-background: var(--sui-background-section);
+    --dashboard-builder-modal-background-section: var(--sui-background-page);
+    --dashboard-builder-modal-content-active: var(--sui-content-active);
+    --dashboard-builder-modal-content-default: var(--sui-content-default);
+    --dashboard-builder-modal-content-muted: var(--sui-content-muted);
+    --dashboard-builder-modal-border: var(--sui-border);
+    --dashboard-builder-modal-border-weak: var(--sui-border);
 }
 .dashboard-builder-drilldown-modal .sui-guidance-content,
 .dashboard-builder-drilldown-modal .sui-guidance-content p,
@@ -5766,15 +5735,15 @@ body.dashboard-builder-modal-portal-dark
     padding: 8px 64px;
     border-bottom: 1px solid var(--dashboard-builder-modal-border-weak, #e2e8f0);
     background: var(--dashboard-builder-modal-background, #ffffff);
-    color: #f97316;
+    color: var(--sui-content-default);
 }
 .dashboard-builder-drilldown-search-title h2 {
     max-width: min(80ch, calc(100vw - 260px));
     margin: 0;
     padding: 7px 16px;
     border-radius: 999px;
-    background: #0284c7;
-    color: #ffffff;
+    background: var(--sui-background-section);
+    color: var(--sui-content-active);
     font-size: 16px;
     line-height: 1.25;
     text-align: center;
@@ -5831,7 +5800,7 @@ body.dashboard-builder-modal-portal-dark
     border: 0;
     padding: 0;
     background: transparent;
-    color: #2684ff;
+    color: var(--sui-content-link);
     font: inherit;
     font-weight: 600;
     text-decoration: underline;
@@ -5842,7 +5811,7 @@ body.dashboard-builder-modal-portal-dark
     cursor: progress;
 }
 .dashboard-builder-drilldown-shell {
-    color: #c6d4e1;
+    color: var(--sui-content-default);
 }
 .dashboard-builder-drilldown-workspace {
     min-height: 0;
@@ -5855,37 +5824,37 @@ body.dashboard-builder-modal-portal-dark
     flex-shrink: 0;
     justify-content: flex-start;
     padding: 9px 16px;
-    border-color: rgba(255, 255, 255, 0.1);
-    background: rgba(2, 6, 23, 0.28);
-    color: #7dd3fc;
+    border-color: var(--sui-border);
+    background: var(--sui-background-section);
+    color: var(--sui-content-link);
 }
 .dashboard-builder-drilldown-workspace .dashboard-builder-drilldown-search-title h2 {
     max-width: min(80ch, calc(100vw - 260px));
     padding: 0;
     background: transparent;
-    color: #f3f7fb;
+    color: var(--sui-content-active);
     font-size: 14px;
     text-align: left;
 }
 .dashboard-builder-drilldown-workspace .dashboard-builder-drilldown-classification {
-    border-color: rgba(125, 211, 252, 0.22);
-    background: rgba(15, 23, 42, 0.72);
-    color: #a8bacb;
+    border-color: var(--sui-border);
+    background: var(--sui-background-page);
+    color: var(--sui-content-muted);
 }
 .dashboard-builder-drilldown-workspace .dashboard-builder-drilldown-result-shell {
     flex-shrink: 0;
     padding-right: 16px;
     padding-left: 16px;
-    background: rgba(2, 6, 23, 0.2);
+    background: var(--sui-background-page);
 }
 .dashboard-builder-drilldown-workspace .dashboard-builder-drilldown-actions {
     min-height: 44px;
     flex-shrink: 0;
-    border-color: rgba(255, 255, 255, 0.1);
-    background: rgba(2, 6, 23, 0.28);
+    border-color: var(--sui-border);
+    background: var(--sui-background-section);
 }
 .dashboard-builder-drilldown-workspace .dashboard-builder-drilldown-link-button {
-    color: #7dd3fc;
+    color: var(--sui-content-link);
 }
 [data-searchbase-drilldown-guidance='workspace'] code {
     min-height: auto;
@@ -5936,7 +5905,7 @@ body.dashboard-builder-modal-portal-dark
     padding: 0;
 }
 .dashboard-builder-drilldown-metadata-block a {
-    color: #2684ff;
+    color: var(--sui-content-link);
 }
 @media (max-width: 820px) {
     .dashboard-builder-drilldown-search-title {

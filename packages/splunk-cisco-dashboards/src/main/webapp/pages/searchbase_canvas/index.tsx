@@ -53,7 +53,6 @@ import {
     Gauge,
     Maximize2,
     Minimize2,
-    Moon,
     MoreVertical,
     PanelRightOpen,
     Play,
@@ -65,7 +64,6 @@ import {
     Settings2,
     SlidersHorizontal,
     Square,
-    Sun,
     Table2,
     Trash2,
     X,
@@ -3875,8 +3873,7 @@ const SearchbaseBrowser: React.FC<SearchbaseBrowserProps> = ({
 };
 
 const SearchbaseCanvasPage: React.FC = () => {
-    const { colorScheme, canChooseColorScheme, setColorScheme } =
-        useAppThemeControls();
+    const { colorScheme } = useAppThemeControls();
     const initial = useMemo(readPersistedState, []);
     const [canvasName, setCanvasName] = useState(initial.canvasName);
     const [pageSize, setPageSize] = useState<PageSize>(initial.pageSize);
@@ -5485,29 +5482,6 @@ const SearchbaseCanvasPage: React.FC = () => {
                                 <Presentation className="h-3.5 w-3.5" />
                                 Present
                             </button>
-                            {canChooseColorScheme && (
-                                <Button
-                                    appearance="secondary"
-                                    hideLabel
-                                    icon={
-                                        colorScheme === 'dark' ? (
-                                            <Sun className="h-4 w-4" />
-                                        ) : (
-                                            <Moon className="h-4 w-4" />
-                                        )
-                                    }
-                                    label={
-                                        colorScheme === 'dark'
-                                            ? 'Use light dashboard theme'
-                                            : 'Use dark dashboard theme'
-                                    }
-                                    onClick={() =>
-                                        setColorScheme(
-                                            colorScheme === 'dark' ? 'light' : 'dark'
-                                        )
-                                    }
-                                />
-                            )}
                             <button
                                 type="button"
                                 onClick={refreshRunningTiles}

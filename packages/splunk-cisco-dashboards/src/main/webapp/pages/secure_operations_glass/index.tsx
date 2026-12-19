@@ -9,6 +9,7 @@ import Button from '@splunk/react-ui/Button';
 import Modal from '@splunk/react-ui/Modal';
 import Select from '@splunk/react-ui/Select';
 import Text from '@splunk/react-ui/Text';
+import useSplunkTheme from '@splunk/themes/useSplunkTheme';
 import {
     MapContainer,
     Marker,
@@ -73,7 +74,7 @@ import {
     MAP_TILE_STYLE_PRESETS,
     type MapTileStyleId,
 } from '@/common/maps/mapTileStyles';
-import { C3_SERIES_PALETTE } from '@/common/theme/c3VisualizationPalette';
+import { C3_SERIES_PALETTE, resolveSeriesColor } from '@/common/theme/c3VisualizationPalette';
 import {
     asNumber,
     cloudFirewallVerdicts,
@@ -119,6 +120,7 @@ type Tone = 'default' | 'good' | 'warning' | 'critical' | 'info';
 type StatusTone = 'good' | 'warning' | 'critical' | 'info' | 'neutral';
 type TrendDirection = 'up' | 'down' | 'flat';
 interface PageContext {
+    chartColors?: readonly string[];
     catalogue: Map<string, SearchbaseRecord> | null;
     earliest: string;
     refreshToken: number;
@@ -789,7 +791,7 @@ const SearchChartPanel = ({
     const timeLabels = chartTimeLabels(filteredRows.map(row => row[labelKey ?? '']));
     const axisLabel = isTimeSeries ? timeLabels.tick : compactLabel;
     const tooltipLabel = isTimeSeries ? timeLabels.tooltip : undefined;
-    const colors = CHART_COLORS;
+    const colors = context.chartColors ?? CHART_COLORS;
     const axisColor = 'var(--glass-text)';
     const gridColor = 'var(--glass-border)';
     const tooltipStyle = {
@@ -1044,6 +1046,7 @@ const SearchTablePanel = ({
 };
 
 const CloudFirewallVerdictExplorer = ({context}: {context: PageContext}): JSX.Element => {
+    const colors = context.chartColors ?? CHART_COLORS;
     const [selected, setSelected] = useState<string | null>(null);
     const state = useSearchbaseRows({catalogue: context.catalogue,
         searchId: 'secure_networking_sse_cloud_firewall_verdict_split', earliest: context.earliest,
@@ -1067,7 +1070,7 @@ const CloudFirewallVerdictExplorer = ({context}: {context: PageContext}): JSX.El
                                 isAnimationActive={false} labelLine={false}
                                 label={({percent, value}) => Number(percent) >= 0.06 ? Number(value).toLocaleString() : ''}
                                 onClick={entry => {const action = entry.payload?.action; if (typeof action === 'string') {select(action);}}}>
-                                {verdicts.map((entry,index) => <Cell key={entry.action} fill={CHART_COLORS[index % CHART_COLORS.length]}
+                                {verdicts.map((entry,index) => <Cell key={entry.action} fill={colors[index % colors.length]}
                                     fillOpacity={selected === null || selected === entry.action ? 1 : 0.3}
                                     stroke={selected === entry.action ? 'var(--glass-text)' : undefined} strokeWidth={selected === entry.action ? 3 : 1}
                                     role="button" tabIndex={0} cursor="pointer" aria-pressed={selected === entry.action}
@@ -1081,7 +1084,7 @@ const CloudFirewallVerdictExplorer = ({context}: {context: PageContext}): JSX.El
                     <div className="scd-glass-verdict-values" aria-label="Cloud firewall verdict values">
                         {verdicts.map((entry,index) => <button type="button" key={entry.action} aria-pressed={selected === entry.action}
                             onClick={() => select(entry.action)} title={`Filter event details to ${entry.name}`}>
-                            <span className="scd-glass-verdict-swatch" style={{background: CHART_COLORS[index % CHART_COLORS.length]}} aria-hidden/>
+                            <span className="scd-glass-verdict-swatch" style={{background: colors[index % colors.length]}} aria-hidden/>
                             <span>{entry.name}</span><strong>{entry.value.toLocaleString()}</strong><span>{entry.percent.toFixed(1)}%</span>
                         </button>)}
                     </div>
@@ -1700,6 +1703,7 @@ const SiteHealthPanel = ({
     context: PageContext;
     setFilter: (key: FilterKey, value: string) => void;
 }): JSX.Element => {
+    const { colorScheme } = useSplunkTheme();
     const sites = useSearchbaseRows({
         catalogue: context.catalogue,
         searchId: 'secure_networking_sdwan_site_view',
@@ -1896,9 +1900,9 @@ const SiteHealthPanel = ({
                                     className="scd-glass-leaflet-map"
                                 >
                                     <TileLayer
-                                        key={`dark-${selectedMapStyle.id}`}
+                                        key={`${colorScheme}-${selectedMapStyle.id}`}
                                         attribution={selectedMapStyle.attribution}
-                                        url={selectedMapStyle.darkUrl}
+                                        url={colorScheme === 'dark' ? selectedMapStyle.darkUrl : selectedMapStyle.lightUrl}
                                     />
                                     <SiteMapViewport
                                         coordinateKey={mappableSites
@@ -2520,8 +2524,10 @@ const SecureOperationsGlassPage = (): JSX.Element => {
     const activeFilters = (Object.keys(filters) as FilterKey[]).filter(
         (key) => filters[key] !== DEFAULT_FILTERS[key]
     );
+    const { colorScheme } = useSplunkTheme();
     const context = useMemo<PageContext>(
         () => ({
+            chartColors: CHART_COLORS.map(color => resolveSeriesColor(color, colorScheme)),
             catalogue,
             earliest,
             refreshToken,
@@ -2529,7 +2535,7 @@ const SecureOperationsGlassPage = (): JSX.Element => {
             showSearchInfo,
             showMetricInvestigation,
         }),
-        [catalogue, earliest, refreshToken, filters, showSearchInfo, showMetricInvestigation]
+        [catalogue, colorScheme, earliest, refreshToken, filters, showSearchInfo, showMetricInvestigation]
     );
 
     const renderTab = (): React.ReactNode => {

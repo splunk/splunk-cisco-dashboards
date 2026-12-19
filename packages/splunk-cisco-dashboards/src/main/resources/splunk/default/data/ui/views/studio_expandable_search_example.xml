@@ -1,4 +1,4 @@
-<dashboard version="2" theme="dark">
+<dashboard version="2">
     <label>Studio Expand/Collapse Example (Under Dev)</label>
     <description>Compare native panel visibility with deferred tab searches. Synthetic demonstration data; no Catalyst dashboards are changed.</description>
     <definition><![CDATA[
@@ -69,10 +69,7 @@
 		"viz_explanation": {
 			"type": "splunk.markdown",
 			"options": {
-				"markdown": "# Native Studio: collapse is not search gating\n\nThis page is a **Dashboard Studio definition**, using only native controls. The rows below are **synthetic demonstration data**, not client or device telemetry.\n\n**Test in View mode.** Both sections start hidden. Wait a few seconds, then open one and inspect **ExecutedAt** or the panel's **Inspect** action. Hidden layout items can still have search subscriptions; a show/hide condition does not promise that a search waits for the click. Time changes can also refresh hidden searches.\n\nThe **Deferred client detail** and **Deferred device detail** tabs use separate searches that native Studio starts when their tab is first selected. Revisited tabs can reuse cached results. This does not promise fresh execution or cancellation when you leave a tab.",
-				"backgroundColor": "#131a23",
-				"fontColor": "#ecf0f5",
-				"fontSize": "medium"
+				"markdown": "# Native Studio: collapse is not search gating\n\nThis page is a **Dashboard Studio definition**, using only native controls. The rows below are **synthetic demonstration data**, not client or device telemetry.\n\n**Test in View mode.** Both sections start hidden. Wait a few seconds, then open one and inspect **ExecutedAt** or the panel's **Inspect** action. Hidden layout items can still have search subscriptions; a show/hide condition does not promise that a search waits for the click. Time changes can also refresh hidden searches.\n\nThe **Deferred client detail** and **Deferred device detail** tabs use separate searches that native Studio starts when their tab is first selected. Revisited tabs can reuse cached results. This does not promise fresh execution or cancellation when you leave a tab."
 			}
 		},
 		"viz_hidden_clients": {
@@ -82,8 +79,7 @@
 				"primary": "ds_hidden_clients"
 			},
 			"options": {
-				"count": 10,
-				"backgroundColor": "#131a23"
+				"count": 10
 			},
 			"containerOptions": {
 				"visibility": {
@@ -100,8 +96,7 @@
 				"primary": "ds_hidden_devices"
 			},
 			"options": {
-				"count": 10,
-				"backgroundColor": "#131a23"
+				"count": 10
 			},
 			"containerOptions": {
 				"visibility": {
@@ -114,10 +109,7 @@
 		"viz_client_intro": {
 			"type": "splunk.markdown",
 			"options": {
-				"markdown": "# Deferred client detail\n\nThis tab owns an independent native search. Studio starts it when you first select this tab, unless another consumer requires it. It is not referenced by the first tab or by a search-based token.\n\n**ExecutedAt** records when this demonstration search executed. Returning to the tab can show cached results; use the native panel Refresh action to request fresh results. No automatic cancellation-on-leave is promised. All displayed values are synthetic.",
-				"backgroundColor": "#131a23",
-				"fontColor": "#ecf0f5",
-				"fontSize": "medium"
+				"markdown": "# Deferred client detail\n\nThis tab owns an independent native search. Studio starts it when you first select this tab, unless another consumer requires it. It is not referenced by the first tab or by a search-based token.\n\n**ExecutedAt** records when this demonstration search executed. Returning to the tab can show cached results; use the native panel Refresh action to request fresh results. No automatic cancellation-on-leave is promised. All displayed values are synthetic."
 			}
 		},
 		"viz_deferred_client": {
@@ -127,17 +119,13 @@
 				"primary": "ds_deferred_client"
 			},
 			"options": {
-				"count": 10,
-				"backgroundColor": "#131a23"
+				"count": 10
 			}
 		},
 		"viz_device_intro": {
 			"type": "splunk.markdown",
 			"options": {
-				"markdown": "# Deferred device detail\n\nThis tab owns an independent native search. Studio starts it when you first select this tab, unless another consumer requires it. It is not referenced by the first tab or by a search-based token.\n\n**ExecutedAt** records when this demonstration search executed. Returning to the tab can show cached results; use the native panel Refresh action to request fresh results. No automatic cancellation-on-leave is promised. All displayed values are synthetic.",
-				"backgroundColor": "#131a23",
-				"fontColor": "#ecf0f5",
-				"fontSize": "medium"
+				"markdown": "# Deferred device detail\n\nThis tab owns an independent native search. Studio starts it when you first select this tab, unless another consumer requires it. It is not referenced by the first tab or by a search-based token.\n\n**ExecutedAt** records when this demonstration search executed. Returning to the tab can show cached results; use the native panel Refresh action to request fresh results. No automatic cancellation-on-leave is promised. All displayed values are synthetic."
 			}
 		},
 		"viz_deferred_device": {
@@ -147,8 +135,7 @@
 				"primary": "ds_deferred_device"
 			},
 			"options": {
-				"count": 10,
-				"backgroundColor": "#131a23"
+				"count": 10
 			}
 		}
 	},
@@ -255,7 +242,6 @@
 				"options": {
 					"width": 1200,
 					"height": 860,
-					"backgroundColor": "#0b1118",
 					"display": "auto-scale"
 				},
 				"structure": [
@@ -316,7 +302,6 @@
 				"options": {
 					"width": 1200,
 					"height": 520,
-					"backgroundColor": "#0b1118",
 					"display": "auto-scale"
 				},
 				"structure": [
@@ -347,7 +332,6 @@
 				"options": {
 					"width": 1200,
 					"height": 520,
-					"backgroundColor": "#0b1118",
 					"display": "auto-scale"
 				},
 				"structure": [

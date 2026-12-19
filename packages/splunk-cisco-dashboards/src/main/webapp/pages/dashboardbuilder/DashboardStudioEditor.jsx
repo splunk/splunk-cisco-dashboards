@@ -10,6 +10,7 @@ import React, {
   useState,
   useMemo,
   useEffect,
+  useLayoutEffect,
   useRef,
 } from "react";
 
@@ -60,6 +61,7 @@ import WaitSpinner from "@splunk/react-ui/WaitSpinner";
 import CollapsiblePanel from "@splunk/react-ui/CollapsiblePanel";
 import DOMPurify from "dompurify";
 import Link from "@splunk/react-ui/Link";
+import { createStudioPresentation, recordStudioSave } from "./studioTheme";
 import actions from "./actions";
 import SaveButton from "./SaveButton";
 import InsightKpiButton from "./InsightKpiButton";
@@ -1025,22 +1027,30 @@ const DashboardStudioEditor = ({
   const [currentDashboard, setCurrentDashboard] = useState(() =>
     toDashboardRecord(initialDashboard),
   );
-  const dashboardColorScheme = "dark";
+  const editorTheme = useSplunkTheme();
+  const dashboardColorScheme = editorTheme.colorScheme;
   const hasThemedPortalModal =
     openConvertModal ||
     openBackToManagerModal ||
     openDashboardModal ||
     Boolean(dashboardDrilldown);
-  const runtimeDashboardDefinition = useMemo(() => {
-    if (!currentDashboard?.data) {
-      return undefined;
-    }
+  const mountedData = currentDashboard?.mountedData ?? currentDashboard?.data;
+  const { definition: runtimeDashboardDefinition, authoredDefinition } = useMemo(() => {
+    const source = mountedData
+      ? applyDcDashboardHandoff(
+          normalizeDashboardDrilldownIcons(JSON.parse(mountedData)),
+          new URLSearchParams(window.location.search),
+        )
+      : undefined;
+    return createStudioPresentation(source, dashboardColorScheme, currentDashboard?.title, currentDashboard?.app);
+  }, [mountedData, currentDashboard?.title, currentDashboard?.app, dashboardColorScheme]);
 
-    return applyDcDashboardHandoff(
-      normalizeDashboardDrilldownIcons(JSON.parse(currentDashboard.data)),
-      new URLSearchParams(window.location.search),
-    );
-  }, [currentDashboard?.data]);
+  // DashboardContext observes callback identity. Keep a new palette after
+  // saving from triggering a spurious definition change or unsaved warning.
+  const restoreAuthored = useRef(authoredDefinition);
+  useLayoutEffect(() => {
+    restoreAuthored.current = authoredDefinition;
+  }, [authoredDefinition]);
 
   useEffect(() => {
     if (runtimeDashboardDefinition) {
@@ -1055,7 +1065,7 @@ const DashboardStudioEditor = ({
   // Studio root. Mark the document while one of our dialogs is open so the
   // portal uses the dashboard theme rather than the surrounding Splunk shell.
   useEffect(() => {
-    const portalThemeClasses = ["dashboard-builder-modal-portal-dark"];
+    const portalThemeClasses = ["dashboard-builder-modal-portal-dark", "dashboard-builder-modal-portal-light"];
     const activePortalThemeClass = `dashboard-builder-modal-portal-${dashboardColorScheme}`;
 
     document.body.classList.remove(...portalThemeClasses);
@@ -1067,7 +1077,6 @@ const DashboardStudioEditor = ({
     return () => document.body.classList.remove(activePortalThemeClass);
   }, [dashboardColorScheme, hasThemedPortalModal]);
 
-  const editorTheme = useSplunkTheme();
   const dashboardBuilderThemeStyle = {
     "--dashboard-builder-background-page": editorTheme.backgroundColorPage,
     "--dashboard-builder-background-section":
@@ -1361,7 +1370,7 @@ const DashboardStudioEditor = ({
         dashboardDescription,
         dashboardLabel,
         currentDashboard.tag,
-        dashboardColorScheme,
+        currentDashboard.theme || dashboardColorScheme,
       );
 
       if (response.status >= 200 && response.status <= 299) {
@@ -1370,13 +1379,9 @@ const DashboardStudioEditor = ({
           type: TOAST_TYPES.SUCCESS,
         });
         setUnsavedDefinition(false);
-        setCurrentDashboard((prev) => {
-          const newDs = cloneDeep(prev);
-          newDs.data = JSON.stringify(definitionToSave);
-          newDs.label = dashboardLabel;
-          newDs.description = dashboardDescription;
-          return newDs;
-        });
+        setCurrentDashboard((prev) =>
+          recordStudioSave(prev, definitionToSave, dashboardLabel, dashboardDescription),
+        );
         if (onDashboardSaved) {onDashboardSaved();}
       } else {
         notifyDashboard({
@@ -1453,7 +1458,8 @@ const DashboardStudioEditor = ({
   const requiresLegacyLayout = serverInfo?.isSplunkCloud === false &&
     Boolean(versionLabel) && isVersionLower(versionLabel, "9.4.0");
 
-  const handleDefinitionChange = useCallback((newDefinition) => {
+  const handleDefinitionChange = useCallback((renderedDefinition) => {
+    const newDefinition = restoreAuthored.current(renderedDefinition);
     const { layout } = newDefinition;
     const layouts = requiresLegacyLayout && layout?.layoutDefinitions
       ? Object.values(layout.layoutDefinitions)
@@ -1714,8 +1720,9 @@ const DashboardStudioEditor = ({
   }, [apiRef, isDashboardMounted]);
 
   const handleExportDashboardJson = useCallback(() => {
-    const dashboardDefinition =
-      dashboardApiElem.current?.getDefinition?.() ?? editedDefinition ?? {};
+    const dashboardDefinition = authoredDefinition(
+      dashboardApiElem.current?.getDefinition?.() ?? editedDefinition ?? {},
+    );
     const blob = new Blob([JSON.stringify(dashboardDefinition, null, 2)], {
       type: "application/json;charset=utf-8",
     });
@@ -1727,11 +1734,11 @@ const DashboardStudioEditor = ({
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(objectUrl);
-  }, [dashID, editedDefinition]);
+  }, [authoredDefinition, dashID, editedDefinition]);
 
   const handleCloneDashboard = useCallback(async () => {
     const dashboardDefinition = cloneDeep(
-      dashboardApiElem.current?.getDefinition?.() ?? editedDefinition ?? {},
+      authoredDefinition(dashboardApiElem.current?.getDefinition?.() ?? editedDefinition ?? {}),
     );
     const sourceTitle = getDefinitionTextValue(
       dashboardDefinition,
@@ -1774,7 +1781,7 @@ const DashboardStudioEditor = ({
         type: TOAST_TYPES.ERROR,
       });
     }
-  }, [currentDashboard, dashID, dashboardColorScheme, editedDefinition]);
+  }, [authoredDefinition, currentDashboard, dashID, dashboardColorScheme, editedDefinition]);
 
   useEffect(() => {
     if (currentDashboard && currentDashboard.data) {
@@ -1891,7 +1898,7 @@ const DashboardStudioEditor = ({
         </ItemGroup>,
       ],
     }),
-    [currentDashboard, dashID, handleBackToManagerClick, handleEnterSourceMode, handleCloneDashboard, handleExportDashboardJson, handleSaveClick, hideDashboardEdit, isDirty, showClose],
+    [currentDashboard, dashboardColorScheme, dashID, handleBackToManagerClick, handleEnterSourceMode, handleCloneDashboard, handleExportDashboardJson, handleSaveClick, hideDashboardEdit, isDirty, showClose],
   );
 
   /*
@@ -2256,7 +2263,7 @@ const DashboardStudioEditor = ({
         dashboardTitle,
         "",
         DASHBOARD_MANAGER_TAG,
-        "dark",
+        dashboardColorScheme,
         undefined,
         "app",
       ).then((response) => {
@@ -2702,7 +2709,7 @@ const DashboardStudioEditor = ({
           id="collection_container"
         >
           <DashboardContextProvider
-            key="DashboardStudioEditorContext"
+            key={`DashboardStudioEditorContext-${currentDashboard.app}-${currentDashboard.title}`}
             iconRegistry={iconRegistry}
             featureFlags={featureFlags}
             timezone={timezone}

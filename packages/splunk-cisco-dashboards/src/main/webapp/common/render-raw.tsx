@@ -1,5 +1,7 @@
 import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { prepareDashboardTheme } from './theme/classicTheme';
+import { shellColorScheme } from './theme/userTheme';
 import AppThemeProvider from '@/common/theme/AppThemeProvider';
 
 /**
@@ -9,15 +11,7 @@ import AppThemeProvider from '@/common/theme/AppThemeProvider';
  */
 const MAX_RETRIES = 100;
 
-interface MountPageRawOptions {
-    allowColorSchemeChoice?: boolean;
-    colorSchemeStorageKey?: string;
-}
-
-export default function mountPageRaw(
-    PageComponent: React.ComponentType,
-    options: MountPageRawOptions = {}
-): void {
+export default function mountPageRaw(PageComponent: React.ComponentType): void {
     let reactRoot: Root | null = null;
     let attempts = 0;
 
@@ -36,15 +30,16 @@ export default function mountPageRaw(
         }
         reactRoot.render(
             <React.StrictMode>
-                <AppThemeProvider
-                    allowColorSchemeChoice={options.allowColorSchemeChoice}
-                    colorSchemeStorageKey={options.colorSchemeStorageKey}
-                >
+                <AppThemeProvider colorScheme={shellColorScheme(window)}>
                     <PageComponent />
                 </AppThemeProvider>
             </React.StrictMode>
         );
     };
 
-    tryMount();
+    void prepareDashboardTheme().then(ready => {
+        if (ready) {
+            tryMount();
+        }
+    });
 }

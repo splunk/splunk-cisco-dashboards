@@ -75,7 +75,6 @@ import AskAi from "@/common/components/AskAi";
 import { WORKSPACE_ADD_HELP } from "@/common/components/workspace/workspaceAddHelp";
 import { Activity, RefreshCw, Download, Keyboard, RotateCcw, Settings2, Edit3, Upload, X, CheckCircle2, ChevronDown, AlertCircle, ClipboardCheck, ArrowRight, ArrowUp, ArrowDown, ArrowUpDown, Search, Shield, ShieldKeyhole, Plus, Eye, EyeOff, Trash2, PanelBottom, PanelRight, PanelRightClose, PanelTop, Sparkles, Globe, FingerprintNodes, ServerBrackets, GlobeDivision, ColumnArrowsLeftRight, RobotFaceSparkle, Servers, NodeModel, WallBricks, RobotFaceWrench, Building2, Maximize2, Minimize2, Sun, Moon, type SuiIcon } from "@/common/icons/SuiIcon";
 import { useAppThemeControls } from "@/common/theme/AppThemeProvider";
-import AppearanceMenuItems from "@/common/components/AppearanceMenuItems";
 import { secureNetworkingEssentialsCatalogUrl } from "@/common/lib/appCatalogUrl";
 import { buildWorkspaceDrilldownDefinition } from "@/common/lib/dashboardDrilldown";
 import { splunkSearchbaseUrl } from "@/common/lib/splunkSearchUrl";
@@ -2680,8 +2679,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   // ------------------------------ Theme ------------------------------
   const { inputBorderWidth, inputHeight, spacingSmall, spacingXSmall } =
     useSplunkTheme();
-  const { colorScheme, canChooseColorScheme, setColorScheme } = useAppThemeControls();
-  const nextScheme = colorScheme === "dark" ? "light" : "dark";
+  const { colorScheme } = useAppThemeControls();
   const [assistantDock, setAssistantDock] = useState<HTMLDivElement | null>(null);
   const [assistantReady, setAssistantReady] = useState(false);
   const [tileRequest, setTileRequest] = useState<{ id: string; trigger: HTMLElement | null }>();
@@ -5488,15 +5486,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             }
             onClick={togglePresentationMode}
           />
-          {canChooseColorScheme && (
-            <Button
-              appearance="subtle"
-              hideLabel
-              label={`Switch to ${nextScheme} mode`}
-              icon={colorScheme === "dark" ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
-              onClick={() => setColorScheme(nextScheme)}
-            />
-          )}
+          <ThemeHelp />
           <Button
             appearance="subtle"
             className="scd-header-app-version"
@@ -5626,9 +5616,6 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                   {concurrency === 1 ? "" : "es"}
                 </Menu.Item>
               ))}
-              {canChooseColorScheme && (
-                <AppearanceMenuItems onSelect={() => closeHeaderActions()} />
-              )}
               <Menu.Heading>KPI glow</Menu.Heading>
               <Menu.Item selectable selectableAppearance="checkbox" selected={railGlow}
                 onClick={() => {setRailGlow(!railGlow); closeHeaderActions();}}>
@@ -6816,6 +6803,50 @@ interface OverviewAddTilePanelProps {
   onRemoveWorkspace: (record: SearchbaseRecord) => void | Promise<void>;
   onUnhide: (record: SearchbaseRecord) => void;
   onClose: () => void;
+}
+
+function ThemeHelp() {
+  const instructions = useId();
+  const { colorScheme } = useAppThemeControls();
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLAnchorElement | HTMLButtonElement>(null);
+  const close = () => setOpen(false);
+
+  return (
+    <>
+      <Button
+        appearance="subtle"
+        hideLabel
+        aria-haspopup="dialog"
+        elementRef={trigger}
+        label={`Splunk theme settings, ${colorScheme} mode`}
+        icon={colorScheme === "dark" ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+        onClick={() => setOpen(true)}
+      />
+      <Modal
+        open={open}
+        onRequestClose={close}
+        returnFocus={trigger}
+        initialFocus="container"
+        aria-modal="true"
+        aria-describedby={instructions}
+      >
+        <Modal.Header title="Splunk theme" />
+        <Modal.Body>
+          <div id={instructions}>
+            <p>This app follows your Splunk preferences. You’re viewing it in {colorScheme} mode.</p>
+            <p>
+              Open your user menu and choose <strong>Preferences → Global → Theme</strong>.
+              Select a theme, click <strong>Apply</strong>, then refresh this page.
+            </p>
+          </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button appearance="primary" label="Done" onClick={close} />
+        </Modal.Footer>
+      </Modal>
+    </>
+  );
 }
 
 // Splunk Web's legacy input rule outranks SUI, so restore the themed search background here.

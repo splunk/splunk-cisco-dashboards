@@ -24,7 +24,6 @@ import RadioList from '@splunk/react-ui/RadioList';
 import ScreenReaderContent from '@splunk/react-ui/ScreenReaderContent';
 import Select from '@splunk/react-ui/Select';
 import StepBar from '@splunk/react-ui/StepBar';
-import Switch from '@splunk/react-ui/Switch';
 import Table from '@splunk/react-ui/Table';
 import Text from '@splunk/react-ui/Text';
 import Typography from '@splunk/react-ui/Typography';
@@ -48,7 +47,6 @@ import {
     RefreshCw,
     Save,
     Search,
-    Sun,
 } from '@/common/icons/SuiIcon';
 
 import {
@@ -64,10 +62,6 @@ import timeParser from "../dashboardbuilder/custominput/timeparser";
 const APP_NAME = "splunk-cisco-dashboards";
 const APP_HOME_VIEW = "workspace_insights";
 const APP_SETUP_VIEW = "setup";
-export const SETUP_COLOR_SCHEME_STORAGE_KEY =
-  "splunk-cisco-dashboards:setup-color-scheme";
-const SETUP_COLOR_SCHEME_EVENT =
-  "splunk-cisco-dashboards:setup-color-scheme-change";
 const CIM_APP_NAME = "Splunk_SA_CIM";
 const CISCO_SECURITY_APP_NAME = "CiscoSecurityCloud";
 const THOUSAND_EYES_APP_NAME = "ta_cisco_thousandeyes";
@@ -2493,18 +2487,6 @@ const SetupActionFooter = styled.footer`
   z-index: ${variables.zindexLayer};
 `;
 
-const SetupThemeControl = styled.div`
-  display: inline-flex;
-  min-block-size: 36px;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: ${variables.spacingSmall};
-  color: var(--scd-setup-default);
-  font-size: ${variables.fontSizeSmall};
-  font-weight: ${variables.fontWeightBold};
-  white-space: nowrap;
-`;
-
 const SetupHeaderTools = styled.div`
   display: flex;
   flex: 0 0 auto;
@@ -2554,8 +2536,7 @@ function SetupFlowShell({
   actions,
   complete = false,
 }: SetupFlowShellProps): JSX.Element {
-  const { canChooseColorScheme, colorScheme, setColorScheme } =
-    useAppThemeControls();
+  const { colorScheme } = useAppThemeControls();
   const [showAbandonConfirmation, setShowAbandonConfirmation] = useState(false);
   const abandonButtonRef = useRef<HTMLButtonElement | null>(null);
   const progressLabel = complete
@@ -2645,18 +2626,6 @@ function SetupFlowShell({
                     </small>
                   </SetupDraftSummary>
                 ) : null}
-                {canChooseColorScheme ? (
-                  <SetupThemeControl>
-                    <Sun aria-hidden="true" size={16} />
-                    <Switch
-                      appearance="toggle"
-                      selected={!darkMode}
-                      onClick={() => setColorScheme(darkMode ? "light" : "dark")}
-                    >
-                      Light mode
-                    </Switch>
-                  </SetupThemeControl>
-                ) : null}
               </SetupHeaderTools>
             </div>
           </header>
@@ -2725,7 +2694,7 @@ function SetupFlowShell({
 export default function MacroIndexTuningPage(): JSX.Element {
   const setupMode = isInitialSetupMode();
   const integratedSetupView = isIntegratedSetupView();
-  const { colorScheme, setColorScheme } = useAppThemeControls();
+  const { colorScheme } = useAppThemeControls();
   const [setupRoute, setSetupRoute] = useState(() =>
     typeof window === "undefined"
       ? ""
@@ -2874,40 +2843,12 @@ export default function MacroIndexTuningPage(): JSX.Element {
     if (!setupMode) {
       return undefined;
     }
-    const handleSetupColorScheme = (event: Event) => {
-      const nextScheme = (
-        event as CustomEvent<{ colorScheme?: "light" | "dark" }>
-      ).detail?.colorScheme;
-      if (nextScheme === "light" || nextScheme === "dark") {
-        setColorScheme(nextScheme);
-      }
-    };
-    window.addEventListener(SETUP_COLOR_SCHEME_EVENT, handleSetupColorScheme);
-    return () => {
-      window.removeEventListener(
-        SETUP_COLOR_SCHEME_EVENT,
-        handleSetupColorScheme,
-      );
-    };
-  }, [colorScheme, setColorScheme, setupMode]);
-
-  useEffect(() => {
-    if (!setupMode) {
-      return undefined;
-    }
     const lightMode = colorScheme === "light";
     document.documentElement.classList.toggle("scd-setup-light-page", lightMode);
     const staticSetupRoot = document.getElementById("scd-setup-root");
     staticSetupRoot?.classList.toggle("scd-setup-theme-light", lightMode);
     if (staticSetupRoot) {
       staticSetupRoot.dataset.colorScheme = lightMode ? "light" : "dark";
-      const staticToggle =
-        staticSetupRoot.querySelector<HTMLInputElement>(
-          ".scd-setup__theme-toggle",
-        );
-      if (staticToggle) {
-        staticToggle.checked = lightMode;
-      }
     }
     return () => {
       document.documentElement.classList.remove("scd-setup-light-page");
@@ -6469,7 +6410,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
     return (
       <main
         ref={setupSurfaceRef}
-        className="scd-admin-dark scd-c3-atmosphere min-h-screen sui-bg-section pb-12 sui-color-active"
+        className={`${colorScheme === "dark" ? "scd-admin-dark " : ""}scd-c3-atmosphere min-h-screen sui-bg-section pb-12 sui-color-active`}
       >
         <section className="border-b sui-border-weak sui-bg-section">
           <div className="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-4 px-7 py-6">
@@ -6791,7 +6732,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
     return (
       <main
         ref={setupSurfaceRef}
-        className="scd-admin-dark scd-c3-atmosphere min-h-screen sui-bg-section pb-28 sui-color-active"
+        className={`${colorScheme === "dark" ? "scd-admin-dark " : ""}scd-c3-atmosphere min-h-screen sui-bg-section pb-28 sui-color-active`}
       >
         <section className="sui-bg-section sui-color-active">
           <div className="mx-auto grid max-w-[1920px] gap-6 px-7 py-6 md:grid-cols-[minmax(0,1fr)_460px] md:items-center">
@@ -7726,7 +7667,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
   }
   return (
     <main
-      className={`scd-admin-dark scd-c3-atmosphere min-h-screen sui-bg-section px-6 py-5 sui-color-active ${
+      className={`${colorScheme === "dark" ? "scd-admin-dark " : ""}scd-c3-atmosphere min-h-screen sui-bg-section px-6 py-5 sui-color-active ${
         setupMode ? "pb-28" : ""
       }`}
     >

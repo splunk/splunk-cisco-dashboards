@@ -175,9 +175,8 @@ body.scd-managed-studio-template [data-test="DashboardLayoutContainer"] * {
 }
 
 /*
- * Keep the template's compact time-range control aligned with the dark header.
- * Dashboard Studio writes light-theme colors inline, so these selectors stay
- * route-scoped and use the selected button's inline color only as a state hook.
+ * Studio supplies inline button colors. Use the current app theme for the
+ * control and retain the selected-state hook used by older Studio versions.
  */
 body.scd-managed-studio-template #input_time_range {
   border-radius: 6px;
@@ -185,40 +184,23 @@ body.scd-managed-studio-template #input_time_range {
 }
 
 body.scd-managed-studio-template #input_time_range > button {
-  background-color: #131a23 !important;
-  border-color: rgba(100, 158, 245, 0.28) !important;
-  color: #ecf0f5 !important;
+  background-color: var(--dashboard-builder-background-section) !important;
+  border-color: var(--dashboard-builder-border-strong) !important;
+  color: var(--dashboard-builder-content-active) !important;
 }
 
 body.scd-managed-studio-template #input_time_range > button:hover,
-body.scd-managed-studio-template
-  #input_time_range
-  > button[value="advancedTR"] {
-  background: #1c2738 !important;
-  color: #a6adb6 !important;
+body.scd-managed-studio-template #input_time_range > button[value="advancedTR"] {
+  background: var(--dashboard-builder-overlay-hover) !important;
+  color: var(--dashboard-builder-content-active) !important;
 }
 
 body.scd-managed-studio-template
   #input_time_range
   > button:not([value="advancedTR"])[style*="rgb(204, 204, 204)"] {
-  background: #049fd9 !important;
-  border-color: #00bceb !important;
-  color: #ecf0f5 !important;
-}
-
-body.scd-managed-studio-template
-  #input_time_range
-  > button:not([value="advancedTR"])[style*="rgb(204, 204, 204)"]:hover,
-body.scd-managed-studio-template
-  #input_time_range
-  > button:not([value="advancedTR"])[style*="rgb(204, 204, 204)"]:focus,
-body.scd-managed-studio-template
-  #input_time_range
-  > button:not([value="advancedTR"])[style*="rgb(204, 204, 204)"]:active {
-  background: #049fd9 !important;
-  background-color: #049fd9 !important;
-  border-color: #00bceb !important;
-  color: #ecf0f5 !important;
+  background: var(--dashboard-builder-overlay-selected) !important;
+  border-color: var(--dashboard-builder-accent) !important;
+  color: var(--dashboard-builder-content-active) !important;
 }
 
 body.scd-managed-studio-template #input_time_range > button:first-child {
@@ -232,8 +214,4 @@ body.scd-managed-studio-template #input_time_range > button:last-child {
 body.scd-managed-studio-template #input_time_range svg {
   color: currentColor;
   fill: currentColor;
-}
-
-body {
-  color-scheme: dark;
 }

@@ -189,6 +189,15 @@ const commonConfig = webpackMerge(baseConfig, {
             ],
             filename: '../dashboard.js',
         },
+        // The wizard loads this versioned entry directly. Do not depend on
+        // the platform's independently cached dashboard.js for its startup.
+        setup_bootstrap: {
+            import: [
+                path.join(webappRoot, 'common/theme/initializeDashboard.ts'),
+                path.join(splunkRoot, 'appserver/static/start_bootstrap.js'),
+            ],
+            filename: '../start_bootstrap.js',
+        },
         executive_insights: path.join(
             webappRoot,
             'pages/executive_insights/render.tsx'
@@ -318,6 +327,7 @@ const commonConfig = webpackMerge(baseConfig, {
                         // mask an archive-only secret.
                         ignore: [
                             '**/appserver/static/dashboard.js',
+                            '**/appserver/static/start_bootstrap.js',
                             '**/.DS_Store',
                             '**/__pycache__/**',
                             '**/*.pyc',

@@ -7,7 +7,4 @@ import SecureNetworkingPillarsPage from './index';
 import '@/common/styles/tailwind.css';
 import './secure-networking-pillars.css';
 
-mountPageRaw(SecureNetworkingPillarsPage, {
-    allowColorSchemeChoice: true,
-});
-
+mountPageRaw(SecureNetworkingPillarsPage);

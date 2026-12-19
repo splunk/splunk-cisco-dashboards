@@ -58,6 +58,11 @@
     --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 
+#scan-root[data-app-color-scheme="light"] .scd-glass {
+    --glass-faint: var(--sui-content-muted);
+    --glass-accent-strong: var(--sui-content-link);
+}
+
 #scan-root .scd-glass button,
 #scan-root .scd-glass input,
 #scan-root .scd-glass select {
@@ -599,7 +604,12 @@
     background: var(--glass-accent-soft);
     border-color: var(--glass-border-strong);
     color: var(--glass-accent-strong);
-    outline: none;
+}
+
+#scan-root .scd-glass-search-actions > button:focus-visible,
+#scan-root .scd-glass-search-actions > a:focus-visible {
+    outline: 2px solid var(--sui-focus-color);
+    outline-offset: 2px;
 }
 
 #scan-root .scd-glass-panel-header h2,
@@ -1956,7 +1966,7 @@
 
 #scan-root .scd-glass-metric-drilldown svg { flex-shrink: 0; }
 #scan-root .scd-glass-metric-drilldown:hover { text-decoration: underline; }
-#scan-root .scd-glass-metric-drilldown:focus-visible { outline: 2px solid #00bceb; outline-offset: 4px; }
+#scan-root .scd-glass-metric-drilldown:focus-visible { outline: 2px solid var(--sui-focus-color); outline-offset: 4px; }
 #scan-root .scd-glass-metric-drilldown:disabled { cursor: default; }
 
 .scd-glass-metric-detail-table { max-height: 52vh; overflow: auto; }
@@ -1966,7 +1976,7 @@
 
 
 #scan-root .scd-glass-verdict-chart { height: 260px; min-width: 0; }
-#scan-root .scd-glass-verdict-chart .recharts-sector:focus-visible { outline: 2px solid #00bceb; outline-offset: 3px; }
+#scan-root .scd-glass-verdict-chart .recharts-sector:focus-visible { outline: 2px solid var(--sui-focus-color); outline-offset: 3px; }
 #scan-root .scd-glass-verdict-values { display: grid; gap: 5px; }
 #scan-root .scd-glass-verdict-values button {
     align-items: center; display: grid; grid-template-columns: 12px minmax(0,1fr) auto auto;
@@ -1974,14 +1984,18 @@
     background: var(--glass-panel-subtle); color: var(--glass-text);
     border: 1px solid var(--glass-border); border-radius: 6px;
 }
-#scan-root .scd-glass-verdict-values button[aria-pressed="true"],
-#scan-root .scd-glass-verdict-values button:focus-visible { outline: 2px solid #00bceb; outline-offset: 1px; }
+#scan-root .scd-glass-verdict-values button[aria-pressed="true"] {
+    background: var(--sui-interactive-selected);
+    border-color: var(--glass-accent-strong);
+    box-shadow: inset 3px 0 var(--glass-accent-strong);
+}
+#scan-root .scd-glass-verdict-values button:focus-visible { outline: 2px solid var(--sui-focus-color); outline-offset: 1px; }
 #scan-root .scd-glass-verdict-swatch { width: 10px; height: 10px; border-radius: 2px; }
 #scan-root .scd-glass-verdict-filter { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 #scan-root .scd-glass-verdict-details .scd-glass-table-wrap { max-height: 430px; }
 
 
-/* Keep chart text readable on the dark operational surface. */
+/* Keep chart text readable in both themes. */
 #scan-root .scd-glass-chart .recharts-cartesian-axis-tick-value { fill: var(--glass-text); opacity: 1; }
 #scan-root .scd-glass-chart-panel .scd-glass-panel-header p { color: var(--glass-muted); }
 #scan-root .scd-glass .recharts-default-tooltip .recharts-tooltip-label { color: var(--glass-text); }

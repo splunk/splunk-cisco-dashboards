@@ -2,26 +2,18 @@
 import '@/common/shims/requirejs-emotion-shim';
 
 import React from 'react';
-import layout from '@splunk/react-page/18';
-import AppThemeProvider from '@/common/theme/AppThemeProvider';
+import { renderAsPage } from '@/common/render';
 import ExecutiveInsightsPage from '../executive_insights';
 import '@/common/styles/tailwind.css';
 
-layout(
-    <AppThemeProvider allowColorSchemeChoice>
-        <div id="main" tabIndex={-1}>
-            <div id="scan-root">
-                <ExecutiveInsightsPage />
-            </div>
+void renderAsPage(
+    <div id="main" tabIndex={-1}>
+        <div id="scan-root">
+            <ExecutiveInsightsPage />
         </div>
-    </AppThemeProvider>,
+    </div>,
     {
         pageTitle: 'SSNE | Insights Workspace',
-        navLayout: 'auto',
-        hideAppBar: false,
-        theme: 'dark',
-        themeDensity: 'comfortable',
-        themeFamily: 'prisma',
         onLayoutStart: ({ bodyContainer }: { bodyContainer: HTMLDivElement }) => {
             // Allow the native flex item to shrink beside the side navigation.
             // Otherwise max-content charts can widen it and make skip-link

@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Button from '@splunk/react-ui/Button';
+import useSplunkTheme from '@splunk/themes/useSplunkTheme';
 import { motion } from 'motion/react';
 import {
     Area,
@@ -36,7 +37,7 @@ import {
     Zap,
 } from '@/common/icons/SuiIcon';
 import { cn } from '@/common/lib/utils';
-import { C3_VISUALIZATION_COLORS } from '@/common/theme/c3VisualizationPalette';
+import { C3_VISUALIZATION_COLORS, resolveSeriesColor } from '@/common/theme/c3VisualizationPalette';
 import type { KPIIconName, KPIInstance, KPIThresholds } from '@/data/kpi-templates';
 
 export type KPIStatus = 'healthy' | 'warning' | 'critical';
@@ -212,7 +213,8 @@ export const KPIChart: React.FC<KPIChartProps> = ({
     showAxes = false,
 }) => {
     const status = computeKPIStatus(getStatusBasis(kpi), kpi.thresholds);
-    const color = chartColor(kpi, status);
+    const { colorScheme } = useSplunkTheme();
+    const color = resolveSeriesColor(chartColor(kpi, status), colorScheme);
     const data = useMemo(
         () =>
             kpi.series.map((value, index) => ({

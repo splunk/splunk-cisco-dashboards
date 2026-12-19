@@ -16,7 +16,7 @@ import { keySearchResults } from '@/common/lib/searchResultKeys';
 import type { AppColorScheme } from '@/common/theme/AppThemeProvider';
 import {
     C3_SERIES_PALETTE,
-    C3_VISUALIZATION_COLORS,
+    resolveSeriesColor,
 } from '@/common/theme/c3VisualizationPalette';
 
 import type {
@@ -30,22 +30,6 @@ import {
 
 const CHART_GRID_COLOR = 'var(--sui-border)';
 const CHART_TICK_COLOR = 'var(--sui-content-muted)';
-const LIGHT_SAFE_SERIES_COLORS: Readonly<Record<string, string>> = {
-    [C3_VISUALIZATION_COLORS.info]: '#1d65b5',
-    [C3_VISUALIZATION_COLORS.cyan]: '#006f8b',
-    [C3_VISUALIZATION_COLORS.cyanBright]: '#007a99',
-    [C3_VISUALIZATION_COLORS.positive]: '#137333',
-    [C3_VISUALIZATION_COLORS.caution]: '#8a5d00',
-    [C3_VISUALIZATION_COLORS.orange]: '#b54708',
-    [C3_VISUALIZATION_COLORS.critical]: '#c52233',
-    [C3_VISUALIZATION_COLORS.lavender]: '#5b5fc7',
-    [C3_VISUALIZATION_COLORS.purple]: '#6d3cc7',
-    [C3_VISUALIZATION_COLORS.neutral]: '#5f6873',
-};
-
-const resolveSeriesColor = (color: string, colorScheme: AppColorScheme): string =>
-    colorScheme === 'light' ? (LIGHT_SAFE_SERIES_COLORS[color] ?? color) : color;
-
 const SERIES_DASH_PATTERNS = [undefined, '7 3', '2 3', '9 3 2 3', '1 3'] as const;
 
 const seriesPatternId = (cardId: string, field: string): string =>

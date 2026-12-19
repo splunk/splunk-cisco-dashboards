@@ -1467,10 +1467,10 @@ for (const shell of [
   "sn_topology_canvas.xml",
   "workplace_m365_activity_monitoring.xml",
 ]) {
-  assert.match(
+  assert.doesNotMatch(
     read(`src/main/resources/splunk/default/data/ui/views/${shell}`),
-    /<dashboard[^>]*theme="dark"/,
-    `${shell} must not wrap its dark React page in a light Simple XML shell`,
+    /<dashboard[^>]*theme=/,
+    `${shell} must allow the user's theme to reach the Simple XML navigation`,
   );
 }
 assert.doesNotMatch(networkDiagramCanvas, /return '#0ea5e9'|return '#cbd5e1'/);

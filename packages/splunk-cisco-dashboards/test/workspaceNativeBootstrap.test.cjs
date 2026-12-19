@@ -157,60 +157,75 @@ test('update badge version and locale helpers remain available in native bootstr
     assert.equal(helpers.localePrefix('/fr-FR/app/splunk-cisco-dashboards/workspace_insights'), '/fr-FR');
 });
 
-test('native React entry installs compatibility before invoking the native layout', () => {
-    const compiled = babel.transformSync(entrySource, {
-        filename: 'render.tsx', babelrc: false, configFile: false,
-        presets: ['@babel/preset-typescript', '@babel/preset-react'],
-        plugins: ['@babel/plugin-transform-modules-commonjs'],
-    }).code;
-    const events = [];
-    const layoutCalls = [];
-    function AppThemeProvider() {}
-    function ExecutiveInsightsPage() {}
-    const React = { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) };
-    const layout = (...args) => {
-        assert.equal(events[0], '@/common/shims/requirejs-emotion-shim');
-        layoutCalls.push(args);
-    };
-    const stubs = {
-        react: React,
-        '@splunk/react-page/18': layout,
-        '@/common/theme/AppThemeProvider': AppThemeProvider,
-        '../executive_insights': ExecutiveInsightsPage,
-        '@/common/styles/tailwind.css': {},
-        '@/common/shims/requirejs-emotion-shim': {},
-    };
-    const module = { exports: {} };
-    vm.runInNewContext(`(function(require,module,exports){${compiled}\n})`)((id) => {
-        assert.ok(Object.hasOwn(stubs, id), `Unexpected native entry dependency: ${id}`);
-        events.push(id);
-        return stubs[id];
-    }, module, module.exports);
-    assert.equal(layoutCalls.length, 1);
-    const [tree, options] = layoutCalls[0];
-    assert.equal(tree.type, AppThemeProvider);
-    assert.equal(tree.props.allowColorSchemeChoice, true);
-    assert.equal(tree.props.children[0].type, 'div');
-    const mainTarget = tree.props.children[0];
-    assert.equal(mainTarget.props.id, 'main');
-    assert.equal(mainTarget.props.tabIndex, -1);
-    const mount = mainTarget.props.children[0];
-    assert.equal(mount.props.id, 'scan-root');
-    assert.equal(mount.props.children[0].type, ExecutiveInsightsPage);
-    assert.equal(options.pageTitle, 'SSNE | Insights Workspace');
-    assert.equal(options.navLayout, 'auto');
-    assert.equal(options.hideAppBar, false);
-    assert.equal(options.theme, 'dark');
-    assert.equal(options.themeDensity, 'comfortable');
-    assert.equal(options.themeFamily, 'prisma');
-    const bodyContainer = { style: { flexGrow: '1', overflow: '' } };
-    const headerContainer = { style: { width: '100%' } };
-    options.onLayoutStart({ bodyContainer, headerContainer });
-    assert.equal(bodyContainer.style.minWidth, '0', 'Native content must shrink beside navigation');
-    assert.equal(bodyContainer.style.flexGrow, '1');
-    assert.equal(bodyContainer.style.overflow, '');
-    assert.deepEqual(headerContainer.style, { width: '100%' });
-});
+for (const scheme of ['light', 'dark']) {
+    test(`native layout and workspace mount together in ${scheme} after compatibility`, async () => {
+        const compile = source => babel.transformSync(source, {
+            filename: 'render.tsx', babelrc: false, configFile: false,
+            presets: ['@babel/preset-typescript', '@babel/preset-react'],
+            plugins: ['@babel/plugin-transform-modules-commonjs'],
+        }).code;
+        const events = [];
+        const layoutCalls = [];
+        function AppThemeProvider() {}
+        function ExecutiveInsightsPage() {}
+        const React = { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) };
+        const layout = (...args) => {
+            assert.equal(events[0], '@/common/shims/requirejs-emotion-shim');
+            layoutCalls.push(args);
+        };
+        const stubs = {
+            react: React,
+            '@splunk/react-page/18': layout,
+            './theme/AppThemeProvider': AppThemeProvider,
+            'react-dom/client': {},
+            './theme/classicTheme': {},
+            './theme/navigationTheme': { themeDashboardLinks: (value) => assert.equal(value, scheme) },
+            './theme/userTheme': { resolveUserTheme: async () => scheme },
+            '../executive_insights': ExecutiveInsightsPage,
+            '@/common/styles/tailwind.css': {},
+            '@/common/shims/requirejs-emotion-shim': {},
+        };
+        function load(source) {
+            const module = { exports: {} };
+            vm.runInNewContext(`(function(require,module,exports){${compile(source)}\n})`)((id) => {
+                assert.ok(Object.hasOwn(stubs, id), `Unexpected native entry dependency: ${id}`);
+                events.push(id);
+                return stubs[id];
+            }, module, module.exports);
+            return module.exports;
+        }
+        Object.defineProperty(stubs, '@/common/render', {
+            get: () => load(fs.readFileSync(path.join(appRoot, 'src/main/webapp/common/render.jsx'), 'utf8')),
+        });
+        load(entrySource);
+        assert.equal(layoutCalls.length, 0);
+        await new Promise(setImmediate);
+        assert.equal(layoutCalls.length, 1);
+        const [tree, options] = layoutCalls[0];
+        assert.equal(tree.type, AppThemeProvider);
+        assert.equal(tree.props.colorScheme, scheme);
+        assert.equal(tree.props.children[0].type, 'div');
+        const mainTarget = tree.props.children[0];
+        assert.equal(mainTarget.props.id, 'main');
+        assert.equal(mainTarget.props.tabIndex, -1);
+        const mount = mainTarget.props.children[0];
+        assert.equal(mount.props.id, 'scan-root');
+        assert.equal(mount.props.children[0].type, ExecutiveInsightsPage);
+        assert.equal(options.pageTitle, 'SSNE | Insights Workspace');
+        assert.equal(options.navLayout, 'auto');
+        assert.equal(options.hideAppBar, false);
+        assert.equal(options.theme, scheme);
+        assert.equal(options.themeDensity, 'comfortable');
+        assert.equal(options.themeFamily, 'prisma');
+        const bodyContainer = { style: { flexGrow: '1', overflow: '' } };
+        const headerContainer = { style: { width: '100%' } };
+        options.onLayoutStart({ bodyContainer, headerContainer });
+        assert.equal(bodyContainer.style.minWidth, '0', 'Native content must shrink beside navigation');
+        assert.equal(bodyContainer.style.flexGrow, '1');
+        assert.equal(bodyContainer.style.overflow, '');
+        assert.deepEqual(headerContainer.style, { width: '100%' });
+    });
+}
 
 test('webpack packages the native workspace entry separately from the executive fallback', () => {
     const config = require('../webpack.config.js')();

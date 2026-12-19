@@ -130,7 +130,7 @@ function createHandler(addDash, fields = {}) {
   const state = { errors: [], savedIds: [], routes: [], pending: [], refreshes: 0 };
   const form = { title: " Creation test ", description: "", sharing: "app", override: null, ...fields };
   const handler = vm.runInNewContext(`${handlerSource}\nhandleOpenClick`, {
-    addDash,
+    addDash, managerColorScheme: "dark",
     dashboardTitle: form.title, dashboardDescription: form.description, dashboardSharing: form.sharing,
     dashboardId: getNewDashboardId(form.title, form.override), getDashboardIdError,
     gridLayout: "absolute", currentSplunkUser: "builder", managerDashboards: [], createdDashboardId: "",
@@ -354,8 +354,8 @@ test('saving imported source JSON targets the chosen view ID independently of it
     const imported = { title: 'Imported title', description: 'Imported description', layout: { type: 'grid' }, visualizations: { chart_one: { type: 'splunk.singlevalue' } } };
     const handler = vm.runInNewContext(`${saveSource}\nhandleSaveClick`, {
       useCallback: (fn) => fn, cloneDeep: (v) => JSON.parse(JSON.stringify(v)),
-      editedDefinition: imported, dashID: id, currentDashboard: { app: 'splunk-cisco-dashboards', owner: 'builder', tag: 'dashboard_manager' },
-      dashboardColorScheme: 'dark', getDefinitionTextValue: (def, key, fallback) => def[key] || fallback,
+      editedDefinition: imported, dashID: id, currentDashboard: { app: 'splunk-cisco-dashboards', owner: 'builder', tag: 'dashboard_manager', theme: 'dark' },
+      dashboardColorScheme: 'light', getDefinitionTextValue: (def, key, fallback) => def[key] || fallback,
       updateDash: async (...args) => { calls.push(args); return { status: 200 }; },
       notifyDashboard: () => {}, TOAST_TYPES: { SUCCESS: 'success', ERROR: 'error' },
       setUnsavedDefinition: () => {}, setCurrentDashboard: () => {}, onDashboardSaved: undefined, console: { log() {} },
@@ -366,6 +366,7 @@ test('saving imported source JSON targets the chosen view ID independently of it
     assert.equal(calls[0][0], id);
     assert.deepEqual(JSON.parse(calls[0][1]), imported);
     assert.equal(calls[0][5], 'Imported title');
+    assert.equal(calls[0][7], 'dark', 'saving as a light-mode viewer preserves the authored theme');
   }
 });
 

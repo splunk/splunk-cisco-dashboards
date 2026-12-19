@@ -391,7 +391,7 @@ export default function DBHomePage() {
         title,
         dashboardDescription,
         DASHBOARD_MANAGER_TAG,
-        "dark",
+        managerColorScheme,
         currentSplunkUser,
         dashboardSharing,
       );
