@@ -15,6 +15,7 @@ networking pillars and workplace scenarios.
 - Administrators can approve several AI Toolkit connections and choose a default. Use the control below your message to switch models or reasoning levels. Switching connections starts a new chat after confirmation.
 - **Ask AI (Preview)** can suggest where to look based on the names of visible tiles and sections. A workspace summary cannot verify current values or how recently data arrived. Select a cited tile to find it on the dashboard and ask about its SPL. Open a tile’s menu and select **Ask AI about this tile** to start there.
 - Use the sun or moon next to the full-screen button to switch the workspace and the open assistant between light and dark mode.
+- Restored the translucent background on **One Cisco Glass** Signal Rail cards when the Splunk navigation bar is opaque. The cards stay solid if you prefer reduced transparency or higher contrast.
 - In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.
 - Ask AI setup is optional. Use the guided connection test during setup or select **Set up Ask AI** from the workspace later. Administrators can review saved connections and access requirements. Choose **Model** and **Reasoning** in chat to switch between approved AI Toolkit presets.
 - Improved text and input contrast in Ask AI setup when switching between light and dark mode.

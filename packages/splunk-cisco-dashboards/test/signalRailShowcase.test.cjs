@@ -95,3 +95,46 @@ test('Prism keeps one integrated control set outside scrolling duplicates and re
     assert.doesNotMatch(noCritical, /prism-critical-facet\.png/);
     assert.match(noCritical, /Watching/);
 });
+
+test('One Cisco Glass works inside opaque Splunk navigation and respects accessibility preferences', () => {
+    const { ServerStyleSheet } = require('styled-components');
+    const { SplunkThemeProvider, unstable_splunk1cdThemeCustomizer } = require('@splunk/themes');
+    const { TransparencyToggleProvider } = require('@splunk/react-ui/TransparencyToggle');
+    const rail = load('src/main/webapp/common/components/workspace/SignalRailTicker.tsx', id => {
+        if (id === './OneCdPrimitives') return load('src/main/webapp/common/components/workspace/OneCdPrimitives.tsx');
+        if (id === '@/common/lib/utils') return { cn: (...classes) => classes.filter(Boolean).join(' ') };
+        if (id === '@/common/config/insightsWorkspaces') return { readUserScopedStorageItem: () => null };
+        if (id === '@/common/lib/refinedSignalRail') return load('src/main/webapp/common/lib/refinedSignalRail.ts');
+        if (id === './SignalRailShowcase' || id === './RefinedSignalRail') return {};
+        if (id === '@/common/icons/SuiIcon') return { ExternalLink: 'span', Palette: 'span', Play: 'span', Pause: 'span' };
+        return require(id);
+    }).default;
+
+    function renderCard(colorScheme, preference, defaultVariant = 'one-cisco-glass') {
+        const sheet = new ServerStyleSheet();
+        const original = global.window;
+        try {
+            global.window = { matchMedia: media => ({
+                media, matches: media === preference ||
+                    (media === '(prefers-reduced-transparency: no-preference)' && preference !== '(prefers-reduced-transparency: reduce)'),
+            }) };
+            const app = React.createElement(SplunkThemeProvider, {
+                family: 'prisma', colorScheme, density: 'comfortable', customizeTheme: unstable_splunk1cdThemeCustomizer,
+            }, React.createElement(TransparencyToggleProvider, { enabled: false },
+                React.createElement(rail, { kpis, defaultVariant, durationSeconds: 0 })));
+            const html = renderToStaticMarkup(sheet.collectStyles(app));
+            assert.match(html, /A long unchanged healthy label/);
+            return sheet.getStyleTags();
+        } finally {
+            sheet.seal();
+            if (original === undefined) delete global.window;
+            else global.window = original;
+        }
+    }
+
+    for (const theme of ['dark', 'light']) {
+        assert.match(renderCard(theme), /backdrop-filter:\s*blur\(10px\)/);
+        assert.doesNotMatch(renderCard(theme, '(prefers-reduced-transparency: reduce)'), /backdrop-filter:/);
+        assert.doesNotMatch(renderCard(theme, '(prefers-contrast: more)'), /backdrop-filter:/);
+    }
+});

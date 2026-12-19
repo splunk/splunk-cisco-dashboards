@@ -9,6 +9,7 @@ import Button from "@splunk/react-ui/Button";
 import CircleTiny from "@splunk/react-icons/CircleTiny";
 import Dropdown from "@splunk/react-ui/Dropdown";
 import Menu from "@splunk/react-ui/Menu";
+import { TransparencyToggleProvider } from "@splunk/react-ui/TransparencyToggle";
 import { variables } from "@splunk/themes";
 import styled, { css, keyframes } from "styled-components";
 import {
@@ -1249,15 +1250,19 @@ export const SignalRailTicker: React.FC<SignalRailTickerProps> = ({
             >
               {staticMode ? (
                 <div className="scd-signal-rail-grid grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3" data-count={row.length}>
-                  {row.map((kpi) => (
-                    <KpiItem
-                      key={kpi.id}
-                      kpi={kpi}
-                      variant={variant}
-                      density={density}
-                      fontSize={fontSize}
-                    />
-                  ))}
+                  {/* The workspace owns its 1CD spotlight even when the host navigation is opaque.
+                      SUI still honors reduced transparency and increased contrast. */}
+                  <TransparencyToggleProvider enabled={variant === "one-cisco-glass"}>
+                    {row.map((kpi) => (
+                      <KpiItem
+                        key={kpi.id}
+                        kpi={kpi}
+                        variant={variant}
+                        density={density}
+                        fontSize={fontSize}
+                      />
+                    ))}
+                  </TransparencyToggleProvider>
                 </div>
               ) : (
                 <div
