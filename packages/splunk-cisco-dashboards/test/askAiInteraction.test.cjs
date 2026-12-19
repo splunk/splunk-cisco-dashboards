@@ -55,7 +55,10 @@ async function render(t, file, overrides, props = {}) {
     canValidateDraft: () => true, checkGeneratedDraft: async (answer) => ({ answer, check: "valid" }),
     ...overrides,
   };
+  const Modal = ({ children, open, className }) => open ? h("div", { role: "dialog", className }, children) : null;
+  Modal.Body = ({ children }) => h("section", null, children);
   const dependencies = {
+    "@splunk/react-ui/Modal": Modal,
     "@splunk/react-ui/Select": Select, "@splunk/react-ui/Drawer": dock ? require("@splunk/react-ui/Drawer") : Drawer,
     "@splunk/splunk-utils/search": { addLeadingSearchCommand: (spl) => "search " + spl },
     "@/common/icons/SuiIcon": { Sparkles: () => null, ArrowUp: () => null, Maximize2: () => null, Minimize2: () => null, Plus: () => null },
@@ -75,19 +78,25 @@ async function render(t, file, overrides, props = {}) {
     "@/common/services/askAiToolkit": service, "../services/askAiToolkit": service,
     "../services/standaloneGateway": { standaloneAccess: overrides.standaloneAccess, configureHostedModel: overrides.configureHostedModel },
   };
+  const components = new Map();
   function component(name) {
-    const source = fs.readFileSync(path.join(__dirname, "../src/main/webapp/common/components", name + ".tsx"), "utf8");
+    if (components.has(name)) return components.get(name);
+    const base = path.join(__dirname, "../src/main/webapp/common/components", name);
+    const source = fs.readFileSync(base + (fs.existsSync(base + ".tsx") ? ".tsx" : ".ts"), "utf8");
     const output = ts.transpileModule(source, { compilerOptions: {
       jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true,
     } }).outputText;
     const exports = {};
-    new Function("require", "exports", output)((id) => dependencies[id] ?? require(id), exports);
+    components.set(name, exports);
+    new Function("require", "exports", output)((id) => dependencies[id] ??
+      (id.startsWith("./") ? component(path.join(path.dirname(name), id)) : require(id)), exports);
     return exports;
   }
   dependencies["@/common/components/SplSyntax"] = component("SplSyntax");
   dependencies["@/common/components/AskAiIcon"] = component("AskAiIcon");
   dependencies["@/common/components/AskAiExplanation"] = component("AskAiExplanation");
   dependencies["@/common/components/workspace/SearchbaseDrilldownGuidance"] = component("workspace/SearchbaseDrilldownGuidance");
+  dependencies["@/common/components/AskAiSetup"] = component("AskAiSetup");
   const exports = component(file);
   const { SplunkThemeProvider } = require("@splunk/themes");
   const mount = (extra) => act(async () => root.render(h(SplunkThemeProvider, { family: "prisma", density: "comfortable", colorScheme: "dark" },
@@ -95,7 +104,8 @@ async function render(t, file, overrides, props = {}) {
   await mount();
   const get = (q) => container.querySelector(q);
   const button = (label) => Array.from(container.querySelectorAll("button")).find((el) =>
-    el.textContent.trim() === label || el.getAttribute("aria-label") === label);
+    el.textContent.trim() === label || el.getAttribute("aria-label") === label ||
+    (label === "Model and reasoning" && el.getAttribute("aria-label")?.startsWith(label + ", ")));
   const disabled = (el) => el.disabled || el.getAttribute("aria-disabled") === "true";
   const click = async (label) => {
     const control = button(label);
@@ -108,7 +118,21 @@ async function render(t, file, overrides, props = {}) {
     select.dispatchEvent(new win.Event("change", { bubbles: true }));
   });
   const approve = () => act(async () => get('input[type="checkbox"]').click());
-  return { get, click, button, choose, mount, dock, disabled, approve, text: () => container.textContent };
+  const send = async (message) => {
+    await act(async () => {
+      const box = get('textarea:not([aria-hidden="true"])');
+      Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value").set.call(box, message);
+      box.dispatchEvent(new win.Event("input", { bubbles: true }));
+    });
+    await click("Send");
+  };
+  const radio = async label => {
+    const group = Array.from(container.querySelectorAll('[role="radio"], label, button')).find(
+      item => item.textContent.trim().startsWith(label) && !item.textContent.includes("What AI can see"));
+    assert.ok(group, label + " must be available. " + container.textContent.slice(-250));
+    await act(async () => group.click());
+  };
+  return { get, click, button, choose, send, radio, mount, dock, disabled, approve, text: () => container.textContent };
 }
 
 test("setup tests the explicitly selected connection, saves once on success and keeps the Toolkit name", async (t) => {
@@ -196,10 +220,10 @@ test("the real west handle resizes with arrows and drag, clamps and saves only t
   assert.ok(!ui.button("Resize west") && !ui.button("Widen"));
   await viewport(1200);
   assert.equal(width(), "960px");
-  await ui.click("Reset width");
+  await ui.click("Collapse");
   assert.equal(width(), "560px");
   assert.equal(win.localStorage.getItem(key), null);
-  await ui.click("Widen");
+  await ui.click("Expand");
   assert.equal(width(), "800px");
   assert.equal(win.localStorage.getItem(key), "800");
 });
@@ -224,8 +248,8 @@ test("workspace tile, Stop, late answer and context switch are isolated from the
     askModel: async (...args) => { invocation = args; return pending.promise; },
   }, workspace);
   await ui.click("Ask AI");
-  await ui.choose(2, "packet");
-  await ui.click("Explain this tile");
+  await ui.choose(0, "packet");
+  await ui.click("Explain Loss");
   assert.equal(invocation[6].panel.spl, workspace.panels[0].spl);
   assert.match(ui.text(), /Explaining the selected SPL/);
   await ui.click("Stop");
@@ -251,8 +275,8 @@ test("Explain this tile and its retry only use the selected SPL, with no unrelat
     },
   }, workspace);
   await ui.click("Ask AI");
-  await ui.choose(2, "packet");
-  await ui.click("Explain this tile");
+  await ui.choose(0, "packet");
+  await ui.click("Explain Loss");
   assert.match(ui.text(), /couldn’t explain this SPL/);
   await ui.click("Try Ask AI again");
   assert.equal(catalogReads, 0);
@@ -270,8 +294,8 @@ test("Clear tile keeps prior replies but drops the tile definition from follow-u
     },
   }, workspace);
   await ui.click("Ask AI");
-  await ui.choose(2, "packet");
-  await ui.click("Explain this tile");
+  await ui.choose(0, "packet");
+  await ui.click("Explain Loss");
   await ui.click("Clear tile");
   await act(async () => {
     const box = ui.get('textarea:not([aria-hidden="true"])');
@@ -318,8 +342,7 @@ for (const cited of [false, true]) {
     await ui.click("Ask AI");
     await ui.click("Draft SPL for failed logins by hour");
     await ui.click("Add to Searchbase");
-    await ui.click("Classification");
-    const panel = ui.get("article:has(input)");
+    const panel = ui.get('[role="dialog"] [role="dialog"]');
     const [category, subcategory] = panel.querySelectorAll("select");
     assert.equal(category.value, cited ? "Data Center" : "Custom");
     assert.equal(subcategory.value, cited ? "Events" : "Search");
@@ -446,8 +469,8 @@ test("chart replies separate fields, steps and expandable notes without repeatin
     askModel: async () => ({ explanation: "Plain-text copy", chart }),
   }, workspace);
   await ui.click("Ask AI");
-  await ui.choose(2, "packet");
-  await ui.click("Explain this tile");
+  await ui.choose(0, "packet");
+  await ui.click("Explain Loss");
   assert.match(ui.text(), /Counts authentication attempts.*Output fields \(4\).*How it works/s);
   assert.doesNotMatch(ui.text(), /Plain-text copy/);
   assert.deepEqual([...ui.get('ul[aria-label="Output fields"]').children].map(li => li.textContent), chart.fields);
@@ -468,7 +491,7 @@ test("plain replies format lists, emphasis, and copyable SPL without interpretin
   const ui = await render(t, "AskAi", { askModel: async () => ({ explanation }) }, workspace);
   await ui.click("Ask AI");
   await ui.click("Draft SPL for failed logins by hour");
-  assert.equal(ui.get("article h3").textContent, "Result");
+  assert.equal(ui.get("article h3:not(:first-child), article > div h3").textContent, "Result");
   assert.equal(ui.get("article p strong").textContent, "Example");
   assert.equal(ui.get("article ol").start, 3);
   assert.equal(ui.get("article ul").children.length, 2);
@@ -518,8 +541,8 @@ test("explanation failures distinguish a timeout from unreadable output and reta
     throw Object.assign(new Error("private diagnostics"), { name: attempts === 1 ? "TimeoutError" : "UnreadableReply" });
   } }, workspace);
   await ui.click("Ask AI");
-  await ui.choose(2, "packet");
-  await ui.click("Explain this tile");
+  await ui.choose(0, "packet");
+  await ui.click("Explain Loss");
   assert.match(ui.text(), /explanation timed out/);
   await ui.click("Try Ask AI again");
   assert.match(ui.text(), /empty or unreadable/);
@@ -542,7 +565,7 @@ test("a workspace dock is nonmodal and keeps a separate width across drag, keybo
   assert.equal(launcher.getAttribute("aria-expanded"), "false");
   await ui.click("Ask AI");
   const width = () => ui.dock.querySelector("aside").style.width;
-  assert.equal(width(), "380px");
+  assert.equal(width(), "468px");
   assert.equal(ui.get('[role="dialog"]'), null);
   assert.equal(launcher.getAttribute("aria-expanded"), "true");
   assert.equal(launcher.getAttribute("aria-controls"), ui.get("aside").id);
@@ -552,7 +575,7 @@ test("a workspace dock is nonmodal and keeps a separate width across drag, keybo
   Object.defineProperty(resize, "offsetWidth", { get: () => parseInt(width(), 10) });
   const handle = ui.button("Resize west");
   await act(async () => handle.dispatchEvent(new win.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
-  assert.equal(width(), "404px");
+  assert.equal(width(), "492px");
   await act(async () => handle.dispatchEvent(new win.MouseEvent("mousedown", { clientX: 1110, bubbles: true })));
   await act(async () => win.document.dispatchEvent(new win.MouseEvent("mousemove", { clientX: 150, bubbles: true })));
   await act(async () => win.document.dispatchEvent(new win.MouseEvent("mouseup", { bubbles: true })));
@@ -575,12 +598,15 @@ test("a workspace dock is nonmodal and keeps a separate width across drag, keybo
   assert.ok(!ui.get("aside"));
   await ui.click("Ask AI");
   assert.equal(width(), "720px");
-  await ui.click("Reset width");
-  assert.equal(width(), "380px");
+  await ui.click("Collapse");
+  assert.equal(width(), "468px");
   assert.equal(win.localStorage.getItem(key), null);
   assert.equal(win.localStorage.getItem(oldKey), "810");
-  await ui.click("Widen");
-  assert.equal(width(), "720px");
+  await viewport(360);
+  await ui.click("Expand");
+  assert.equal(width(), "360px");
+  await viewport(1600);
+  assert.equal(width(), "644px");
   await ui.click("Close");
   assert.equal(launcher.getAttribute("aria-expanded"), "false");
 });
@@ -591,14 +617,18 @@ test("workspace details summarize the scope and leave the full tile list in the 
   }));
   const ui = await render(t, "AskAi", { withDock: true }, { ...workspace, panels });
   await ui.click("Ask AI");
-  await ui.click("Reading workspace · Last 24 hours");
+  await ui.click("What AI can see");
   const details = () => Array.from(ui.get("dl").querySelectorAll("dd"), el => el.textContent);
-  assert.deepEqual(details(), ["Network", "18 tiles across 5 sections", "approved"]);
+  assert.deepEqual(details(), ["Network", "18 tiles across 5 sections", "Last 24 hours", "approved"]);
   assert.equal(ui.get("select").options.length, 19);
+  await ui.click("Done");
   await ui.choose(0, "17");
-  assert.deepEqual(details(), ["Network", "Group 2", "Device health 17", "approved"]);
+  await ui.click("What AI can see");
+  assert.deepEqual(details(), ["Network", "Group 2", "Device health 17", "Last 24 hours", "approved"]);
+  await ui.click("Done");
   await ui.choose(0, "");
   await ui.mount({ panels: workspace.panels });
+  await ui.click("What AI can see");
   assert.equal(details()[1], "1 tile in 1 section");
   await ui.mount({ panels: [] });
   assert.equal(details()[1], "No visible tiles");
@@ -633,7 +663,7 @@ test("workspace questions bypass search discovery, cite the chosen tile and keep
   await ui.click("Explain this tile");
   assert.equal(calls[0][5], workspace.panels[0].spl);
   assert.match(ui.text(), /Counts events from edges/);
-  assert.match(ui.text(), /Earlier messages/);
+  assert.ok(ui.get('article[aria-label="Earlier Ask AI reply"]'));
   await ui.mount({ panels: [] });
   assert.ok(!ui.button("Show Loss in Links"));
   assert.match(ui.text(), /No longer visible/);
@@ -671,7 +701,7 @@ test("stopping a workspace question drops partial content and ignores a late rep
     withDock: true, askWorkspace: async (...args) => { request = args; return response.promise; },
   }, workspace);
   await ui.click("Ask AI");
-  await ui.click("Which tiles should I check first?");
+  await ui.send("Which tiles should I check first?");
   await act(async () => request[7]("Partial text"));
   await ui.click("Stop");
   assert.equal(request[6].aborted, true);
@@ -773,10 +803,10 @@ test("overview retry recovers and a later workspace change aborts the pending re
   assert.match(ui.text(), /couldn’t summarize this workspace/);
   await ui.click("Try Ask AI again");
   assert.match(ui.text(), /Recovered/);
-  assert.doesNotMatch(ui.text(), /Earlier messages/);
+  assert.equal(ui.get('article[aria-label="Earlier Ask AI reply"]'), null);
   await ui.click("New chat");
   await ui.click("Clear conversation");
-  await ui.click("Which tiles should I check first?");
+  await ui.send("Which tiles should I check first?");
   await ui.mount({ contextId: "other", context: "Other workspace" });
   await act(async () => later.resolve({ explanation: "Previous workspace", tiles: [] }));
   assert.ok(calls[2][6].aborted);
@@ -790,6 +820,7 @@ test("a tile starter explains the nominated definition and prevents navigating t
     askModel: async (...args) => { request = args; return { explanation: "A short explanation." }; },
   }, { ...workspace, onReveal: () => { throw new Error("Stale target"); } });
   await ui.click("Ask AI");
+  await ui.choose(0, "packet");
   await ui.click("Explain Loss");
   assert.equal(request[5], workspace.panels[0].spl);
   assert.equal(ui.get("select").value, "packet");
@@ -864,13 +895,17 @@ test("switching reasoning presets requires confirmation and isolates the previou
   }, workspace);
   await ui.click("Ask AI");
   assert.match(ui.text(), /Model A/);
-  assert.match(ui.text(), /Reasoning.*High/);
+  assert.match(ui.text(), /Model A · Low/);
   await ui.click("What does this workspace show?");
   assert.equal(calls[0][5].connection, "fast");
-  await ui.choose(2, "deep");
+  await ui.click("Model and reasoning");
+  await ui.radio("High");
+  await ui.click("Done");
   await ui.click("Cancel");
   assert.match(ui.text(), /Previous answer/);
-  await ui.choose(2, "deep");
+  await ui.click("Model and reasoning");
+  await ui.radio("High");
+  await ui.click("Done");
   await ui.click("Switch and start new chat");
   assert.doesNotMatch(ui.text(), /Previous answer/);
   await ui.click("What does this workspace show?");
@@ -928,9 +963,10 @@ test("guided setup tests before enabling, never writes on cancel, and requires f
 test("a single approved Toolkit model shows both controls and excludes unapproved connections", async t => {
   const ui = await render(t, "AskAi", { withDock: true, getAskAiSettings: async () => toolkitSettings }, workspace);
   await ui.click("Ask AI");
+  await ui.click("Model and reasoning");
   assert.match(ui.text(), /Model A.*Reasoning.*Low/);
   assert.doesNotMatch(ui.text(), /High/);
-  assert.ok(ui.get('a[href*="tool=ask-ai"]'));
+  assert.ok(ui.button("Manage connections"));
 });
 
 test("different models only offer their own reasoning choices and route to the chosen connection", async t => {
@@ -942,9 +978,11 @@ test("different models only offer their own reasoning choices and route to the c
     askWorkspace: async (...args) => { calls.push(args[5].connection); return { explanation: "Here", tiles: [] }; },
   }, workspace);
   await ui.click("Ask AI");
-  await ui.choose(1, JSON.stringify(["Team","Model B"]));
+  await ui.click("Model and reasoning");
+  await ui.radio("Model B");
   assert.match(ui.text(), /Reasoning.*Medium/);
   assert.doesNotMatch(ui.text(), /Reasoning.*High/);
+  await ui.click("Done");
   await ui.click("What does this workspace show?");
   assert.deepEqual(calls, ["second"]);
 });
@@ -1004,4 +1042,183 @@ test("the hosted provider wizard requires HTTPS, explicit approval, a test and a
   assert.deepEqual(actions.slice(1), [["example.org", "team/chat", "fixture", true], ["standalone", "openai:example.org:team/chat", true]]);
   assert.doesNotMatch(ui.text(), /fixture/);
   assert.match(ui.text(), /Setup complete/);
+});
+
+const pinned = { ...workspace, panels: [{ title: "ISE auth failure rate", id: "ise", section: "Zero Trust Access",
+  spl: 'index=aaa sourcetype="cisco:ise:syslog" log_type IN ("Passed_Authentications","Failed_Attempts") | stats count' }] };
+const base = 'index=aaa sourcetype="cisco:ise:syslog" log_type IN ("Passed_Authentications","Failed_Attempts")\n' +
+  '| stats count AS attempts count(eval(log_type="Failed_Attempts")) AS failures BY NetworkDeviceName';
+const ranking = base + "\n| where attempts>=100\n| eval rate=100*failures/attempts\n| sort 10 - rate - failures\n| eval rate=round(rate,2)";
+test("five questions keep four numbered drafts, the exact pinned SPL, history, comparison and sources", async t => {
+  const calls = [];
+  const catalogue = [{ id: "auth", searchName: "Auth details", ownerApp: "test", category: "Identity",
+    subCategory: "Zero Trust Access", description: "ISE login events", tags: ["ISE"], search: "index=aaa" }];
+  const answers = [base + "\n| sort 10 - failures", ranking.replace("\n| where attempts>=100", "").replace("- rate ", ""),
+    null, ranking.replace("- rate ", ""), ranking];
+  const ui = await render(t, "AskAi", {
+    withDock: true, catalogue,
+    askModel: async (...args) => {
+      const spl = answers[calls.length];
+      calls.push(args);
+      return spl ? { search: { spl, title: "Devices" }, source: { ownerApp: "test", id: "auth" }, explanation: "A new draft." }
+        : { explanation: "The denominator includes both passed and failed attempts." };
+    },
+  }, { ...pinned, tileRequest: { id: "ise", trigger: null }, onReveal: () => true });
+  assert.equal(ui.get("select").value, "ise");
+  await ui.click("Which ISE devices had the most failed logins?");
+  assert.equal(ui.get("pre").textContent, answers[0]);
+  await ui.click("Include the failure rate too.");
+  await ui.click("Why include total attempts?");
+  assert.equal(calls[2][5], answers[1]);
+  assert.equal(calls[2][6].draftQuestion, true);
+  assert.ok(ui.button("View SPL for draft 2, Devices"));
+  await ui.click("Only include devices with at least 100 attempts.");
+  assert.equal(calls[3][6].activeDraftSpl, answers[1]);
+  await ui.click("Rank them by failure rate instead.");
+  assert.equal(calls[4][6].activeDraftSpl, answers[3]);
+  assert.equal(calls[4][6].panel.spl, pinned.panels[0].spl);
+  assert.equal(new URL(ui.get('a[href*="/search?"]').href).searchParams.get("q"), "search " + ranking);
+  await ui.click("3 earlier exchanges");
+  assert.match(ui.text(), /Conversation history.*5 questions/);
+  assert.equal(win.document.activeElement, ui.button("Back to chat"));
+  assert.match(ui.text(), /The denominator includes/);
+  await ui.click("Back to chat");
+  assert.ok(win.document.activeElement.hasAttribute("data-history-open"));
+  await ui.click("Compare drafts");
+  assert.deepEqual([...ui.get('[role="dialog"]').querySelectorAll("pre")].map(el => el.textContent),
+    ["| sort 10 - failures", "| sort 10 - rate - failures"]);
+  await ui.click("Done");
+  await ui.click("View SPL for draft 4, Devices");
+  assert.equal(win.document.activeElement.getAttribute("aria-selected"), "true");
+  assert.equal(ui.get("pre").textContent, ranking);
+  assert.equal(ui.get("[data-numbered='3']").textContent.trim(), "| where attempts>=100");
+  assert.match(ui.text(), /FieldsNetworkDeviceNameattemptsfailuresrate/);
+  await ui.click("Explanation");
+  assert.match(ui.text(), /Apply the minimum.*100 attempts.*Break ties by failures descending.*Round rate to 2 decimal places/s);
+  const tabs = Array.from(ui.get('[role="tablist"]').querySelectorAll('[role="tab"]'));
+  const sources = tabs.find(tab => tab.textContent.includes("Sources"));
+  assert.match(sources.textContent, /2/);
+  await act(async () => sources.click());
+  assert.ok(ui.button("Show ISE auth failure rate in Zero Trust Access"));
+  assert.ok(ui.get('a[href="/searchbase/auth"]'));
+  await ui.click("Collapse");
+  assert.ok(ui.button("View SPL for draft 4, Devices"));
+  assert.equal(calls.length, 5);
+});
+
+test("review, cancel, retry and confirm a custom draft without creating a second stanza or changing the search target", async t => {
+  let allocated = 0;
+  const attempts = [];
+  const ui = await render(t, "AskAi", {
+    withDock: true, createAskAiDraftId: () => "draft-" + ++allocated,
+    askModel: async () => ({ explanation: "Test description.", search: { title: "Test", spl: base } }),
+    saveDraftToSearchbase: async (draft, id, details, signal, attempted) => {
+      attempts.push({ draft, id, details });
+      attempted(draft.spl);
+      if (attempts.length === 1) throw new Error("Confirmation pending.");
+      return { ownerApp: "test", searchName: draft.title, search: draft.spl, id, tags: [], ...details };
+    },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.send("Show ISE attempts");
+  await ui.click("Add to Searchbase");
+  await ui.click("Cancel");
+  assert.equal(allocated, 0);
+  await ui.click("Add to Searchbase");
+  await ui.click("Edit draft");
+  assert.ok(ui.get('[role="dialog"] textarea[aria-label="Search SPL"]'));
+  const name = ui.get('[role="dialog"] input');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, "value").set.call(name, "New name");
+    name.dispatchEvent(new win.Event("input", { bubbles: true }));
+  });
+  await ui.click("Save to Searchbase");
+  assert.equal(attempts[0].draft.title, "New name");
+  assert.equal(attempts[0].details.description, "Test description.");
+  assert.equal(attempts[0].details.manuallyReviewed, true);
+  assert.match(ui.get('[role="dialog"]').textContent, /Save unconfirmed.*Confirmation pending/);
+  assert.ok(ui.disabled(name));
+  assert.equal(ui.get('[role="dialog"]').querySelector('textarea[aria-label="Search SPL"]'), null);
+  await ui.click("Save to Searchbase");
+  assert.equal(allocated, 1);
+  assert.deepEqual(attempts[1], attempts[0]);
+  const confirmation = ui.get('[role="dialog"]');
+  assert.match(confirmation.textContent, /Saved to Searchbase.*New name.*Open in Searchbase/);
+  assert.equal(confirmation.querySelector("a").getAttribute("href"), "/searchbase/draft-1");
+  assert.ok(confirmation.contains(win.document.activeElement));
+  await ui.click("Done");
+  assert.ok(!ui.button("Add to Searchbase"));
+  assert.ok(ui.get('a[href="/searchbase/draft-1"]'));
+  assert.equal(new URL(ui.get('a[href*="/search?"]').href).searchParams.get("q"), "search " + base);
+});
+
+test("model selection and embedded setup work with a narrow floating panel and leave settings untouched on skip", async t => {
+  let saves = 0;
+  const original = win.innerWidth;
+  win.innerWidth = 720;
+  t.after(() => {win.innerWidth = original;});
+  const ui = await render(t, "AskAi", {
+    withDock: true, getAskAiSettings: async () => toolkitSettings,
+    saveAskAiSettings: async () => { saves++; },
+  }, workspace);
+  await ui.click("Ask AI");
+  ui.button("Model and reasoning").focus();
+  await ui.click("Model and reasoning");
+  const modal = ui.get('[role="dialog"]');
+  const portal = win.document.createElement("div");
+  portal.setAttribute("role", "dialog");
+  portal.tabIndex = -1;
+  ui.dock.parentElement.appendChild(portal);
+  portal.getBoundingClientRect = () => ({ right: 710 });
+  await act(async () => portal.focus());
+  assert.ok(modal.isConnected);
+  await ui.click("Done");
+  assert.equal(win.document.activeElement, ui.button("Model and reasoning"));
+  await ui.click("Set up Ask AI");
+  assert.match(ui.text(), /Choose a provider/);
+  await ui.click("Continue");
+  assert.match(ui.text(), /Choose connections/);
+  await ui.click("Back");
+  await ui.click("Skip for now");
+  assert.equal(saves, 0);
+  assert.ok(ui.button("Model and reasoning"));
+});
+
+test("administrators can dismiss the guided connection probe without saving, then enable from Find searches", async t => {
+  let enabled = false;
+  let calls = 0;
+  let signal;
+  const pending = Promise.withResolvers();
+  const writing = Promise.withResolvers();
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    getAskAiSettings: async () => ({ ...toolkitSettings, enabled }),
+    testAskAiConnection: async (_settings, controller) => {
+      signal = controller;
+      if (++calls === 1) await pending.promise;
+    },
+    saveAskAiSettings: () => writing.promise.then(() => { enabled = true; }),
+  }, workspace);
+  const testConnection = async () => {
+    await ui.click("Set up Ask AI");
+    await ui.click("Continue");
+    await ui.click("Continue");
+    await ui.approve();
+    await ui.click("Run first test");
+  };
+  await ui.click("Find searches");
+  await testConnection();
+  assert.ok(!signal.aborted);
+  await ui.click("Close dialog");
+  assert.ok(signal.aborted);
+  await act(async () => pending.resolve());
+  assert.equal(enabled, false);
+  await testConnection();
+  await ui.click("Finish setup");
+  await ui.click("Close dialog");
+  assert.match(ui.text(), /Saving AI settings/);
+  await act(async () => writing.resolve());
+  assert.ok(enabled);
+  assert.ok(ui.button("Model and reasoning"));
+  assert.ok(win.document.activeElement === ui.get('textarea:not([aria-hidden="true"])'), win.document.activeElement?.tagName);
 });

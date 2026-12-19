@@ -1157,3 +1157,35 @@ test("hosted setup refuses plaintext transport and never places the key in a URL
     assert.equal(options.cache, "no-store");
   }
 });
+
+test("a focused why question sends only the actual draft and cannot create another search", async () => {
+  const spl = "index=store | stats count as attempts by location";
+  const api = load({ oneShot: async ({ search }) => {
+    const prompt = promptFrom(search);
+    assert.match(prompt, /specific question about selectedSpl/);
+    assert.doesNotMatch(prompt, /other-data/);
+    assert.equal(requestData(prompt).selectedSpl, spl);
+    return resultRow({explanation:"Each location has its own attempt count.", draft:{title:"Other",spl:"index=extra"},citation:1});
+  }});
+  const reply = await api.askModel("Why include location?", [{search:"index=other-data"}], toolkit,
+    [{question:"other-data",answer:{explanation:"Other information"}}], signal(), spl, {workspace:"Network",draftQuestion:true});
+  assert.deepEqual(reply, {explanation:"Each location has its own attempt count."});
+});
+
+test("model requests prioritize the active draft after a clarification, including the denominator and unrounded ranking", async () => {
+  const activeDraftSpl = "index=orders status=failure | stats count as failures by region";
+  const prompts = [];
+  const api = load({oneShot:async ({search})=>{
+    const prompt=promptFrom(search);
+    prompts.push(prompt);
+    assert.equal(requestData(prompt).lastDraft,activeDraftSpl);
+    assert.ok(prompt.length<=14000);
+    return resultRow({explanation:"Sample response."});
+  }});
+  const history = Array.from({length:4},()=>({question:"Why?",answer:{explanation:"A clarification."}}));
+  await api.askModel("Include the error rate too.",[],toolkit,history,signal(),undefined,{workspace:"Operations",activeDraftSpl});
+  await api.askModel("Rank them by failure rate instead.",[],toolkit,history,signal(),undefined,{workspace:"Operations",activeDraftSpl});
+  assert.match(prompts[0],/full denominator/);
+  assert.match(prompts[1],/unrounded value/);
+  assert.match(prompts[1],/Revise lastDraft/);
+});

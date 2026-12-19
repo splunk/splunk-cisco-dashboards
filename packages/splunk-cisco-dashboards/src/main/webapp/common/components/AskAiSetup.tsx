@@ -13,10 +13,14 @@ import Link from '@splunk/react-ui/Link';
 import Message from '@splunk/react-ui/Message';
 import Select from '@splunk/react-ui/Select';
 import Text from '@splunk/react-ui/Text';
+import LayersTriple from '@splunk/react-icons/LayersTriple';
+import Cylinder from '@splunk/react-icons/Cylinder';
+import { ChoiceCards } from './assistant/Connection';
+import { Action, Dialog, PageTitle, Row } from './assistant/surfaces';
 import AskAiIcon from '@/common/components/AskAiIcon';
 import { configureHostedModel, standaloneAccess } from '../services/standaloneGateway';
 import {
-    aiToolkitUrl, getAskAiSettings, isValidAiConnection, saveAskAiSettings, testAskAiConnection,
+    aiToolkitUrl, askAiSetupUrl, getAskAiSettings, isValidAiConnection, saveAskAiSettings, testAskAiConnection,
     type AskAiSettings, type AiProvider,
 } from '../services/askAiToolkit';
 
@@ -50,13 +54,20 @@ const SetupSurface = styled.div`
         gap: ${variables.spacingMedium};
     }
     & .ai-card[data-active="true"] { border-color: ${variables.contentColorAccentStrong}; }
-    & p { margin: 0; line-height: ${variables.lineHeightNormal}; }
+    & p {
+        margin: 0;
+        line-height: ${variables.lineHeightNormal};
+    }
     & .ai-title { margin-inline-end: auto; }
-    & form { min-width: 0; }
-    & .ai-steps { overflow-x: auto; min-width: 0; }
+    & .ai-steps {
+        overflow-x: auto;
+        min-width: 0;
+    }
+
     /* The surrounding Splunk page applies its own paragraph color. */
     #scd-setup-root & p { color: ${variables.contentColorDefault}; }
     & form {
+        min-width: 0;
         display: grid;
         gap: ${variables.spacingMedium};
     }
@@ -105,15 +116,64 @@ const SetupSurface = styled.div`
     }
 `;
 
+const ConnectionSteps = styled.ol`
+    display: flex;
+    list-style: none;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid var(--ai-rule);
+    & li {
+        padding-block-end: 20px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 13px;
+        color: var(--ai-muted);
+        line-height: 1.25;
+    }
+    & li:not(:last-child) { flex: 1; }
+    & li:not(:last-child)::after {
+        content: '';
+        background: var(--ai-rule);
+        height: 2px;
+        flex: 1;
+        margin-left: 5px;
+    }
+    & li[aria-current="step"] { color: var(--ai-text); }
+    & span {
+        background: var(--ai-model);
+        border-radius: 5px;
+        padding: 4px 7px;
+        font-size: 12px;
+    }
+    & li[aria-current="step"] span {
+        background: var(--ai-soft);
+        color: var(--ai-link);
+    }
+    @media (width < 520px) {
+        & li { flex-direction: column; }
+        & li:last-child { flex: 1; }
+        & li:not(:last-child)::after { content: none; }
+    }
+`;
+
 const tabs = ['Setup', 'Connections', 'Access'];
 // AiSetupWizard's endpoint and key steps are only needed for a new hosted
 // connection. Toolkit manages both, and Ollama uses the search head loopback.
 const wizardSteps = ['Welcome', 'Provider', 'Endpoint', 'Model', 'Key', 'Access', 'Test', 'Done'] as const;
 type Step = typeof wizardSteps[number];
 
-export default function AskAiSetup() {
+interface SetupDialog {
+    startAtConnections?: boolean;
+    close: (changed: boolean, writing?: Promise<void>) => void;
+}
+
+export default function AskAiSetup({ dialog }: { dialog?: SetupDialog } = {}) {
     const [tab, setTab] = useState('Setup');
-    const [step, setStep] = useState<Step>();
+    const firstStep = dialog?.startAtConnections ? 'Model' : 'Provider';
+    const [step, setStep] = useState<Step | undefined>(dialog ? firstStep : undefined);
     const [hosted, setHosted] = useState(false);
     const [host, setHost] = useState('');
     const [model, setModel] = useState('');
@@ -136,6 +196,7 @@ export default function AskAiSetup() {
     const probe = useRef<AbortController>();
     const [busy, setBusy] = useState(false);
     const updating = useRef(false);
+    const writing = useRef<Promise<void>>();
     const disableButton = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
     const [notice, setNotice] = useState('');
     const [error, setError] = useState('');
@@ -236,12 +297,14 @@ export default function AskAiSetup() {
                 }
             }
             testing = false;
-            if (toolkit && enable) {
-                await saveAskAiSettings(provider, name, true, approved.slice(1));
-                setNames(approved);
-            } else {
-                await saveAskAiSettings(provider, name, enable);
-            }
+            // Dismissing a test cancels it. A settings write already sent to Splunk
+            // must finish and refresh the originating workspace, even after dismissal.
+            writing.current = toolkit && enable
+                ? saveAskAiSettings(provider, name, true, approved.slice(1))
+                : saveAskAiSettings(provider, name, enable);
+            await writing.current;
+            if (controller.signal.aborted) {return;}
+            if (toolkit && enable) {setNames(approved);}
             setSettings(enable ? {
                 ...settings, enabled: true, provider, canUseModel: true,
                 connection: toolkit ? name : settings.connection,
@@ -257,7 +320,7 @@ export default function AskAiSetup() {
             setConsent(false);
             if (step && enable) {
                 setStep('Done');
-                requestAnimationFrame(() => wizard.current?.focus());
+                requestAnimationFrame(() => (dialog ? panel : wizard).current?.focus());
             }
             const success = toolkit && names.length > 1 ? `Verified ${names.length} connections. Ask AI is enabled.` : 'Connection verified. Ask AI is enabled.';
             setNotice(enable ? success : 'Ask AI is disabled. Find searches remains available.');
@@ -279,6 +342,7 @@ export default function AskAiSetup() {
                 ? `The model test failed for ${testingName}. Check availability and access. The settings are unchanged.`
                 : 'Could not confirm the change. Refresh this page to check your settings and permissions.');
         } finally {
+            writing.current = undefined;
             updating.current = false;
             setBusy(false);
         }
@@ -289,7 +353,7 @@ export default function AskAiSetup() {
     const move = (next: Step) => {
         clearMessages();
         setStep(next);
-        requestAnimationFrame(() => wizard.current?.focus());
+        requestAnimationFrame(() => (dialog ? panel : wizard).current?.focus());
     };
     const resetDraft = () => {
         if (!settings) {return;}
@@ -315,8 +379,12 @@ export default function AskAiSetup() {
         });
     };
     if (!settings) {
-        return <SetupSurface>{error ? <Message type="error" role="alert">{error}</Message>
-            : <p role="status">Loading Ask AI settings…</p>}</SetupSurface>;
+        const pending = error ? <Message type="error" role="alert">{error}</Message>
+            : <p role="status">Loading Ask AI settings…</p>;
+        if (dialog) {
+            return <Dialog title="Set up Ask AI" width={628} close={() => dialog.close(false)}>{pending}</Dialog>;
+        }
+        return <SetupSurface>{pending}</SetupSurface>;
     }
     const { writable, enabled } = settings;
     const saved = settings.provider === 'toolkit'
@@ -356,6 +424,7 @@ export default function AskAiSetup() {
         } catch {
             setError('Could not refresh AI Toolkit connections. Try again.');
         } finally {
+            writing.current = undefined;
             updating.current = false;
             setBusy(false);
         }
@@ -458,6 +527,65 @@ export default function AskAiSetup() {
         if (value !== provider) {setModels(undefined);}
         setProvider(value);
     };
+    if (dialog) {
+        const close = () => dialog.close(verified, writing.current);
+        const screens = ['Provider', 'Connections', 'Test and enable'];
+        const current = Math.max(0, ['Provider', 'Model', 'Test', 'Done'].indexOf(step ?? 'Provider'));
+        const done = step === 'Done';
+        return <Dialog title="Set up Ask AI" width={628} close={close} busy={busy}>
+            <SetupSurface>
+                <ConnectionSteps aria-label="Connection steps">
+                    {screens.map((item, index) => <li key={item} aria-current={Math.min(current, 2) === index ? 'step' : undefined}>
+                        <span>{index + 1}</span>{item}
+                    </li>)}
+                </ConnectionSteps>
+                {!writable && <p>Only an app administrator can change these settings.</p>}
+                <div ref={panel} tabIndex={-1} className="ai-stack" key={step}>
+                    {step === 'Provider' && <>
+                        <PageTitle level={3} variant="title2">Choose a provider</PageTitle>
+                        <p>You can skip setup and use Find searches without a model.</p>
+                        <ChoiceCards aria-label="AI provider" value={provider} disabled={!writable}
+                            onChange={(_, { value }) => selectProvider(value === 'toolkit' ? 'toolkit' : 'standalone')}>
+                            <RadioList.Option value="toolkit">
+                                <span>Splunk AI Toolkit<small>Use connections your administrator has already configured in AI Toolkit.</small></span>
+                                <LayersTriple width={21} height={21} />
+                            </RadioList.Option>
+                            <RadioList.Option value="standalone">
+                                <span>Standalone AI<small>Use an available local model or a configured OpenAI-compatible endpoint.</small></span>
+                                <Cylinder width={21} height={21} />
+                            </RadioList.Option>
+                        </ChoiceCards>
+                        <p>You can return here anytime from the settings icon in Ask AI.</p>
+                    </>}
+                    {step === 'Model' && <>
+                        <PageTitle level={3} variant="title2">{toolkit ? 'Choose connections' : 'Choose a model'}</PageTitle>
+                        {connectionFields}
+                        {toolkit && !settings.canUseToolkit && access}
+                        <Link appearance="standalone" to={askAiSetupUrl()} openInNewContext>Advanced setup and permissions</Link>
+                    </>}
+                    {step === 'Test' && <>
+                        <PageTitle level={3} variant="title2">Test and enable</PageTitle>
+                        {selected.map(id => <p key={id}>{id}{describes(id) !== id && ` · ${describes(id)}`}</p>)}
+                        <p>Questions, recent replies, selected SPL and source names can leave your environment.
+                            Event results stay in Splunk. Saving starts a new chat and clears unsaved drafts.</p>
+                        {approval}
+                    </>}
+                    {notifications}
+                </div>
+                <Row style={{ justifyContent: 'space-between', borderTop: '1px solid var(--ai-rule)', paddingTop: 16 }}>
+                    {!done && (step === 'Provider'
+                        ? <Button label="Skip for now" appearance="subtle" onClick={close} />
+                        : <Button label="Back" disabled={busy} onClick={() => move(step === 'Model' ? 'Provider' : 'Model')} />)}
+                    {step === 'Test' && <Action appearance="primary" data-tone="primary" label={tested ? 'Finish setup' : 'Run first test'}
+                        disabled={busy || !writable || !consent || !ready} onClick={() => { void update(true, !tested); }} />}
+                    {!done && step !== 'Test' && <Action appearance="primary" data-tone="primary" label="Continue"
+                        disabled={busy || !writable || (step === 'Model' && !ready)}
+                        onClick={() => move(step === 'Provider' ? 'Model' : 'Test')} />}
+                    {done && <Action appearance="primary" data-tone="primary" label="Done" onClick={close} />}
+                </Row>
+            </SetupSurface>
+        </Dialog>;
+    }
     const addConnection = () => {
         resetDraft();
         if (settings.provider === 'toolkit' && settings.connection &&
