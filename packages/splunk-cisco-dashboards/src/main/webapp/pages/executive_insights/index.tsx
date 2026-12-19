@@ -5284,9 +5284,12 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             : ""}
         </ScreenReaderContent>
       </div>
+      {/* SUI 5.19 moved page-top to the left. Keep the centered blue/cyan
+          preset, raising its 512px scaled canvas behind the header and KPIs. */}
       <SpotLight
         aria-hidden="true"
-        variant="page-top"
+        variant="page-bottom"
+        inset={{ top: "-230px" }}
         intensity="low"
         scale={0.5}
       />
