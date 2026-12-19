@@ -183,6 +183,7 @@ interface AskAiProps {
     contextId?: string;
     dock?: HTMLElement | null;
     onReady?: (ready: boolean) => void;
+    onSessionChange?: (active: boolean) => void;
     tileRequest?: { id: string; trigger: HTMLElement | null };
     onReveal?: (id: string) => boolean;
     range?: SplunkSearchTimeRange & { label?: string };
@@ -367,6 +368,7 @@ export default function AskAi({
     contextId = context,
     dock,
     onReady,
+    onSessionChange,
     tileRequest,
     onReveal,
     panels,
@@ -1258,6 +1260,10 @@ export default function AskAi({
     );
     const matches = result && <Content>{catalogResults}</Content>;
     const busy = loading || adding || draftBusy;
+    // Closing the dock leaves an active conversation in memory. Notify the
+    // workspace without sharing or persisting any prompts or search text.
+    const sessionActive = conversation.length > 0 || (canAskAi && (busy || Boolean(question.trim())));
+    useEffect(() => { onSessionChange?.(sessionActive); }, [onSessionChange, sessionActive]);
     const selectPanel = (tile?: ChatTurn['panel']) => {
         setFocusTile(tile);
         focusComposer();

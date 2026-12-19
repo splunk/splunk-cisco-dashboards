@@ -73,8 +73,10 @@ import {
 } from "../dashboardbuilder/aiCanvasIntegration";
 import AskAi from "@/common/components/AskAi";
 import { WORKSPACE_ADD_HELP } from "@/common/components/workspace/workspaceAddHelp";
-import { Activity, RefreshCw, Download, Keyboard, RotateCcw, Settings2, Edit3, Upload, X, CheckCircle2, ChevronDown, AlertCircle, ClipboardCheck, ArrowRight, ArrowUp, ArrowDown, ArrowUpDown, Search, Shield, ShieldKeyhole, Plus, Eye, EyeOff, Trash2, PanelBottom, PanelRight, PanelRightClose, PanelTop, Sparkles, Globe, FingerprintNodes, ServerBrackets, GlobeDivision, ColumnArrowsLeftRight, RobotFaceSparkle, Servers, NodeModel, WallBricks, RobotFaceWrench, Building2, Maximize2, Minimize2, Sun, Moon, type SuiIcon } from "@/common/icons/SuiIcon";
+import { Activity, RefreshCw, Download, Keyboard, RotateCcw, Settings2, Edit3, Upload, X, CheckCircle2, ChevronDown, AlertCircle, ClipboardCheck, ArrowRight, ArrowUp, ArrowDown, ArrowUpDown, Search, Shield, ShieldKeyhole, Plus, Eye, EyeOff, Trash2, PanelBottom, PanelRight, PanelRightClose, PanelTop, Sparkles, Globe, FingerprintNodes, ServerBrackets, GlobeDivision, ColumnArrowsLeftRight, RobotFaceSparkle, Servers, NodeModel, WallBricks, RobotFaceWrench, Building2, Maximize2, Minimize2, type SuiIcon } from "@/common/icons/SuiIcon";
 import { useAppThemeControls } from "@/common/theme/AppThemeProvider";
+import WorkspaceThemeMenu from "./WorkspaceThemeMenu";
+import { clearThemeReloadSettings, reloadWithTheme, themeReloadSettings } from "./themeReload";
 import { secureNetworkingEssentialsCatalogUrl } from "@/common/lib/appCatalogUrl";
 import { buildWorkspaceDrilldownDefinition } from "@/common/lib/dashboardDrilldown";
 import { splunkSearchbaseUrl } from "@/common/lib/splunkSearchUrl";
@@ -2682,6 +2684,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
   const { colorScheme } = useAppThemeControls();
   const [assistantDock, setAssistantDock] = useState<HTMLDivElement | null>(null);
   const [assistantReady, setAssistantReady] = useState(false);
+  const [assistantActive, setAssistantActive] = useState(false);
   const [tileRequest, setTileRequest] = useState<{ id: string; trigger: HTMLElement | null }>();
   const tilePagerHeight =
     Number.parseFloat(inputHeight) +
@@ -2875,11 +2878,18 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
 
 
   // ------------------------------ Time + refresh ------------------------------
-  const [timeRange, setTimeRange] = useState<TimeRange>(
-    () =>
-      TIME_RANGE_OPTIONS.find((o) => o.label === (isDcNetworking ? "Last 4 hours" : DEFAULT_TIME_RANGE_LABEL)) ??
-      TIME_RANGE_OPTIONS[1],
-  );
+  const [themeReload] = useState(() => themeReloadSettings(insightsWorkspace.id));
+  useEffect(() => {
+    if (themeReload) {
+      clearThemeReloadSettings(insightsWorkspace.id);
+    }
+  }, [insightsWorkspace.id, themeReload]);
+  const [timeRange, setTimeRange] = useState<TimeRange>(() => {
+    const initial = TIME_RANGE_OPTIONS.find(
+      (o) => o.label === (isDcNetworking ? "Last 4 hours" : DEFAULT_TIME_RANGE_LABEL),
+    ) ?? TIME_RANGE_OPTIONS[1];
+    return themeReload ? timeRangeFromChange(initial, themeReload) : initial;
+  });
   const [selectedPriorityDrilldownView, setSelectedPriorityDrilldownView] =
     useState<string>(readPriorityDrilldownView);
   const selectedPriorityDrilldown = useMemo(
@@ -2913,7 +2923,9 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
-  const [autoRefreshSeconds, setAutoRefreshSeconds] = useState<number>(0);
+  const [autoRefreshSeconds, setAutoRefreshSeconds] = useState(
+    () => AUTO_REFRESH_OPTIONS.find((option) => option.seconds === themeReload?.refresh)?.seconds ?? 0,
+  );
   const [refreshToken, setRefreshToken] = useState<number>(0);
   const [searchCapacityExceeded, setSearchCapacityExceeded] = useState(false);
   useEffect(() => {
@@ -5412,6 +5424,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             contextId={insightsWorkspace.id}
             dock={assistantDock}
             onReady={setAssistantReady}
+            onSessionChange={setAssistantActive}
             tileRequest={tileRequest}
             onReveal={revealAssistantTile}
             panels={assistantPanels}
@@ -5487,7 +5500,12 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             }
             onClick={togglePresentationMode}
           />
-          <ThemeHelp />
+          <WorkspaceThemeMenu
+            assistantActive={assistantActive}
+            reload={() => reloadWithTheme(insightsWorkspace.id, timeRange, autoRefreshSeconds)}
+            restoreFocus={Boolean(themeReload)}
+            onError={setWorkspaceError}
+          />
           <Button
             appearance="subtle"
             className="scd-header-app-version"
@@ -5505,6 +5523,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
           <Dropdown
             defaultPlacement="below"
             focusToggleReasons={["escapeKey", "tabKey", "toggleClick"]}
+            canCoverAnchor={false}
             open={headerActionsOpen}
             onRequestClose={() => setHeaderActionsOpen(false)}
             onRequestOpen={() => setHeaderActionsOpen(true)}
@@ -5519,7 +5538,10 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
               />
             }
           >
-            <Menu>
+            {({ maxHeight }) => <Menu
+              stopScrollPropagation
+              style={{ width: "max-content", maxWidth: "min(24rem, 90vw)", maxHeight: maxHeight ?? undefined }}
+            >
               <Menu.Heading title>
                 Dashboard controls · {headerHealthSummary}
               </Menu.Heading>
@@ -5679,7 +5701,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
               <Menu.Item to={appCatalogUrl} openInNewContext onClick={() => closeHeaderActions()}>
                 App details and upgrades · {APP_VERSION_LABEL}
               </Menu.Item>
-            </Menu>
+            </Menu>}
           </Dropdown>
         </div>
       </header>
@@ -6804,50 +6826,6 @@ interface OverviewAddTilePanelProps {
   onRemoveWorkspace: (record: SearchbaseRecord) => void | Promise<void>;
   onUnhide: (record: SearchbaseRecord) => void;
   onClose: () => void;
-}
-
-function ThemeHelp() {
-  const instructions = useId();
-  const { colorScheme } = useAppThemeControls();
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLAnchorElement | HTMLButtonElement>(null);
-  const close = () => setOpen(false);
-
-  return (
-    <>
-      <Button
-        appearance="subtle"
-        hideLabel
-        aria-haspopup="dialog"
-        elementRef={trigger}
-        label={`Splunk theme settings, ${colorScheme} mode`}
-        icon={colorScheme === "dark" ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
-        onClick={() => setOpen(true)}
-      />
-      <Modal
-        open={open}
-        onRequestClose={close}
-        returnFocus={trigger}
-        initialFocus="container"
-        aria-modal="true"
-        aria-describedby={instructions}
-      >
-        <Modal.Header title="Splunk theme" />
-        <Modal.Body>
-          <div id={instructions}>
-            <p>This app follows your Splunk preferences. You’re viewing it in {colorScheme} mode.</p>
-            <p>
-              Open your user menu and choose <strong>Preferences → Global → Theme</strong>.
-              Select a theme, click <strong>Apply</strong>, then refresh this page.
-            </p>
-          </div>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button appearance="primary" label="Done" onClick={close} />
-        </Modal.Footer>
-      </Modal>
-    </>
-  );
 }
 
 // Splunk Web's legacy input rule outranks SUI, so restore the themed search background here.

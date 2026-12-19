@@ -28,16 +28,16 @@ const ts = require("typescript");
 const web = path.join(appRoot, "src/main/webapp");
 const views = path.join(appRoot, "src/main/resources/splunk/default/data/ui/views");
 
-function load(relative, dependencies = {}) {
+function load(relative, dependencies = {}, runtime) {
   const source = fs.readFileSync(path.resolve(web, relative), "utf8");
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const exports = {};
-  new Function("exports", "require", compiled)(exports, (name) => {
+  new Function("exports", "require", "window", compiled)(exports, (name) => {
     assert.ok(Object.hasOwn(dependencies, name), `Unexpected theme dependency ${name}`);
     return dependencies[name];
-  });
+  }, runtime);
   return exports;
 }
 
@@ -45,9 +45,12 @@ function load(relative, dependencies = {}) {
 const themes = load(require.resolve("@splunk/splunk-utils/themes"), {
   scriptjs: {}, "@splunk/splunk-utils/url": {},
 });
-const userTheme = (getUserTheme) => load("common/theme/userTheme.ts", {
+const storageHelpers = runtime => load("common/config/insightsWorkspaces.ts", {}, runtime);
+const noUser = storageHelpers();
+const userTheme = (getUserTheme, runtime) => load("common/theme/userTheme.ts", {
   "@splunk/splunk-utils/themes": { ...themes, getUserTheme },
-});
+  "../config/insightsWorkspaces": runtime ? storageHelpers(runtime) : noUser,
+}, runtime);
 
 test("a signed-in preference wins over stale page choices and OS settings", async () => {
   for (const [name, color] of Object.entries({
@@ -297,4 +300,127 @@ test("light NetOps bars contrast at their lowest fill opacity", () => {
       assert.ok(contrast("#" + fill, bg) >= 3, color);
     }
   }
+});
+
+function browser(username) {
+  const items = new Map();
+  return {
+    $C: { USERNAME: username, SPLUNK_UI_THEME: "enterprise" },
+    items,
+    localStorage: {
+      getItem: key => items.get(key) ?? null,
+      setItem: (key, value) => items.set(key, value),
+      removeItem: key => items.delete(key),
+    },
+  };
+}
+
+test("app theme overrides are opt-in and isolated by browser and account, and Follow Splunk clears them", async () => {
+  const win = browser("user@example.com");
+  const legacy = "splunk-cisco-dashboards:insights-workspace-color-scheme";
+  win.items.set(legacy, "dark");
+  win.items.set(storageHelpers(win).userScopedStorageKey(legacy), "dark");
+  const original = new Map(win.items);
+  let preference = "prismaLight";
+  let requests = 0;
+  const lookup = async () => { requests++; return preference; };
+  const appTheme = userTheme(lookup, win);
+  assert.equal(appTheme.readAppThemeChoice(), "splunk");
+  assert.equal(await appTheme.resolveUserTheme(), "light");
+  assert.equal(appTheme.saveAppThemeChoice("dark"), true);
+  assert.equal(await userTheme(lookup, win).resolveUserTheme(), "dark");
+  assert.equal(requests, 1, "manual startup should not wait for the platform");
+  assert.equal(await appTheme.resolveSplunkTheme(), "light", "the underlying user preference is intact");
+  assert.equal(userTheme(lookup, browser(win.$C.USERNAME)).readAppThemeChoice(), "splunk");
+  win.$C.USERNAME = "viewer";
+  assert.equal(appTheme.readAppThemeChoice(), "splunk");
+  assert.equal(appTheme.saveAppThemeChoice("light"), true);
+  preference = "enterpriseDark";
+  assert.equal(await appTheme.resolveUserTheme(), "light");
+  assert.equal(appTheme.saveAppThemeChoice("splunk"), true);
+  assert.equal(await appTheme.resolveUserTheme(), "dark");
+  win.$C.USERNAME = "user@example.com";
+  assert.equal(appTheme.readAppThemeChoice(), "dark");
+  assert.equal(appTheme.saveAppThemeChoice("splunk"), true);
+  assert.deepEqual(win.items, original);
+  preference = "enterprise";
+  assert.equal(await appTheme.resolveUserTheme(), "light");
+});
+
+test("unavailable storage, invalid values and missing accounts keep the native theme without reporting false success", async () => {
+  const win = browser("viewer");
+  const theme = userTheme(async () => "enterpriseDark", win);
+  win.localStorage.setItem = () => {};
+  assert.equal(theme.saveAppThemeChoice("light"), false);
+  win.localStorage.getItem = () => "invalid";
+  assert.equal(await theme.resolveUserTheme(), "dark");
+  assert.equal(theme.saveAppThemeChoice("splunk"), false, "verify the entry actually disappeared");
+  win.localStorage.getItem = () => { throw Error("read blocked"); };
+  assert.equal(theme.saveAppThemeChoice("splunk"), false);
+  Object.defineProperty(win, "localStorage", { get() { throw Error("blocked"); } });
+  assert.equal(await theme.resolveUserTheme(), "dark");
+  assert.equal(theme.saveAppThemeChoice("light"), false);
+  assert.equal(theme.saveAppThemeChoice("splunk"), false);
+  const anonymous = browser("");
+  const signedOut = userTheme(async () => "dark", anonymous);
+  assert.equal(signedOut.saveAppThemeChoice("light"), false);
+  assert.equal(await signedOut.resolveUserTheme(), "dark");
+  assert.equal(anonymous.items.size, 0);
+});
+
+test("manual theme reaches classic navigation before startup and clearing it repairs stale themed links", async () => {
+  const win = browser("viewer");
+  const theme = userTheme(undefined, win);
+  const links = [];
+  const { prepareDashboardTheme } = load("common/theme/classicTheme.ts", {
+    "./userTheme": theme,
+    "./navigationTheme": { themeDashboardLinks: (value) => links.push(value) },
+    "@splunk/splunk-utils/url": { createStaticURL: path => path },
+  });
+  const route = appUrl + "setup?setup=1&tool=ask-ai&theme=light#ask-ai";
+  let url = route;
+  let lookups = 0;
+  const dashboard = (current) => ({
+    DASHBOARD_THEME: current,
+    location: { href: url, replace: to => { url = to; } },
+    requirejs(paths, ready) { lookups++; ready({ getTheme: async () => "light" }); },
+  });
+  theme.saveAppThemeChoice("dark");
+  assert.equal(await prepareDashboardTheme(dashboard("light")), false);
+  assert.equal(url, route.replace("theme=light", "theme=dark"));
+  assert.equal(await prepareDashboardTheme(dashboard("enterpriseDark")), true);
+  assert.equal(lookups, 0);
+  theme.saveAppThemeChoice("splunk");
+  assert.equal(await prepareDashboardTheme(dashboard("dark")), false);
+  assert.equal(url, route);
+  assert.equal(await prepareDashboardTheme(dashboard("light")), true);
+  assert.deepEqual(links, ["dark", "light"]);
+});
+
+test("a theme reload carries only the current user's time controls across one reload on this history entry", () => {
+  const win = browser("viewer");
+  const existing = { state: "unrelated" };
+  let reloads = 0;
+  win.history = { state: existing, replaceState(state) { this.state = state; } };
+  win.location = { reload() { reloads++; } };
+  const { reloadWithTheme, themeReloadSettings, clearThemeReloadSettings } =
+    load("pages/executive_insights/themeReload.ts", { "@/common/config/insightsWorkspaces": storageHelpers(win) }, win);
+  const range = { earliest: "-7d@h", latest: "now", label: "Last 7 days", spanSeconds: 604800 };
+  reloadWithTheme("secure", range, 60);
+  assert.equal(reloads, 1);
+  assert.equal(themeReloadSettings("dc"), undefined);
+  win.$C.USERNAME = "other";
+  assert.equal(themeReloadSettings("secure"), undefined);
+  win.$C.USERNAME = "viewer";
+  assert.deepEqual(themeReloadSettings("secure"), { earliest: "-7d@h", latest: "now", refresh: 60 });
+  const key = Object.keys(win.history.state).find(k => !(k in existing));
+  win.history.state[key].refresh = "1";
+  assert.equal(themeReloadSettings("secure"), undefined);
+  clearThemeReloadSettings("secure");
+  assert.deepEqual(win.history.state, existing);
+  assert.equal(themeReloadSettings("secure"), undefined);
+  assert.equal(win.items.size, 0);
+  win.history.replaceState = () => { throw Error("unavailable"); };
+  reloadWithTheme("secure", range, 60);
+  assert.equal(reloads, 2);
 });

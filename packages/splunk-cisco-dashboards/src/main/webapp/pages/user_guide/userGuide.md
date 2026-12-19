@@ -42,7 +42,7 @@ Browse the current release and recorded historical versions below. The newest re
 - In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. The right-side map adjusts to the available space and moves below the tiles in narrow layouts. If you pan or zoom, resizing the panel keeps your chosen view. On smaller screens the panel can overlap part of the dashboard.
 - Administrators can approve several AI Toolkit connections and choose a default. Use the control below your message to switch models or reasoning levels. Switching connections starts a new chat after confirmation.
 - **Ask AI (Preview)** can suggest where to look based on the names of visible tiles and sections. A workspace summary cannot verify current values or how recently data arrived. Select a cited tile to find it on the dashboard and ask about its SPL. Open a tile’s menu and select **Ask AI about this tile** to start there.
-- The workspace, navigation, Ask AI, setup, and managed dashboards follow your Splunk theme. In the Splunk user menu, choose **Preferences → Global → Theme**, select a theme, and choose **Apply**. Refresh each open app tab, including the current one. The sun or moon in the workspace toolbar shows the active theme and opens these instructions.
+- The app follows your Splunk theme by default. Select the sun or moon in the Insights Workspace toolbar to choose **Light** or **Dark** for this app in this browser. Choose **Follow Splunk** to use your Splunk preference again.
 - Restored the translucent background on **One Cisco Glass** Signal Rail cards when the Splunk navigation bar is opaque. The cards stay solid if you prefer reduced transparency or higher contrast.
 - In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.
 - Ask AI setup is optional. Use the guided connection test during setup or select **Set up Ask AI** from the workspace later. Administrators can review saved connections and access requirements. Select the model name in chat to change the model or reasoning level to switch between approved AI Toolkit presets.
@@ -718,6 +718,15 @@ Map height defaults to **Match workspace** for new view preferences and after a 
 
 Insights Workspaces are reusable, audience-specific views of Searchbase-backed KPIs. A workspace combines header metadata, sections, default tiles, a Signal Rail, map settings, and presentation defaults. Built-in workspaces provide packaged starting points; custom workspaces store customer-specific choices without changing packaged definitions.
 
+### Change the app theme
+
+In the Insights Workspace toolbar, open the sun or moon next to the full screen button. Hover over the icon to see the active theme and where it comes from.
+
+- **Follow Splunk** uses your **Preferences → Global → Theme** setting, including **Default System Theme**. After changing that setting in Splunk, select **Apply** and refresh your open app tabs.
+- **Light** and **Dark** override that setting for your account in this browser across workspaces, navigation, Ask AI, setup and managed dashboards. Other Splunk apps keep their own appearance.
+
+Switching colors reloads the workspace with your current time range and refresh rate. If you have an Ask AI conversation or an unsent question, you can cancel the reload and save your work first. Refresh other open tabs to see the change.
+
 ### Built-in workspaces
 
 | Workspace | Initial focus |
@@ -909,6 +918,7 @@ The definitions do not automatically add tiles or schedule searches. The result 
 | Shared workspace | Metadata, sections, header, map defaults, shared tile layout, shared additions, and Signal Rail membership | `local/insights_workspaces.conf`; visible to every viewer and preserved as local configuration during upgrades |
 | Shared topology | Sites, links, telemetry bindings, map defaults, and shared section titles | `local/customer_topology.conf`; saved through the protected topology endpoint |
 | Account preference | Signal Rail speed, density, and text size | `insights_workspace_preferences.conf` in the signed-in user's Splunk namespace, with browser storage only as a fallback when the endpoint is unavailable |
+| App theme | Light or Dark | Saved for your account in this browser across all workspaces. **Follow Splunk** clears the override. |
 | Browser preference | Personal sections, tile order and count, hidden tiles, private additions, section presentation, chart display, map split and height, search concurrency, appearance, and last workspace | User-scoped browser local storage for the current account, workspace, browser profile, and Splunk Web origin; the last workspace also has a first-party cookie fallback |
 | Current session | Focused section, active tile page, show-all state, and unsaved editor changes | Memory only; reloading the page discards these states |
 

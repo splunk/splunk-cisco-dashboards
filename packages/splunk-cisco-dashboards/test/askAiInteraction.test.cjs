@@ -12,7 +12,7 @@ const { Window } = require("happy-dom");
 // select menu rely on browser layout and are represented by inline DOM here.
 const win = new Window({ url: "http://localhost/en-US/app/test/workspace" });
 after(() => win.happyDOM.close());
-async function render(t, file, overrides, props = {}) {
+async function render(t, file, overrides, props = {}, dependenciesForTest = {}) {
   const globals = { window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT: true };
   for (const name of ["HTMLElement", "HTMLTextAreaElement", "HTMLInputElement", "SVGElement", "Node", "Element",
     "ResizeObserver", "MutationObserver", "IntersectionObserver", "ShadowRoot", "Document", "CSS", "navigator"]) globals[name] = win[name];
@@ -56,12 +56,14 @@ async function render(t, file, overrides, props = {}) {
     ...overrides,
   };
   const Modal = ({ children, open, className }) => open ? h("div", { role: "dialog", className }, children) : null;
+  Modal.Header = ({ title }) => h("h2", null, title);
   Modal.Body = ({ children }) => h("section", null, children);
+  Modal.Footer = ({ children }) => h("footer", null, children);
   const dependencies = {
     "@splunk/react-ui/Modal": Modal,
     "@splunk/react-ui/Select": Select, "@splunk/react-ui/Drawer": dock ? require("@splunk/react-ui/Drawer") : Drawer,
     "@splunk/splunk-utils/search": { addLeadingSearchCommand: (spl) => "search " + spl },
-    "@/common/icons/SuiIcon": { Sparkles: () => null, ArrowUp: () => null, Maximize2: () => null, Minimize2: () => null, Plus: () => null },
+    "@/common/icons/SuiIcon": { Moon: () => null, Sun: () => null, Sparkles: () => null, ArrowUp: () => null, Maximize2: () => null, Minimize2: () => null, Plus: () => null },
     "@/common/components/workspace/workspaceAddHelp": {},
     "@/common/lib/utils": { cn: (...values) => values.join(" ") },
     "@/common/config/insightsWorkspaces": {
@@ -77,6 +79,7 @@ async function render(t, file, overrides, props = {}) {
     "@/common/services/askInvestigation": overrides.investigation ?? { investigationScope: () => undefined },
     "@/common/services/askAiToolkit": service, "../services/askAiToolkit": service,
     "../services/standaloneGateway": { standaloneAccess: overrides.standaloneAccess, configureHostedModel: overrides.configureHostedModel },
+    ...dependenciesForTest,
   };
   const components = new Map();
   function component(name) {
@@ -1300,4 +1303,72 @@ test("a repeated metadata timeout keeps the named connection and avoids a retry 
   assert.match(ui.text(), /fast/);
   assert.doesNotMatch(ui.text(), /Model A/);
   assert.equal(reads, 2);
+});
+
+test("the workspace can warn before a theme reload even when the current chat is closed", async (t) => {
+  const activity = [];
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    askModel: async () => ({ explanation: "Private explanation", search: { title: "Auth", spl: "index=auth" } }),
+  }, { ...workspace, onSessionChange: value => activity.push(value) });
+  await ui.click("Ask AI");
+  assert.deepEqual(activity, [false]);
+  const type = value => act(async () => {
+    const box = ui.get('textarea:not([aria-hidden="true"])');
+    Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value").set.call(box, value);
+    box.dispatchEvent(new win.Event("input", { bubbles: true }));
+  });
+  await type("Unsent question");
+  assert.deepEqual(activity, [false, true]);
+  await type("");
+  assert.equal(activity.at(-1), false);
+  await ui.click("Draft SPL for failed logins by hour");
+  assert.equal(activity.at(-1), true);
+  await ui.click("Ask AI");
+  assert.equal(ui.button("Ask AI").getAttribute("aria-expanded"), "false");
+  assert.equal(activity.at(-1), true);
+  await ui.click("Ask AI");
+  await ui.click("New chat");
+  await ui.click("Clear conversation");
+  assert.deepEqual(activity, [false, true, false, true, false]);
+});
+
+test("returning to Splunk waits for the preference and protects a question started during the lookup", async (t) => {
+  let resolve;
+  const writes = [];
+  let reloads = 0;
+  const ui = await render(t, "../../pages/executive_insights/WorkspaceThemeMenu", {}, {
+    assistantActive: false, reload: () => { reloads++; }, onError: assert.fail,
+  }, {
+    "@splunk/react-ui/Dropdown": ({ toggle, children }) => h("div", null, toggle, children),
+    "@/common/theme/AppThemeProvider": { useAppThemeControls: () => ({ colorScheme: "dark" }) },
+    "@/common/theme/userTheme": {
+      readAppThemeChoice: () => writes.at(-1) ?? "splunk",
+      resolveSplunkTheme: () => new Promise(done => { resolve = done; }),
+      saveAppThemeChoice(value) { writes.push(value); return true; },
+    },
+  });
+  const choose = (label) => act(async () => {
+    const items = ui.get('[role="menu"]').querySelectorAll('[role="menuitemradio"]');
+    Array.from(items).find(item => item.textContent.trim().startsWith(label)).click();
+  });
+  await choose("Dark");
+  assert.deepEqual(writes, ["dark"]);
+  assert.equal(reloads, 0, "pinning the current color should not reload");
+  assert.match(ui.get('[role="status"]').textContent, /set to dark/);
+  const follow = () => choose("Follow Splunk");
+  await follow();
+  assert.match(ui.get('[role="status"]').textContent, /Checking your Splunk theme/);
+  await ui.mount({ assistantActive: true });
+  await act(async () => resolve("light"));
+  assert.match(ui.get('[role="dialog"]').textContent, /clears your Ask AI conversation/);
+  await ui.click("Cancel");
+  assert.equal(ui.get('[role="dialog"]'), null);
+  assert.deepEqual(writes, ["dark"]);
+  assert.equal(reloads, 0);
+  await follow();
+  await act(async () => resolve("light"));
+  await ui.click("Reload workspace");
+  assert.deepEqual(writes, ["dark", "splunk"]);
+  assert.equal(reloads, 1);
 });
