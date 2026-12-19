@@ -245,7 +245,7 @@ export default function Assistant({
         setHistory(false);
         layout.setExpanded(expanded);
     };
-    return <Frame data-ai-compact={layout.width < 400} data-ai-small={layout.width < 316}>
+    return <Frame className="scd-ask-ai" data-ai-compact={layout.width < 400} data-ai-small={layout.width < 316}>
         <Header headingRef={headingRef} layout={{ ...layout, setExpanded: adjustLayout }} close={close} busy={actions.busy} loading={loading}
             newChat={() => { if (turn || typing) {setOverlay({ kind: 'new' });} else {clear();} }}
             configure={settings.writable ? () => setOverlay({ kind: 'setup' }) : undefined}

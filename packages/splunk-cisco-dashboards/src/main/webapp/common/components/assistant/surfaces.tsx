@@ -55,17 +55,8 @@ const surface = css`
     & svg { flex-shrink: 0; }
     & :focus-visible { outline-color: var(--ai-link); }
 
-    /* Splunk's page reset inherits the parent foreground on anchors. */
-    :is(#scan-root, .scd-insights-layer-content) & a:not([data-tone="primary"]),
-    &:is(#scan-root, .scd-insights-layer-content) a:not([data-tone="primary"]) {
-        color: var(--ai-link);
-    }
-    :is(#scan-root, .scd-insights-layer-content) & a:hover,
-    &:is(#scan-root, .scd-insights-layer-content) a:hover { text-decoration: underline; }
-    :is(#scan-root, .scd-insights-layer-content) & a[data-tone="primary"],
-    &:is(#scan-root, .scd-insights-layer-content) a[data-tone="primary"] {
-        color: var(--ai-on-primary);
-    }
+    & a:not([data-tone="primary"]) { color: var(--ai-link); }
+    & a:hover { text-decoration: underline; }
     @media (forced-colors: active) {
         & :focus-visible { outline: 2px solid Highlight; }
         & [aria-pressed="true"], & [aria-checked="true"] { outline: 2px solid Highlight; }
@@ -115,15 +106,18 @@ export const Action = styled(Button)`
         margin: 0;
         max-width: 100%;
     }
-    &&:not(:hover, :active, :disabled, [aria-disabled="true"]) {
+    &&:not([data-tone]):not(:hover):not(:active):not(:disabled):not([aria-disabled="true"]) {
         color: var(--ai-text);
         border-color: var(--ai-edge);
         background: transparent;
     }
-    &&[data-tone="primary"]:not(:hover, :active, :disabled, [aria-disabled="true"]) {
+    &&[data-tone="primary"]:not(:disabled):not([aria-disabled="true"]) {
         color: var(--ai-on-primary);
         border-color: var(--ai-primary);
         background: var(--ai-primary);
+    }
+    &&[data-tone="primary"]:hover {
+        text-decoration: underline;
     }
     &&[data-tone="soft"] {
         min-height: 32px;
@@ -253,7 +247,7 @@ export function Dialog({ title, width, close, busy, children }: {
             heading.current?.focus();
         }
     }, [title]);
-    return <DialogSurface open className="scd-insights-layer-content" aria-modal="true" aria-labelledby={id}
+    return <DialogSurface open className="scd-insights-layer-content scd-ask-ai" aria-modal="true" aria-labelledby={id}
         aria-describedby={undefined} style={{ width }} returnFocus={origin} divider="none"
         closeOnClickAway={false} onRequestClose={close}>
         <DialogHeader>

@@ -1222,3 +1222,19 @@ test("administrators can dismiss the guided connection probe without saving, the
   assert.ok(ui.button("Model and reasoning"));
   assert.ok(win.document.activeElement === ui.get('textarea:not([aria-hidden="true"])'), win.document.activeElement?.tagName);
 });
+
+test("draft suggestions follow the actual count alias past a filtered sample", async t => {
+  const sample = pinned.panels[0].spl + " as total_auths, count(eval(log_type=\"Failed_Attempts\")) as failed_auths by NetworkDeviceName"
+    + " | eval fail_rate=100*failed_auths/total_auths | where failed_auths>0 AND total_auths>=100";
+  let revision = false;
+  const ui = await render(t, "AskAi", {withDock: true, askModel: async () => {
+    const spl = sample + (revision ? " | sort -fail_rate" : " | sort -failed_auths");
+    revision = true;
+    return {search: {title: "Login attempts", spl}, explanation: "Counts and percentage by device."};
+  }}, {...pinned, tileRequest: { id: "ise", trigger: null }});
+  await ui.click("Which ISE devices had the most failed logins?");
+  assert.doesNotMatch(ui.text(), /Why include total attempts/);
+  await ui.click("Rank them by failure rate instead.");
+  assert.doesNotMatch(ui.text(), /Why include total attempts/);
+  assert.equal(ui.button("Rank them by failure rate instead."), undefined);
+});

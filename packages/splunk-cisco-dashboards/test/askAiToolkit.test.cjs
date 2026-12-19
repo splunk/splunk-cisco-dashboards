@@ -1186,6 +1186,9 @@ test("model requests prioritize the active draft after a clarification, includin
   await api.askModel("Include the error rate too.",[],toolkit,history,signal(),undefined,{workspace:"Operations",activeDraftSpl});
   await api.askModel("Rank them by failure rate instead.",[],toolkit,history,signal(),undefined,{workspace:"Operations",activeDraftSpl});
   assert.match(prompts[0],/full denominator/);
+  assert.match(prompts[0],/same sort command and the same row limit/);
+  assert.doesNotMatch(prompts[1],/Adding a rate adds a column only/);
+  assert.match(prompts[1],/requested rate before rounding/);
   assert.match(prompts[1],/unrounded value/);
   assert.match(prompts[1],/Revise lastDraft/);
 });

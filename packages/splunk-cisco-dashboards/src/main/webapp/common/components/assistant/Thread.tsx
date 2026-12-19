@@ -18,6 +18,7 @@ import type { SearchbaseRecord } from '@/common/services/searchbaseCatalogue';
 import AskAiIcon from '@/common/components/AskAiIcon';
 import { SplSyntax } from '@/common/components/SplSyntax';
 import { CardAction, IconAction, Row, Stack, TextAction } from './surfaces';
+import { stages } from './pipeline';
 import { currentDraftSpl, describeTurn, shortTitle, type ChatTurn } from './conversation';
 import { type DraftActions, InvestigationInfo } from './Draft';
 
@@ -125,17 +126,23 @@ export function Starters({ panel, hasTiles, disabled, ask }: {
 // always sees the full question that will be sent, including any threshold.
 export function nextQuestion(turn: ChatTurn, draft: ChatTurn) {
     const spl = currentDraftSpl(draft) ?? '';
-    const terms = spl.replace(/_/g, ' ');
-    if (!/\bfail(?:ed|ures?)\b/i.test(terms)) {return undefined;}
-    const rate = /\b(?:failure|failed|fail)?(?:rate|pct|percentage)\b/i.test(terms);
-    const attempts = /\b(?:total)?attempts\b/i.test(terms);
-    const minimum = /\bwhere\b[^|]*\b(?:total)?attempts\s*>=?/i.test(terms);
-    if (!rate && /\bstats\b/i.test(spl)) {return 'Include the failure rate too.';}
-    if (rate && attempts && !minimum) {
+    const parts = stages(spl);
+    const stats = parts.find(part => /^\|\s*stats\b/i.test(part));
+    if (!stats || !/\bfail(?:ed|ures?)\b/i.test(spl.replace(/_/g, ' '))) {return undefined;}
+    // A quoted value like "Failed_Attempts" is not a denominator. Follow
+    // the actual count alias (e.g. total_auths) through subsequent commands.
+    const attempts = stats.match(/\bcount\s+as\s+([a-z_]\w*)\b/i)?.[1];
+    const rate = parts.map(part => part.match(/^\|\s*eval\s+(\w*(?:rate|pct|percentage))\s*=/i)?.[1]).find(Boolean);
+    if (!rate) {return 'Include the failure rate too.';}
+    if (!attempts) {return undefined;}
+    const minimum = parts.some(part => /^\|\s*(?:where|search)\s/i.test(part)
+        && new RegExp(`\\b${attempts}\\s*>=?\\s*\\d`, 'i').test(part));
+    if (!minimum) {
         if (!turn.relatedDraftId) {return 'Why include total attempts?';}
-        if (/device/i.test(spl)) {return 'Only include devices with at least 100 attempts.';}
+        if (/device/i.test(stats)) {return 'Only include devices with at least 100 attempts.';}
+    } else if (!parts.some(part => /^\|\s*sort\s/i.test(part) && new RegExp(`\\b${rate}\\b`, 'i').test(part))) {
+        return 'Rank them by failure rate instead.';
     }
-    if (rate && minimum && !/\bsort\b[^|]*\b(?:failure|failed|fail)?(?:rate|pct|percentage)\b/i.test(terms)) {return 'Rank them by failure rate instead.';}
     return undefined;
 }
 

@@ -430,7 +430,7 @@ body.scd-overview-active .panel-body,
   font-family: inherit;
 }
 
-:is(#scan-root, .scd-insights-layer-content, [data-workspace-modal-portal="document"]) a {
+:is(#scan-root, .scd-insights-layer-content, [data-workspace-modal-portal="document"]) a:where(:not(.scd-ask-ai a)) {
   text-decoration: none;
   color: inherit;
 }
