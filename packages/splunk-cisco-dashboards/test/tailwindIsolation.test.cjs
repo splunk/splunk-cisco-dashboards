@@ -54,3 +54,33 @@ test('the right-side map and independently scrolling metrics share one compiled 
         assert.ok(layout[part].query === layout.split.query, part);
     }
 });
+
+test('the workspace toolbar reserves room for its title and moves secondary controls into the menu in order', async () => {
+    const compiled = await stylesheet;
+    const breakpoints = {};
+    let brand;
+    compiled.root.walkRules(rule => {
+        if (rule.selector.includes('.scd-workspace-brand')) {
+            rule.walkDecls('flex-basis', decl => { brand = decl.value; });
+        }
+        const option = rule.selector.match(/\.scd-header-(map-layout|refresh-rate|app-version)/);
+        if (!option) return;
+        rule.walkDecls('display', decl => {
+            if (decl.value !== 'none') return;
+            assert.equal(rule.parent.name, 'container');
+            const query = rule.parent.params.match(/^workspace-content\s*\(width\s*<\s*(\d+)px\)/);
+            assert.ok(query, rule.parent.params);
+            breakpoints[option[1]] = Number(query[1]);
+        });
+    });
+    assert.match(brand, /min\(100%,\s*\d+px\)/);
+    assert.ok(breakpoints['map-layout'] > breakpoints['refresh-rate']);
+    assert.ok(breakpoints['refresh-rate'] > breakpoints['app-version']);
+    const source = fs.readFileSync(path.resolve(__dirname, '../src/main/webapp/pages/executive_insights/index.tsx'), 'utf8');
+    const header = source.slice(source.indexOf('<header className="scd-c3-toolbar'), source.indexOf('</header>'));
+    assert.match(header, /<header[^>]*\bflex-wrap\b/);
+    const menu = header.slice(header.indexOf('label="Dashboard actions"'));
+    for (const action of ['MAP_LAYOUT_OPTIONS.map', 'AUTO_REFRESH_OPTIONS.map', 'App details and upgrades']) {
+        assert.ok(menu.includes(action), action);
+    }
+});

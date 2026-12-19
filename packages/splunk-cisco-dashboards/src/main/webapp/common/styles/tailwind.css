@@ -288,17 +288,34 @@ body.scd-overview-active .panel-body,
   }
 }
 
-/* Preserve the page title and primary time/refresh actions before secondary
- * layout controls at narrower desktop widths. Every hidden option remains
- * available from the dashboard actions menu. */
-@container workspace-content (width < 1160px) {
-  #scan-root .scd-header-map-layout,
+/* Let the action group move below the brand instead of reducing the
+ * workspace name to a few letters when the assistant is expanded. */
+#scan-root .scd-workspace-brand {
+  container: workspace-brand / inline-size;
+  flex-basis: min(100%, 448px);
+}
+
+@container workspace-brand (width < 536px) {
+  #scan-root .scd-c3-toolbar h1 {
+    font-size: 18px;
+  }
+}
+
+/* Return space to the title as the workspace narrows. Each secondary
+ * control remains available in Dashboard actions. */
+@container workspace-content (width < 1340px) {
+  #scan-root .scd-header-map-layout {
+    display: none;
+  }
+}
+
+@container workspace-content (width < 1200px) {
   #scan-root .scd-header-refresh-rate {
     display: none;
   }
 }
 
-@container workspace-content (width < 840px) {
+@container workspace-content (width < 1024px) {
   #scan-root .scd-header-app-version {
     display: none;
   }

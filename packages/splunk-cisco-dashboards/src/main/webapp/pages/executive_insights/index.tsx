@@ -236,7 +236,7 @@ const concurrencyDescriptions = new Map([[1, "Lowest stack pressure"], [4, "Fast
 
 const APP_NAME = "splunk-cisco-dashboards";
 const WORKSPACE_MENU_WIDTH_PX = 280;
-const HEADER_REFRESH_RATE_WIDTH_PX = 140;
+const HEADER_REFRESH_RATE_WIDTH_PX = 172;
 
 // Default subtitle shown beneath the workspace title when no per-user
 // override is set in localStorage. Operators can change the visible
@@ -5292,7 +5292,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         scale={0.5}
       />
       {/* Header */}
-      <header className="scd-c3-toolbar h-14 flex-shrink-0  sui-bg-transparent border-0 flex items-center justify-between shadow-none backdrop-filter-none">
+      <header className="scd-c3-toolbar min-h-14 flex-shrink-0 sui-bg-transparent border-0 flex flex-wrap gap-y-1 items-center justify-between shadow-none backdrop-filter-none">
         {/*
          * The branding cluster (logo + title/subtitle + edit
          * pencil) is the hover-trigger group. The pencil sits
@@ -5309,7 +5309,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
          * accidentally fire the same reveal.
          */}
         <div
-          className="grid min-w-0 flex-1 items-center pr-3 group/branding"
+          className="scd-workspace-brand grid min-w-0 flex-1 items-center pr-3 group/branding"
           style={{ gridTemplateColumns: "max-content minmax(0, 1fr)", columnGap: 12 }}
         >
           <div className="w-9 h-9 sui-bg-notification-info rounded-lg flex items-center justify-center sui-color-active overflow-hidden p-1 flex-shrink-0"
@@ -5327,6 +5327,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 level={1}
                 variant="title1"
                 data-sui-heading-variant="title1"
+                title={effectiveTitle}
                 className="truncate"
               >
                 {effectiveTitle}
@@ -5395,7 +5396,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
         </div>
 
         <div
-          className="flex flex-shrink-0 items-center"
+          className="ml-auto flex max-w-full flex-shrink-0 flex-wrap items-center justify-end gap-y-1"
           style={{ columnGap: spacingXSmall }}
         >
           <div className="scd-header-map-layout">
