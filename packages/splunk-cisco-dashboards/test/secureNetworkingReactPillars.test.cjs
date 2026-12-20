@@ -5,6 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const babel = require("@babel/core");
+const { studioViewsByCenter } = require("../src/main/webapp/pages/command_center/definitions.cjs");
 
 const packageRoot = path.resolve(__dirname, "..");
 const readSource = (relativePath) =>
@@ -489,7 +490,7 @@ assert.match(navSource, /href="secure_networking_pillars"/);
 assert.deepEqual(
   Array.from(
     navSource.matchAll(
-      /<collection label="(?:Zero Trust Access|Secure Infrastructure|Scalable Network Segmentation|Hybrid Mesh Firewalling|Agentic Ops)" icon="([^"]+)"/g,
+      /<view name="command_center_[a-z]+" label="(?:Zero Trust Access|Secure Infrastructure|Scalable Network Segmentation|Hybrid Mesh Firewalling|Agentic Ops)" icon="([^"]+)"/g,
     ),
     (match) => match[1],
   ),
@@ -585,14 +586,17 @@ const contrastRatio = (foreground, background) => {
 };
 
 const pillarNavSource = navSource.split('<collection label="More"')[0];
-const pillarViewNames = Array.from(
-  pillarNavSource.matchAll(/dashboard_manager#\/([^"?]+)/g),
+assert.doesNotMatch(pillarNavSource, /<collection\b|dashboard_manager#\//);
+const centerNames = Array.from(
+  pillarNavSource.matchAll(/<view name="(command_center_[a-z]+)"/g),
   (match) => match[1],
 );
+assert.deepEqual(centerNames, Object.keys(studioViewsByCenter));
+const pillarViewNames = centerNames.flatMap((name) => studioViewsByCenter[name]);
 assert.equal(
-  pillarViewNames.length,
+  new Set(pillarViewNames).size,
   20,
-  "The Secure Networking collections must include the 20 Studio dashboards",
+  "The Secure Networking Command Centers must cover all 20 Studio dashboards",
 );
 let pillarVisibleTrendCount = 0;
 for (const viewName of pillarViewNames) {
@@ -789,9 +793,8 @@ assert.match(
   /^`index_security`/,
   "the chainable Isovalent parent must retain the standard security index macro",
 );
-assert.match(
-  navSource,
-  /<collection label="Secure Infrastructure"[\s\S]*?sn_secure_infrastructure_status[\s\S]*?sn_data_center_operations[\s\S]*?sn_hmf_sdwan_network_health/,
+assert.ok(
+  studioViewsByCenter.command_center_infrastructure.includes("sn_data_center_operations"),
   "Secure Data Center Operations must sit in the Secure Infrastructure journey",
 );
 assert.doesNotMatch(

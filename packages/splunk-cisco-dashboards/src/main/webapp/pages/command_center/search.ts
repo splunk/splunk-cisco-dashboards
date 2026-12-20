@@ -1,0 +1,186 @@
+/** Search only the mounted section or the requested detail, in the viewer's context. */
+import { useEffect, useMemo, useState } from 'react';
+
+import {
+    getSearchbaseCatalogue,
+    type SearchbaseRecord,
+} from '@/common/services/searchbaseCatalogue';
+import {
+    classifySearchDispatchError,
+    DEFAULT_DISPATCH_PRIORITY,
+    getSearchAppContext,
+    INTERACTIVE_DRILLDOWN_PRIORITY,
+    runSearch,
+} from '@/common/services/splunkSearchService';
+
+import type { CenterPanel } from './catalog';
+
+type Source = Pick<CenterPanel, 'id' | 'searchId' | 'spl'>;
+type Range = { earliest: string; latest: string };
+export type CenterRow = Record<string, unknown>;
+
+export interface CenterSearchState {
+    record: SearchbaseRecord | null;
+    spl: string;
+    app: string;
+    rows: CenterRow[];
+    rowLimitReached: boolean;
+    loading: boolean;
+    error: string | null;
+}
+
+type Results = Record<string, CenterSearchState>;
+const ROW_LIMIT = 1000;
+const pending = (): CenterSearchState => ({
+    record: null,
+    spl: '',
+    app: getSearchAppContext(),
+    rows: [],
+    rowLimitReached: false,
+    loading: true,
+    error: null,
+});
+
+// Some packaged searches supply explanatory rows for Studio when the dataset
+// is empty. A measured zero, including a zero failure rate, is still valid.
+const emptyLabels = new Set([
+    'No data', 'No telemetry', 'No XDR telemetry', 'No score telemetry',
+    'No denied or fraud MFA events', 'No denied access events', 'No VPN failure events',
+    'No observations in selected scope / time', 'No reporting devices', 'No tagged endpoints',
+    'No tagged authentication activity', 'No non-default SGT activity', 'No observed bindings',
+    'No attributed zero-coverage sites', 'No external destination traffic', 'No file artifacts',
+    'No blocked decisions', 'No active incidents',
+]);
+
+const panelRows = (rows: CenterRow[]): CenterRow[] => {
+    // Studio's appendpipe fallbacks emit either one row or two sparkline points.
+    if (rows.length > 2 || rows.length === 0) { return rows; }
+    const emptyCount = (row: CenterRow) =>
+        ['_empty', '_source_count', '_rows', 'dashboard_shape_count'].some((field) =>
+            row[field] === 0 || row[field] === '0'
+        );
+    if (rows.every(emptyCount)) { return []; }
+    const noDataMessage = /^No (?:matching .*telemetry|qualifying observations\.|Meraki access-point telemetry was found|blocked flows were found)/;
+    const placeholder = rows.length === 1 && [...Object.keys(rows[0]), ...Object.values(rows[0])]
+        .some((value) => typeof value === 'string' && (emptyLabels.has(value) || noDataMessage.test(value)));
+    return placeholder ? [] : rows;
+};
+
+const failureMessage = (error: unknown): string => {
+    const { httpStatus, reason } = classifySearchDispatchError(error);
+    if (httpStatus === 401 || httpStatus === 403) {
+        return 'Check your Splunk session and search permissions.';
+    }
+    if (reason === 'capacity_limited') {
+        return 'Splunk has reached its concurrent search limit. Refresh when capacity is available.';
+    }
+    return 'Splunk could not complete this search. Open in Search to inspect it.';
+};
+
+const useSearches = (
+    sources: readonly Source[],
+    { earliest, latest }: Range,
+    refreshToken: number,
+    drilldown: boolean
+): Results => {
+    // Two tabs can reuse a Studio data source ID. Tie results to this exact
+    // request so even the render before the effect cleanup cannot show stale rows.
+    const request = useMemo(() => ({
+        sources, earliest, latest, refreshToken, drilldown,
+        initial: Object.fromEntries(sources.map(({ id }) => [id, pending()])),
+    }), [sources, earliest, latest, refreshToken, drilldown]);
+    const [state, setState] = useState({ request, results: request.initial });
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const { signal } = controller;
+        const publish = (id: string, result: CenterSearchState) => {
+            if (!signal.aborted) {
+                setState((previous) => ({
+                    request,
+                    results: {
+                        ...(previous.request === request ? previous.results : request.initial),
+                        [id]: result,
+                    },
+                }));
+            }
+        };
+        // Searchbase caches the current-app catalogue and retries failed loads.
+        // Inline Runtime Security chains do not depend on its availability.
+        const catalogue = request.sources.some((source) => source.searchId)
+            ? getSearchbaseCatalogue({ includeHidden: true }).catch(() => null)
+            : null;
+
+        const load = async ({ id, searchId, spl: pipeline }: Source) => {
+            const entries = searchId ? await catalogue : null;
+            if (signal.aborted) { return; }
+            // Studio references are stanza IDs. Only configured drilldowns may
+            // carry a legacy search name, and an exact ID always takes priority.
+            const record = entries?.find((item) => item.id === searchId)
+                ?? (request.drilldown ? entries?.find((item) => item.searchName === searchId) : null)
+                ?? null;
+            const spl = (searchId ? record?.search : pipeline)?.trim() || '';
+            const app = record?.dispatchContext || getSearchAppContext();
+            const panel = { ...pending(), record, spl, app };
+            if (!spl) {
+                const error = searchId && !entries
+                    ? 'Could not load Searchbase. Refresh to try again.'
+                    : 'This search is unavailable. Check the search definition and permissions.';
+                publish(id, { ...panel, loading: false, error });
+                return;
+            }
+            publish(id, panel);
+            try {
+                // The app dispatcher shares identical in-flight queries, bounds
+                // concurrency and releases queued jobs when the section changes.
+                const response = await runSearch({
+                    spl, appContext: app, earliestTime: request.earliest, latestTime: request.latest,
+                    signal, count: ROW_LIMIT, tag: `command-center:${record?.id || id}`,
+                    dispatchPriority: request.drilldown ? INTERACTIVE_DRILLDOWN_PRIORITY : DEFAULT_DISPATCH_PRIORITY,
+                });
+                const rows = response.results as CenterRow[];
+                publish(id, {
+                    ...panel,
+                    rows: panelRows(rows),
+                    rowLimitReached: rows.length >= ROW_LIMIT,
+                    loading: false,
+                    error: response.cachedFailure ? 'This search failed earlier. Reload the page to retry.' : null,
+                });
+            } catch (error) {
+                publish(id, { ...panel, loading: false, error: failureMessage(error) });
+            }
+        };
+        request.sources.forEach((source) => { void load(source); });
+        return () => controller.abort();
+    }, [request]);
+    return state.request === request ? state.results : request.initial;
+};
+
+export const useCommandCenterSearch = (
+    panels: readonly CenterPanel[], range: Range, refreshToken: number,
+    panel?: CenterPanel, detail?: string,
+): Results => {
+    // Retain the section's results when drilling in. A bookmarked investigation
+    // or a time change inside one only needs the visible search.
+    const { earliest, latest } = range;
+    const scope = useMemo(() => ({ panels, earliest, latest, refreshToken }),
+        [panels, earliest, latest, refreshToken]);
+    const [mounted, setMounted] = useState<typeof scope>();
+    const overview = !panel && !detail;
+    useEffect(() => {
+        if (overview) {setMounted(scope);}
+    }, [overview, scope]);
+    const active = overview || mounted === scope;
+    const sources = useMemo(() => {
+        if (active) {return panels;}
+        return panel && !detail ? [panel] : [];
+    }, [active, panels, panel, detail]);
+    return useSearches(sources, range, refreshToken, false);
+};
+
+export const useCenterDrilldown = (
+    searchId: string | undefined, range: Range, refreshToken: number
+): CenterSearchState | null => {
+    const detail = useMemo(() => searchId ? [{ id: 'detail', searchId }] : [], [searchId]);
+    return useSearches(detail, range, refreshToken, true).detail ?? null;
+};

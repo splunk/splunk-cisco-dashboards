@@ -6,6 +6,7 @@ const { merge: webpackMerge } = require('webpack-merge');
 const baseConfig = require('@splunk/webpack-configs').default;
 const CopyPlugin = require('copy-webpack-plugin');
 const MinimizerPlugin = require('minimizer-webpack-plugin');
+const { readCommandCenters, commandCenterFiles } = require('./src/main/webapp/pages/command_center/definitions.cjs');
 
 /**
  * Inject the app version from the repo-root VERSION file and a unique build
@@ -206,6 +207,7 @@ const commonConfig = webpackMerge(baseConfig, {
             webappRoot,
             'pages/workspace_insights/render.tsx'
         ),
+        command_center: path.join(webappRoot, 'pages/command_center/render.tsx'),
         health_monitoring: path.join(
             webappRoot,
             'pages/health_monitoring/render.tsx'
@@ -355,6 +357,10 @@ const commonConfig = webpackMerge(baseConfig, {
         new webpack.DefinePlugin({
             'process.env.APP_BUILD': JSON.stringify(APP_BUILD),
             'process.env.APP_VERSION': JSON.stringify(APP_VERSION),
+            PACKAGED_COMMAND_CENTERS: webpack.DefinePlugin.runtimeValue(
+                readCommandCenters,
+                { fileDependencies: commandCenterFiles }
+            ),
             __PACKAGED_OVERVIEW_DEFINITIONS__: webpack.DefinePlugin.runtimeValue(
                 readPackagedOverviewDefinitions,
                 { fileDependencies: [packagedSearchbasePath] }

@@ -93,9 +93,18 @@ assert.match(deniedFlowStanza[1], /span=5m/);
 assert.match(deniedFlowStanza[1], /This tile always reports the latest hour/);
 
 const nav = read("src/main/resources/splunk/default/data/ui/nav/default.xml");
-assert.match(
-  nav,
-  /<collection label="Secure Infrastructure"[\s\S]*?dashboard_manager#\/sn_secure_infrastructure_status[\s\S]*?dashboard_manager#\/sn_data_center_operations[\s\S]*?dashboard_manager#\/sn_hmf_sdwan_network_health/,
+assert.match(nav, /<view name="command_center_infrastructure" label="Secure Infrastructure"/);
+const { studioViewsByCenter } = require("../src/main/webapp/pages/command_center/definitions.cjs");
+assert.deepEqual(
+  studioViewsByCenter.command_center_infrastructure,
+  [
+    "sn_secure_infrastructure_posture",
+    "sn_secure_infrastructure_status",
+    "sn_data_center_operations",
+    "dc_networking_operations",
+    "sn_hmf_sdwan_network_health",
+    "sn_network_service_investigations",
+  ],
 );
 assert.ok(
   fs.existsSync(

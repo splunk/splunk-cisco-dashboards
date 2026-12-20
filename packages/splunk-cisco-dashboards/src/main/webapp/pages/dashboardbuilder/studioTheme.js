@@ -144,3 +144,28 @@ export function recordStudioSave(previous, definition, label, description) {
     description,
   };
 }
+
+// A Command Center carries the time selection into the original Studio view.
+// It must never become the saved default just because someone opened that link.
+export function withCommandCenterTime(presentation, params) {
+  const { definition, authoredDefinition } = presentation;
+  const entry = Object.entries(definition?.inputs ?? {}).find(([, input]) => input.options?.token === "time_tok");
+  const earliest = params.get("form.time_tok.earliest");
+  const latest = params.get("form.time_tok.latest");
+  const safeTime = (value) => value && /^[a-z0-9@._:+\-*/ ]{1,128}$/i.test(value);
+  if (!entry || !safeTime(earliest) || !safeTime(latest)) {return presentation;}
+  const [id, input] = entry;
+  const initial = [earliest, latest, "auto"].join(",");
+  const withRange = (source, defaultValue) => {
+    const current = source.inputs[id];
+    const updated = { ...current, options: { ...current.options, defaultValue } };
+    return { ...source, inputs: { ...source.inputs, [id]: updated } };
+  };
+  return {
+    definition: withRange(definition, initial),
+    authoredDefinition: (edited) => authoredDefinition(
+      edited?.inputs?.[id]?.options?.defaultValue === initial
+        ? withRange(edited, input.options.defaultValue) : edited,
+    ),
+  };
+}

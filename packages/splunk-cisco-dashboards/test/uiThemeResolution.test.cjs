@@ -96,7 +96,7 @@ test("the app's Simple XML wrappers and native Visual Labs example inherit Splun
 
 const app = "splunk-cisco-dashboards";
 const view = "sn_zta_posture";
-const { createStudioPresentation, recordStudioSave } = load("pages/dashboardbuilder/studioTheme.js", {
+const { createStudioPresentation, recordStudioSave, withCommandCenterTime } = load("pages/dashboardbuilder/studioTheme.js", {
   "lodash-es": { isEqual: require("node:util").isDeepStrictEqual },
   "@/common/config/managedStudioViews": load("common/config/managedStudioViews.js", {
     "../lib/constants": { INSIGHTS_APP_ID: app },
@@ -423,4 +423,32 @@ test("a theme reload carries only the current user's time controls across one re
   win.history.replaceState = () => { throw Error("unavailable"); };
   reloadWithTheme("secure", range, 60);
   assert.equal(reloads, 2);
+});
+
+test("the Command Center time range is transient on all 20 original Studio dashboards", () => {
+  const { studioViewsByCenter } = require("../src/main/webapp/pages/command_center/definitions.cjs");
+  const names = Object.values(studioViewsByCenter).flat();
+  assert.equal(names.length, 20);
+  const params = new URLSearchParams({ "form.time_tok.earliest": "-4h@h", "form.time_tok.latest": "now" });
+  for (const name of names) {
+    const xml = fs.readFileSync(path.join(views, name + ".xml"), "utf8");
+    const source = JSON.parse(xml.match(/<!\[CDATA\[([\s\S]*?)\]\]>/)[1]);
+    const snapshot = structuredClone(source);
+    const key = Object.keys(source.inputs).find(id => source.inputs[id].options?.token === "time_tok");
+    assert.ok(key, name);
+    for (const theme of ["light", "dark"]) {
+      const base = createStudioPresentation(source, theme, name, app);
+      const { definition, authoredDefinition } = withCommandCenterTime(base, params);
+      assert.equal(definition.inputs[key].options.defaultValue, "-4h@h,now,auto", name);
+      assert.deepEqual(authoredDefinition(structuredClone(definition)), snapshot);
+      const edited = structuredClone(definition);
+      edited.inputs[key].options.defaultValue = "-15m,now,auto";
+      assert.equal(authoredDefinition(edited).inputs[key].options.defaultValue, "-15m,now,auto");
+      assert.deepEqual(source, snapshot);
+      const invalid = new URLSearchParams(params);
+      invalid.set("form.time_tok.earliest", "0,now | stats count");
+      assert.equal(withCommandCenterTime(base, invalid), base);
+      assert.equal(withCommandCenterTime(base, new URLSearchParams()), base);
+    }
+  }
 });

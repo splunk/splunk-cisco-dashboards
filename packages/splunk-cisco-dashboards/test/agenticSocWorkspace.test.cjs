@@ -120,6 +120,8 @@ for (const iconName of [
 ]) {
   assert.match(executiveInsights, new RegExp(`\\b${iconName}\\b`));
 }
+const timeControl = read("src/main/webapp/common/components/TimeRangeControl.tsx");
+assert.match(executiveInsights, /<TimeRangeControl range=\{timeRange\}/);
 for (const expectedTimeRange of [
   "Last 4 hours",
   "Last 24 hours",
@@ -127,19 +129,19 @@ for (const expectedTimeRange of [
   "Last 7 days",
   "Last 30 days",
 ]) {
-  assert.match(executiveInsights, new RegExp(expectedTimeRange));
+  assert.match(timeControl, new RegExp(expectedTimeRange));
 }
 assert.doesNotMatch(
-  executiveInsights,
+  timeControl,
   /label: "Last 90 days"/,
   "The quick selector must reserve its compact layout for the approved ranges",
 );
-assert.match(executiveInsights, /@splunk\/react-time-range\/Dropdown/);
-assert.match(executiveInsights, /<TimeRangeDropdown/);
-assert.match(executiveInsights, /Today/);
-assert.match(executiveInsights, /presets=\{\[\.\.\.TIME_RANGE_PRESETS\]\}/);
+assert.match(timeControl, /@splunk\/react-time-range\/Dropdown/);
+assert.match(timeControl, /<TimeRangeDropdown/);
+assert.match(timeControl, /Today/);
+assert.match(timeControl, /presets=\{\[\.\.\.TIME_RANGE_PRESETS\]\}/);
 assert.doesNotMatch(
-  executiveInsights,
+  timeControl,
   /scd-time-range-quick|Custom time range mode|type="datetime-local"/,
 );
 

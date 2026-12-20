@@ -131,6 +131,16 @@ export interface WorkspaceSectionMeta {
   iconSrc?: string;
 }
 
+// The section link and its keyboard shortcut must open the same time window.
+// Legacy Manager destinations have their own token and hash contracts.
+export const workspaceSectionHref = (
+  href: string | undefined,
+  { earliest, latest }: { earliest: string; latest: string },
+): string | undefined =>
+  href && /^command_center_[a-z]+$/.test(href)
+    ? `${href}?${new URLSearchParams({ earliest, latest }).toString()}`
+    : href;
+
 export interface WorkspaceAutoDiscoveryConfig {
   stanzaPrefix?: string;
   requiredTag?: string;
@@ -210,36 +220,36 @@ const SECURE_NETWORKING_SECTIONS: readonly WorkspaceSectionMeta[] = [
   {
     id: "zta",
     title: "Zero Trust Access",
-    linkText: "Open Zero Trust Access",
-    href: "dashboard_manager#/sn_zta_posture",
+    linkText: "Open Zero Trust Access Command Center",
+    href: "command_center_zta",
     icon: "fingerprint-nodes",
   },
   {
     id: "secure_infrastructure",
     title: "Secure Infrastructure",
-    linkText: "Open Secure Infrastructure",
-    href: "dashboard_manager#/sn_secure_infrastructure_posture",
+    linkText: "Open Secure Infrastructure Command Center",
+    href: "command_center_infrastructure",
     icon: "server-brackets",
   },
   {
     id: "scalable_network_segmentation",
     title: "Scalable Network Segmentation",
-    linkText: "Open Scalable Network Segmentation",
-    href: "dashboard_manager#/sn_segmentation_readiness",
+    linkText: "Open Scalable Network Segmentation Command Center",
+    href: "command_center_segmentation",
     icon: "globe-division",
   },
   {
     id: "hybrid_mesh_firewalling",
     title: "Hybrid Mesh Firewalling",
-    linkText: "Open Hybrid Mesh Firewalling",
-    href: "dashboard_manager#/sn_hmf_enforcement",
+    linkText: "Open Hybrid Mesh Firewalling Command Center",
+    href: "command_center_firewall",
     icon: "column-arrows-left-right",
   },
   {
     id: "agentic_ops",
     title: "Agentic Ops",
-    linkText: "Open Agentic Ops",
-    href: "dashboard_manager#/sn_agentic_ops_operational_intelligence",
+    linkText: "Open Agentic Ops Command Center",
+    href: "command_center_agentic",
     icon: "robot-face-sparkle",
   },
 ] as const;

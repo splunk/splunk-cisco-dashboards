@@ -93,9 +93,10 @@ const riskTileOptions = definition.visualizations.viz_card_05_singlevalue.option
 assert.equal(riskTileOptions.numberPrecision, 3);
 assert.equal(riskTileOptions.shouldAbbreviateMajorValue, false);
 assert.equal(riskTileOptions.unit, "×");
-assert.match(
-  navigation,
-  /dashboard_manager#\/sn_agentic_ops_secure_networking_assurance">Secure Networking Assurance/,
+assert.match(navigation, /<view name="command_center_agentic" label="Agentic Ops"/);
+const { studioViewsByCenter } = require("../src/main/webapp/pages/command_center/definitions.cjs");
+assert.ok(
+  studioViewsByCenter.command_center_agentic.includes("sn_agentic_ops_secure_networking_assurance"),
 );
 
 assert.match(score, /SNAS = E_base × D_risk/);

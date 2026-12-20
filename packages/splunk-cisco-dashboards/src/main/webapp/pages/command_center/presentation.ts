@@ -1,0 +1,79 @@
+import { formatMetricNumber, toFiniteMetricNumber } from '@/common/lib/metricValueFormat';
+import { PILLAR_CARDS } from '../secure_networking_pillars/config';
+import type { CenterPanel } from './catalog';
+import type { CenterRow } from './search';
+
+export const numeric = (raw: unknown) => typeof raw === 'number' || typeof raw === 'string'
+    ? toFiniteMetricNumber(raw) : null;
+
+export const displayCell = (raw: unknown): string => {
+    if (raw == null || raw === '') {return '—';}
+    return Array.isArray(raw) ? raw.join(', ') : String(raw);
+};
+
+const pillarSignals = Object.values(PILLAR_CARDS).flat();
+
+// Reuse the reviewed thresholds only for the exact search and rollup field.
+// A search without a threshold is informational, including when it returns zero.
+export function headline(panel: CenterPanel, rows: CenterRow[]) {
+    const { metric } = panel;
+    const raw = metric ? rows[rows.length - 1]?.[metric] : undefined;
+    const value = numeric(raw);
+    const rule = pillarSignals.find(card =>
+        card.searchId === panel.searchId && card.headlineField === metric)?.thresholds;
+    let status: 'Healthy' | 'Warning' | 'Critical' | undefined;
+    if (rule && value !== null) {
+        const higher = rule.direction === 'higher-is-better';
+        const good = higher ? value >= rule.healthyMin : value <= rule.healthyMax;
+        const warn = higher ? value >= rule.warningMin : value <= rule.warningMax;
+        if (good) {status = 'Healthy';} else {status = warn ? 'Warning' : 'Critical';}
+    }
+    const suffix = panel.suffix ?? '';
+    const rounded = value === null || panel.precision === undefined ? value : Number(value.toFixed(panel.precision));
+    let label = displayCell(raw);
+    if (rounded !== null) {
+        const displayUnit = suffix.startsWith(' ') ? '' : suffix;
+        label = panel.precision && panel.precision > 2
+            ? rounded.toLocaleString(undefined, { maximumFractionDigits: panel.precision }) + displayUnit
+            : formatMetricNumber(rounded, displayUnit);
+    }
+    let unit = '';
+    if (rounded !== null) {
+        if (suffix.startsWith(' ')) {unit = suffix.trim();}
+        if (metric === 'WindowFailureRatePct') {unit = 'failure rate';}
+        if (metric === 'DataAgeMinutes') {unit = 'minutes';}
+    }
+    return { label, unit, status, exact: value === null ? displayCell(raw) : `${value.toLocaleString()}${suffix}` };
+}
+
+export function resultColumns(rows: CenterRow[], panel?: CenterPanel): string[] {
+    const fields = new Set(rows.flatMap(row => Object.keys(row)));
+    const visible = [...fields].filter(field => field === '_time' || !field.startsWith('_'));
+    const selected = visible.filter(field => panel?.columns?.includes(field));
+    return selected?.length ? selected : visible;
+}
+
+export function timeLabel(raw: unknown) {
+    const value = numeric(raw);
+    const date = new Date(value === null ? String(raw) : value * (value < 1e12 ? 1000 : 1));
+    return Number.isFinite(date.getTime())
+        ? date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : displayCell(raw);
+}
+
+export function chartValues(panel: CenterPanel, rows: CenterRow[]) {
+    const x = panel.x ?? '_time';
+    const candidates = panel.y.length ? panel.y : resultColumns(rows)
+        .filter(field => field !== x && !panel.exclude?.includes(field) && field !== panel.metric);
+    const fields = candidates.filter(field => rows.some(row => numeric(row[field]) !== null));
+    // SPL can produce field names containing dots, brackets, or other path syntax.
+    // Bind chart values by ordinal so Recharts reads only the intended fields.
+    const plotted = fields.slice(0, 8);
+    const ranked = panel.kind === 'bar';
+    const shown = ranked ? rows.slice(0, 8) : rows;
+    const data = shown.map(row => ({
+        category: x === '_time' ? timeLabel(row[x]) : displayCell(row[x]),
+        ...Object.fromEntries(plotted.map((field, i) => [`v${i}`, numeric(row[field])])),
+    }));
+    return { data, fields: plotted, truncated: fields.length > plotted.length || shown.length < rows.length };
+}

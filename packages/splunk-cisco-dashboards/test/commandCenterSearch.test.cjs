@@ -1,0 +1,225 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { test } = require('node:test');
+const { act, createElement } = require('react');
+const ts = require('typescript');
+const { Window } = require('happy-dom');
+
+// Keep the app's actual coalescing, queue and cancellation behavior. Only the
+// Searchbase transport and the Splunk Web boundary are supplied by the test.
+function load(file, dependencies) {
+    const fileName = path.join(__dirname, '../src/main/webapp', file);
+    const { outputText } = ts.transpileModule(fs.readFileSync(fileName, 'utf8'), {
+        fileName,
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
+    });
+    const target = {};
+    new Function('exports', 'require', outputText)(target, (name) => dependencies[name] || require(name));
+    return target;
+}
+
+const range = { earliest: '-4h', latest: 'now' };
+const record = (id, search, app = 'network') => ({
+    id, searchName: `Label for ${id}`, search, dispatchContext: app,
+});
+
+function harness(t, catalog) {
+    const win = new Window({ url: 'http://localhost/en-US/app/test/command_center_zta' });
+    win.$C = {};
+    const calls = [];
+    const fetch = (app, { body, signal }) => new Promise((resolve, reject) => {
+        calls.push({
+            app, fields: Object.fromEntries(new URLSearchParams(body)), signal,
+            reply: (results, status = 200) => resolve({ status, json: async () => ({ results }) }),
+        });
+        signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    });
+    const globals = { window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT: true, fetch };
+    const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+    Object.assign(globalThis, globals);
+    const root = require('react-dom/client').createRoot(win.document.createElement('div'));
+    t.after(async () => {
+        await act(async () => root.unmount());
+        for (const [key, descriptor] of saved) {
+            if (descriptor) { Object.defineProperty(globalThis, key, descriptor); }
+            else { delete globalThis[key]; }
+        }
+        await win.happyDOM.close();
+    });
+    const dispatcher = load('common/services/splunkSearchService.js', {
+        '@splunk/splunk-utils/search': { addLeadingSearchCommand: (spl) => spl },
+        '@splunk/splunk-utils/url': { createRESTURL: (_, { app }) => app },
+        '@splunk/splunk-utils/fetch': {
+            getDefaultFetchInit: () => ({}), handleResponse: () => (res) => res.json(), findErrorMessage: () => undefined,
+        },
+    });
+    const { useCommandCenterSearch, useCenterDrilldown } = load('pages/command_center/search.ts', {
+        '@/common/services/searchbaseCatalogue': { getSearchbaseCatalogue: catalog },
+        '@/common/services/splunkSearchService': dispatcher,
+    });
+    const frames = [];
+    const Harness = ({ panels, time, refresh, panel, detail }) => {
+        const state = useCommandCenterSearch(panels, time, refresh, panel, detail);
+        const drilldown = useCenterDrilldown(detail, time, refresh);
+        frames.push({ state, drilldown });
+        return null;
+    };
+    return {
+        calls, frames,
+        show: (panels, { time = range, refresh = 0, panel, detail } = {}) =>
+            act(async () => root.render(createElement(Harness, { panels, time, refresh, panel, detail }))),
+        get state() { return frames.at(-1).state; },
+        get detail() { return frames.at(-1).drilldown; },
+    };
+}
+
+test('active panels share one dispatch per SPL, app and time, with bounded concurrency and eager cancellation', async (t) => {
+    const records = [
+        record('a', 'alpha'), record('copy', 'alpha'), record('b', 'alpha', 'other'),
+        record('queued', 'queued search'), record('later', 'later search'), record('new', 'next tab'),
+    ];
+    const ui = harness(t, async (options) => {
+        assert.deepEqual(options, { includeHidden: true });
+        return records;
+    });
+    const panels = records.slice(0, 5).map(({ id }) => ({ id, searchId: id }));
+    await ui.show(panels);
+    assert.deepEqual(ui.calls.map((call) => call.app), ['network', 'other']);
+    const { fields } = ui.calls[0];
+    assert.deepEqual([fields.earliest_time, fields.latest_time, fields.count], ['-4h', 'now', '1000']);
+    assert.equal(ui.state.queued.loading, true);
+    assert.equal(ui.state.copy.record.id, 'copy');
+    await act(async () => ui.calls[0].reply([{ count: '0' }]));
+    assert.deepEqual(ui.state.a.rows, [{ count: '0' }]);
+    assert.deepEqual(ui.state.copy.rows, ui.state.a.rows);
+    assert.equal(ui.calls.length, 3);
+    await ui.show(panels, { time: { ...range } });
+    assert.equal(ui.calls.length, 3, 'a render with the same time does not restart a search');
+    const start = ui.frames.length;
+    await ui.show([{ id: 'a', searchId: 'new' }]);
+    assert.equal(ui.calls[1].signal.aborted, true);
+    assert.equal(ui.calls[2].signal.aborted, true);
+    assert.equal(ui.calls[3].fields.search, 'next tab', 'the queued old search was discarded');
+    for (const { state } of ui.frames.slice(start)) {
+        assert.deepEqual(Object.keys(state), ['a']);
+        assert.deepEqual(state.a.rows, [], 'the first render of a reused ID cannot flash the old data');
+    }
+});
+
+test('Studio placeholders are neutral, real zero measurements and mixed results are kept', async (t) => {
+    const ui = harness(t, async () => []);
+    const panels = [{ id: 'chart', spl: 'base | fields count' }];
+    const cases = [
+        [[{ _empty: '0', count: 0 }], []],
+        [[{ _source_count: 0, count: '0' }, { _source_count: 0, count: '0' }], []],
+        [[{ 'No matching telemetry was found. Check the time range.': 0 }], []],
+        [[{ message: 'No qualifying observations. Check source fields.' }], []],
+        [[{ count: 0 }], [{ count: 0 }]],
+        [[{ Status: 'No data' }, { Status: 'Active' }], [{ Status: 'No data' }, { Status: 'Active' }]],
+    ];
+    for (const [refresh, [rows, expected]] of cases.entries()) {
+        await ui.show(panels, { refresh });
+        await act(async () => ui.calls[refresh].reply(rows));
+        assert.deepEqual(ui.state.chart.rows, expected);
+        assert.equal(ui.state.chart.loading, false);
+        assert.equal(ui.state.chart.error, null);
+    }
+});
+
+test('details are opt-in, use configured names or IDs and do not re-run the parent', async (t) => {
+    const records = [record('tile', 'main'), record('legacy', 'drill'), record('Label for tile', 'exact ID')];
+    const ui = harness(t, async () => records);
+    const panels = [{ id: 'chart', searchId: 'tile' }];
+    await ui.show(panels);
+    assert.equal(ui.detail, null);
+    await ui.show(panels, { detail: 'Label for legacy' });
+    assert.equal(ui.calls[1].fields.search, 'drill');
+    await ui.show(panels, { detail: 'Label for tile' });
+    assert.equal(ui.calls[1].signal.aborted, true);
+    assert.equal(ui.calls[2].fields.search, 'exact ID');
+    await ui.show(panels);
+    assert.equal(ui.detail, null);
+    assert.equal(ui.calls[2].signal.aborted, true);
+    assert.equal(ui.calls[0].signal.aborted, false);
+    assert.equal(ui.calls.length, 3);
+});
+
+test('an old catalogue response cannot start a job and inline chains are independent of Searchbase', async (t) => {
+    let resolve;
+    const ui = harness(t, () => new Promise((done) => { resolve = done; }));
+    await ui.show([{ id: 'x', searchId: 'old' }]);
+    const panels = [{ id: 'x', spl: 'base | fields count' }];
+    await ui.show(panels);
+    await act(async () => resolve([record('old', 'stale')]));
+    assert.equal(ui.calls.length, 1);
+    assert.equal(ui.calls[0].app, 'splunk-cisco-dashboards');
+    assert.equal(ui.state.x.spl, 'base | fields count');
+    await ui.show(panels, { time: { earliest: '100', latest: '200' } });
+    assert.equal(ui.calls[0].signal.aborted, true);
+    assert.equal(ui.calls[1].fields.earliest_time, '100');
+    assert.equal(ui.calls[1].fields.latest_time, '200');
+    await act(async () => ui.calls[1].reply(Array(1000).fill({ count: 1 })));
+    assert.equal(ui.state.x.rowLimitReached, true);
+    await ui.show(panels, { time: { earliest: '100', latest: '200' }, refresh: 1 });
+    assert.equal(ui.calls.length, 3);
+    assert.equal(ui.state.x.rowLimitReached, false);
+    await act(async () => ui.calls[2].reply([{ Status: 'No data', count: 0 }]));
+    assert.deepEqual(ui.state.x.rows, []);
+    assert.equal(ui.state.x.error, null);
+});
+
+test('missing stanzas, access errors and empty results are distinct, with no fallback dispatch', async (t) => {
+    const panels = [
+        { id: 'absent', searchId: 'missing', spl: 'must not run' },
+        { id: 'denied', searchId: 'denied' },
+        { id: 'empty', searchId: 'empty' },
+    ];
+    let ready = false;
+    const ui = harness(t, async () => {
+        if (!ready) { throw Error('offline'); }
+        return [record('denied', 'restricted'), record('empty', 'empty')];
+    });
+    await ui.show(panels);
+    assert.match(ui.state.absent.error, /load Searchbase/);
+    assert.equal(ui.calls.length, 0);
+    ready = true;
+    await ui.show(panels, { refresh: 1 });
+    assert.equal(ui.calls.length, 2);
+    assert.match(ui.state.absent.error, /unavailable/);
+    assert.equal(ui.state.absent.loading, false);
+    assert.equal(ui.state.absent.spl, '');
+    t.mock.method(console, 'error', () => {});
+    await act(async () => {
+        ui.calls[0].reply([], 403);
+        ui.calls[1].reply([]);
+    });
+    assert.match(ui.state.denied.error, /permissions/);
+    assert.equal(ui.state.denied.spl, 'restricted');
+    assert.equal(ui.state.empty.error, null);
+    assert.deepEqual(ui.state.empty.rows, []);
+});
+
+test('bookmarks, time changes and refreshes in an investigation do not dispatch hidden panels', async t => {
+    const ui = harness(t, async () => [record('driver', 'related search')]);
+    const panel = { id: 'selected', spl: 'panel results' };
+    const panels = [{ id: 'sibling', spl: 'other search' }, panel];
+    await ui.show(panels, { panel, detail: 'driver' });
+    assert.deepEqual(ui.calls.map(c => c.fields.search), ['related search']);
+    await act(async () => ui.calls[0].reply([{ count: 1 }]));
+    await ui.show(panels, { panel });
+    assert.deepEqual(ui.calls.map(c => c.fields.search), ['related search', 'panel results']);
+    await act(async () => ui.calls[1].reply([{ count: 2 }]));
+    await ui.show(panels);
+    assert.deepEqual(Object.keys(ui.state), ['sibling', 'selected']);
+    const count = ui.calls.length;
+    await ui.show(panels, { panel });
+    assert.equal(ui.calls.length, count, 'opening the panel reuses already loaded results');
+    const time = { earliest: '-15m', latest: 'now' };
+    await ui.show(panels, { time, panel });
+    assert.equal(ui.calls.length, count + 1);
+    assert.equal(ui.calls.at(-1).fields.search, 'panel results');
+    await ui.show(panels, { time, refresh: 1, panel, detail: 'driver' });
+    assert.equal(ui.calls.length, count + 2);
+    assert.equal(ui.calls.at(-1).fields.search, 'related search');
+});

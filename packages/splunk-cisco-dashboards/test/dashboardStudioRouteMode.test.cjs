@@ -458,6 +458,12 @@ assert.match(
 );
 
 assert.equal(frameworkViews.length, 20, "The library must cover 20 included dashboards");
+const { studioViewsByCenter } = require("../src/main/webapp/pages/command_center/definitions.cjs");
+assert.deepEqual(
+  Object.values(studioViewsByCenter).flat().sort(),
+  frameworkViews,
+  "Each Command Center tab must retain its original Dashboard Manager view and bookmark",
+);
 assert.match(
   timeRangeUtils,
   /DEFAULT_SPAN = 'auto'/,

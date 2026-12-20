@@ -6,7 +6,8 @@
  * 24px rendered size. Splunk still owns inactive, hover, and selected color.
  */
 #root-nav-menu
-  [data-test="nav-item"][aria-haspopup="true"]:is(
+  [data-test="nav-item"]:is(
+    [href*="/splunk-cisco-dashboards/command_center_"],
     [title="Zero Trust Access"],
     [title="Secure Infrastructure"],
     [title="Secure Data Center Operations"],
@@ -21,7 +22,8 @@
 }
 
 #root-nav-menu
-  [data-test="nav-item"][aria-haspopup="true"]:is(
+  [data-test="nav-item"]:is(
+    [href*="/splunk-cisco-dashboards/command_center_"],
     [title="Zero Trust Access"],
     [title="Secure Infrastructure"],
     [title="Secure Data Center Operations"],
@@ -36,7 +38,8 @@
 }
 
 #root-nav-menu
-  [data-test="nav-item"][aria-haspopup="true"]:is(
+  [data-test="nav-item"]:is(
+    [href*="/splunk-cisco-dashboards/command_center_"],
     [title="Zero Trust Access"],
     [title="Secure Infrastructure"],
     [title="Secure Data Center Operations"],
@@ -56,10 +59,12 @@
   mask: var(--scd-pillar-icon) center / contain no-repeat;
 }
 
+#root-nav-menu a[href*="/splunk-cisco-dashboards/command_center_zta"],
 #root-nav-menu [title="Zero Trust Access"] {
   --scd-pillar-icon: url("images/nav-icons/FingerprintNodes.svg");
 }
 
+#root-nav-menu a[href*="/splunk-cisco-dashboards/command_center_infrastructure"],
 #root-nav-menu [title="Secure Infrastructure"] {
   --scd-pillar-icon: url("images/nav-icons/ServerBrackets.svg");
 }
@@ -68,14 +73,17 @@
   --scd-pillar-icon: url("images/nav-icons/ServersWrench.svg");
 }
 
+#root-nav-menu a[href*="/splunk-cisco-dashboards/command_center_segmentation"],
 #root-nav-menu [title="Scalable Network Segmentation"] {
   --scd-pillar-icon: url("images/nav-icons/GlobeDivision.svg");
 }
 
+#root-nav-menu a[href*="/splunk-cisco-dashboards/command_center_firewall"],
 #root-nav-menu [title="Hybrid Mesh Firewalling"] {
   --scd-pillar-icon: url("images/nav-icons/ColumnArrowsLeftRight.svg");
 }
 
+#root-nav-menu a[href*="/splunk-cisco-dashboards/command_center_agentic"],
 #root-nav-menu [title="Agentic Ops"] {
   --scd-pillar-icon: url("images/nav-icons/RobotFaceSparkle.svg");
 }

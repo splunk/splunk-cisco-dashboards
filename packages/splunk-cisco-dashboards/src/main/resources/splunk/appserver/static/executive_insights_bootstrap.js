@@ -1,5 +1,6 @@
 /**
- * Shared bootstrap for the native workspace and legacy Executive Insights.
+ * Shared bootstrap for the native workspace, Command Centers and legacy
+ * Executive Insights.
  *
  * The native workspace template selects its dedicated entrypoint, whose Layout
  * API provides #scan-root. Older Executive Insights hosts retain their existing
@@ -263,9 +264,14 @@ function scdLoadExecutiveInsightsBundle() {
         'data-scd-executive-insights-bundle',
         'true'
     );
-    const scdEntryName = window.scdExecutiveInsightsNativeShell === true
-        ? 'workspace_insights'
-        : 'executive_insights';
+    // The five native view aliases share a single bundle and the workspace
+    // setup gate. Never use a URL parameter to select a script.
+    let scdEntryName = 'executive_insights';
+    if (window.scdExecutiveInsightsNativeShell === true) {
+        scdEntryName = /\/command_center_[a-z]+\/?$/.test(window.location.pathname)
+            ? 'command_center'
+            : 'workspace_insights';
+    }
     scdExecutiveInsightsScript.src =
         `/static/app/splunk-cisco-dashboards/pages/${scdEntryName}.js?v=${scdAssetVersion}`;
     document.body.appendChild(scdExecutiveInsightsScript);

@@ -14,7 +14,7 @@ Use the app to:
 
 - **Ask AI (Preview)** can suggest sourcetypes when you investigate a specific index, for example `Show all logs index=payments status=denied`. With Splunk MCP Server 2.2 and the `mcp_tool_execute` capability, up to 20 names from the selected time range can go to the configured model. Suggestions may include overlapping time buckets and do not restrict the search. Standard discovery continues if MCP is unavailable.
 - Review executive health, risk, experience, and operational signals in Insights Workspaces.
-- Investigate identity, infrastructure, segmentation, firewall, data-center, application, and workplace telemetry in Dashboard Studio views.
+- Use five Command Centers to investigate secure networking data. Dashboard Manager also opens the original Dashboard Studio views.
 - Open a panel's exact search and active time range in Splunk Search.
 - Tune index macros so packaged searches work with the indexes in your environment.
 - Review Common Information Model (CIM) and Cisco data-model readiness before relying on accelerated searches.
@@ -37,6 +37,7 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
+- The five secure networking pillars now open as **Command Centers**. Switch tabs to explore a pillar, choose **Details** to inspect results, or use **Original dashboard** to open the Dashboard Studio view. Existing dashboard bookmarks still work.
 
 - In **Ask AI (Preview)**, select **Expand** to review a numbered draft, its explanation and its sources. Compare revisions, edit SPL and review the search details before saving to Searchbase. Select **Collapse** to continue in the compact chat.
 - In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. The right-side map adjusts to the available space and moves below the tiles in narrow layouts. If you pan or zoom, resizing the panel keeps your chosen view. On smaller screens the panel can overlap part of the dashboard.
@@ -659,17 +660,25 @@ Dashboards marked **Preview** are available for feedback. **Under Dev** dashboar
 
 Dashboard Manager opens and presents the supplied Dashboard Studio views. Most secure-networking story dashboards use six first-page KPI cards and move supporting tables and charts into in-dashboard investigations. The time picker controls the investigation window, and trend searches generally let `timechart` choose an automatic span. Forecasting, cadence, and interval-dependent calculations retain fixed spans where the math requires them.
 
-### Secure-networking journeys
+### Command Centers
 
-Secure-networking dashboards default to `-24h@h` through `now`, matching the **Last 24 hours** preset in the advanced time picker. The **24h** button uses the same range. The start is rounded down to the hour; saved or URL-supplied custom ranges retain their selected boundaries.
+Select a pillar in the app menu to open its **Overview**. Choose another tab to investigate that part of the network. The selected time range applies to the tab, its details and **Open in Search**. The default **Last 24 hours** starts at `-24h@h` and ends at `now`. The start is rounded down to the hour. Use the time picker for a custom range.
 
-| Menu | Dashboards |
+| Command Center | Tabs after Overview |
 | --- | --- |
-| Zero Trust Access | Zero Trust Posture; Authentication and Policy Enforcement; Policy Management; User Activity Monitoring; Detection & Response; Remote Access VPN Sessions and Posture |
-| Secure Infrastructure | Infrastructure Posture; Secure Infrastructure Status; Secure Data Center Operations; SD-WAN and Network Health Monitoring |
-| Scalable Network Segmentation | Segmentation Readiness; Segmentation Operations |
-| Hybrid Mesh Firewalling | Hybrid Mesh Enforcement; Threat Detection and Enforcement; DLP and Cloud Native Security |
-| Agentic Ops | Operational Intelligence; Secure Networking Assurance; Executive Assurance |
+| Zero Trust Access | Authentication, Policy, User Activity, Detection & Response, Remote Access VPN |
+| Secure Infrastructure | Infrastructure Health, Secure Data Center, DC Networking, SD-WAN, Service Investigations |
+| Scalable Network Segmentation | Segmentation Operations |
+| Hybrid Mesh Firewalling | Threat Detection, DLP & Cloud Security |
+| Agentic Ops | Network Assurance, Executive Assurance |
+
+Select a metric or **Details** on its panel to inspect the results. When related searches are available, choose one under **Results**. Select a column heading to sort. The table shows up to 1,000 rows. **Open in Search** runs the search in Splunk. **Open in Searchbase** opens the saved definition when available. A zero is a measured value. **No results** means the selected range returned no matching data.
+
+In **Secure Data Center**, switch between **Fabric Operations**, **Data Center Security**, **Runtime Security** and **Runtime Investigation**. Only the selected section runs its searches.
+
+Use **Refresh results** to update the current view. Bookmark the address to return to a tab or investigation. **Original dashboard** opens the corresponding Dashboard Studio view in Dashboard Manager with the selected time range. Existing bookmarks for those dashboards still work.
+
+When configured, **Ask AI** can explain the selected panel’s search. The panel’s result rows stay in Splunk. On eligible deployments, **Open in AI Canvas** lets you send the search, time range and up to 100 result rows as a table to a selected AI Canvas.
 
 The **More** menu contains IT Health, NetOps Readiness, Security Resilience, Building Intelligence, Cisco Spaces Intelligence, Workplace Single Pane of Glass, Catalyst Operations (Preview), Asset Inventory, operational views, Dashboard Manager, Search, Setup, and visual lab tools included in the installed profile.
 
@@ -961,21 +970,21 @@ The editor first checks its offline city list. For an unmatched site, enter expl
 
 ## Network service and catalogue investigations {#network-service-investigations}
 
-Open **Secure Infrastructure > Network Service Investigations** for six evidence tables: application transfer observations, explicit policy decisions, DNS NXDOMAIN responses, DNS response time, HTTP server errors and allowed remote-administration port observations. The dashboard uses compatible CIM-tagged data across vendors. It needs the corresponding add-ons, extracted fields, tags, index routing and search permissions; it does not onboard these sources.
+Open **Secure Infrastructure > Service Investigations** to compare application transfers, explicit policy decisions, DNS NXDOMAIN responses, DNS response times, HTTP server errors and allowed remote administration traffic. The six tables use CIM-tagged data across vendors. Configure the corresponding add-ons, field extractions, tags, index routing and search permissions before using them.
 
-Use **Investigate** beside a table to open related vendor-specific or neutral searches, including IPv6 visibility, denied destinations and interface observations. **About** explains the source contract and interpretation. Details retain the dashboard time range. One selected detail search runs at a time; changing the detail page selects a different investigation. These are separate evidence views, not automatically correlated users, devices or sessions. No per-row entity filter is inferred when moving between different source schemas.
+Select **Details** beneath a table and choose a search under **Results**. For IPv6 and interface evidence, use **Related investigations** above the tables. The selected search uses the same time range. Check the user, device and session identifiers before comparing results across sources. The app does not apply a row filter from one table to another.
 
-Use **Advanced time range** beside the **30d** shortcut to select a custom time range and span, using the same selector as the other managed dashboards.
+In the original Network Service Investigations dashboard, use **Investigate** beside a table. **About** explains the data source and how to interpret the results. Select **Advanced time range** beside the **30d** shortcut to choose a custom range and span.
 
-Existing dashboards also expose the new catalogue searches through **Investigate drivers**: authentication and remote-access details in Zero Trust Posture and Authentication and Policy Enforcement; NAT, rule/action and threat evidence in Threat Detection and Enforcement; and change, probe, routing and interface details in SD-WAN and Network Health Monitoring. Their existing overview metrics and searches are preserved.
+You can also use **Details** and **Results** in these Command Centers.
 
-Three additional tabs provide investigations without running new overview searches:
+- In **Zero Trust Access**, use **Overview** or **Authentication** for authentication and remote access details.
+- In **Hybrid Mesh Firewalling**, open **Threat Detection** for NAT, firewall rule actions and threat evidence.
+- In **Secure Infrastructure**, open **SD-WAN** for changes, probes, routing and interface details.
 
-- **Secure Data Center Operations > SAN and fabric investigations**: MDS transmit wait, recurring congestion, resource measurements and Hyperfabric rates, directionality and measurement coverage.
-- **Infrastructure Posture > Certificate investigations**: observed certificate lifecycle, expiry inventory and rotation candidates from Zeek x509 data.
-- **Operational Intelligence > Telemetry investigations**: ingestion delay, observed feed-bucket coverage and repeated/conflicting ISE policy fields.
+Start with a short time range on busy feeds. Service Investigations runs six panel searches. Choosing a related investigation runs one additional search at a time. The 1,000-row display limit does not limit the events Splunk scans or the memory it uses to aggregate them.
 
-Start with a short time range on busy feeds. The new dashboard has six overview searches; opening a detail adds one active search. Returned catalogue groups are capped at 1,000 and disclose truncation, but this does not bound scanned events or aggregation memory. Missing observations can reflect absent sources, missing fields, permissions, routing, unmet conditions or the selected window; they do not establish a healthy state. Record totals may overlap across logging feeds and must not be treated as unique sessions or incidents. CrowdStrike/Defender endpoint network dashboards remain deferred until their required network/process exports are available.
+Missing observations can reflect absent sources, missing fields, permissions, routing, unmet conditions or the selected window. Check data coverage before interpreting an empty result as healthy. Record totals may overlap across feeds. Avoid adding them together to count unique sessions or incidents.
 
 ## Supporting assets {#lookups}
 

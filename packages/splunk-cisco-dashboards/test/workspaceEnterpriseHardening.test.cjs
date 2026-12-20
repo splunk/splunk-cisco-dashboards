@@ -227,6 +227,23 @@ assert.equal(broadAdmin.canManageFactoryTileConfig, true);
 const workspaceConfig = loadTypescriptModule(
   "src/main/webapp/common/config/insightsWorkspaces.ts",
 );
+const secureSections = workspaceConfig.WORKSPACE_SOURCES.secure_networking;
+const selectedWindow = { earliest: "-7d@d", latest: "+1h@h" };
+const centerUrls = secureSections.defaultVisibleSections.map((id) => {
+  const section = secureSections.sections.find((item) => item.id === id);
+  const href = workspaceConfig.workspaceSectionHref(section.href, selectedWindow);
+  const url = new URL(href, "https://example.test/fr-FR/app/splunk-cisco-dashboards/");
+  assert.deepEqual(Object.fromEntries(url.searchParams), selectedWindow);
+  assert.ok(url.pathname.startsWith("/fr-FR/app/splunk-cisco-dashboards/"));
+  return url.pathname.split("/").pop();
+});
+assert.deepEqual(centerUrls, [
+  "command_center_zta", "command_center_infrastructure", "command_center_segmentation",
+  "command_center_firewall", "command_center_agentic",
+]);
+for (const target of [undefined, "dashboard_manager#/secops_resilience", "dashboard_manager"]) {
+  assert.equal(workspaceConfig.workspaceSectionHref(target, selectedWindow), target);
+}
 const values = new Map();
 const localStorage = {
   getItem: (key) => (values.has(key) ? values.get(key) : null),

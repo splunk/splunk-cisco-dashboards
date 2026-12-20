@@ -27,6 +27,7 @@ const REPOSITORY_ROOT = path.resolve(PACKAGE_ROOT, "..", "..");
 const PRODUCTION_ENTRY_NAMES = [
   "executive_insights",
   "workspace_insights",
+  "command_center",
   "health_monitoring",
   "topology_canvas_v1",
   "network_diagram",
@@ -177,6 +178,16 @@ function sha256(filePath) {
 
 function exerciseExcludedViewLinkSafety() {
   const manifest = JSON.parse(fs.readFileSync(BUILD_PROFILE_MANIFEST_SOURCE, "utf8"));
+  for (const id of ["command_center_zta", "sn_zta_posture"]) {
+    assert.throws(
+      () => validateManifest({
+        ...manifest,
+        developing: { ...manifest.developing, views: [...manifest.developing.views, id] },
+      }),
+      /Command Centers and their Studio views cannot be developing-only/,
+      "Both the new center and original Studio dashboard must ship",
+    );
+  }
   for (const view of ["netops_catalyst_operations", "secops_overview"]) {
     assert.ok(!manifest.developing.views.includes(view), `${view} must ship as Preview`);
   }
@@ -897,7 +908,7 @@ function exerciseProductionVerifierCacheRejection() {
     );
     assert.match(
       splunkbaseOutput,
-      /Verified 12 splunkbase production bundles/,
+      /Verified 13 splunkbase production bundles/,
       "The Splunkbase verifier must accept the profile-filtered entry set",
     );
     writeFile(
@@ -916,7 +927,7 @@ function exerciseProductionVerifierCacheRejection() {
     );
     assert.match(
       run("node", [VERIFY_SCRIPT_SOURCE, stage, "preview"], { cwd: root }),
-      /Verified 13 preview production bundles/,
+      /Verified 14 preview production bundles/,
       "The preview verifier must accept the Canvas bundle alongside shipped entries",
     );
   } finally {

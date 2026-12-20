@@ -10,6 +10,7 @@ networking pillars and workplace scenarios.
 
 ### 1.1.20 (unreleased)
 
+- The five secure networking pillars now open as **Command Centers**. Switch tabs to explore a pillar, choose **Details** to inspect results, or use **Original dashboard** to open the Dashboard Studio view. Existing dashboard bookmarks still work.
 - **Ask AI (Preview)** can suggest sourcetypes when you investigate a specific index, for example `Show all logs index=payments status=denied`. With Splunk MCP Server 2.2 and the `mcp_tool_execute` capability, up to 20 names from the selected time range can go to the configured model. Suggestions may include overlapping time buckets and do not restrict the search. Standard discovery continues if MCP is unavailable.
 - In **Ask AI (Preview)**, select **Expand** to review a numbered draft, its explanation and its sources. Compare revisions, edit SPL and review the search details before saving to Searchbase. Select **Collapse** to continue in the compact chat.
 - In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. The right-side map adjusts to the available space and moves below the tiles in narrow layouts. If you pan or zoom, resizing the panel keeps your chosen view. On smaller screens the panel can overlap part of the dashboard.

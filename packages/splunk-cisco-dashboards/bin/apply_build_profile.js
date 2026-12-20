@@ -6,6 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const { XMLBuilder, XMLParser } = require("fast-xml-parser");
+const { studioViewsByCenter } = require("../src/main/webapp/pages/command_center/definitions.cjs");
 
 const PACKAGE_ROOT = path.resolve(__dirname, "..");
 const SOURCE_RESOURCES_DIR = path.join(
@@ -30,18 +31,6 @@ const SOURCE_VIEWS_DIR = path.join(
   "data",
   "ui",
   "views",
-);
-const SOURCE_NAV_PATH = path.join(
-  PACKAGE_ROOT,
-  "src",
-  "main",
-  "resources",
-  "splunk",
-  "default",
-  "data",
-  "ui",
-  "nav",
-  "default.xml",
 );
 const SOURCE_SEARCHBASE_PATH = path.join(
   PACKAGE_ROOT,
@@ -347,19 +336,6 @@ function validateDevelopingResourceIds(developingIds, sourceIds, label) {
   }
 }
 
-function listFivePillarViewIds(sourceNavPath = SOURCE_NAV_PATH) {
-  const navXml = fs.readFileSync(sourceNavPath, "utf8");
-  const collections = [
-    ...navXml.matchAll(/<collection label="([^"]+)"[^>]*>([\s\S]*?)<\/collection>/g),
-  ].slice(0, 5);
-
-  return collections.flatMap((collection) =>
-    [...collection[2].matchAll(/dashboard_manager#\/([^"?]+)/g)].map(
-      (match) => match[1],
-    ),
-  );
-}
-
 function validateManifest(
   manifest = readManifest(),
   sourceViewsDir = SOURCE_VIEWS_DIR,
@@ -391,13 +367,18 @@ function validateManifest(
 
   validatePreviewRetention(manifest);
 
-  const fivePillarViewIds = new Set(listFivePillarViewIds());
+  // Only the Command Centers appear in primary navigation. Their original
+  // Studio views must still ship for Dashboard Manager and saved URLs.
+  const fivePillarViewIds = new Set([
+    ...Object.keys(studioViewsByCenter),
+    ...Object.values(studioViewsByCenter).flat(),
+  ]);
   const excludedPillarViews = manifest.developing.views.filter((viewId) =>
     fivePillarViewIds.has(viewId),
   );
   if (excludedPillarViews.length > 0) {
     throw new Error(
-      `Five-pillar menu views cannot be developing-only: ${excludedPillarViews.join(", ")}`,
+      `Command Centers and their Studio views cannot be developing-only: ${excludedPillarViews.join(", ")}`,
     );
   }
 

@@ -61,7 +61,7 @@ import WaitSpinner from "@splunk/react-ui/WaitSpinner";
 import CollapsiblePanel from "@splunk/react-ui/CollapsiblePanel";
 import DOMPurify from "dompurify";
 import Link from "@splunk/react-ui/Link";
-import { createStudioPresentation, recordStudioSave } from "./studioTheme";
+import { createStudioPresentation, recordStudioSave, withCommandCenterTime } from "./studioTheme";
 import actions from "./actions";
 import SaveButton from "./SaveButton";
 import InsightKpiButton from "./InsightKpiButton";
@@ -76,6 +76,7 @@ import {
   DASHBOARD_MANAGER_TAG,
   MANAGER_ROUTED_STUDIO_VIEW_NAMES,
   getDashboardNamespaceApp,
+  hasPackagedStudioPalette,
   isDashboardManagerDashboard,
   requiresDashboardManagerRuntime,
 } from "../../common/config/managedStudioViews";
@@ -1036,13 +1037,16 @@ const DashboardStudioEditor = ({
     Boolean(dashboardDrilldown);
   const mountedData = currentDashboard?.mountedData ?? currentDashboard?.data;
   const { definition: runtimeDashboardDefinition, authoredDefinition } = useMemo(() => {
-    const source = mountedData
-      ? applyDcDashboardHandoff(
-          normalizeDashboardDrilldownIcons(JSON.parse(mountedData)),
-          new URLSearchParams(window.location.search),
-        )
-      : undefined;
-    return createStudioPresentation(source, dashboardColorScheme, currentDashboard?.title, currentDashboard?.app);
+    const params = new URLSearchParams(window.location.search);
+    const fromCenter = params.get("cc_view") === currentDashboard?.title &&
+      hasPackagedStudioPalette(currentDashboard?.title, currentDashboard?.app) &&
+      DASHBOARD_MANAGER_FRAMEWORK_VIEW_NAMES.has(currentDashboard?.title);
+    const source = mountedData ? normalizeDashboardDrilldownIcons(JSON.parse(mountedData)) : undefined;
+    const presentation = createStudioPresentation(
+      source && !fromCenter ? applyDcDashboardHandoff(source, params) : source,
+      dashboardColorScheme, currentDashboard?.title, currentDashboard?.app,
+    );
+    return fromCenter ? withCommandCenterTime(presentation, params) : presentation;
   }, [mountedData, currentDashboard?.title, currentDashboard?.app, dashboardColorScheme]);
 
   // DashboardContext observes callback identity. Keep a new palette after

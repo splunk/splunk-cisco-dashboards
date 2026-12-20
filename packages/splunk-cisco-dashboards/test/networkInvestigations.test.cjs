@@ -88,7 +88,9 @@ test('removed investigation tabs are not restored by generated dashboards', () =
 
 test('new dashboard is navigable, managed and uses readable width fitting', () => {
     const nav = fs.readFileSync(path.join(resources, 'default/data/ui/nav/default.xml'), 'utf8');
-    assert.match(nav, /<collection label="Secure Infrastructure"[\s\S]*?dashboard_manager#\/sn_network_service_investigations/);
+    assert.match(nav, /<view name="command_center_infrastructure" label="Secure Infrastructure"/);
+    const { studioViewsByCenter } = require('../src/main/webapp/pages/command_center/definitions.cjs');
+    assert.ok(studioViewsByCenter.command_center_infrastructure.includes(newView));
     const web = path.join(root, 'packages/splunk-cisco-dashboards/src/main/webapp');
     assert.match(fs.readFileSync(path.join(web, 'common/config/managedStudioViews.js'), 'utf8'), /"sn_network_service_investigations"/);
     assert.match(fs.readFileSync(path.join(resources, 'appserver/static/dashboard.js'), 'utf8'), /"sn_network_service_investigations"/);

@@ -1,0 +1,283 @@
+/* ENT's SD-WAN Command Center V2 uses a shared blue/cyan light behind the KPI
+   group. Keep that material on the summary only and use solid SUI chart surfaces. */
+#scan-root .cc-center {
+    --cc-shine: #ffffff87;
+    --cc-edge: #ffffffe6;
+    --cc-glow: #00b3ca45;
+    --cc-aura: #1e75f236;
+    --cc-accent: #055db9;
+    --cc-base: #dfebf8;
+    --cc-paper: var(--sui-background-section);
+    --cc-edge-soft: color-mix(in srgb, var(--sui-border) 66%, transparent);
+    --cc-inset: clamp(12px, 1.25vw, 22px);
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    container: center / inline-size;
+    background: color-mix(in srgb, var(--cc-base) 48%, var(--sui-background-page));
+    color: var(--sui-content-default);
+}
+#scan-root[data-app-color-scheme="dark"] .cc-center {
+    --cc-shine: #ffffff1a;
+    --cc-edge: #caeaff29;
+    --cc-glow: #00a9b74a;
+    --cc-aura: #0067de52;
+    --cc-accent: #80c6ff;
+    --cc-base: #030912;
+}
+
+.cc-header {
+    padding: 12px var(--cc-inset) 0;
+    background: var(--cc-paper);
+    border-bottom: 1px solid var(--cc-edge-soft);
+}
+.cc-row, .cc-brand, .cc-actions, .cc-tools, .cc-panel-title, .cc-pagination {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.cc-actions, .cc-row, .cc-pagination {
+    flex-wrap: wrap;
+}
+.cc-row, .cc-pagination {
+    justify-content: space-between;
+}
+.cc-brand { gap: 12px; }
+.cc-brand > svg { color: var(--cc-accent); flex: none; }
+.cc-eyebrow {
+    color: var(--sui-content-muted);
+    font-size: var(--sui-font-size-small);
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+}
+#scan-root .cc-brand h1 {
+    margin: 0;
+    font-size: clamp(21px, 2cqi, 25px);
+    line-height: 1.25;
+    letter-spacing: -0.6px;
+}
+.cc-header .cc-tabs {
+    margin-top: 8px;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scroll-padding-inline: 4px;
+}
+.cc-header .cc-tabs > * { min-width: max-content; }
+.cc-header .cc-tabs [role="tab"] { white-space: nowrap; }
+.cc-content {
+    overflow: auto;
+    min-height: 0;
+    flex: 1;
+    padding: 0 var(--cc-inset) 22px;
+    scroll-padding: 10px;
+}
+.cc-content:focus-visible { outline-offset: -3px; }
+.cc-intro {
+    padding-block: 10px;
+    color: var(--sui-content-muted);
+}
+.cc-intro p { margin: 0; flex: 1 1 340px; }
+.cc-progress, .cc-pagination {
+    font-size: var(--sui-font-size-small);
+    color: var(--sui-content-muted);
+    font-variant-numeric: tabular-nums;
+}
+.cc-subtabs { max-width: 100%; overflow-x: auto; padding: 3px; }
+.cc-glass {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr));
+    gap: 9px;
+    padding: 10px;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    background:
+        radial-gradient(ellipse 39% 125% at 62% 0%, var(--cc-glow), transparent 88%),
+        radial-gradient(ellipse 35% 125% at 36% 0%, var(--cc-aura), transparent 90%),
+        var(--cc-base);
+}
+#scan-root .cc-kpi {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    justify-content: start;
+    min-width: 0;
+    padding: 10px 12px;
+    gap: 4px;
+    text-align: left;
+    white-space: normal;
+    background: var(--cc-shine);
+    border: 1px solid var(--cc-edge);
+    border-radius: 6px;
+    box-shadow: inset 0 1px 4px #fff1, 0 2px 6px #0023490b;
+    backdrop-filter: blur(10px);
+    color: var(--sui-content-active);
+}
+#scan-root .cc-kpi:hover, #scan-root .cc-kpi:focus-visible {
+    outline: 2px solid var(--cc-accent);
+    outline-offset: 0;
+}
+.cc-kpi-title {
+    font-weight: 650;
+    line-height: 1.32;
+    font-size: clamp(12px, 1.05cqi, 14px);
+    overflow-wrap: anywhere;
+}
+.cc-reading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: auto;
+    color: var(--cc-accent);
+}
+.cc-reading strong {
+    line-height: 1.25;
+    font-size: clamp(24px, 2.1cqi, 36px);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.6px;
+    overflow-wrap: anywhere;
+}
+.cc-kpi[data-tone="Healthy"] .cc-reading { color: var(--sui-content-positive); }
+.cc-kpi[data-tone="Warning"] .cc-reading { color: var(--sui-content-warning); }
+#scan-root[data-app-color-scheme="light"] .cc-kpi[data-tone="Warning"] .cc-reading { color: #8a5d00; }
+.cc-kpi[data-tone="Critical"] .cc-reading { color: var(--sui-content-negative); }
+.cc-unit {
+    font-size: var(--sui-font-size-small);
+    min-height: 1.4em;
+    padding-right: 20px;
+    color: var(--sui-content-default);
+}
+.cc-kpi-arrow { position: absolute; bottom: 11px; right: 11px; color: var(--cc-accent); }
+.cc-panels {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+.cc-panel, .cc-detail-body {
+    min-width: 0;
+    background: var(--cc-paper);
+    border: 1px solid var(--cc-edge-soft);
+    border-radius: 10px;
+    padding: 12px 14px;
+    box-shadow: 0 2px 6px #0023490b;
+}
+.cc-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    scroll-margin: 6px;
+}
+.cc-panel:focus-visible, #cc-related:focus-visible { outline: 2px solid var(--sui-focus-color); }
+.cc-panel > header, .cc-panel > footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+#scan-root .cc-panel-title h2 {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.cc-tools { gap: 2px; flex-shrink: 0; }
+.cc-panel > footer {
+    margin-top: auto;
+    color: var(--sui-content-muted);
+    font-size: var(--sui-font-size-small);
+    border-top: 1px solid var(--cc-edge-soft);
+    padding-top: 4px;
+}
+#scan-root .cc-details-link {
+    color: var(--sui-content-link);
+    display: inline-flex;
+    align-items: center;
+    font-weight: 600;
+    padding: 4px 0 0 6px;
+    gap: 5px;
+}
+.cc-details-link:hover { text-decoration: underline; }
+.cc-plot, .cc-loading, .cc-empty {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 190px;
+    gap: 8px;
+    min-width: 0;
+}
+.cc-plot-area {
+    flex: 1 1 176px;
+    min-height: 168px;
+    height: 176px;
+    width: 100%;
+    min-width: 0;
+}
+.cc-legend {
+    display: flex;
+    justify-content: center;
+    gap: 4px 12px;
+    flex-wrap: wrap;
+    font-size: var(--sui-font-size-small);
+}
+.cc-legend span { overflow-wrap: anywhere; }
+.cc-legend i {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    margin-right: 4px;
+}
+.cc-empty, .cc-loading {
+    text-align: center;
+    align-items: center;
+    color: var(--sui-content-muted);
+}
+.cc-loading div { width: 65%; display: grid; gap: 8px; }
+.cc-kpi-pending, .cc-loading i {
+    height: 8px;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    border-radius: var(--sui-border-radius);
+}
+.cc-kpi-pending { width: 50%; height: 30px; margin-top: auto; }
+.cc-loading i:nth-child(2) { width: 77%; }
+.cc-loading i:last-child { width: 54%; }
+.cc-table { min-width: 0; max-width: 100%; }
+.cc-pagination { margin-top: 6px; }
+.cc-investigation > header { margin-bottom: 8px; }
+.cc-detail-body { padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.cc-detail-body p { margin: 0; }
+.cc-detail-body pre { max-height: 340px; overflow: auto; }
+.cc-selector { width: min(620px, 100%); min-width: 0; }
+#cc-investigation-title { margin: 0; font-size: 20px; line-height: 1.3; }
+@container center (width < 1190px) {
+    .cc-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container center (width < 1030px) {
+    .cc-glass[data-count="6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container center (width < 760px) {
+    .cc-panels { grid-template-columns: minmax(0, 1fr); }
+}
+@container center (width < 570px) {
+    .cc-glass[data-count="6"], .cc-glass { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cc-glass { padding: 6px; gap: 6px; }
+    .cc-actions { gap: 4px; }
+    .cc-panel { padding-inline: 10px; }
+}
+@container center (width < 345px) {
+    .cc-glass[data-count="6"], .cc-glass { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    #scan-root .cc-glass, #scan-root .cc-kpi {
+        background: var(--cc-paper);
+        backdrop-filter: none;
+        box-shadow: none;
+        border-color: currentColor;
+    }
+}

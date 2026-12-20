@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const babel = require('@babel/core');
+const { XMLParser } = require('fast-xml-parser');
+const { studioViewsByCenter } = require('../src/main/webapp/pages/command_center/definitions.cjs');
 
 const appRoot = path.resolve(__dirname, '..');
 const resourceRoot = path.join(appRoot, 'src/main/resources/splunk');
@@ -104,6 +106,37 @@ test('native flag selects the native workspace bundle after a successful setup g
     runBootstrap(state);
     await flushMicrotasks();
     assert.equal(bundleScripts(state).length, 1, 'Repeated bootstrap calls must not duplicate the workspace bundle');
+});
+
+test('all five direct Command Center views share the native shell, one bundle and the setup gate', async () => {
+    const parser = new XMLParser({ ignoreAttributes: false });
+    const read = file => parser.parse(fs.readFileSync(path.join(resourceRoot, 'default/data/ui', file), 'utf8'));
+    const views = read('nav/default.xml').nav.view;
+    assert.equal(views.find(view => view['@_default'] === 'true')['@_name'], 'workspace_insights');
+    const centers = views.filter(view => view['@_name'].startsWith('command_center_'));
+    assert.equal(centers.length, 5);
+    assert.deepEqual(centers.map(view => view['@_name']), Object.keys(studioViewsByCenter));
+    for (const alias of centers) {
+        const id = alias['@_name'];
+        const { view } = read('views/' + id + '.xml');
+        assert.equal(view['@_template'], 'splunk-cisco-dashboards:/templates/workspace_insights.html');
+        assert.equal(view['@_isDashboard'], 'False');
+        assert.equal(view['@_type'], 'html');
+        assert.equal(view.label, alias['@_label']);
+        const pathname = '/fr-FR/app/splunk-cisco-dashboards/' + id;
+        for (const configured of [false, true]) {
+            const state = browserContext({ pathname, gate: Promise.resolve(configured) });
+            runTemplate(state);
+            runBootstrap(state);
+            await flushMicrotasks();
+            runBootstrap(state);
+            await flushMicrotasks();
+            assert.equal(bundleScripts(state).length, configured ? 1 : 0);
+            if (configured) {
+                assert.match(bundleScripts(state)[0].src, /\/pages\/command_center\.js\?v=\d+$/);
+            }
+        }
+    }
 });
 
 test('legacy executive shell retains its existing bundle unless native flag is boolean true', async () => {
@@ -230,5 +263,7 @@ for (const scheme of ['light', 'dark']) {
 test('webpack packages the native workspace entry separately from the executive fallback', () => {
     const config = require('../webpack.config.js')();
     assert.ok(config.entry.workspace_insights.endsWith('/pages/workspace_insights/render.tsx'));
+    assert.ok(config.entry.command_center.endsWith('/pages/command_center/render.tsx'));
+    assert.equal(Object.keys(config.entry).filter(name => name.startsWith('command_center')).length, 1);
     assert.ok(config.entry.executive_insights.endsWith('/pages/executive_insights/render.tsx'));
 });

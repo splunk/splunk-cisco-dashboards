@@ -1,0 +1,222 @@
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Button from '@splunk/react-ui/Button';
+import Heading from '@splunk/react-ui/Heading';
+import Message from '@splunk/react-ui/Message';
+import TabBar from '@splunk/react-ui/TabBar';
+
+import AskAi from '@/common/components/AskAi';
+import { TIME_RANGE_OPTIONS, TimeRangeControl, timeRangeFromChange } from '@/common/components/TimeRangeControl';
+import { OneCdRadioBar } from '@/common/components/workspace/OneCdPrimitives';
+import { useAvailableDashboardHeight } from '@/common/hooks/useAvailableDashboardHeight';
+import {
+    ColumnArrowsLeftRight, FingerprintNodes, GlobeDivision,
+    RefreshCw, RobotFaceSparkle, ServerBrackets,
+} from '@/common/icons/SuiIcon';
+import { clearThemeReloadSettings, reloadWithTheme, themeReloadSettings } from '../executive_insights/themeReload';
+import WorkspaceThemeToggle from '../executive_insights/WorkspaceThemeToggle';
+import type { Center, CenterPanel } from './catalog';
+import { readRoute, routeUrl, studioLink, type CenterRoute } from './route';
+import { useCenterDrilldown, useCommandCenterSearch } from './search';
+import Investigation, { InvestigationSelector } from './Investigation';
+import Overview from './Overview';
+
+const pillarIcons = {
+    zta: FingerprintNodes, infrastructure: ServerBrackets, segmentation: GlobeDivision,
+    firewall: ColumnArrowsLeftRight, agentic: RobotFaceSparkle,
+};
+
+type AskRequest = { id: string; trigger: HTMLElement };
+const panelKey = (route: CenterRoute, panel: CenterPanel) =>
+    [route.tab.id, route.section.id, panel.id].join('.');
+
+function useCenterRoute(center: Center) {
+    const current = () => readRoute(center, window.location.search);
+    const [route, setRoute] = useState(current);
+    useEffect(() => {
+        const restore = () => setRoute(readRoute(center, window.location.search));
+        window.addEventListener('popstate', restore);
+        return () => window.removeEventListener('popstate', restore);
+    }, [center]);
+    const navigate = (next: CenterRoute, replace = false) => {
+        const url = routeUrl(window.location.href, next);
+        if (replace) {window.history.replaceState(window.history.state, '', url);}
+        else {
+            // Only go back to an overview this page actually opened. A direct
+            // bookmark should close in place and never exit the app.
+            const state = next.panel || next.detail
+                ? { ccOverview: routeUrl(window.location.href, route).search } : null;
+            window.history.pushState(state, '', url);
+        }
+        setRoute(next);
+    };
+    const close = () => {
+        const overview = { tab: route.tab, section: route.section, range: route.range };
+        if (window.history.state?.ccOverview === routeUrl(window.location.href, overview).search) {
+            window.history.back();
+        } else {
+            navigate(overview, true);
+        }
+    };
+    return { route, navigate, close };
+}
+
+function Progress({ pending, errors }: { pending: number; errors: number }) {
+    const [updated, setUpdated] = useState('');
+    useEffect(() => {
+        if (!pending) {
+            setUpdated(new Date().toLocaleTimeString());
+        }
+    }, [pending]);
+    let message = `Updated ${updated}`;
+    if (pending) {message = `Loading ${pending} ${pending === 1 ? 'panel' : 'panels'}…`;}
+    else if (errors) {message = `${errors} ${errors === 1 ? 'panel' : 'panels'} unavailable`;}
+    return <span className="cc-progress" role="status">{message}</span>;
+}
+
+export default function CommandCenter({ center }: { center: Center }) {
+    const { route, navigate, close } = useCenterRoute(center);
+    const { tab, section, panel, detail } = route;
+    const timeRange = useMemo(() => timeRangeFromChange(TIME_RANGE_OPTIONS[1], route.range), [route.range]);
+    const [revision, setRevision] = useState(0);
+    const [assistantActive, setAssistantActive] = useState(false);
+    const [assistantReady, setAssistantReady] = useState(false);
+    const [askRequest, setAskRequest] = useState<AskRequest>();
+    const [dock, setDock] = useState<HTMLDivElement | null>(null);
+    const [themeError, setThemeError] = useState('');
+    const [restoreTheme] = useState(() => Boolean(themeReloadSettings(center.id)));
+    const height = useAvailableDashboardHeight();
+    const scroller = useRef<HTMLDivElement>(null);
+    const opener = useRef<string>();
+    const results = useCommandCenterSearch(section.panels, timeRange, revision, panel, detail);
+    const drilldown = useCenterDrilldown(detail, timeRange, revision);
+    const inspecting = drilldown ?? (panel && results[panel.id]);
+    const visible = inspecting ? [inspecting] : Object.values(results);
+    const Icon = pillarIcons[center.id];
+
+    useEffect(() => {
+        if (restoreTheme) {clearThemeReloadSettings(center.id);}
+    }, [restoreTheme, center.id]);
+
+    const inDetail = Boolean(inspecting);
+    useLayoutEffect(() => {
+        document.getElementById(`cc-tab-${tab.id}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        scroller.current?.scrollTo(0, 0);
+        if (inDetail) {
+            if (!opener.current) {opener.current = panel ? `cc-link-${panel.id}` : 'cc-related';}
+            document.getElementById('cc-investigation-title')?.focus({ preventScroll: true });
+        } else if (opener.current) {
+            const origin = document.getElementById(opener.current);
+            const control = origin?.querySelector<HTMLElement>('button') ?? origin;
+            control?.focus();
+            opener.current = undefined;
+        }
+    }, [tab, section, panel, inDetail]);
+
+    const assistantPanels = section.panels.flatMap(item => {
+        const spl = results[item.id]?.spl;
+        return spl && !detail && (!panel || panel === item)
+            ? [{ id: panelKey(route, item), title: item.title, section: tab.title, spl }] : [];
+    });
+    if (detail && drilldown?.spl) {
+        assistantPanels.push({
+            id: detail, title: drilldown.record?.searchName ?? tab.title,
+            section: tab.title, spl: drilldown.spl,
+        });
+    }
+    const reveal = (id: string) => {
+        const target = section.panels.find(item => panelKey(route, item) === id);
+        if (!target && id !== detail) {return false;}
+        const element = document.getElementById(inspecting ? 'cc-investigation-title' : `cc-card-${target?.id}`);
+        element?.scrollIntoView({ block: 'nearest' });
+        element?.focus({ preventScroll: true });
+        return Boolean(element);
+    };
+    const changeTab = (id?: string) => {
+        const next = center.tabs.find(item => item.id === id);
+        if (!next || (next === tab && !inspecting)) {return;}
+        opener.current = undefined;
+        navigate({ tab: next, section: next.sections[0], range: timeRange });
+    };
+    const changeDetail = (id?: string) => navigate({ ...route, detail: id }, Boolean(inspecting));
+    return (
+        <div className="scd-assistant-layout" style={{ height: height ?? '100vh' }}>
+            <main className="cc-center" aria-label={`${center.title} Command Center`}>
+                <header className="cc-header">
+                    <div className="cc-row">
+                        <div className="cc-brand">
+                            <Icon size={26} aria-hidden="true" />
+                            <div>
+                                <span className="cc-eyebrow">Command Center</span>
+                                <Heading level={1}>{center.title}</Heading>
+                            </div>
+                        </div>
+                        <div className="cc-actions">
+                            <TimeRangeControl range={timeRange}
+                                onChange={range => navigate({ ...route, range }, true)} />
+                            <AskAi showLabel context={`${center.title} · ${tab.label}`} contextId={`center-${center.id}`}
+                                dock={dock} range={timeRange} panels={assistantPanels}
+                                onReady={setAssistantReady} onSessionChange={setAssistantActive} tileRequest={askRequest}
+                                onReveal={reveal} />
+                            <Button label="Refresh results" hideLabel appearance="subtle"
+                                icon={<RefreshCw aria-hidden="true" />} onClick={() => setRevision(count => count + 1)} />
+                            <WorkspaceThemeToggle assistantActive={assistantActive} restoreFocus={restoreTheme}
+                                reload={() => reloadWithTheme(center.id, timeRange, 0)} onError={setThemeError} />
+                            <Button label="Original dashboard" appearance="secondary"
+                                to={studioLink(route)}
+                                openInNewContext rel="noopener noreferrer" />
+                        </div>
+                    </div>
+                    {themeError && <Message type="error">{themeError}</Message>}
+                    <div className="cc-tabs">
+                        <TabBar aria-label={`${center.title} views`} activeTabId={tab.id} autoActivate={false}
+                            onChange={(_e, data) => changeTab(data.selectedTabId)}>
+                            {center.tabs.map(item => (
+                                <TabBar.Tab key={item.id} tabId={item.id} id={`cc-tab-${item.id}`}
+                                    aria-labelledby={`cc-label-${item.id}`} ariaControls="cc-content"
+                                    label={<span id={`cc-label-${item.id}`}>{item.label}</span>} />
+                            ))}
+                        </TabBar>
+                    </div>
+                </header>
+                <div id="cc-content" ref={scroller} className="cc-content" tabIndex={0} role="tabpanel"
+                    aria-labelledby={`cc-tab-${tab.id}`}>
+                    <div className="cc-row cc-intro">
+                        {tab.sections.length > 1 ? (
+                            <div className="cc-subtabs">
+                                <OneCdRadioBar ariaLabel={tab.title} value={section.id}
+                                    options={tab.sections.map(item => ({ label: item.label, value: item.id }))}
+                                    onChange={id => {
+                                        const next = tab.sections.find(item => item.id === id);
+                                        if (next) {
+                                            opener.current = undefined;
+                                            navigate({ tab, section: next, range: timeRange });
+                                        }
+                                    }} />
+                            </div>
+                        ) : <p>{tab.description}</p>}
+                        <Progress pending={visible.filter(item => item.loading).length}
+                            errors={visible.filter(item => item.error).length} />
+                    </div>
+                    {inspecting ? (
+                        <Investigation route={route} result={inspecting} onChange={changeDetail} onBack={close} />
+                    ) : (
+                        <>
+                            {section.relatedIds && (
+                                <div id="cc-related" tabIndex={-1}>
+                                    <InvestigationSelector related ids={section.relatedIds} onChange={changeDetail} />
+                                </div>
+                            )}
+                            <Overview key={`${tab.id}.${section.id}`} panels={section.panels} results={results} range={timeRange}
+                                inspect={(item, id) => {
+                                    opener.current = id;
+                                    navigate({ ...route, panel: item });
+                                }}
+                                ask={assistantReady ? (item, trigger) => setAskRequest({ id: panelKey(route, item), trigger }) : undefined} />
+                        </>
+                    )}
+                </div>
+            </main>
+            <div ref={setDock} className="scd-assistant-slot" />
+        </div>
+    );
+}
