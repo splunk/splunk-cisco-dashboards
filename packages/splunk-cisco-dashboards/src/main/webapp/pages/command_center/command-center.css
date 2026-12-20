@@ -289,3 +289,14 @@
     font-size: var(--sui-font-size-small);
 }
 .cc-panel > footer { flex-wrap: wrap; }
+
+.cc-campus-map {
+    isolation: isolate;
+    height: 260px;
+}
+.cc-special {
+    width: 100%;
+    min-width: 0;
+    fill: var(--sui-content-default);
+    font-size: var(--sui-font-size-default);
+}

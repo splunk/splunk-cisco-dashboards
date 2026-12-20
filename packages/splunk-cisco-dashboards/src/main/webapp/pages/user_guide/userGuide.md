@@ -38,6 +38,9 @@ Browse the current release and recorded historical versions below. The newest re
 
 ::: release Unreleased | Version 1.1.20
 - Explore each of the five secure networking pillars in a **Command Center**. Choose **Drill down** to investigate a related search or **Details** to inspect the panel results. Both use the selected time range.
+- Compare Catalyst session hours and traffic in **Client usage**. Review device connectivity in **Fleet health**, security data coverage and enforcement in **Investigations**, and ThousandEyes results in **Service health**.
+- Explore room occupancy by hour, visitor locations, campus movement and device roles in charts. Open **Details** for the underlying rows.
+- Review Microsoft 365 audit events in **Workplace Intelligence** when your default search indexes include `o365:management:activity`.
 - Find Catalyst Operations and IT Health in **Secure Infrastructure > Campus & Wireless** and ThousandEyes in **Agentic Ops > Digital Experience**. Open **More** for Security Operations, Workplace Intelligence, NetOps Readiness and Asset Inventory.
 - Command Centers replace the supplied Dashboard Studio dashboards. Existing dashboard bookmarks open the corresponding Command Center. Your own dashboards and shared copies remain in **Dashboard Manager**.
 
@@ -671,9 +674,9 @@ Select a pillar in the app menu to open its **Overview**. Choose another tab to 
 | Scalable Network Segmentation | Overview, Segmentation Operations |
 | Hybrid Mesh Firewalling | Overview, Threat Detection, DLP & Cloud Security |
 | Agentic Ops | Overview, Network Assurance, Executive Assurance, Digital Experience |
-| Security Operations | Overview, Threats & enforcement, Identity |
-| Workplace Intelligence | Overview, Building, Environment, Capacity, Rooms, Visitors, Operations |
-| NetOps Readiness | Readiness score, Before · Capacity planning, During · Live operations, After · Recovery |
+| Security Operations | Overview, Threats & enforcement, Identity, Investigations |
+| Workplace Intelligence | Overview, Building, Environment, Capacity, Rooms, Visitors, Operations, Microsoft 365 |
+| NetOps Readiness | Readiness score, Before · Capacity planning, During · Live operations, After · Recovery, Service health |
 | Asset Inventory | Inventory, Data coverage, Firewall coverage |
 
 Choose **Drill down** to open the first supporting search for a panel. Use the results selector to switch between related searches. Choose **Details** to inspect the panel itself. Select a column heading to sort. The table shows up to 1,000 rows. **Open in Search** runs the selected search in Splunk. **Open in Searchbase** opens the saved definition when available. A zero is a measured value. **No results** means the selected range returned no matching data.
@@ -720,11 +723,19 @@ The dialog loads on demand and requests cancellation when closed. Changing the d
 
 ### Campus & Wireless
 
+Use **Client usage** to compare session hours and traffic by band, protocol and SSID. **Fleet health** brings together Catalyst inventory, Meraki counts and SD-WAN connectivity. In **Sites**, thicker links indicate more devices with that role. Open **Details** for the returned rows. For traffic by protocol, use **Drill down** to compare the Catalyst data model with the client events.
+
 Open **Secure Infrastructure > Campus & Wireless** for Catalyst Operations and IT Health. Select an issue in **Devices & issues** to see the issue details, or select a client in **Clients** to investigate its activity. Open **Agentic Ops > Digital Experience** for ThousandEyes latency, loss, jitter, alerts and endpoint traces.
 
 The Site and Client type controls apply to the labeled detail panels; all-site summary panels retain their reported scope. Missing or invalid health readings remain unavailable rather than appearing as measured zero. Use the time selector to choose the investigation window.
 
 Wired and wireless total/healthy headlines use the latest global source window for each controller, matched by source start/end time and client type. The displayed total sums those controller totals. A healthy total is shown only when every included controller has a matching nonnegative healthy reading no greater than its total. An incomplete or conflicting healthy reading stays unavailable; it is not capped or borrowed from an older window. These headlines are snapshots; the separate trend charts retain their historical views.
+
+### Investigations and workplace activity
+
+In **Security Operations > Investigations**, check **Signal coverage** before interpreting a low event count. Use **Firewall & malware** to inspect application traffic, URL blocks and file detections. **NetOps Readiness > Service health** compares test degradation, latency, loss and jitter with site and tunnel status.
+
+In **Workplace Intelligence**, open **Rooms** for occupancy by weekday and hour. **Visitors** shows movement between buildings from presence events and the latest visitor counts from device count events. The bundled map covers Austin, Boston, Chicago and Plano. The map uses Esri basemap tiles. Open **Details** to read the results without map tiles. **Microsoft 365** shows audit activity by workload, operation, account and client. It requires access to `o365:management:activity` in your default search indexes. Missing events do not confirm an absence of activity.
 
 ## Insights Workspaces {#workspaces}
 

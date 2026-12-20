@@ -8,6 +8,7 @@ import type { CenterPanel } from './catalog';
 import { chartValues, numeric } from './presentation';
 import type { CenterRow, CenterSearchState } from './search';
 import ResultTable, { type Pivot } from './ResultTable';
+import SpecialtyPlot from './SpecialtyPlot';
 
 function seriesColor(panel: CenterPanel, field: string, index: number, scheme: AppColorScheme) {
     const palette = visualizationPalette(scheme);
@@ -131,6 +132,9 @@ function PanelResult({
     }
     if (!panel || panel.kind === 'table') {
         return <ResultTable rows={result.rows} compact={panel} title={title} action={action ?? panel?.pivot} pivot={pivot} />;
+    }
+    if (['linkgraph', 'sankey', 'map', 'punchcard'].includes(panel.kind)) {
+        return <SpecialtyPlot panel={panel} rows={result.rows} />;
     }
     if (panel.kind === 'scatter') {
         const x = panel.x || '_time';

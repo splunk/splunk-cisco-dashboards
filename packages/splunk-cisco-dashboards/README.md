@@ -8,6 +8,9 @@ Use Dashboard Manager to create and share your own dashboards.
 ### 1.1.20 (unreleased)
 
 - Explore each of the five secure networking pillars in a **Command Center**. Choose **Drill down** to investigate a related search or **Details** to inspect the panel results. Both use the selected time range.
+- Compare Catalyst session hours and traffic in **Client usage**. Review device connectivity in **Fleet health**, security data coverage and enforcement in **Investigations**, and ThousandEyes results in **Service health**.
+- Explore room occupancy by hour, visitor locations, campus movement and device roles in charts. Open **Details** for the underlying rows.
+- Review Microsoft 365 audit events in **Workplace Intelligence** when your default search indexes include `o365:management:activity`.
 - Find Catalyst Operations and IT Health in **Secure Infrastructure > Campus & Wireless** and ThousandEyes in **Agentic Ops > Digital Experience**. Open **More** for Security Operations, Workplace Intelligence, NetOps Readiness and Asset Inventory.
 - Command Centers replace the supplied Dashboard Studio dashboards. Existing dashboard bookmarks open the corresponding Command Center. Your own dashboards and shared copies remain in **Dashboard Manager**.
 - **Ask AI (Preview)** can suggest sourcetypes when you investigate a specific index, for example `Show all logs index=payments status=denied`. With Splunk MCP Server 2.2 and the `mcp_tool_execute` capability, up to 20 names from the selected time range can go to the configured model. Suggestions may include overlapping time buckets and do not restrict the search. Standard discovery continues if MCP is unavailable.

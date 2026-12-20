@@ -6,7 +6,7 @@ export interface CenterPanel {
     id: string;
     title: string;
     description: string;
-    kind: 'line' | 'area' | 'column' | 'bar' | 'table' | 'scatter';
+    kind: 'line' | 'area' | 'column' | 'bar' | 'table' | 'scatter' | 'map' | 'linkgraph' | 'sankey' | 'punchcard';
     sourceView?: string;
     summaryOnly?: boolean;
     pivot?: [string, 'issue' | 'client' | 'readinessSite' | 'verdict' | 'thousandeyes'];

@@ -194,3 +194,45 @@ test('use the shipped identity and firewall SPL and preserve the original cross-
     assert.equal(scopedSearch()(events, search(events), true), search(events));
     assert.equal(scopedSearch()('other_search', 'search Site="$site_tok$"', true), 'search Site="$site_tok$"');
 });
+
+test('operations cover preview searches and expose live campus and Microsoft 365 reports', () => {
+    const preview = fs.readFileSync(path.resolve(__dirname, '../src/main/webapp/pages/secure_operations_glass/index.tsx'), 'utf8');
+    const references = new Set([...preview.matchAll(/searchId\s*[:=]\s*["']([a-z0-9_]+)["']/g)].map(m => m[1]));
+    const routes = new Set([...panels.flatMap(p => [p.searchId, ...p.drilldownIds]), ...sections.flatMap(s => s.relatedIds || [])]);
+    assert.ok(references.size >= 47);
+    for (const id of references) assert.ok(routes.has(id), id);
+    const campus = centers.infrastructure.tabs.find(t => t.id === 'campus_wireless');
+    const usage = campus.sections.find(s => s.id === 'usage');
+    assert.deepEqual(usage.panels.map(p => [p.x, ...p.y]), [
+        ['band', 'total_hours'], ['band', 'traffic_mb'], ['Protocol', 'total_hours'],
+        ['_time'], ['SSID', 'total_hours'], ['_time'],
+    ]);
+    const reports = centers.workplace.tabs.find(t => t.id === 'm365').sections[0].panels;
+    assert.equal(reports.length, 6);
+    for (const report of reports) {
+        assert.match(report.spl, /^sourcetype="o365:management:activity" \| /);
+        assert.match(report.spl, /\| (timechart|stats) count/);
+        assert.doesNotMatch(report.spl, /makeresults|index=|earliest=|latest=/);
+    }
+});
+
+test('specialty panels preserve their data shape and distinguish empty from zero observations', () => {
+    const { occupancy, campuses, flowLayout } = load('pages/command_center/specialty');
+    for (const [id, kind] of Object.entries({
+        visitor_map: 'map', room_punchcard: 'punchcard', link_graph: 'linkgraph', sankey_flow: 'sankey',
+    })) assert.equal(panels.find(p => p.id === id).kind, kind);
+    const hour = { dow: 'Monday', hour: '00', occupancies: '0' };
+    assert.deepEqual(occupancy([hour, { ...hour, hour: 24 }, { ...hour, occupancies: null }, { ...hour, hour: '' }]),
+        [{ day: 0, hour: 0, percent: 0 }]);
+    const site = { lat: '41.1', lon: '-72', visitors: '0', city: 'City' };
+    const points = campuses([site, { ...site, building: 'Annex' }, { ...site, lon: '' }, { ...site, lat: 110 }]);
+    assert.equal(points.length, 1);
+    assert.equal(points[0].labels.length, 2);
+    assert.deepEqual(points[0].position, [41.1, -72]);
+    const flow = flowLayout([{ source: 'A', target: 'B', value: '3' },
+        { source: 'B', target: 'A', value: '1' }, { source: 'A', target: 'C', value: 0 }], false);
+    assert.equal(flow.links.length, 2);
+    assert.equal(flow.links[0].depth, 3 * flow.links[1].depth);
+    assert.equal(flowLayout([{ Site: 'AB', Role: 'Core (3)' }], true).ends.get('Core').depth, 42);
+    assert.equal(flowLayout([{ Site: 'AB', Role: 'Core' }], true).links.length, 0);
+});

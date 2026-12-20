@@ -114,10 +114,9 @@ function compilePanel(view, definition, key) {
     // counts avoids ambiguous slice labels in a narrow operational panel.
     let kind = type || 'table';
     if (['pie', 'bar'].includes(type)) kind = x === '_time' ? 'column' : 'bar';
-    if (['linkgraph', 'sankey', 'map', 'punchcard'].includes(type) ||
-        ['gap_summary', 'health_dist', 'site_health_distribution', 'operations_env'].includes(key)) kind = 'table';
+    if (['gap_summary', 'health_dist', 'site_health_distribution', 'operations_env'].includes(key)) kind = 'table';
     if (!chart && /\b_time\b/.test(spl.split('|').pop()) && metric) kind = 'line';
-    if (!['line', 'area', 'column', 'bar', 'table', 'scatter'].includes(kind)) throw new Error('Unknown chart ' + kind);
+    if (!['line', 'area', 'column', 'bar', 'table', 'scatter', 'linkgraph', 'map', 'sankey', 'punchcard'].includes(kind)) throw new Error('Unknown chart ' + kind);
     const title = titles[key] || (kpi || chart).title.replace(/^Q\d+[a-z]? - /, '').replaceAll('\\', '');
     return {
         id: key, sourceView: view, title, description: (chart || kpi).description || '', kind,
@@ -151,6 +150,19 @@ function addOperations(centers, readDefinition, resolve) {
     const record = (ref, title, details = []) => ({
         id: ref, title, description: '', kind: 'table', searchId: resolve(ref), y: [],
         drilldownIds: details.map(resolve),
+    });
+    const signal = (key, title, metric, suffix) => ({
+        ...record('secure_networking_' + key, title), metric, suffix, summaryOnly: true,
+    });
+    const usage = (key, title, x, field) => ({
+        ...record('catalyst_center_' + key, title), x, y: field ? [field] : [],
+        kind: x === '_time' ? 'line' : 'bar',
+    });
+    // Limit these searches to the viewer's default indexes and aggregate audit
+    // events before returning results. Do not treat missing telemetry as zero.
+    const activity = (id, title, pipeline, kind = 'table') => ({
+        id, title, kind, description: '', x: '_time', y: [], drilldownIds: [],
+        spl: 'sourcetype="o365:management:activity" | ' + pipeline,
     });
     const security = keys => panels('security', keys);
     const health = keys => panels('health', keys);
@@ -190,7 +202,34 @@ function addOperations(centers, readDefinition, resolve) {
             ...panels('catalyst', 'kpi_cs_health kpi_cs_total mod_client_distribution_score cs_count_over_time mod_client_os_dist mod_client_location_dist mod_client_details mod_client_activity_7d'),
             ...health('uxh_wireless_health uxh_wired_health uxh_client_trend'),
         ]),
+        group('usage', 'Client usage', [
+            usage('session_hours_by_band', 'Session hours by band', 'band', 'total_hours'),
+            usage('traffic_by_band_mb', 'Traffic by band (MB)', 'band', 'traffic_mb'),
+            usage('session_hours_by_protocol', 'Session hours by protocol', 'Protocol', 'total_hours'),
+            // Use the same wireless events as the SSID chart when protocol is
+            // absent from the accelerated dataset. Keep the model as a drilldown.
+            {
+                id: 'wireless_protocol_bytes', title: 'Traffic by protocol (bytes)', kind: 'line', x: '_time', y: [],
+                description: 'Wireless client traffic from Catalyst events. Drill down to compare the data model.',
+                drilldownIds: [resolve('catalyst_center_traffic_by_protocol_over_time')],
+                spl: '`index_catalyst` sourcetype IN (cisco:dnac:client,cisco:catalyst:client) type="Wireless"'
+                    + ' | rename connection.protocol as Protocol, traffic.txBytes as tx, traffic.rxBytes as rx'
+                    + ' | eval tx=tonumber(mvindex(mvdedup(tx),0)), rx=tonumber(mvindex(mvdedup(rx),0))'
+                    + ' | where isnotnull(tx) OR isnotnull(rx)'
+                    + ' | eval total_bytes=coalesce(tx,0)+coalesce(rx,0) | timechart sum(total_bytes) as traffic_bytes by Protocol',
+            },
+            usage('top_ssids_by_session_hours', 'Session hours by SSID', 'SSID', 'total_hours'),
+            usage('traffic_by_ssid_over_time', 'Traffic by SSID (bytes)', '_time'),
+        ]),
         group('it', 'IT health', health('kpi_net_health kpi_dev_health kpi_issues kpi_syslog inv_total network_health device_health issue_trend issue_by_severity syslog_severity device_inventory')),
+        group('fleet', 'Fleet health', [
+            signal('meraki_switch_count', 'Meraki switches', 'switch_count'),
+            signal('meraki_wired_client_count', 'Wired clients', 'wired_client_count'),
+            record('secure_networking_fleet_device_health_summary', 'Device health across the fleet'),
+            record('secure_networking_site_connectivity_summary', 'Site connectivity'),
+            record('secure_networking_sdwan_site_health_breakdown', 'Device and tunnel health by site'),
+            record('secure_networking_site_inventory_rollup', 'Site inventory'),
+        ]),
         group('sites', 'Sites', health('wow_health site_health site_health_distribution top_sites_issues issue_category_split top_network_issues top_client_issues ap_by_location switch_by_location topology_by_role topology_device_table link_graph')),
         group('compliance', 'Compliance', health('compliance config_changes compliance_donut config_trend config_detail ise_device_logins compliance_detail compliance_report')),
         group('events', 'Device health', health('kpi_unreachable kpi_cpu_mem kpi_reboots kpi_dhcp health_dist issue_trend_cat net_health_trend unreachable cpu_mem top_issue_devices issue_by_site dhcp_events issue_by_priority intf_util reboots')),
@@ -207,6 +246,28 @@ function addOperations(centers, readDefinition, resolve) {
             security('kpi_fw_blocked kpi_fw_allowed kpi_ids kpi_email kpi_web kpi_sdwan fw_top_blocked fw_trend')),
         single('access', 'Identity', 'Review privileged logons, account lockouts and authentication failures.',
             [...identity, ...security('ise_failure_reasons ise_by_nas')]),
+        tab('investigations', 'Investigations', '', [
+            group('coverage', 'Signal coverage', [
+                signal('sse_total_security_events', 'Cloud security events', 'total_events'),
+                signal('dc_anomaly_count', 'Data center anomalies', 'anomaly_count'),
+                signal('sgt_unique_count', 'Unique security groups', 'unique_sgts'),
+                signal('zta_ise_auth_events_count', 'ISE authentications', 'auth_events'),
+                signal('zta_ise_failed_auth_count', 'ISE failures', 'failed_auth'),
+                signal('zta_ztna_session_count', 'ZTNA session events', 'ztna_sessions'),
+                record('secure_networking_source_health_by_pillar', 'Source freshness by pillar'),
+                record('secure_networking_zta_user_activity_cross_source', 'User activity across sources'),
+            ]),
+            group('enforcement', 'Firewall & malware', [
+                signal('fmc_total_events_count', 'Firewall events', 'total_events'),
+                signal('fmc_blocked_count', 'Blocked connections', 'blocked_events'),
+                signal('sse_amp_malware_detections', 'Malware detections', 'threat_events'),
+                record('secure_networking_fmc_top_applications', 'Firewall applications',
+                    ['secure_networking_fmc_top_rules_hit']),
+                { ...record('secure_networking_fmc_top_url_categories_blocked', 'Blocked URL categories over time'),
+                    kind: 'line', x: '_time', y: ['category_blocks_trend'] },
+                record('secure_networking_sse_amp_threat_detail_table', 'File threats by identity'),
+            ]),
+        ]),
     ] };
     centers.workplace = { id: 'workplace', title: 'Workplace Intelligence', tabs: [
         single('overview', 'Overview', 'Compare workplace demand with network quality, power and active risks.',
@@ -231,6 +292,15 @@ function addOperations(centers, readDefinition, resolve) {
                 events('spaces', 'convergence_annotations', 'Recent Catalyst issues')]),
         ]),
     ] };
+    centers.workplace.tabs.push(single('m365', 'Microsoft 365',
+        'Audit activity requires o365:management:activity events in your default search indexes.', [
+            activity('workloads', 'Activity by workload', 'timechart count by Workload', 'line'),
+            activity('operations', 'Most frequent operations', 'stats count as Events by Operation | sort 20 - Events'),
+            activity('users', 'Most active accounts', 'stats count as Events dc(Operation) as Operations by UserId | sort 20 - Events'),
+            activity('addresses', 'Client addresses', 'stats count as Events dc(UserId) as Accounts by ClientIP | sort 20 - Events'),
+            activity('signins', 'Sign-in activity', 'search Operation IN ("UserLoggedIn","UserLoginFailed") | timechart count by Operation', 'column'),
+            activity('clients', 'Client activity', 'stats count as Events dc(UserId) as Accounts by UserAgent | sort 20 - Events'),
+        ]));
     centers.readiness = { id: 'readiness', title: 'NetOps Readiness', tabs: [
         single('score', 'Readiness score', 'Select a site in the breakdown to inspect its score and contributing factors.',
             readiness('score_nrs_spark score_a score_r score_q score_drisk score_per_site_nrs_only score_per_site score_nrs_trend a_nrs_forecast')),
@@ -241,6 +311,15 @@ function addOperations(centers, readDefinition, resolve) {
         single('after', 'After · Recovery', 'Compare site demand, client impact and recovery after the event.',
             readiness('q8_surge_per_building q9_worst_clients q10_recovery_health q10_recovery_onboarding q10_recovery_issues d_wow_users')),
     ] };
+    centers.readiness.tabs.push(single('service_health', 'Service health',
+        'Compare ThousandEyes test results with site connectivity and recent alerts.', [
+            signal('thousandeyes_test_success_vs_failed', 'Degraded tests', 'degraded_tests'),
+            signal('thousandeyes_avg_latency', 'Average latency', 'avg_latency_ms', ' ms'),
+            signal('thousandeyes_avg_loss_pct', 'Average loss', 'avg_loss_pct', '%'),
+            signal('thousandeyes_avg_jitter', 'Average jitter', 'avg_jitter_ms', ' ms'),
+            record('secure_networking_sdwan_site_health_breakdown', 'Site and tunnel health'),
+            ...health('te_alerts_table'),
+        ]));
     centers.inventory = { id: 'inventory', title: 'Asset Inventory', tabs: [
         single('inventory', 'Inventory', 'Review devices by type, source and location. Counts reflect the inventory lookup.',
             panels('inventory', 'total_devices total_with_ip total_with_serial last_refresh filtered_count_by_type filtered_count_by_source count_by_family count_by_location inventory_table')),

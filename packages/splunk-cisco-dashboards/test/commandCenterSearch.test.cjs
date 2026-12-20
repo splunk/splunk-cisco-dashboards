@@ -262,5 +262,5 @@ test('every Command Center drilldown dispatches the bound search in the selected
             }
         }
     }
-    assert.equal(count, 334);
+    assert.equal(count, 336);
 });
