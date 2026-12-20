@@ -1,12 +1,15 @@
-// The build compiles this model from the packaged Studio views. Only Searchbase
-// references and the app's own runtime-security pipelines enter the bundle.
-export type CenterId = 'zta' | 'infrastructure' | 'segmentation' | 'firewall' | 'agentic';
+// Compiled exclusively from maintained search definitions and app-owned pipelines.
+export type CenterId = 'zta' | 'infrastructure' | 'segmentation' | 'firewall' | 'agentic'
+    | 'security' | 'workplace' | 'readiness' | 'inventory';
 
 export interface CenterPanel {
     id: string;
     title: string;
     description: string;
-    kind: 'line' | 'area' | 'column' | 'bar' | 'table';
+    kind: 'line' | 'area' | 'column' | 'bar' | 'table' | 'scatter';
+    sourceView?: string;
+    summaryOnly?: boolean;
+    pivot?: [string, 'issue' | 'client' | 'readinessSite' | 'verdict' | 'thousandeyes'];
     searchId?: string;
     spl?: string;
     metric?: string;
@@ -19,6 +22,7 @@ export interface CenterPanel {
     exclude?: string[];
     stacked?: boolean;
     colors?: Record<string, string>;
+    overlayFields?: string[];
     columns?: string[];
     drilldownIds: string[];
 }
@@ -31,7 +35,7 @@ export interface CenterSection {
 }
 
 export interface CenterTab {
-    /** Same identifier as the original Dashboard Studio view. */
+    /** The original pillar tab IDs are stable bookmark keys. */
     id: string;
     label: string;
     title: string;
@@ -48,6 +52,7 @@ export interface Center {
 declare const PACKAGED_COMMAND_CENTERS: {
     centers: Record<CenterId, Center>;
     searchTitles: Record<string, string>;
+    filters: Record<string, { label: string; value: string }[]>;
 };
 
-export const { centers, searchTitles } = PACKAGED_COMMAND_CENTERS;
+export const { centers, searchTitles, filters } = PACKAGED_COMMAND_CENTERS;

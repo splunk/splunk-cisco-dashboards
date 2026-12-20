@@ -71,10 +71,10 @@ test("documents the full setup, dashboard, and workspace operating model", () =>
   assert.ok(centers, "Document the pillar navigation");
   const { readCommandCenters } = require("../src/main/webapp/pages/command_center/definitions.cjs");
   for (const center of Object.values(JSON.parse(readCommandCenters()).centers)) {
-    const labels = center.tabs.slice(1).map(tab => tab.label).join(", ");
+    const labels = center.tabs.map(tab => tab.label).join(", ");
     assert.ok(centers.includes(`| ${center.title} | ${labels} |`), center.title);
   }
-  assert.match(centers, /Details[\s\S]*?Original dashboard[\s\S]*?Dashboard Manager/);
+  assert.match(centers, /Drill down[\s\S]*?Details[\s\S]*?Dashboard Manager/);
   assert.match(markdown, /Duplicate, edit, and delete a workspace[\s\S]*?Configure the Signal Rail[\s\S]*?Reset behavior/);
   assert.match(markdown, /User-scoped browser local storage[\s\S]*?Memory only/);
 });

@@ -131,11 +131,9 @@ for (const viewName of [
   "workplace_operations_overview",
   "workplace_spaces_intelligence",
 ]) {
-  assert.match(
-    navigation,
-    new RegExp(`href="dashboard_manager#/${viewName}"`),
-    `${viewName} must open through Dashboard Manager to preserve the styled app shell`,
-  );
+  const { destinations } = require("../src/main/webapp/pages/command_center/definitions.cjs");
+  assert.doesNotMatch(navigation, new RegExp(`href="dashboard_manager#/${viewName}"`));
+  assert.ok(destinations[viewName]?.default, `Missing native destination for ${viewName}`);
 }
 
 assert.match(
@@ -397,8 +395,8 @@ assert.match(
 );
 assert.match(
   homePage,
-  /<strong>Included<\/strong>[\s\S]*?<strong>Yours<\/strong>[\s\S]*?owned by you[\s\S]*?<strong> Shared<\/strong>[\s\S]*?other users/,
-  "Help must explain Included, Yours, and Shared library scopes",
+  /<strong>Yours<\/strong>[\s\S]*?owned by you[\s\S]*?<strong> Shared<\/strong>[\s\S]*?other users/,
+  "Help must explain Yours and Shared library scopes",
 );
 assert.match(
   homePage,
@@ -1375,7 +1373,7 @@ assert.match(
 );
 
 console.log(
-  "Dashboard Studio route, Manager scope, help, and 20-dashboard library checks passed.",
+  "Dashboard Studio route, Manager scope, help, and 20-dashboard migration source checks passed.",
 );
 
 assert.match(editor, /const requiresLegacyLayout = serverInfo\?\.isSplunkCloud === false &&\s*Boolean\(versionLabel\) && isVersionLower\(versionLabel, "9\.4\.0"\)/);

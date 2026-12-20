@@ -1,13 +1,13 @@
 import React, { useMemo } from 'react';
-import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatCompactMetricNumber } from '@/common/lib/metricValueFormat';
 import { useAppThemeControls, type AppColorScheme } from '@/common/theme/AppThemeProvider';
 import { C3_SERIES_PALETTE, resolveSeriesColor, visualizationPalette } from '@/common/theme/c3VisualizationPalette';
 import { AlertTriangle, BarChart3 } from '@/common/icons/SuiIcon';
 import type { CenterPanel } from './catalog';
-import { chartValues } from './presentation';
+import { chartValues, numeric } from './presentation';
 import type { CenterRow, CenterSearchState } from './search';
-import ResultTable from './ResultTable';
+import ResultTable, { type Pivot } from './ResultTable';
 
 function seriesColor(panel: CenterPanel, field: string, index: number, scheme: AppColorScheme) {
     const palette = visualizationPalette(scheme);
@@ -25,15 +25,20 @@ function seriesColor(panel: CenterPanel, field: string, index: number, scheme: A
     }
 }
 
-function Plot({ panel, rows }: { panel: CenterPanel; rows: CenterRow[] }) {
+function Plot({ panel, rows, pivot }: { panel: CenterPanel; rows: CenterRow[]; pivot?: Pivot }) {
     const { colorScheme } = useAppThemeControls();
     const { fields, data, truncated } = useMemo(() => chartValues(panel, rows), [panel, rows]);
-    if (!fields.length) {return <ResultTable title={panel.title} rows={rows} compact={panel} />;}
+    if (!fields.length) {return <ResultTable title={panel.title} rows={rows} compact={panel} action={panel.pivot} pivot={pivot} />;}
     const horizontal = panel.kind === 'bar';
+    const canSelectSite = panel.pivot?.[1] === 'readinessSite' && Boolean(pivot);
     const series = fields.map((name, index) => ({
         name: name.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2')
             .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2'),
         dataKey: `v${index}`,
+        overlay: !horizontal && panel.overlayFields?.includes(name),
+        // A single valid sample surrounded by missing readings has no line segment.
+        dot: data.length === 1 || data.some((row, i) =>
+            row[`v${index}`] != null && data[i - 1]?.[`v${index}`] == null && data[i + 1]?.[`v${index}`] == null),
         color: seriesColor(panel, name, index, colorScheme),
     }));
     const category = {
@@ -55,6 +60,9 @@ function Plot({ panel, rows }: { panel: CenterPanel; rows: CenterRow[] }) {
                         <XAxis {...axis} {...(horizontal ? numbers : category)} minTickGap={20} tickMargin={8} />
                         <YAxis {...axis} {...(horizontal ? category : numbers)} width={horizontal ? 114 : 46}
                             interval={horizontal ? 0 : 'preserveEnd'} />
+                        {series.some(item => item.overlay) && (
+                            <YAxis {...axis} {...numbers} yAxisId="overlay" orientation="right" width={42} />
+                        )}
                         <Tooltip
                             cursor={{ fill: 'var(--sui-interactive-hover)', stroke: 'var(--sui-content-muted)' }}
                             contentStyle={{
@@ -63,25 +71,36 @@ function Plot({ panel, rows }: { panel: CenterPanel; rows: CenterRow[] }) {
                             }}
                             itemStyle={{ color: 'var(--sui-content-default)' }}
                         />
-                        {series.map(({ name, dataKey, color }, index) => {
+                        {series.map(({ name, dataKey, color, overlay, dot }, index) => {
                             const props = { name, dataKey, isAnimationActive: false };
                             const stackId = panel.stacked ? 'total' : undefined;
+                            if (overlay) {
+                                return <Line key={dataKey} {...props} yAxisId="overlay" stroke={color}
+                                    strokeWidth={2} strokeDasharray="5 3" dot={dot} />;
+                            }
                             if (panel.kind === 'area') {
                                 return <Area key={dataKey} {...props} stroke={color} strokeWidth={2} fill={color}
-                                    fillOpacity={0.17} stackId={stackId} dot={data.length === 1} />;
+                                    fillOpacity={0.17} stackId={stackId} dot={dot} />;
                             }
                             if (panel.kind === 'line') {
                                 return <Line key={dataKey} {...props} stroke={color} strokeWidth={2}
                                     strokeDasharray={['', '6 3', '2 3', '8 3 2 3'][index % 4]}
-                                    dot={data.length === 1} />;
+                                    dot={dot} />;
                             }
-                            return <Bar key={dataKey} {...props} fill={color} maxBarSize={22} stackId={stackId} />;
+                            return <Bar key={dataKey} {...props} fill={color} maxBarSize={22} stackId={stackId}
+                                cursor={canSelectSite ? 'pointer' : undefined}
+                                onClick={canSelectSite ? (_bar, row, event) => {
+                                    const site = rows[row]?.Site;
+                                    if (typeof site === 'string' && site) {pivot?.('readinessSite', site, event.currentTarget);}
+                                } : undefined} />;
                         })}
                     </ComposedChart>
                 </ResponsiveContainer>
             </div>
             <div className="cc-legend">
-                {series.map(({ name, dataKey, color }) => <span key={dataKey}><i style={{ background: color }} />{name}</span>)}
+                {series.map(({ name, dataKey, color, overlay }) => (
+                    <span key={dataKey}><i style={{ background: color }} />{name}{overlay && ' (right)'}</span>
+                ))}
                 {truncated && <span>Preview · See all results in details</span>}
             </div>
         </div>
@@ -98,9 +117,10 @@ export function LoadingPlot() {
 }
 
 function PanelResult({
-    panel, result, title,
-}: { panel?: CenterPanel; result: CenterSearchState; title: string }) {
+    panel, result, title, pivot, action,
+}: { panel?: CenterPanel; result: CenterSearchState; title: string; pivot?: Pivot; action?: CenterPanel['pivot'] }) {
     if (result.loading) {return <LoadingPlot />;}
+    if (result.hint) {return <div className="cc-empty">{result.hint}</div>;}
     if (result.error || !result.rows.length) {
         return (
             <div className="cc-empty">
@@ -110,9 +130,33 @@ function PanelResult({
         );
     }
     if (!panel || panel.kind === 'table') {
-        return <ResultTable rows={result.rows} compact={panel} title={title} />;
+        return <ResultTable rows={result.rows} compact={panel} title={title} action={action ?? panel?.pivot} pivot={pivot} />;
     }
-    return <Plot panel={panel} rows={result.rows} />;
+    if (panel.kind === 'scatter') {
+        const x = panel.x || '_time';
+        const y = panel.y[0];
+        const points = result.rows.flatMap(row => {
+            const a = numeric(row[x]);
+            const b = numeric(row[y]);
+            return a === null || b === null ? [] : [{ [x]: a, [y]: b }];
+        });
+        if (!points.length) {return <ResultTable title={title} rows={result.rows} compact={panel} />;}
+        return <div className="cc-plot">
+            <div className="cc-plot-area" role="img" aria-label={`${title}. Open details to read the table.`}>
+                <ResponsiveContainer width="100%" height="100%">
+                    <ScatterChart accessibilityLayer={false}>
+                        <CartesianGrid stroke="var(--sui-border)" strokeDasharray="3 4" />
+                        <XAxis type="number" dataKey={panel.x} name={panel.x} stroke="var(--sui-content-muted)" />
+                        <YAxis type="number" dataKey={panel.y[0]} name={panel.y[0]} stroke="var(--sui-content-muted)" />
+                        <Tooltip contentStyle={{ background: 'var(--sui-background-popup)' }} />
+                        <Scatter data={points} fill="var(--cc-accent)" isAnimationActive={false} />
+                    </ScatterChart>
+                </ResponsiveContainer>
+            </div>
+            <div className="cc-legend">{panel.x} × {panel.y[0].replace(/_/g, ' ')}</div>
+        </div>;
+    }
+    return <Plot panel={panel} rows={result.rows} pivot={pivot} />;
 }
 
 export default React.memo(PanelResult);

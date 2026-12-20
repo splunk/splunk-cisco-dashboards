@@ -6,7 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const { XMLBuilder, XMLParser } = require("fast-xml-parser");
-const { studioViewsByCenter } = require("../src/main/webapp/pages/command_center/definitions.cjs");
+const { studioViewsByCenter, destinations } = require("../src/main/webapp/pages/command_center/definitions.cjs");
 
 const PACKAGE_ROOT = path.resolve(__dirname, "..");
 const SOURCE_RESOURCES_DIR = path.join(
@@ -367,14 +367,15 @@ function validateManifest(
 
   validatePreviewRetention(manifest);
 
-  // Only the Command Centers appear in primary navigation. Their original
-  // Studio views must still ship for Dashboard Manager and saved URLs.
-  const fivePillarViewIds = new Set([
+  // Bookmark targets and the five original pillar catalogs are in every profile.
+  const requiredViews = new Set([
+    "dashboard_manager", "command_center_inventory", "command_center_readiness",
+    "command_center_workplace", "command_center_security",
     ...Object.keys(studioViewsByCenter),
     ...Object.values(studioViewsByCenter).flat(),
   ]);
   const excludedPillarViews = manifest.developing.views.filter((viewId) =>
-    fivePillarViewIds.has(viewId),
+    requiredViews.has(viewId),
   );
   if (excludedPillarViews.length > 0) {
     throw new Error(
@@ -444,6 +445,33 @@ function filterConfStanzas(source, excludedIds) {
       .map(({ text }) => text)
       .join("")
   );
+}
+
+// The originals remain build inputs and regression fixtures in source control.
+// Transform the private package copy only. Never touch installed or local views.
+function emitCenterBookmarks(directory) {
+  if (fs.realpathSync(directory) === fs.realpathSync(SOURCE_VIEWS_DIR)) {
+    throw new Error("Bookmark conversion requires a staged copy");
+  }
+  for (const file of fs.readdirSync(directory).filter(name => name.endsWith(".xml"))) {
+    const view = path.basename(file, ".xml");
+    const target = path.join(directory, file);
+    const source = fs.readFileSync(target, "utf8");
+    if (!/<dashboard\b[^>]*\bversion=["']2(?:\.0)?["']/.test(source)) continue;
+    if (view === "studio_expandable_search_example") {
+      fs.copyFileSync(path.join(directory, "expandable_search_example.xml"), target);
+      continue;
+    }
+    if (!Object.hasOwn(destinations, view)) {
+      throw new Error(`No Command Center destination for ${view}`);
+    }
+    const [center] = destinations[view].default;
+    const shell = fs.readFileSync(path.join(directory, `command_center_${center}.xml`), "utf8");
+    const label = source.match(/<label>[^<]+<\/label>/)?.[0];
+    if (!label) throw new Error(`Missing bookmark label for ${view}`);
+    fs.writeFileSync(target, shell.replace(/<label>[^<]+<\/label>/, () => label)
+      .replace('isDashboard="False"', 'isDashboard="False" isVisible="False"'));
+  }
 }
 
 function applyBuildProfile(appRoot, profile, options = {}) {
@@ -524,8 +552,8 @@ function applyBuildProfile(appRoot, profile, options = {}) {
     }
   }
 
-  // The developer profile removes nothing, so leave every staged file byte
-  // for byte rather than round-tripping the navigation XML for no change.
+  emitCenterBookmarks(appViewsDir);
+  // Developer keeps all developing views and the source navigation.
   if (profile === "developer") {
     return {
       profile,

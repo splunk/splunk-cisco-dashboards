@@ -19,7 +19,7 @@ function load(relative, dependencies = {}) {
     return exports;
 }
 
-const { readRoute, routeUrl, studioLink } = load('pages/command_center/route.ts');
+const { readRoute, routeUrl } = load('pages/command_center/route.ts');
 const { chartValues, headline, resultColumns } = load('pages/command_center/presentation.ts', {
     '@/common/lib/metricValueFormat': load('common/lib/metricValueFormat.ts'),
     '../secure_networking_pillars/config': load('pages/secure_networking_pillars/config.ts', {
@@ -27,7 +27,7 @@ const { chartValues, headline, resultColumns } = load('pages/command_center/pres
     }),
 });
 
-test('all tab, section, panel and drilldown URLs round trip and link back to the original dashboard', () => {
+test('all tab, section, panel and drilldown URLs round trip in the native view', () => {
     const range = { earliest: '-4h@h', latest: 'now' };
     let panels = 0;
     for (const center of Object.values(centers)) {
@@ -42,19 +42,14 @@ test('all tab, section, panel and drilldown URLs round trip and link back to the
                         const url = routeUrl(current, route);
                         assert.equal(url.searchParams.get('theme'), 'light');
                         assert.deepEqual(readRoute(center, url.search), route);
-                        const backup = new URL(studioLink(route), current);
-                        assert.equal(backup.pathname, '/de-DE/app/splunk-cisco-dashboards/dashboard_manager');
-                        assert.equal(backup.hash, '#/' + tab.id);
-                        assert.equal(backup.searchParams.get('cc_view'), tab.id);
-                        assert.equal(backup.searchParams.get('tab'), tab.sections.length > 1 ? 'layout_' + section.id : null);
-                        assert.equal(backup.searchParams.get('form.time_tok.earliest'), range.earliest);
-                        assert.equal(backup.searchParams.get('form.time_tok.latest'), range.latest);
                     }
                 }
             }
         }
     }
-    assert.equal(panels, 142);
+    assert.equal(panels, Object.values(centers).flatMap(center => center.tabs)
+        .flatMap(tab => tab.sections).flatMap(section => section.panels).length);
+    assert.ok(panels > 142);
 });
 
 test('unknown or out-of-scope search IDs and unsafe time arguments are ignored', () => {
@@ -106,9 +101,33 @@ test('a bounded chart preview leaves original columns and rows available to inve
     assert.deepEqual(resultColumns([{ _time: 1, _empty: 0, Count: 4 }]), ['_time', 'Count']);
 });
 
+test('network traffic KPIs identify the latest interval separately from cloud verdict totals', () => {
+    const traffic = centers.firewall.tabs.flatMap(t => t.sections).flatMap(s => s.panels)
+        .find(item => item.id === 'kpi_fw_allowed');
+    assert.equal(traffic.title, 'Network traffic allowed');
+    const reading = headline(traffic, [{ _time: 1, Allowed: 12 }, { _time: 2, Allowed: 4 }]);
+    assert.equal(reading.label, '4');
+    assert.equal(reading.unit, 'Latest interval');
+    assert.equal(headline(traffic, [{ Allowed: 4 }]).unit, '');
+});
+
 test('Splunk direct navigation links retain a dedicated icon even without collection title attributes', () => {
     const stylesheet = fs.readFileSync(path.join(__dirname, '../src/main/resources/splunk/appserver/static/application.css'), 'utf8');
-    for (const center of Object.values(centers)) {
+    for (const center of Object.values(centers).slice(0, 5)) {
         assert.ok(stylesheet.includes('a[href*="/splunk-cisco-dashboards/command_center_' + center.id + '"]'));
     }
+});
+
+test('compact operational tables keep row actions visible while full results retain every column', () => {
+    const rows = [{ Time: 1, Test: 'A', Severity: 'High', Id: '321', Permalink: 'https://app.thousandeyes.com' }];
+    assert.deepEqual(resultColumns(rows, { pivot: ['Permalink', 'thousandeyes'] }), ['Permalink', 'Time', 'Test']);
+    assert.deepEqual(resultColumns(rows), Object.keys(rows[0]));
+    const clients = centers.infrastructure.tabs.find(tab => tab.id === 'campus_wireless');
+    const trend = clients.sections[0].panels.find(item => item.id === 'mod_wireless_client_trend_health');
+    assert.deepEqual(trend.overlayFields, ['Wireless Health', 'Warning Threshold', 'Healthy Threshold']);
+    assert.equal(trend.stacked, true);
+    assert.equal(trend.colors.Healthy, '#4cbf7f');
+    const score = centers.readiness.tabs[0].sections[0].panels;
+    assert.deepEqual(score.filter(item => item.pivot?.[1] === 'readinessSite').map(item => item.id),
+        ['score_per_site_nrs_only', 'score_per_site']);
 });

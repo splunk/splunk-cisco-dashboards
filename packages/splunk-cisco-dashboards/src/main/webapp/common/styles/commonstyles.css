@@ -6594,7 +6594,7 @@ body.dashboard-builder-modal-portal-dark
     color: var(--dashboard-manager-content-inverted, #ffffff);
 }
 .dashboard-manager-library-card {
-    background-image: url('../../../resources/splunk/appserver/static/bkd-sei-generic-4.svg') !important;
+    background-image: url('/static/app/splunk-cisco-dashboards/bkd-sei-generic-4.svg') !important;
     background-position: top right !important;
     background-size: 300px !important;
     background-repeat: repeat-y !important;

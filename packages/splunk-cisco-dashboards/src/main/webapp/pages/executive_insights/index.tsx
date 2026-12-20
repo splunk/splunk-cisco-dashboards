@@ -111,7 +111,7 @@ import {
   usePersistedTopology,
 } from "@/common/components/workspace/CustomerTopologyMap";
 import { getWorkspaceTopology } from "@/common/config/workspaceTopologies";
-import { MANAGER_ROUTED_STUDIO_VIEW_NAMES } from "@/common/config/managedStudioViews";
+import { centerBookmark } from "@/common/lib/centerBookmarks";
 import {
   DEFAULT_CUSTOMER_TOPOLOGY_SECTION_TITLES,
   type CustomerTopologySectionTitles,
@@ -943,7 +943,7 @@ const DEFAULT_PRIORITY_DRILLDOWN_VIEW = "netops_catalyst_health";
 const APP_PRIORITY_DRILLDOWNS: readonly AppPriorityDrilldown[] = [
   {
     viewName: "netops_catalyst_health",
-    title: "Enterprise Network Operations Report",
+    title: "Campus & Wireless",
     description:
       "Client health, readiness, and operations signals across all sites.",
     timeToken: "time_tok",
@@ -1065,17 +1065,14 @@ const splunkViewAppUrl = (
     typeof window !== "undefined" ? window.location.pathname : "/en-US";
   const localeMatch = path.match(/^\/([a-z]{2}-[A-Z]{2})\//);
   const locale = localeMatch ? localeMatch[1] : "en-US";
-  const isManagedStudioView = MANAGER_ROUTED_STUDIO_VIEW_NAMES.has(viewName);
-  const baseUrl = `/${locale}/app/${APP_NAME}/${
-    isManagedStudioView ? "dashboard_manager" : viewName
-  }`;
-  const routeHash = isManagedStudioView ? `#/${viewName}` : "";
-  if (!range || !timeToken) {return `${baseUrl}${routeHash}`;}
-
   const params = new URLSearchParams();
-  params.set(`form.${timeToken}.earliest`, range.earliest);
-  params.set(`form.${timeToken}.latest`, range.latest);
-  return `${baseUrl}?${params.toString()}${routeHash}`;
+  if (range && timeToken) {
+    params.set(`form.${timeToken}.earliest`, range.earliest);
+    params.set(`form.${timeToken}.latest`, range.latest);
+  }
+  const destination = centerBookmark(viewName, params.toString()) ??
+    (params.toString() ? `${viewName}?${params.toString()}` : viewName);
+  return `/${locale}/app/${APP_NAME}/${destination}`;
 };
 
 const SEARCH_APP_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_\-.]{0,127}$/;

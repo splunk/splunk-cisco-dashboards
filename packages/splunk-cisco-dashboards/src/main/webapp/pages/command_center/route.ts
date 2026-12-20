@@ -1,12 +1,32 @@
 import type { Center, CenterPanel, CenterSection, CenterTab } from './catalog';
 import type { SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 
+export type Scope = Partial<Record<'dc_account' | 'dc_fabric' | 'dc_device' | 'filter_type' | 'filter_source' |
+    'site_tok' | 'client_type_tok' | 'user' | 'issue' | 'client' | 'verdict' | 'readinessSite', string>>;
+
 export interface CenterRoute {
+    scope?: Scope;
     tab: CenterTab;
     section: CenterSection;
     panel?: CenterPanel;
     detail?: string;
     range: SplunkSearchTimeRange;
+}
+
+// Include only filters for the visible workflow. Never forward a filter to
+// another tab or convert a caller-selected field name into a query.
+export function scopeKeys(tab: CenterTab, section: CenterSection): (keyof Scope)[] {
+    if (tab.id === 'dc_networking_operations') {return ['dc_account', 'dc_fabric', 'dc_device'];}
+    if (tab.id === 'inventory') {return ['filter_type', 'filter_source'];}
+    if (tab.id === 'score') {return ['readinessSite'];}
+    if (section.id === 'decisions') {return ['verdict'];}
+    if (section.id === 'identity') {return ['user'];}
+    if (tab.id === 'campus_wireless') {
+        if (section.id === 'devices') {return ['issue'];}
+        if (section.id === 'clients') {return ['site_tok', 'client_type_tok', 'client'];}
+        if (section.panels.some(item => item.spl?.includes('$site_tok$'))) {return ['site_tok'];}
+    }
+    return [];
 }
 
 const defaultRange = { earliest: '-24h@h', latest: 'now' };
@@ -23,12 +43,24 @@ export function readRoute(center: Center, query: string): CenterRoute {
     const safe = /^[a-z0-9@._:+\-*/ ]{1,128}$/i;
     const range = earliest && safe.test(earliest) && latest !== null && (!latest || safe.test(latest))
         ? { earliest, latest } : defaultRange;
-    return { tab, section, panel, detail, range };
+    const route: CenterRoute = { tab, section, panel, detail, range };
+    for (const key of scopeKeys(tab, section)) {
+        const value = params.get(key);
+        if (value && value !== '*') {route.scope = { ...route.scope, [key]: value };}
+    }
+    return route;
 }
 
-export function routeUrl(current: string, { tab, section, panel, detail, range }: CenterRoute) {
+export function routeUrl(current: string, { tab, section, panel, detail, range, scope }: CenterRoute) {
     const url = new URL(current);
     const params = url.searchParams;
+    const theme = params.get('theme');
+    url.search = '';
+    if (theme) {params.set('theme', theme);}
+    for (const key of scopeKeys(tab, section)) {
+        const value = scope?.[key];
+        if (value && value !== '*') {params.set(key, value);}
+    }
     params.set('tab', tab.id);
     params.set('earliest', range.earliest);
     params.set('latest', range.latest);
@@ -39,14 +71,4 @@ export function routeUrl(current: string, { tab, section, panel, detail, range }
     if (panel) {params.set('panel', panel.id);}
     if (detail) {params.set('detail', detail);}
     return url;
-}
-
-export function studioLink({ tab, section, range }: CenterRoute) {
-    const params = new URLSearchParams({
-        cc_view: tab.id,
-        'form.time_tok.earliest': range.earliest,
-        'form.time_tok.latest': range.latest || 'now',
-    });
-    if (tab.sections.length > 1) {params.set('tab', `layout_${section.id}`);}
-    return `dashboard_manager?${params.toString()}#/${tab.id}`;
 }

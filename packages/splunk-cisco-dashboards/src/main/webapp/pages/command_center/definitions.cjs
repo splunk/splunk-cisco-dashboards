@@ -1,8 +1,10 @@
-// Build-time only. Keep the packaged Studio definitions as the source of truth
+// Build-time only. Keep the original dashboard definitions as the source of truth
 // for queries, field selections and drilldowns. No browser-supplied definition,
 // external URL, artwork or executable Studio expression is sent to the client.
 const fs = require('node:fs');
 const path = require('node:path');
+
+const { addOperations, sources } = require('./operations.cjs');
 
 const pillars = {
     zta: {
@@ -58,7 +60,7 @@ const searchbaseFile = path.join(defaults, 'searchbase.conf');
 const studioViewsByCenter = Object.fromEntries(Object.entries(pillars).map(
     ([id, center]) => ['command_center_' + id, Object.keys(center.tabs)]
 ));
-const commandCenterFiles = [searchbaseFile, ...Object.values(studioViewsByCenter).flat().map(studioFile)];
+const commandCenterFiles = [searchbaseFile, ...[...Object.values(studioViewsByCenter).flat(), ...Object.values(sources)].map(studioFile)];
 
 // Some earlier Studio drilldowns referred to display names. Resolve them once
 // to stable IDs, failing the build on a broken or ambiguous reference.
@@ -203,11 +205,15 @@ function readSection(definition, { label, layoutId }, resolve) {
     return section;
 }
 
-function readTab(id, label, resolve) {
+function readDefinition(id) {
     const xml = fs.readFileSync(studioFile(id), 'utf8');
     const json = xml.match(/<definition>\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*<\/definition>/);
     if (!json) throw new Error('Missing Studio definition in ' + id);
-    const definition = JSON.parse(json[1]);
+    return JSON.parse(json[1]);
+}
+
+function readTab(id, label, resolve) {
+    const definition = readDefinition(id);
     return {
         id,
         label,
@@ -230,7 +236,40 @@ function readCommandCenters() {
             tabs: Object.entries(tabs).map(([view, label]) => readTab(view, label, resolve)),
         };
     }
-    return JSON.stringify({ centers, searchTitles });
+    const filters = Object.fromEntries(addOperations(centers, readDefinition, resolve));
+    return JSON.stringify({ centers, searchTitles, filters });
 }
 
 module.exports = { commandCenterFiles, readCommandCenters, studioViewsByCenter };
+
+// Only the app's exact legacy view IDs redirect. Customer-created dashboards,
+// copies and edit URLs remain owned by Dashboard Manager.
+const destinations = Object.fromEntries(Object.entries(pillars).flatMap(([center, { tabs }]) =>
+    Object.keys(tabs).map(view => [view, { default: [center, view] }])));
+const campus = section => ['infrastructure', 'campus_wireless', section];
+const catalyst = { default: campus('overview'), exec: campus('devices'), client: campus('clients') };
+Object.assign(destinations, {
+    netops_catalyst_operations: catalyst,
+    netops_catalyst_health: catalyst,
+    netops_critical_systems_health: {
+        default: campus('it'), user_experience: campus('clients'), thousandeyes: ['agentic', 'digital_experience'],
+        details: campus('sites'), cc_intel: campus('events'),
+    },
+    netops_readiness: {
+        default: ['readiness', 'score'], tab_b: ['readiness', 'before'], tab_c: ['readiness', 'during'],
+        tab_d: ['readiness', 'after'],
+    },
+    secops_resilience: { default: ['security', 'resilience'], details: ['security', 'access'] },
+    workplace_operations_overview: { default: ['workplace', 'overview'] },
+    workplace_building_intelligence: {
+        default: ['workplace', 'building'], trust: ['zta', 'sn_zta_authentication_policy_enforcement', 'wireless'],
+        collab: ['workplace', 'building', 'collaboration'],
+    },
+    workplace_spaces_intelligence: {
+        default: ['workplace', 'environment'], capacity: ['workplace', 'capacity'], rooms: ['workplace', 'rooms'],
+        operations: ['workplace', 'operations'], visitors: ['workplace', 'visitors'],
+        tab_6: ['workplace', 'operations', 'network'], network: ['workplace', 'operations', 'network'],
+    },
+    admin_asset_inventory: { default: ['inventory', 'inventory'], gap_analysis: ['inventory', 'coverage'] },
+});
+module.exports.destinations = destinations;

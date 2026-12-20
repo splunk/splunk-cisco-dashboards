@@ -62,12 +62,12 @@ test("unknown users and sharing values never claim ownership or expose private d
   assert.equal(matchesDashboardManagerScope(managed(), "alice", "invalid"), false);
 });
 
-test("the library exposes Shared as the third keyboard-accessible tab", () => {
+test("the library keeps Yours and Shared keyboard-accessible after retiring the supplied dashboards", () => {
   const home = fs.readFileSync(path.resolve(__dirname,
     "../src/main/webapp/pages/dashboardbuilder/DBHomePage.jsx"), "utf8");
   const optionSource = home.match(/const DASHBOARD_SCOPE_OPTIONS = (\[[\s\S]*?\]);/)[1];
   const options = vm.runInNewContext(optionSource);
-  assert.deepEqual(Array.from(options, (option) => option.label), ["Included", "Yours", "Shared"]);
+  assert.deepEqual(Array.from(options, (option) => option.label), ["Yours", "Shared"]);
   assert.match(home, /matchesDashboardManagerScope\(ds, currentSplunkUser, dashboardScope\)/);
   const handlerSource = home.slice(home.indexOf("  const handleDashboardScopeKeyDown ="),
     home.indexOf("  const stopDashboardPanelAction ="));
@@ -79,9 +79,9 @@ test("the library exposes Shared as the third keyboard-accessible tab", () => {
     document: { getElementById: (id) => ({ focus: () => focused.push(id) }) },
   });
   for (const [from, key, expected] of [
-    ["yours", "ArrowRight", "shared"], ["shared", "ArrowRight", "included"],
-    ["included", "ArrowLeft", "shared"], ["yours", "End", "shared"],
-    ["shared", "Home", "included"],
+    ["yours", "ArrowRight", "shared"], ["shared", "ArrowRight", "yours"],
+    ["yours", "ArrowLeft", "shared"], ["yours", "End", "shared"],
+    ["shared", "Home", "yours"],
   ]) {
     handler(from)({ key, preventDefault() {} });
     assert.equal(states.at(-1), expected);

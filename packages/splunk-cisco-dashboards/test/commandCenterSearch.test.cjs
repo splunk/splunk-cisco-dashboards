@@ -59,16 +59,16 @@ function harness(t, catalog) {
         '@/common/services/splunkSearchService': dispatcher,
     });
     const frames = [];
-    const Harness = ({ panels, time, refresh, panel, detail }) => {
-        const state = useCommandCenterSearch(panels, time, refresh, panel, detail);
-        const drilldown = useCenterDrilldown(detail, time, refresh);
+    const Harness = ({ panels, time, refresh, panel, detail, prepare }) => {
+        const state = useCommandCenterSearch(panels, time, refresh, panel, detail, prepare);
+        const drilldown = useCenterDrilldown(detail, time, refresh, prepare);
         frames.push({ state, drilldown });
         return null;
     };
     return {
         calls, frames,
-        show: (panels, { time = range, refresh = 0, panel, detail } = {}) =>
-            act(async () => root.render(createElement(Harness, { panels, time, refresh, panel, detail }))),
+        show: (panels, { time = range, refresh = 0, panel, detail, prepare } = {}) =>
+            act(async () => root.render(createElement(Harness, { panels, time, refresh, panel, detail, prepare }))),
         get state() { return frames.at(-1).state; },
         get detail() { return frames.at(-1).drilldown; },
     };
@@ -222,4 +222,45 @@ test('bookmarks, time changes and refreshes in an investigation do not dispatch 
     await ui.show(panels, { time, refresh: 1, panel, detail: 'driver' });
     assert.equal(ui.calls.length, count + 2);
     assert.equal(ui.calls.at(-1).fields.search, 'related search');
+});
+
+test('a pivot refreshes only its destination and a missing or invalid filter cannot run unscoped SPL', async t => {
+    const ui = harness(t, async () => []);
+    const panel = { id: 'mod_selected_issue_detail', spl: 'search IssueName="$selected_issue$"' };
+    const panels = [panel, { id: 'sibling', spl: 'search other' }];
+    const prepare = (id, spl) => id === panel.id ? '' : spl;
+    await ui.show(panels, { prepare });
+    assert.deepEqual(ui.calls.map(c => c.fields.search), ['search other']);
+    assert.match(ui.state[panel.id].hint, /Select an issue/);
+    await ui.show(panels, { panel, prepare: (_id, spl) => spl.replace('$selected_issue$', 'Switch down') });
+    assert.deepEqual(ui.calls.map(c => c.fields.search), ['search other', 'search IssueName="Switch down"']);
+    assert.equal(ui.calls[0].signal.aborted, true);
+    await ui.show(panels, { panel, prepare: () => { throw new Error('Invalid filter'); } });
+    assert.match(ui.state[panel.id].error, /Unable to apply/);
+    assert.equal(ui.calls.length, 2);
+});
+
+test('every Command Center drilldown dispatches the bound search in the selected time and app', async t => {
+    const { readCommandCenters } = require('../src/main/webapp/pages/command_center/definitions.cjs');
+    const { centers, searchTitles } = JSON.parse(readCommandCenters());
+    const sections = Object.values(centers).flatMap(center => center.tabs).flatMap(tab => tab.sections);
+    const records = Object.keys(searchTitles).map(id => record(id, 'search id=' + id));
+    const ui = harness(t, async () => records);
+    let count = 0;
+    for (const section of sections) {
+        for (const panel of [...section.panels, undefined]) {
+            for (const detail of panel?.drilldownIds ?? section.relatedIds ?? []) {
+                await ui.show(section.panels, { panel, detail, refresh: ++count });
+                assert.equal(ui.calls.length, count);
+                const job = ui.calls.at(-1);
+                assert.equal(job.app, 'network');
+                assert.equal(job.fields.search, 'search id=' + detail);
+                assert.equal(job.fields.earliest_time, range.earliest);
+                assert.equal(job.fields.latest_time, range.latest);
+                await act(async () => job.reply([{ count: 1 }]));
+                assert.equal(ui.detail.record.id, detail);
+            }
+        }
+    }
+    assert.equal(count, 334);
 });

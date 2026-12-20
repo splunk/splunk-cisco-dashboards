@@ -17,36 +17,14 @@
     <collection label="More" icon="layout">
         <a href="dashboard_manager">Dashboard Manager</a>
         <divider />
-        <!-- <collection label="Dashboard Library">
-            <view name="dashboards" label="Native Dashboards" />
-            <view name="reports" label="Reports" />
-        </collection> -->
-
-        <collection label="Network &amp; IT Operations">
-            <a href="dashboard_manager#/netops_critical_systems_health">IT Health</a>
-            <a href="dashboard_manager#/netops_readiness">NetOps Readiness</a>
-            <a href="netops_health_monitoring">Health Monitoring (Under Dev)</a>
-        </collection>
-
-        <collection label="Security Operations">
-            <a href="dashboard_manager#/secops_resilience">Security Resilience</a>
-            <a href="secops_overview">Security Operations Overview (Preview)</a>
-        </collection>
-
-        <collection label="Workplace Intelligence">
-            <a href="workplace_m365_activity_monitoring">M365 Activity Monitoring (Under Dev)</a>
-            <a href="dashboard_manager#/workplace_building_intelligence">Building Intelligence</a>
-            <a href="dashboard_manager#/workplace_spaces_intelligence">Cisco Spaces - Intelligence</a>
-            <a href="dashboard_manager#/workplace_operations_overview">Workplace - Single Pane of Glass</a>
-        </collection>
-
-        <collection label="Catalyst Operations">
-            <a href="dashboard_manager#/netops_catalyst_health">Catalyst Health (Under Dev)</a>
-            <a href="dashboard_manager#/netops_catalyst_operations">Catalyst Operations (Preview)</a>
-        </collection>
+        <a href="command_center_security">Security Operations</a>
+        <a href="command_center_workplace">Workplace Intelligence</a>
+        <a href="command_center_readiness">NetOps Readiness</a>
+        <a href="command_center_inventory">Asset Inventory</a>
 
         <collection label="Visual Labs">
-            <a href="studio_expandable_search_example">Studio Expand/Collapse Example (Under Dev)</a>
+            <a href="netops_health_monitoring">Health Monitoring (Under Dev)</a>
+            <a href="workplace_m365_activity_monitoring">M365 Activity Monitoring (Under Dev)</a>
             <a href="expandable_search_example">Expandable Search Example (Under Dev)</a>
             <a href="secure_networking_pillars">Secure Networking Pillars (Under Dev)</a>
             <a href="searchbase_canvas">Searchbase Canvas (Under Dev)</a>
@@ -59,7 +37,6 @@
         </collection> -->
 
         <collection label="Administration">
-            <a href="dashboard_manager#/admin_asset_inventory">Asset Inventory</a>
             <a href="setup?setup=1">Setup</a>
         </collection>
         <a href="search">Search</a>

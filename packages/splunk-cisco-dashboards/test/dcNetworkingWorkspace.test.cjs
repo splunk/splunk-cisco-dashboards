@@ -59,9 +59,15 @@ test('DC scope is exact, bounded, injected before aggregation, and rejects SPL/m
     assert.equal(scope.applyDcNetworkingScope('index=other | stats count', { account: 'x' }), 'index=other | stats count');
 });
 
-test('time and all scope identities survive the workspace-to-Manager handoff', () => {
+test('time and all scope identities survive workspace and legacy Manager handoffs', () => {
     const url = new URL(scope.dcScopeDashboardUrl({ account: 'Javi_ND', fabric: 'FAB 1', device: '10.1.1.1' }, '-4h@h', 'now'), 'https://example.test/app/ssne/');
-    assert.equal(url.hash, '#/dc_networking_operations');
+    assert.equal(url.pathname, '/app/ssne/command_center_infrastructure');
+    assert.deepEqual(Object.fromEntries(url.searchParams), {
+        tab: 'dc_networking_operations', earliest: '-4h@h', latest: 'now',
+        dc_account: 'javi_nd', dc_fabric: 'fab 1', dc_device: '10.1.1.1',
+    });
+    url.search = new URLSearchParams({ 'form.time_tok.earliest': '-4h@h', 'form.time_tok.latest': 'now',
+        'form.dc_account': 'javi_nd', 'form.dc_fabric': 'fab 1', 'form.dc_device': '10.1.1.1' });
     const scopedDefinition = { ...definition, inputs: { ...definition.inputs,
         input_account: { options: { token: 'dc_account', defaultValue: '*' } },
         input_fabric: { options: { token: 'dc_fabric', defaultValue: '*' } },

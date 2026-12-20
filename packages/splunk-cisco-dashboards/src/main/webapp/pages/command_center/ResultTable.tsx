@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import Link from '@splunk/react-ui/Link';
+import Clickable from '@splunk/react-ui/Clickable';
 import Table from '@splunk/react-ui/Table';
 import ScreenReaderContent from '@splunk/react-ui/ScreenReaderContent';
 import Paginator from '@splunk/react-ui/Paginator';
@@ -10,7 +12,14 @@ import { displayCell, resultColumns, timeLabel } from './presentation';
 import type { CenterPanel } from './catalog';
 import type { CenterRow } from './search';
 
+import { scopeError, thousandEyesUrl } from './scope';
+
+type Action = NonNullable<CenterPanel['pivot']>[1];
+export type Pivot = (action: Exclude<Action, 'thousandeyes'>, value: string, trigger: Element) => void;
+
 interface TableProps {
+    action?: CenterPanel['pivot'];
+    pivot?: Pivot;
     title: string;
     rows: CenterRow[];
     compact?: CenterPanel;
@@ -21,7 +30,25 @@ function CellValue({ value, field }: { value: unknown; field: string }) {
     return field === '_time' ? timeLabel(value) : displayCell(value);
 }
 
-export default function ResultTable({ title, rows, compact }: TableProps) {
+function ActionCell({ field, value, action, pivot }: Pick<TableProps, 'action' | 'pivot'> & {
+    field: string; value: unknown;
+}) {
+    if (action?.[0] === field && typeof value === 'string' && value.trim() && value !== '*') {
+        const key = action[1];
+        if (key === 'thousandeyes') {
+            const url = thousandEyesUrl(value);
+            if (url) {
+                return <Link to={url} openInNewContext rel="noopener noreferrer">Open in ThousandEyes</Link>;
+            }
+        } else if (pivot && !scopeError({ [key]: value })) {
+            return <Clickable className="cc-details-link"
+                onClick={event => pivot(key, value, event.currentTarget)}>{value}</Clickable>;
+        }
+    }
+    return <CellValue field={field} value={value} />;
+}
+
+export default function ResultTable({ title, rows, compact, action, pivot }: TableProps) {
     const [sort, setSort] = useState<{ field: string; direction: TableSortDirection }>();
     const [page, setPage] = useState(1);
     const columns = useMemo(() => resultColumns(rows, compact), [rows, compact]);
@@ -57,7 +84,7 @@ export default function ResultTable({ title, rows, compact }: TableProps) {
                         <Table.Row key={key}>
                             {columns.map(field => (
                                 <Table.Cell key={field}>
-                                    <CellValue field={field} value={row[field]} />
+                                    <ActionCell field={field} value={row[field]} action={action} pivot={pivot} />
                                 </Table.Cell>
                             ))}
                         </Table.Row>

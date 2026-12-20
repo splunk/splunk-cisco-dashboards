@@ -99,7 +99,6 @@ const DASHBOARD_PAGE_SIZE = 20;
 const DASHBOARD_CARD_TITLE_LIMIT = 35;
 const DASHBOARD_CARD_DESCRIPTION_LIMIT = 140;
 const DASHBOARD_SCOPE_OPTIONS = [
-  { id: "included", label: "Included" },
   { id: "yours", label: "Yours" },
   { id: "shared", label: "Shared" },
 ];
@@ -1528,8 +1527,7 @@ export default function DBHomePage() {
                           </p>
                           <ul>
                             <li>
-                              <strong>Included</strong> shows supported dashboards
-                              shipped with the app. <strong>Yours</strong> shows
+                              <strong>Yours</strong> shows
                               managed dashboards owned by you.
                               <strong> Shared</strong> shows managed dashboards
                               shared in the app that you can access, including

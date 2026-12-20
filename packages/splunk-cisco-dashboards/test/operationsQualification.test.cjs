@@ -55,7 +55,7 @@ test('Catalyst preserves client type grain, unknown readings, and observed time 
 if(process.env.OPS_FIXTURE_EXPORT)fs.writeFileSync(process.env.OPS_FIXTURE_EXPORT,JSON.stringify({dns:api.dnsCategoryMetricSearch('| makeresults'),dlp:api.dlpFindingMetricSearch('| makeresults'),identity:api.identityActivitySearch('search index=x\n| eval identity_context=UserName\n| stats count as event_count by identity_context','user47*')}));
 
 
-test('Catalyst dashboards retain native Studio definitions and separate manager routes',()=>{
+test('Catalyst source definitions are retained and their bookmarks converge on Campus & Wireless',()=>{
  for(const [view,title] of [['netops_catalyst_operations','Catalyst Operations (Preview)'],['netops_catalyst_health','Catalyst Health (Under Dev)']]) {
   const text=fs.readFileSync(path.join(root,'src/main/resources/splunk/default/data/ui/views',view+'.xml'),'utf8');
   assert.match(text,/<dashboard version="2"/);
@@ -65,7 +65,9 @@ test('Catalyst dashboards retain native Studio definitions and separate manager 
   assert.deepEqual(studio.layout.tabs.items.map(t=>t.label),['Overview','Executive Summary','Client Summary','About']);
   assert.ok(Object.keys(studio.dataSources).length>0);
   const nav=fs.readFileSync(path.join(root,'src/main/resources/splunk/default/data/ui/nav/default.xml'),'utf8');
-  assert.ok(nav.includes('dashboard_manager#/'+view));
+  assert.ok(!nav.includes('dashboard_manager#/'+view));
+  assert.deepEqual(require('../src/main/webapp/pages/command_center/definitions.cjs').destinations[view].default,
+    ['infrastructure','campus_wireless','overview']);
  }
  assert.ok(!fs.existsSync(path.join(root,'src/main/webapp/pages/catalyst_operations')));
 });

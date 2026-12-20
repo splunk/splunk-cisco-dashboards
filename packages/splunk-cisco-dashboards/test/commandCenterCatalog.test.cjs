@@ -7,16 +7,21 @@ const {
 } = require('../src/main/webapp/pages/command_center/definitions.cjs');
 
 const { centers, searchTitles } = JSON.parse(readCommandCenters());
-const tabs = Object.values(centers).flatMap(center => center.tabs);
-const sections = tabs.flatMap(tab => tab.sections);
-const panels = sections.flatMap(section => section.panels);
 const viewDirectory = path.join(__dirname, '../src/main/resources/splunk/default/data/ui/views');
 const studio = id => {
     const source = fs.readFileSync(path.join(viewDirectory, id + '.xml'), 'utf8');
     return JSON.parse(source.match(/<!\[CDATA\[([\s\S]*?)\]\]>/)[1]);
 };
 
-test('five centers cover all twenty Studio views and exclude unrelated dashboards', () => {
+// Compare the original 20 tabs and their sections independently of added investigations.
+const tabs = Object.values(centers).flatMap(center => center.tabs
+    .filter(tab => studioViewsByCenter['command_center_' + center.id]?.includes(tab.id))
+    .map(tab => ({ ...tab, sections: tab.sections.filter(section =>
+        studio(tab.id).layout.tabs.items.some(item => item.layoutId.replace(/^layout_/, '') === section.id)) })));
+const sections = tabs.flatMap(tab => tab.sections);
+const panels = sections.flatMap(section => section.panels);
+
+test('five pillars retain all twenty source dashboards alongside the two new tabs', () => {
     const expected = {
         zta: ['sn_zta_posture', 'sn_zta_authentication_policy_enforcement', 'sn_zta_policy_management',
             'sn_zta_user_activity_monitoring', 'sn_zta_detection_response', 'sn_zta_ravpn_sessions_and_posture'],
@@ -28,11 +33,13 @@ test('five centers cover all twenty Studio views and exclude unrelated dashboard
         agentic: ['sn_agentic_ops_operational_intelligence', 'sn_agentic_ops_secure_networking_assurance',
             'sn_agentic_ops_executive_assurance'],
     };
-    assert.deepEqual(Object.keys(centers), Object.keys(expected));
+    assert.deepEqual(Object.keys(centers), [...Object.keys(expected), 'security', 'workplace', 'readiness', 'inventory']);
+    assert.equal(tabs.length, 20);
+    const additional = { infrastructure: ['campus_wireless'], agentic: ['digital_experience'] };
     for (const [id, list] of Object.entries(expected)) {
         assert.equal(centers[id].id, id);
         assert.equal(centers[id].tabs[0].label, 'Overview');
-        assert.deepEqual(centers[id].tabs.map(tab => tab.id), list);
+        assert.deepEqual(centers[id].tabs.map(tab => tab.id), [...list, ...additional[id] || []]);
         assert.deepEqual(studioViewsByCenter['command_center_' + id], list);
     }
     assert.equal(sections.length, 23);
@@ -116,6 +123,11 @@ test('drilldowns keep every configured target, including search names and the ex
         }
         assert.deepEqual(targets.map(list => list.join(',')).sort(), studioTargets.sort(), tab.id);
     }
+    const configured = panels.filter(panel => panel.drilldownIds.length);
+    const links = configured.flatMap(panel => panel.drilldownIds).concat(sections.flatMap(section => section.relatedIds || []));
+    assert.equal(configured.length, 137);
+    assert.equal(links.length, 330);
+    assert.equal(new Set(links).size, 186);
     assert.deepEqual(panels[0].drilldownIds, [
         'secure_networking_zta_failure_reasons_by_site', 'secure_networking_zta_ise_auth_by_device_fail_rate',
     ]);

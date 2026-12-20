@@ -14,6 +14,7 @@ import {
 } from '@/common/services/splunkSearchService';
 
 import type { CenterPanel } from './catalog';
+import type { PrepareSearch } from './scope';
 
 type Source = Pick<CenterPanel, 'id' | 'searchId' | 'spl'>;
 type Range = { earliest: string; latest: string };
@@ -27,6 +28,7 @@ export interface CenterSearchState {
     rowLimitReached: boolean;
     loading: boolean;
     error: string | null;
+    hint?: string;
 }
 
 type Results = Record<string, CenterSearchState>;
@@ -81,14 +83,15 @@ const useSearches = (
     sources: readonly Source[],
     { earliest, latest }: Range,
     refreshToken: number,
-    drilldown: boolean
+    drilldown: boolean,
+    prepare?: PrepareSearch,
 ): Results => {
     // Two tabs can reuse a Studio data source ID. Tie results to this exact
     // request so even the render before the effect cleanup cannot show stale rows.
     const request = useMemo(() => ({
-        sources, earliest, latest, refreshToken, drilldown,
+        sources, earliest, latest, refreshToken, drilldown, prepare,
         initial: Object.fromEntries(sources.map(({ id }) => [id, pending()])),
-    }), [sources, earliest, latest, refreshToken, drilldown]);
+    }), [sources, earliest, latest, refreshToken, drilldown, prepare]);
     const [state, setState] = useState({ request, results: request.initial });
 
     useEffect(() => {
@@ -119,7 +122,19 @@ const useSearches = (
             const record = entries?.find((item) => item.id === searchId)
                 ?? (request.drilldown ? entries?.find((item) => item.searchName === searchId) : null)
                 ?? null;
-            const spl = (searchId ? record?.search : pipeline)?.trim() || '';
+            let spl = (searchId ? record?.search : pipeline)?.trim() || '';
+            if (spl && request.prepare) {
+                try {
+                    spl = request.prepare(searchId || id, spl, Boolean(searchId));
+                } catch {
+                    publish(id, { ...pending(), loading: false, error: 'Unable to apply this filter. Clear it and try again.' });
+                    return;
+                }
+                if (!spl && id === 'mod_selected_issue_detail') {
+                    publish(id, { ...pending(), loading: false, hint: 'Select an issue to load its details.' });
+                    return;
+                }
+            }
             const app = record?.dispatchContext || getSearchAppContext();
             const panel = { ...pending(), record, spl, app };
             if (!spl) {
@@ -158,13 +173,13 @@ const useSearches = (
 
 export const useCommandCenterSearch = (
     panels: readonly CenterPanel[], range: Range, refreshToken: number,
-    panel?: CenterPanel, detail?: string,
+    panel?: CenterPanel, detail?: string, prepare?: PrepareSearch,
 ): Results => {
     // Retain the section's results when drilling in. A bookmarked investigation
     // or a time change inside one only needs the visible search.
     const { earliest, latest } = range;
-    const scope = useMemo(() => ({ panels, earliest, latest, refreshToken }),
-        [panels, earliest, latest, refreshToken]);
+    const scope = useMemo(() => ({ panels, earliest, latest, refreshToken, prepare }),
+        [panels, earliest, latest, refreshToken, prepare]);
     const [mounted, setMounted] = useState<typeof scope>();
     const overview = !panel && !detail;
     useEffect(() => {
@@ -175,12 +190,12 @@ export const useCommandCenterSearch = (
         if (active) {return panels;}
         return panel && !detail ? [panel] : [];
     }, [active, panels, panel, detail]);
-    return useSearches(sources, range, refreshToken, false);
+    return useSearches(sources, range, refreshToken, false, prepare);
 };
 
 export const useCenterDrilldown = (
-    searchId: string | undefined, range: Range, refreshToken: number
+    searchId: string | undefined, range: Range, refreshToken: number, prepare?: PrepareSearch,
 ): CenterSearchState | null => {
     const detail = useMemo(() => searchId ? [{ id: 'detail', searchId }] : [], [searchId]);
-    return useSearches(detail, range, refreshToken, true).detail ?? null;
+    return useSearches(detail, range, refreshToken, true, prepare).detail ?? null;
 };

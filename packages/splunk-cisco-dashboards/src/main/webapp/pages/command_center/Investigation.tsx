@@ -13,6 +13,7 @@ import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } f
 import { CANVAS_PREVIEW_ROWS, prepareWorkspaceTable } from '../dashboardbuilder/aiCanvasIntegration';
 
 import { searchTitles } from './catalog';
+import type { Pivot } from './ResultTable';
 import PanelResult from './PanelResult';
 import { resultColumns } from './presentation';
 import type { CenterRoute } from './route';
@@ -56,7 +57,7 @@ export function InvestigationSelector({ ids, value, onChange, related }: Selecto
     if (!ids.length) {return null;}
     return (
         <div className="cc-selector">
-            <ControlGroup label={related ? 'Related investigations' : 'Results'} labelPosition="top">
+            <ControlGroup label={related ? 'Related investigations' : 'Drilldown results'} labelPosition="top">
                 <Select value={value ?? ''} onChange={(_event, data) => onChange(String(data.value) || undefined)}
                     filter={ids.length > 6}>
                     <Select.Option value="" label={related ? 'IPv6 and interface evidence' : 'Panel results'} />
@@ -72,9 +73,10 @@ interface InvestigationProps {
     result: CenterSearchState;
     onChange: (value?: string) => void;
     onBack: () => void;
+    pivot: Pivot;
 }
 
-export default function Investigation({ route, result, onChange, onBack }: InvestigationProps) {
+export default function Investigation({ route, result, onChange, onBack, pivot }: InvestigationProps) {
     const { tab, section, panel, detail, range } = route;
     const { record, spl, app } = result;
     const title = (detail && (record?.searchName || searchTitles[detail])) || panel?.title || section.label;
@@ -100,7 +102,7 @@ export default function Investigation({ route, result, onChange, onBack }: Inves
                 </div>
                 {!detail && panel?.description && <p>{panel.description}</p>}
                 <InvestigationSelector ids={ids} value={detail} onChange={onChange} related={!panel} />
-                <PanelResult result={result} title={title} />
+                <PanelResult result={result} title={title} action={detail ? undefined : panel?.pivot} pivot={pivot} />
                 {result.rowLimitReached && <p>Showing up to 1,000 rows. Open in Search for the full results.</p>}
                 {spl && <CollapsiblePanel title="View SPL"><SplSyntax spl={spl} /></CollapsiblePanel>}
                 {record && (

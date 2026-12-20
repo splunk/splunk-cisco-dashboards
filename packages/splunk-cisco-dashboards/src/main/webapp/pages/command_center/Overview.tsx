@@ -9,6 +9,7 @@ import { InfoTooltip } from '@/common/components/workspace/InfoTooltip';
 import { ArrowRight, ExternalLink } from '@/common/icons/SuiIcon';
 import { splunkSearchAppUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import type { CenterPanel } from './catalog';
+import type { Pivot } from './ResultTable';
 import type { CenterSearchState } from './search';
 import { headline } from './presentation';
 import PanelResult from './PanelResult';
@@ -19,7 +20,8 @@ interface OverviewProps {
     panels: CenterPanel[];
     results: Record<string, CenterSearchState>;
     range: SplunkSearchTimeRange;
-    inspect: (panel: CenterPanel, openerId: string) => void;
+    pivot: Pivot;
+    inspect: (panel: CenterPanel, openerId: string, detail?: string) => void;
     ask?: (panel: CenterPanel, trigger: HTMLElement) => void;
 }
 
@@ -34,7 +36,8 @@ function Summary({ panels, results, inspect }: Pick<OverviewProps, 'panels' | 'r
                 let note = unit;
                 if (result.error) {note = 'Search unavailable';}
                 else if (!result.rows.length) {note = 'No results';}
-                const outcome = result.rows.length ? exact : note;
+                else if (label === '—') {note = 'No current reading';}
+                const outcome = label === '—' ? note : exact;
                 return (
                     <Clickable className="cc-kpi" key={panel.id} id={`cc-kpi-${panel.id}`}
                         onClick={event => inspect(panel, event.currentTarget.id)}
@@ -56,11 +59,11 @@ function Summary({ panels, results, inspect }: Pick<OverviewProps, 'panels' | 'r
     );
 }
 
-export default function Overview({ panels, results, range, ask, inspect }: OverviewProps) {
+export default function Overview({ panels, results, range, ask, inspect, pivot }: OverviewProps) {
     return <>
         <Summary panels={panels} results={results} inspect={inspect} />
         <div className="cc-panels">
-            {panels.map(panel => {
+            {panels.filter(panel => !panel.summaryOnly).map(panel => {
                 const result = results[panel.id];
                 return (
                     <article id={`cc-card-${panel.id}`} key={panel.id} tabIndex={-1}
@@ -83,9 +86,18 @@ export default function Overview({ panels, results, range, ask, inspect }: Overv
                                 )}
                             </div>
                         </header>
-                        <PanelResult title={panel.title} panel={panel} result={result} />
+                        {panel.spl?.includes('$site_tok$') && <span className="cc-scope-note">
+                            {panel.spl.includes('$client_type_tok$') ? 'Site and client type filters' : 'Site filter'}
+                        </span>}
+                        <PanelResult title={panel.title} panel={panel} result={result} pivot={pivot} />
                         <footer>
-                            <span>{result.rowLimitReached && 'First 1,000 results'}</span>
+                            {panel.drilldownIds.length ? (
+                                <Clickable className="cc-details-link" id={`cc-drill-${panel.id}`}
+                                    onClick={event => inspect(panel, event.currentTarget.id, panel.drilldownIds[0])}>
+                                    Drill down{panel.drilldownIds.length > 1 && ` (${panel.drilldownIds.length})`}
+                                    <ScreenReaderContent>for {panel.title}</ScreenReaderContent>
+                                </Clickable>
+                            ) : <span>{result.rowLimitReached && 'First 1,000 results'}</span>}
                             <Clickable className="cc-details-link" id={`cc-link-${panel.id}`}
                                 onClick={event => inspect(panel, event.currentTarget.id)}>
                                 Details <ScreenReaderContent>for {panel.title}</ScreenReaderContent>

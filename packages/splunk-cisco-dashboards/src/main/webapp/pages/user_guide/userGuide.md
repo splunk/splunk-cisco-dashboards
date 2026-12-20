@@ -14,7 +14,7 @@ Use the app to:
 
 - **Ask AI (Preview)** can suggest sourcetypes when you investigate a specific index, for example `Show all logs index=payments status=denied`. With Splunk MCP Server 2.2 and the `mcp_tool_execute` capability, up to 20 names from the selected time range can go to the configured model. Suggestions may include overlapping time buckets and do not restrict the search. Standard discovery continues if MCP is unavailable.
 - Review executive health, risk, experience, and operational signals in Insights Workspaces.
-- Use five Command Centers to investigate secure networking data. Dashboard Manager also opens the original Dashboard Studio views.
+- Use Command Centers to investigate a secure networking pillar or an operational issue. Create and share your own dashboards in Dashboard Manager.
 - Open a panel's exact search and active time range in Splunk Search.
 - Tune index macros so packaged searches work with the indexes in your environment.
 - Review Common Information Model (CIM) and Cisco data-model readiness before relying on accelerated searches.
@@ -37,7 +37,9 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
-- The five secure networking pillars now open as **Command Centers**. Switch tabs to explore a pillar, choose **Details** to inspect results, or use **Original dashboard** to open the Dashboard Studio view. Existing dashboard bookmarks still work.
+- Explore each of the five secure networking pillars in a **Command Center**. Choose **Drill down** to investigate a related search or **Details** to inspect the panel results. Both use the selected time range.
+- Find Catalyst Operations and IT Health in **Secure Infrastructure > Campus & Wireless** and ThousandEyes in **Agentic Ops > Digital Experience**. Open **More** for Security Operations, Workplace Intelligence, NetOps Readiness and Asset Inventory.
+- Command Centers replace the supplied Dashboard Studio dashboards. Existing dashboard bookmarks open the corresponding Command Center. Your own dashboards and shared copies remain in **Dashboard Manager**.
 
 - In **Ask AI (Preview)**, select **Expand** to review a numbered draft, its explanation and its sources. Compare revisions, edit SPL and review the search details before saving to Searchbase. Select **Collapse** to continue in the compact chat.
 - In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. The right-side map adjusts to the available space and moves below the tiles in narrow layouts. If you pan or zoom, resizing the panel keeps your chosen view. On smaller screens the panel can overlap part of the dashboard.
@@ -656,42 +658,45 @@ Dashboard results depend on source types, normalized fields, data models, index 
 
 ## Dashboards {#dashboards}
 
-Dashboards marked **Preview** are available for feedback. **Under Dev** dashboards are excluded from the released dashboard set.
-
-Dashboard Manager opens and presents the supplied Dashboard Studio views. Most secure-networking story dashboards use six first-page KPI cards and move supporting tables and charts into in-dashboard investigations. The time picker controls the investigation window, and trend searches generally let `timechart` choose an automatic span. Forecasting, cadence, and interval-dependent calculations retain fixed spans where the math requires them.
+Use the five pillars in the app menu for network investigations. Open **More** for shared operational views or to manage your own dashboards. Features marked **Preview** are available for feedback.
 
 ### Command Centers
 
 Select a pillar in the app menu to open its **Overview**. Choose another tab to investigate that part of the network. The selected time range applies to the tab, its details and **Open in Search**. The default **Last 24 hours** starts at `-24h@h` and ends at `now`. The start is rounded down to the hour. Use the time picker for a custom range.
 
-| Command Center | Tabs after Overview |
+| Command Center | Tabs |
 | --- | --- |
-| Zero Trust Access | Authentication, Policy, User Activity, Detection & Response, Remote Access VPN |
-| Secure Infrastructure | Infrastructure Health, Secure Data Center, DC Networking, SD-WAN, Service Investigations |
-| Scalable Network Segmentation | Segmentation Operations |
-| Hybrid Mesh Firewalling | Threat Detection, DLP & Cloud Security |
-| Agentic Ops | Network Assurance, Executive Assurance |
+| Zero Trust Access | Overview, Authentication, Policy, User Activity, Detection & Response, Remote Access VPN |
+| Secure Infrastructure | Overview, Infrastructure Health, Secure Data Center, DC Networking, SD-WAN, Service Investigations, Campus & Wireless |
+| Scalable Network Segmentation | Overview, Segmentation Operations |
+| Hybrid Mesh Firewalling | Overview, Threat Detection, DLP & Cloud Security |
+| Agentic Ops | Overview, Network Assurance, Executive Assurance, Digital Experience |
+| Security Operations | Overview, Threats & enforcement, Identity |
+| Workplace Intelligence | Overview, Building, Environment, Capacity, Rooms, Visitors, Operations |
+| NetOps Readiness | Readiness score, Before · Capacity planning, During · Live operations, After · Recovery |
+| Asset Inventory | Inventory, Data coverage, Firewall coverage |
 
-Select a metric or **Details** on its panel to inspect the results. When related searches are available, choose one under **Results**. Select a column heading to sort. The table shows up to 1,000 rows. **Open in Search** runs the search in Splunk. **Open in Searchbase** opens the saved definition when available. A zero is a measured value. **No results** means the selected range returned no matching data.
+Choose **Drill down** to open the first supporting search for a panel. Use the results selector to switch between related searches. Choose **Details** to inspect the panel itself. Select a column heading to sort. The table shows up to 1,000 rows. **Open in Search** runs the selected search in Splunk. **Open in Searchbase** opens the saved definition when available. A zero is a measured value. **No results** means the selected range returned no matching data.
 
-In **Secure Data Center**, switch between **Fabric Operations**, **Data Center Security**, **Runtime Security** and **Runtime Investigation**. Only the selected section runs its searches.
+- In **Zero Trust Access**, use **Authentication** to investigate wireless trust and authentication failures. Under **User Activity > User investigation**, apply a username or wildcard to the cross-source activity search.
+- In **Secure Infrastructure > Secure Data Center**, switch between Fabric Operations, Data Center Security, Runtime Security and Runtime Investigation. Only the selected section runs its searches.
+- In **Scalable Network Segmentation > Segmentation Operations > Endpoint enforcement**, investigate endpoint group bindings and policy denials.
+- In **Hybrid Mesh Firewalling > Threat Detection > Firewall investigations**, select a verdict to inspect matching events.
+- In **NetOps Readiness**, select a site in the score breakdown to inspect its contributing factors.
 
-Use **Refresh results** to update the current view. Bookmark the address to return to a tab or investigation. **Original dashboard** opens the corresponding Dashboard Studio view in Dashboard Manager with the selected time range. Existing bookmarks for those dashboards still work.
+Use **Refresh results** to update the current view. Bookmark the address to return to a tab or investigation. Bookmarks for the supplied Dashboard Studio views now open Command Centers. Use **More > Dashboard Manager** for your own dashboards and shared copies.
 
 When configured, **Ask AI** can explain the selected panel’s search. The panel’s result rows stay in Splunk. On eligible deployments, **Open in AI Canvas** lets you send the search, time range and up to 100 result rows as a table to a selected AI Canvas.
 
-The **More** menu contains IT Health, NetOps Readiness, Security Resilience, Building Intelligence, Cisco Spaces Intelligence, Workplace Single Pane of Glass, Catalyst Operations (Preview), Asset Inventory, operational views, Dashboard Manager, Search, Setup, and visual lab tools included in the installed profile.
-
 ### Dashboard actions
 
-- **About this metric** shows the primary chart or table for the selected time range, together with the card's calculation, expected fields, interpretation, and related information. Results load when you open the dialog.
-- **Investigate drivers** opens supporting searches without loading every detail search on the first canvas.
-- **Open in Search** opens the exact SPL with the active dashboard time range and allowed dashboard-defined filters.
+- Select a headline value to inspect the corresponding results. Return to the tab to continue investigating.
+- **Open in Search** opens the selected SPL with the active time range and applicable filters.
 - Dashboard Manager view controls support display options, zoom, export, and cloning for supported dashboards.
 
 ### Create a dashboard
 
-The library has three tabs: **Included** contains supplied dashboards, **Yours** contains managed dashboards owned by you, and **Shared** contains managed dashboards shared in the app that you have permission to read, including other users' dashboards. A dashboard you own and share appears in both **Yours** and **Shared**. Existing app-owned dashboards appear in **Shared**. Private dashboards do not appear in **Shared**.
+The library has two tabs. **Yours** contains dashboards you own. **Shared** contains dashboards shared in the app that you have permission to read. A dashboard you own and share appears in both **Yours** and **Shared**. Existing app-owned dashboards appear in **Shared**. Private dashboards do not appear in **Shared**.
 
 1. Open **More > Dashboard Manager** and select **Create New**.
 2. Enter a title and optional description. The dashboard ID follows the title in lowercase (`Dashboard ABC` becomes `dashboard_abc`). Select **Edit ID** to choose a custom ID before saving; it stays unchanged when the title changes and cannot be renamed after creation. Then choose who can see the dashboard: **Private** (selected initially) or **Shared in App**. Share a ready dashboard in the app so colleagues can benefit; app sharing requires permission to publish dashboards in this app. You can start privately and change its permissions on Splunk's **Dashboards** page to share it later if your role permits. Select an **Absolute** or **Grid** layout.
@@ -703,6 +708,8 @@ If the dashboard is saved but app sharing fails, select **Open saved dashboard**
 
 ### Security Operations Overview (Preview)
 
+Open **More > Security Operations** and select **Security Operations Overview (Preview)** where available.
+
 **Enforcement by Policy Set:** the donut is accompanied by a visible list of complete policy-set names, authentication counts and percentages. Values remain readable without hover or selection. **SD-WAN Application Experience** shows healthy/degraded site trends; **SD-WAN Site Health** lists each site's reported device and tunnel states.
 
 **Cloud Firewall Verdicts:** each slice has a count and percentage in the value list. Select a slice or its value to highlight the verdict and filter **Cloud Firewall Event Details**. The value-list controls also support keyboard selection. Select the same verdict again or use **Clear verdict filter** to show all verdicts. The table displays up to 50 matching events, prioritized by action and recency; use **Open in Search** for the complete search result. The verdict applies before event selection limits. The Source Health table below reports ingestion freshness and does not change with verdict selection. Sidebar filters do not narrow this cloud firewall view.
@@ -711,15 +718,13 @@ Select a headline value to open its investigation. The dialog offers the headlin
 
 The dialog loads on demand and requests cancellation when closed. Changing the dashboard tab, time range or sidebar filters closes it. Up to 200 rows are displayed; use **Open in Search** for the complete result. Empty observations and unavailable searches have separate messages. Use **Information** to review the search's meaning.
 
-### Catalyst Operations (Preview)
+### Campus & Wireless
 
-Catalyst Operations is a Dashboard Studio dashboard with **Overview**, **Executive Summary**, and **Client Summary** tabs plus **About**. Open it from **More > Catalyst Operations > Catalyst Operations (Preview)**. Dashboard Manager provides supported search, investigation and editing actions according to your permissions.
+Open **Secure Infrastructure > Campus & Wireless** for Catalyst Operations and IT Health. Select an issue in **Devices & issues** to see the issue details, or select a client in **Clients** to investigate its activity. Open **Agentic Ops > Digital Experience** for ThousandEyes latency, loss, jitter, alerts and endpoint traces.
 
 The Site and Client type controls apply to the labeled detail panels; all-site summary panels retain their reported scope. Missing or invalid health readings remain unavailable rather than appearing as measured zero. Use the time selector to choose the investigation window.
 
 Wired and wireless total/healthy headlines use the latest global source window for each controller, matched by source start/end time and client type. The displayed total sums those controller totals. A healthy total is shown only when every included controller has a matching nonnegative healthy reading no greater than its total. An incomplete or conflicting healthy reading stays unavailable; it is not capped or borrowed from an older window. These headlines are snapshots; the separate trend charts retain their historical views.
-
-Catalyst Health remains a separate **Under Dev** dashboard where available; it has not been merged into Catalyst Operations.
 
 ## Insights Workspaces {#workspaces}
 

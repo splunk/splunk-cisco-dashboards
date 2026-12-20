@@ -19,6 +19,10 @@ export function headline(panel: CenterPanel, rows: CenterRow[]) {
     const { metric } = panel;
     const raw = metric ? rows[rows.length - 1]?.[metric] : undefined;
     const value = numeric(raw);
+    if (panel.id === 'last_refresh' && raw != null) {
+        const stamp = timeLabel(raw);
+        return { label: stamp, unit: '', status: undefined, exact: stamp };
+    }
     const rule = pillarSignals.find(card =>
         card.searchId === panel.searchId && card.headlineField === metric)?.thresholds;
     let status: 'Healthy' | 'Warning' | 'Critical' | undefined;
@@ -42,6 +46,9 @@ export function headline(panel: CenterPanel, rows: CenterRow[]) {
         if (suffix.startsWith(' ')) {unit = suffix.trim();}
         if (metric === 'WindowFailureRatePct') {unit = 'failure rate';}
         if (metric === 'DataAgeMinutes') {unit = 'minutes';}
+        if (!unit && panel.sourceView && rows.length > 1 && rows[rows.length - 1]._time != null) {
+            unit = 'Latest interval';
+        }
     }
     return { label, unit, status, exact: value === null ? displayCell(raw) : `${value.toLocaleString()}${suffix}` };
 }
@@ -49,6 +56,13 @@ export function headline(panel: CenterPanel, rows: CenterRow[]) {
 export function resultColumns(rows: CenterRow[], panel?: CenterPanel): string[] {
     const fields = new Set(rows.flatMap(row => Object.keys(row)));
     const visible = [...fields].filter(field => field === '_time' || !field.startsWith('_'));
+    // Keep compact previews legible. Drilldowns, Search and Canvas still use
+    // every result column. An action field must survive even if it is last.
+    if (panel && !panel.columns && visible.length > 3) {
+        const primary = panel.pivot?.[0];
+        const first = primary && visible.includes(primary) ? [primary] : [];
+        return [...first, ...visible.filter(field => field !== primary)].slice(0, 3);
+    }
     const selected = visible.filter(field => panel?.columns?.includes(field));
     return selected?.length ? selected : visible;
 }
@@ -71,7 +85,7 @@ export function chartValues(panel: CenterPanel, rows: CenterRow[]) {
     const plotted = fields.slice(0, 8);
     const ranked = panel.kind === 'bar';
     const shown = ranked ? rows.slice(0, 8) : rows;
-    const data = shown.map(row => ({
+    const data: Record<string, string | number | null>[] = shown.map(row => ({
         category: x === '_time' ? timeLabel(row[x]) : displayCell(row[x]),
         ...Object.fromEntries(plotted.map((field, i) => [`v${i}`, numeric(row[field])])),
     }));

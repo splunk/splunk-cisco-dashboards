@@ -4,9 +4,12 @@ import 'monaco-editor/esm/vs/editor/contrib/find/browser/findController.js';
 import {
     Route,
     RouterProvider,
+    useParams,
+    useSearchParams,
     createHashRouter,
     createRoutesFromElements,
 } from 'react-router-dom';
+import { centerBookmark } from '../../common/lib/centerBookmarks';
 import EnterprisePreset from './dashboardPreset';
 
 import '../../common/shims/requirejs-emotion-shim';
@@ -59,6 +62,15 @@ const customPresets = {
 };
 
 function DashboardStudioEditorPage() {
+    const { dashboardid, currentmode } = useParams();
+    const query = new URLSearchParams(window.location.search);
+    const [hashQuery] = useSearchParams();
+    hashQuery.forEach((value, key) => query.set(key, value));
+    const redirect = (!currentmode || currentmode === 'view') && centerBookmark(dashboardid, query.toString());
+    React.useEffect(() => {
+        if (redirect) {window.location.replace(redirect);}
+    }, [redirect]);
+    if (redirect) {return null;}
     return (
         <DashboardStudioEditor
             definition={initialDefinition}

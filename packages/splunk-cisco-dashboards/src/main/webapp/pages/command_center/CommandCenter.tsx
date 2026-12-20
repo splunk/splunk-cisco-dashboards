@@ -1,5 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Button from '@splunk/react-ui/Button';
+import ControlGroup from '@splunk/react-ui/ControlGroup';
+import Select from '@splunk/react-ui/Select';
+import Link from '@splunk/react-ui/Link';
 import Heading from '@splunk/react-ui/Heading';
 import Message from '@splunk/react-ui/Message';
 import TabBar from '@splunk/react-ui/TabBar';
@@ -9,20 +12,24 @@ import { TIME_RANGE_OPTIONS, TimeRangeControl, timeRangeFromChange } from '@/com
 import { OneCdRadioBar } from '@/common/components/workspace/OneCdPrimitives';
 import { useAvailableDashboardHeight } from '@/common/hooks/useAvailableDashboardHeight';
 import {
-    ColumnArrowsLeftRight, FingerprintNodes, GlobeDivision,
+    Building2, ColumnArrowsLeftRight, Database, FingerprintNodes, Gauge, GlobeDivision, Shield,
     RefreshCw, RobotFaceSparkle, ServerBrackets,
 } from '@/common/icons/SuiIcon';
 import { clearThemeReloadSettings, reloadWithTheme, themeReloadSettings } from '../executive_insights/themeReload';
 import WorkspaceThemeToggle from '../executive_insights/WorkspaceThemeToggle';
 import type { Center, CenterPanel } from './catalog';
-import { readRoute, routeUrl, studioLink, type CenterRoute } from './route';
+import { readRoute, routeUrl, type CenterRoute } from './route';
 import { useCenterDrilldown, useCommandCenterSearch } from './search';
 import Investigation, { InvestigationSelector } from './Investigation';
 import Overview from './Overview';
+import ScopeControls from './ScopeControls';
+import { scopedSearch } from './scope';
+import type { Pivot } from './ResultTable';
 
 const pillarIcons = {
     zta: FingerprintNodes, infrastructure: ServerBrackets, segmentation: GlobeDivision,
     firewall: ColumnArrowsLeftRight, agentic: RobotFaceSparkle,
+    workplace: Building2, security: Shield, readiness: Gauge, inventory: Database,
 };
 
 type AskRequest = { id: string; trigger: HTMLElement };
@@ -50,14 +57,44 @@ function useCenterRoute(center: Center) {
         setRoute(next);
     };
     const close = () => {
-        const overview = { tab: route.tab, section: route.section, range: route.range };
-        if (window.history.state?.ccOverview === routeUrl(window.location.href, overview).search) {
+        const overview = { tab: route.tab, section: route.section, range: route.range, scope: route.scope };
+        const previous = window.history.state?.ccOverview;
+        const origin = previous && readRoute(center, previous);
+        if (origin && origin.tab === route.tab && origin.section === route.section &&
+            origin.range.earliest === route.range.earliest && origin.range.latest === route.range.latest) {
             window.history.back();
         } else {
             navigate(overview, true);
         }
     };
     return { route, navigate, close };
+}
+
+function RelatedViews({ center, route }: { center: Center; route: CenterRoute }) {
+    const { range, tab } = route;
+    const links: [string, string][] = [];
+    if (center.id === 'infrastructure' || center.id === 'segmentation') {
+        links.push(['Asset Inventory', 'command_center_inventory']);
+    }
+    if (center.id === 'firewall') {
+        links.push(['Firewall coverage', 'command_center_inventory?tab=firewalls']);
+    }
+    if (center.id === 'agentic' || tab.id === 'campus_wireless') {
+        links.push(['NetOps Readiness', 'command_center_readiness']);
+    }
+    if (center.id === 'security') {
+        links.push(['User investigation', 'command_center_zta?tab=sn_zta_user_activity_monitoring&section=identity'],
+            ['Firewall investigations', 'command_center_firewall?tab=sn_hmf_threat_detection_enforcement&section=decisions'],
+            ['Security Operations Overview (Preview)', 'secops_overview']);
+    }
+    if (center.id === 'workplace' && tab.id === 'building') {
+        links.push(['Wireless trust', 'command_center_zta?tab=sn_zta_authentication_policy_enforcement&section=wireless']);
+    }
+    if (!links.length) {return null;}
+    const query = new URLSearchParams({ earliest: range.earliest, latest: range.latest });
+    return <div className="cc-actions">{links.map(([label, path]) => (
+        <Link key={label} to={path + (path.includes('?') ? '&' : '?') + query.toString()}>{label}</Link>
+    ))}</div>;
 }
 
 function Progress({ pending, errors }: { pending: number; errors: number }) {
@@ -87,8 +124,9 @@ export default function CommandCenter({ center }: { center: Center }) {
     const height = useAvailableDashboardHeight();
     const scroller = useRef<HTMLDivElement>(null);
     const opener = useRef<string>();
-    const results = useCommandCenterSearch(section.panels, timeRange, revision, panel, detail);
-    const drilldown = useCenterDrilldown(detail, timeRange, revision);
+    const prepare = useMemo(() => scopedSearch(route.scope, section.id), [route.scope, section.id]);
+    const results = useCommandCenterSearch(section.panels, timeRange, revision, panel, detail, prepare);
+    const drilldown = useCenterDrilldown(detail, timeRange, revision, prepare);
     const inspecting = drilldown ?? (panel && results[panel.id]);
     const visible = inspecting ? [inspecting] : Object.values(results);
     const Icon = pillarIcons[center.id];
@@ -102,12 +140,14 @@ export default function CommandCenter({ center }: { center: Center }) {
         document.getElementById(`cc-tab-${tab.id}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         scroller.current?.scrollTo(0, 0);
         if (inDetail) {
-            if (!opener.current) {opener.current = panel ? `cc-link-${panel.id}` : 'cc-related';}
+            if (!opener.current) {
+                opener.current = panel ? `cc-${panel.summaryOnly ? 'kpi' : 'link'}-${panel.id}` : 'cc-related';
+            }
             document.getElementById('cc-investigation-title')?.focus({ preventScroll: true });
         } else if (opener.current) {
             const origin = document.getElementById(opener.current);
-            const control = origin?.querySelector<HTMLElement>('button') ?? origin;
-            control?.focus();
+            const control = opener.current === 'cc-related' ? origin?.querySelector<HTMLElement>('button') : origin;
+            (control ?? scroller.current)?.focus();
             opener.current = undefined;
         }
     }, [tab, section, panel, inDetail]);
@@ -126,7 +166,8 @@ export default function CommandCenter({ center }: { center: Center }) {
     const reveal = (id: string) => {
         const target = section.panels.find(item => panelKey(route, item) === id);
         if (!target && id !== detail) {return false;}
-        const element = document.getElementById(inspecting ? 'cc-investigation-title' : `cc-card-${target?.id}`);
+        const element = document.getElementById(inspecting ? 'cc-investigation-title' : `cc-card-${target?.id}`)
+            ?? document.getElementById(`cc-kpi-${target?.id}`);
         element?.scrollIntoView({ block: 'nearest' });
         element?.focus({ preventScroll: true });
         return Boolean(element);
@@ -136,6 +177,25 @@ export default function CommandCenter({ center }: { center: Center }) {
         if (!next || (next === tab && !inspecting)) {return;}
         opener.current = undefined;
         navigate({ tab: next, section: next.sections[0], range: timeRange });
+    };
+    const changeSection = (id: string) => {
+        const next = tab.sections.find(item => item.id === id);
+        if (next) {
+            opener.current = undefined;
+            navigate({ tab, section: next, range: timeRange });
+        }
+    };
+    const pivot: Pivot = (key, value, trigger) => {
+        const target = {
+            issue: 'mod_selected_issue_detail', client: 'mod_client_activity_7d',
+            readinessSite: 'score_per_site', verdict: 'secure_networking_sse_security_event_detail',
+        }[key];
+        const next = section.panels.find(item => item.id === target);
+        if (next) {
+            if (!inspecting) {opener.current = trigger.closest('article')?.id;}
+            if (panel === next) {document.getElementById('cc-investigation-title')?.focus();}
+            navigate({ ...route, panel: next, detail: undefined, scope: { ...route.scope, [key]: value } }, !!inspecting);
+        }
     };
     const changeDetail = (id?: string) => navigate({ ...route, detail: id }, Boolean(inspecting));
     return (
@@ -161,9 +221,6 @@ export default function CommandCenter({ center }: { center: Center }) {
                                 icon={<RefreshCw aria-hidden="true" />} onClick={() => setRevision(count => count + 1)} />
                             <WorkspaceThemeToggle assistantActive={assistantActive} restoreFocus={restoreTheme}
                                 reload={() => reloadWithTheme(center.id, timeRange, 0)} onError={setThemeError} />
-                            <Button label="Original dashboard" appearance="secondary"
-                                to={studioLink(route)}
-                                openInNewContext rel="noopener noreferrer" />
                         </div>
                     </div>
                     {themeError && <Message type="error">{themeError}</Message>}
@@ -181,24 +238,32 @@ export default function CommandCenter({ center }: { center: Center }) {
                 <div id="cc-content" ref={scroller} className="cc-content" tabIndex={0} role="tabpanel"
                     aria-labelledby={`cc-tab-${tab.id}`}>
                     <div className="cc-row cc-intro">
-                        {tab.sections.length > 1 ? (
+                        {tab.sections.length > 4 && (
+                            <div className="cc-section-picker">
+                                <ControlGroup label="Investigation" labelPosition="left">
+                                    <Select value={section.id} onChange={(_event, data) => changeSection(String(data.value))}>
+                                        {tab.sections.map(item =>
+                                            <Select.Option key={item.id} value={item.id} label={item.label} />)}
+                                    </Select>
+                                </ControlGroup>
+                            </div>
+                        )}
+                        {tab.sections.length > 1 && tab.sections.length <= 4 && (
                             <div className="cc-subtabs">
                                 <OneCdRadioBar ariaLabel={tab.title} value={section.id}
                                     options={tab.sections.map(item => ({ label: item.label, value: item.id }))}
-                                    onChange={id => {
-                                        const next = tab.sections.find(item => item.id === id);
-                                        if (next) {
-                                            opener.current = undefined;
-                                            navigate({ tab, section: next, range: timeRange });
-                                        }
-                                    }} />
+                                    onChange={changeSection} />
                             </div>
-                        ) : <p>{tab.description}</p>}
+                        )}
+                        {tab.sections.length === 1 && <p>{tab.description}</p>}
+                        {!inspecting && <RelatedViews center={center} route={route} />}
                         <Progress pending={visible.filter(item => item.loading).length}
                             errors={visible.filter(item => item.error).length} />
                     </div>
+                    <ScopeControls key={`${tab.id}.${section.id}`} route={route}
+                        apply={scope => navigate({ ...route, scope }, true)} />
                     {inspecting ? (
-                        <Investigation route={route} result={inspecting} onChange={changeDetail} onBack={close} />
+                        <Investigation route={route} result={inspecting} onChange={changeDetail} onBack={close} pivot={pivot} />
                     ) : (
                         <>
                             {section.relatedIds && (
@@ -207,9 +272,9 @@ export default function CommandCenter({ center }: { center: Center }) {
                                 </div>
                             )}
                             <Overview key={`${tab.id}.${section.id}`} panels={section.panels} results={results} range={timeRange}
-                                inspect={(item, id) => {
+                                pivot={pivot} inspect={(item, id, target) => {
                                     opener.current = id;
-                                    navigate({ ...route, panel: item });
+                                    navigate({ ...route, panel: item, detail: target });
                                 }}
                                 ask={assistantReady ? (item, trigger) => setAskRequest({ id: panelKey(route, item), trigger }) : undefined} />
                         </>

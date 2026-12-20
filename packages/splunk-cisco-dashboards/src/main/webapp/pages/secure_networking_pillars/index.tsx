@@ -242,7 +242,7 @@ const localePrefix = (): string => {
 };
 
 const studioDashboardUrl = (viewName: string): string =>
-    `${localePrefix()}/app/${APP_NAME}/dashboard_manager#/${encodeURIComponent(viewName)}`;
+    `${localePrefix()}/app/${APP_NAME}/${encodeURIComponent(viewName)}`;
 
 const readPillarFromLocation = (): PillarId => {
     if (typeof window === 'undefined') {

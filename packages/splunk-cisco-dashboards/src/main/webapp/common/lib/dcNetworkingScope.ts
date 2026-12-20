@@ -66,10 +66,10 @@ export const applyDcDashboardHandoff = <T extends {
 };
 
 export const dcScopeDashboardUrl = (scope: DcNetworkingScope, earliest: string, latest: string): string => {
-    const params = new URLSearchParams({ 'form.time_tok.earliest': earliest, 'form.time_tok.latest': latest });
+    const params = new URLSearchParams({ tab: 'dc_networking_operations', earliest, latest });
     (['account', 'fabric', 'device'] as const).forEach((key) => {
         const value = normalizeDcScopeValue(scope[key]);
-        if (value) { params.set(`form.dc_${key}`, value); }
+        if (value) { params.set(`dc_${key}`, value); }
     });
-    return `dashboard_manager?${params.toString()}#/dc_networking_operations`;
+    return `command_center_infrastructure?${params.toString()}`;
 };

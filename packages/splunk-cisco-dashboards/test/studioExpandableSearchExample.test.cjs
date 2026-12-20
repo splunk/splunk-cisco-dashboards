@@ -19,7 +19,7 @@ test('example is a native editable Studio definition with no custom bootstrap or
  const manifest=JSON.parse(fs.readFileSync(path.join(root,'config/build-profile-manifest.json'),'utf8'));
  assert.ok(manifest.developing.views.includes(id));
  const nav=fs.readFileSync(path.join(root,'src/main/resources/splunk/default/data/ui/nav/default.xml'),'utf8');
- assert.ok(nav.includes('href="'+id+'"'));assert.ok(!nav.includes('dashboard_manager#/'+id));
+ assert.ok(!nav.includes('href="'+id+'"'));assert.ok(nav.includes('href="expandable_search_example"'));assert.ok(!nav.includes('dashboard_manager#/'+id));
 });
 
 test('native toggle expressions start closed and change labels and visibility together',async()=>{

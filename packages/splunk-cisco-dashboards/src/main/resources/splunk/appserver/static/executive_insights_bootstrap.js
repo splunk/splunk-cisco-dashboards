@@ -264,13 +264,13 @@ function scdLoadExecutiveInsightsBundle() {
         'data-scd-executive-insights-bundle',
         'true'
     );
-    // The five native view aliases share a single bundle and the workspace
+    // Command Centers and their bookmark aliases share a single bundle and the workspace
     // setup gate. Never use a URL parameter to select a script.
     let scdEntryName = 'executive_insights';
     if (window.scdExecutiveInsightsNativeShell === true) {
-        scdEntryName = /\/command_center_[a-z]+\/?$/.test(window.location.pathname)
-            ? 'command_center'
-            : 'workspace_insights';
+        scdEntryName = /\/workspace_insights\/?$/.test(window.location.pathname)
+            ? 'workspace_insights'
+            : 'command_center';
     }
     scdExecutiveInsightsScript.src =
         `/static/app/splunk-cisco-dashboards/pages/${scdEntryName}.js?v=${scdAssetVersion}`;

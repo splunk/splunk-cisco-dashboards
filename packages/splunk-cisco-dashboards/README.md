@@ -1,16 +1,15 @@
 # @splunk/splunk-cisco-dashboards
 
-Splunk app for Cisco data that combines React workspaces with native
-Dashboard Studio views. The main React entry points cover Insights,
-health monitoring, topology, searchbase authoring, operations, guidance,
-and dashboard management; the packaged Studio views cover the secure
-networking pillars and workplace scenarios.
+Explore Cisco network and security data in Insights Workspaces and Command Centers.
+Use Dashboard Manager to create and share your own dashboards.
 
 ## Release notes
 
 ### 1.1.20 (unreleased)
 
-- The five secure networking pillars now open as **Command Centers**. Switch tabs to explore a pillar, choose **Details** to inspect results, or use **Original dashboard** to open the Dashboard Studio view. Existing dashboard bookmarks still work.
+- Explore each of the five secure networking pillars in a **Command Center**. Choose **Drill down** to investigate a related search or **Details** to inspect the panel results. Both use the selected time range.
+- Find Catalyst Operations and IT Health in **Secure Infrastructure > Campus & Wireless** and ThousandEyes in **Agentic Ops > Digital Experience**. Open **More** for Security Operations, Workplace Intelligence, NetOps Readiness and Asset Inventory.
+- Command Centers replace the supplied Dashboard Studio dashboards. Existing dashboard bookmarks open the corresponding Command Center. Your own dashboards and shared copies remain in **Dashboard Manager**.
 - **Ask AI (Preview)** can suggest sourcetypes when you investigate a specific index, for example `Show all logs index=payments status=denied`. With Splunk MCP Server 2.2 and the `mcp_tool_execute` capability, up to 20 names from the selected time range can go to the configured model. Suggestions may include overlapping time buckets and do not restrict the search. Standard discovery continues if MCP is unavailable.
 - In **Ask AI (Preview)**, select **Expand** to review a numbered draft, its explanation and its sources. Compare revisions, edit SPL and review the search details before saving to Searchbase. Select **Collapse** to continue in the compact chat.
 - In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. The right-side map adjusts to the available space and moves below the tiles in narrow layouts. If you pan or zoom, resizing the panel keeps your chosen view. On smaller screens the panel can overlap part of the dashboard.
@@ -85,8 +84,7 @@ dispatches a search to read that macro.
 Each React view is mounted from a Simple XML shell through a RequireJS
 bootstrap in `appserver/static/`. That directory also contains the shared app
 shell styles and the static assets referenced by Dashboard Manager, Setup, and
-the React pages. Native Dashboard Studio definitions are packaged alongside
-those shells under `default/data/ui/views/`. `dashboard.css` is the only
+the React pages. The packaged views include Command Centers and compatibility routes for existing bookmarks. `dashboard.css` is the only
 convention-loaded exception in the static inventory; Splunk Web loads it
 automatically for Simple XML dashboards.
 

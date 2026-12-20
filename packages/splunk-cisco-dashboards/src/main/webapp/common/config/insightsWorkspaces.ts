@@ -190,21 +190,21 @@ const CROSS_DOMAIN_SECTIONS: readonly WorkspaceSectionMeta[] = [
     id: "it_health",
     title: "IT Operations",
     linkText: "Open IT Operations",
-    href: "dashboard_manager#/netops_critical_systems_health",
+    href: "command_center_infrastructure?tab=campus_wireless&section=it",
     icon: "activity",
   },
   {
     id: "security",
     title: "Security Operations",
     linkText: "Open Security Operations",
-    href: "dashboard_manager#/secops_resilience",
+    href: "command_center_security",
     icon: "shield",
   },
   {
     id: "building",
     title: "Smart Spaces",
     linkText: "Open Smart Spaces",
-    href: "dashboard_manager#/workplace_building_intelligence",
+    href: "command_center_workplace?tab=building",
     icon: "building",
   },
   {
@@ -294,12 +294,12 @@ const AGENTIC_SOC_SECTIONS: readonly WorkspaceSectionMeta[] = [
  * (and vice versa) without duplicating searches or creating empty sections.
  */
 const DC_NETWORKING_SECTIONS: readonly WorkspaceSectionMeta[] = [
-  { id: "dc_attention", title: "What needs my attention?", linkText: "Open DC Networking dashboard", href: "dashboard_manager#/dc_networking_operations", icon: "activity" },
-  { id: "dc_nd", title: "Nexus Dashboard · Fabric assurance", linkText: "Open DC Networking dashboard", href: "dashboard_manager#/dc_networking_operations", icon: "network" },
-  { id: "dc_aci", title: "ACI · Health and faults", linkText: "Open DC Networking dashboard", href: "dashboard_manager#/dc_networking_operations", icon: "shield-check" },
-  { id: "dc_nexus", title: "Nexus 9000 · Resources and hardware", linkText: "Open DC Networking dashboard", href: "dashboard_manager#/dc_networking_operations", icon: "server-cog" },
-  { id: "dc_san", title: "MDS / SAN Analytics · Through NDFC", linkText: "Open DC Networking dashboard", href: "dashboard_manager#/dc_networking_operations", icon: "servers" },
-  { id: "dc_hyperfabric", title: "Nexus Hyperfabric · Inventory and measurements", linkText: "Open DC Networking dashboard", href: "dashboard_manager#/dc_networking_operations", icon: "network" },
+  { id: "dc_attention", title: "What needs my attention?", linkText: "Open DC Networking", href: "command_center_infrastructure?tab=dc_networking_operations", icon: "activity" },
+  { id: "dc_nd", title: "Nexus Dashboard · Fabric assurance", linkText: "Open DC Networking", href: "command_center_infrastructure?tab=dc_networking_operations", icon: "network" },
+  { id: "dc_aci", title: "ACI · Health and faults", linkText: "Open DC Networking", href: "command_center_infrastructure?tab=dc_networking_operations", icon: "shield-check" },
+  { id: "dc_nexus", title: "Nexus 9000 · Resources and hardware", linkText: "Open DC Networking", href: "command_center_infrastructure?tab=dc_networking_operations", icon: "server-cog" },
+  { id: "dc_san", title: "MDS / SAN Analytics · Through NDFC", linkText: "Open DC Networking", href: "command_center_infrastructure?tab=dc_networking_operations", icon: "servers" },
+  { id: "dc_hyperfabric", title: "Nexus Hyperfabric · Inventory and measurements", linkText: "Open DC Networking", href: "command_center_infrastructure?tab=dc_networking_operations", icon: "network" },
 ];
 
 export const WORKSPACE_SECTION_SOURCE: Record<SectionId, WorkspaceSourceId> = {
