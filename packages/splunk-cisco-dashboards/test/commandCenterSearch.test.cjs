@@ -317,3 +317,29 @@ test('service traffic shares a scan only for matching originals in the same app 
     assert.equal(ui.calls.at(-2).fields.search, app.search);
     assert.equal(ui.calls.filter(call => call.fields.search === plan.query).length, 1);
 });
+
+test('forecast checks populated hours in the selected range before calling predict', async t => {
+    const { readCommandCenters } = require('../src/main/webapp/pages/command_center/definitions.cjs');
+    const { centers } = JSON.parse(readCommandCenters());
+    const { panels } = centers.workplace.tabs.find(tab => tab.id === 'capacity').sections[0];
+    const panel = panels.find(item => item.id === 'capacity_predict');
+    const ui = harness(t, async () => []);
+    for (const n of [0, 1, 2]) {
+        await ui.show([panel], { refresh: n });
+        const { fields, reply } = ui.calls.at(-1);
+        assert.equal(fields.earliest_time, range.earliest);
+        assert.equal(fields.latest_time, range.latest);
+        assert.equal(fields.search, panel.spl.split('| predict')[0] + '| stats count(users) as populated');
+        await act(async () => reply([{ populated: String(n) }]));
+        if (n < 2) {
+            assert.equal(ui.calls.length, n + 1);
+            assert.match(ui.state[panel.id].hint, /longer time range/);
+            assert.equal(ui.state[panel.id].error, null);
+            assert.equal(ui.state[panel.id].loading, false);
+        }
+    }
+    assert.equal(ui.calls.length, 4);
+    assert.equal(ui.calls.at(-1).fields.search, panel.spl);
+    await act(async () => ui.calls.at(-1).reply([{ predicted: '12' }]));
+    assert.equal(ui.state[panel.id].rows[0].predicted, '12');
+});

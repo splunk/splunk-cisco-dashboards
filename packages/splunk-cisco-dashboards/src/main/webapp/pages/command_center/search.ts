@@ -176,6 +176,26 @@ const useSearches = (
                     signal, count, tag: `command-center:${record?.id || id}`,
                     dispatchPriority: request.drilldown ? INTERACTIVE_DRILLDOWN_PRIORITY : DEFAULT_DISPATCH_PRIORITY,
                 });
+                // predict reports a job error before appendpipe can handle sparse
+                // history. Count only populated buckets in this exact time range.
+                const forecast = id === 'capacity_predict' && !searchId
+                    ? spl.indexOf('| predict users as predicted ') : -1;
+                if (forecast > 0) {
+                    const history = await execute(`${spl.slice(0, forecast)}| stats count(users) as populated`, 1);
+                    if (signal.aborted) { return; }
+                    const populated = Number((history.results[0] as CenterRow | undefined)?.populated);
+                    if (history.cachedFailure || !Number.isFinite(populated)) {
+                        throw new Error('Could not check forecast history');
+                    }
+                    if (populated < 2) {
+                        publish(id, {
+                            ...panel,
+                            loading: false,
+                            hint: 'The forecast needs at least two hours with user counts. Try a longer time range or check Cisco Spaces data.',
+                        });
+                        return;
+                    }
+                }
                 const individual = () => execute(shared ? spl.slice(0, -projection.length) : spl, ROW_LIMIT);
                 let rows: CenterRow[];
                 let failed = false;
