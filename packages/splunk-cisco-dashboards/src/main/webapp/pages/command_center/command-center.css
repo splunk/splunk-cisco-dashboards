@@ -211,6 +211,18 @@
     gap: 8px;
     min-width: 0;
 }
+.cc-axis-label {
+    text-align: right;
+    font-size: var(--sui-font-size-small);
+    color: var(--sui-content-muted);
+}
+.cc-axis-label span {
+    display: block;
+    line-height: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 .cc-plot-area {
     flex: 1 1 176px;
     min-height: 168px;

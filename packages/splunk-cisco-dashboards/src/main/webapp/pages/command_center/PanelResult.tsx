@@ -26,17 +26,20 @@ function seriesColor(panel: CenterPanel, field: string, index: number, scheme: A
     }
 }
 
-// A single SVG text run keeps long categories from wrapping into adjacent bars.
-// Preserve both ends so labels with the same prefix still show their severity.
+// Give category/severity pairs separate lines. Constrain each line in pixels
+// so wide glyphs cannot extend past the chart edge.
 function CategoryTick({ x = 0, y = 0, payload }: { x?: number; y?: number; payload?: { value: string } }) {
     const label = String(payload?.value ?? '');
-    const chars = Array.from(label);
-    const short = chars.length > 14 ? `${chars.slice(0, 7).join('')}…${chars.slice(-6).join('')}` : label;
+    const lines = label.split(' • ');
+    const pair = lines.length === 2;
+    const height = pair ? 32 : 16;
     return (
-        <text x={x} y={y} textAnchor="end" dominantBaseline="central"
-            fontSize="var(--sui-font-size-small)" fill="var(--sui-content-muted)">
-            <title>{label}</title>{short}
-        </text>
+        <foreignObject x={x - 104} y={y - height / 2} width={104} height={height}>
+            <div className="cc-axis-label" title={label}>
+                <span>{pair ? lines[0] : label}</span>
+                {pair && <span>{lines[1]}</span>}
+            </div>
+        </foreignObject>
     );
 }
 
@@ -45,6 +48,8 @@ function Plot({ panel, rows, pivot }: { panel: CenterPanel; rows: CenterRow[]; p
     const { fields, data, truncated } = useMemo(() => chartValues(panel, rows), [panel, rows]);
     if (!fields.length) {return <ResultTable title={panel.title} rows={rows} compact={panel} action={panel.pivot} pivot={pivot} />;}
     const horizontal = panel.kind === 'bar';
+    const paired = horizontal && data.some(row => String(row.category).includes(' • '));
+    const minHeight = horizontal ? 40 + data.length * (paired ? 38 : 20) : undefined;
     const canSelectSite = panel.pivot?.[1] === 'readinessSite' && Boolean(pivot);
     const series = fields.map((name, index) => ({
         name: name.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -65,7 +70,7 @@ function Plot({ panel, rows, pivot }: { panel: CenterPanel; rows: CenterRow[]; p
     const axis = { axisLine: false, tickLine: false, tick: { fill: 'var(--sui-content-muted)', fontSize: 'var(--sui-font-size-small)' } };
     return (
         <div className="cc-plot">
-            <div className="cc-plot-area" role="img"
+            <div className="cc-plot-area" role="img" style={{ minHeight }}
                 aria-label={`${panel.title}, ${panel.kind} chart. ${fields.join(', ')}. Open details to read the table.`}>
                 <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={data} layout={horizontal ? 'vertical' : 'horizontal'}
