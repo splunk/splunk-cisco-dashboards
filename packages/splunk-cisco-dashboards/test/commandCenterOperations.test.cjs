@@ -142,6 +142,13 @@ test('each staged profile has native views, keeps Dashboard Manager and leaves o
         const nav = fs.readFileSync(path.join(target, 'default/data/ui/nav/default.xml'), 'utf8');
         assert.match(nav, /href="dashboard_manager"/);
         assert.doesNotMatch(nav, /dashboard_manager[#?]/);
+        assert.equal(nav.includes('Visual Labs'), profile !== 'splunkbase');
+        for (const name of ['health_monitoring', 'm365_activity_monitoring', 'network_diagram',
+            'secure_networking_pillars', 'topology_canvas_v1']) {
+            for (const asset of [name + '_bootstrap.js', 'pages/' + name + '.js', 'pages/' + name + '.js.LICENSE.txt']) {
+                assert.equal(fs.existsSync(path.join(target, 'appserver/static', asset)), profile === 'developer', asset);
+            }
+        }
         assert.ok(files.includes('dashboard_manager.xml'));
         for (const id of Object.keys(centers)) {
             assert.ok(files.includes('command_center_' + id + '.xml'));

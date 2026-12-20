@@ -24,6 +24,10 @@ const RELEASE_IDENTITY_VALIDATOR_SOURCE = path.join(
 const STAMP_VERSION_SOURCE = path.join(PACKAGE_ROOT, "bin", "stamp_version.sh");
 const BUILD_SCRIPT_SOURCE = path.resolve(PACKAGE_ROOT, "..", "..", "build.sh");
 const REPOSITORY_ROOT = path.resolve(PACKAGE_ROOT, "..", "..");
+const LAB_ENTRIES = [
+  "expandable_search_example", "health_monitoring", "topology_canvas_v1",
+  "network_diagram", "m365_activity_monitoring", "secure_networking_pillars",
+];
 const PRODUCTION_ENTRY_NAMES = [
   "executive_insights",
   "workspace_insights",
@@ -197,15 +201,12 @@ function exerciseExcludedViewLinkSafety() {
   );
   assert.deepEqual(
     [...manifest.developing.staticAssets].sort(),
-    [
-      "appserver/static/pages/searchbase_canvas.js",
-      "appserver/static/pages/searchbase_canvas.js.LICENSE.txt",
-      "appserver/static/searchbase_canvas_bootstrap.js",
-      "appserver/static/pages/expandable_search_example.js",
-      "appserver/static/pages/expandable_search_example.js.LICENSE.txt",
-      "appserver/static/expandable_search_example_bootstrap.js",
-    ].sort(),
-    "The Splunkbase profile must exclude the complete Searchbase Canvas web surface",
+    [...LAB_ENTRIES, "searchbase_canvas"].flatMap(name => [
+      `appserver/static/pages/${name}.js`,
+      `appserver/static/pages/${name}.js.LICENSE.txt`,
+      `appserver/static/${name}_bootstrap.js`,
+    ]).sort(),
+    "Splunkbase excludes all Visual Labs entry points and bootstraps",
   );
   assert.deepEqual(
     [...manifest.developing.configFiles].sort(),
@@ -889,8 +890,10 @@ function exerciseProductionVerifierCacheRejection() {
       /searchbase_canvas\.js/,
       "The developer verifier must still require the internal Canvas bundle",
     );
-    // Preview excludes the expandable prototype while retaining Canvas.
-    fs.rmSync(path.join(stage, "appserver", "static", "pages", "expandable_search_example.js"));
+    // Preview retains only Canvas from Visual Labs.
+    for (const name of LAB_ENTRIES) {
+      fs.rmSync(path.join(stage, "appserver", "static", "pages", name + ".js"));
+    }
     const previewMissingCanvasFailure = runExpectFailure(
       "node",
       [VERIFY_SCRIPT_SOURCE, stage, "preview"],
@@ -908,7 +911,7 @@ function exerciseProductionVerifierCacheRejection() {
     );
     assert.match(
       splunkbaseOutput,
-      /Verified 13 splunkbase production bundles/,
+      /Verified 8 splunkbase production bundles/,
       "The Splunkbase verifier must accept the profile-filtered entry set",
     );
     writeFile(
@@ -927,7 +930,7 @@ function exerciseProductionVerifierCacheRejection() {
     );
     assert.match(
       run("node", [VERIFY_SCRIPT_SOURCE, stage, "preview"], { cwd: root }),
-      /Verified 14 preview production bundles/,
+      /Verified 9 preview production bundles/,
       "The preview verifier must accept the Canvas bundle alongside shipped entries",
     );
   } finally {

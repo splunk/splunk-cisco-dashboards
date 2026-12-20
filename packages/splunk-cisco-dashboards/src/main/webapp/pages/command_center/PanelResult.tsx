@@ -26,6 +26,20 @@ function seriesColor(panel: CenterPanel, field: string, index: number, scheme: A
     }
 }
 
+// A single SVG text run keeps long categories from wrapping into adjacent bars.
+// Preserve both ends so labels with the same prefix still show their severity.
+function CategoryTick({ x = 0, y = 0, payload }: { x?: number; y?: number; payload?: { value: string } }) {
+    const label = String(payload?.value ?? '');
+    const chars = Array.from(label);
+    const short = chars.length > 14 ? `${chars.slice(0, 7).join('')}…${chars.slice(-6).join('')}` : label;
+    return (
+        <text x={x} y={y} textAnchor="end" dominantBaseline="central"
+            fontSize="var(--sui-font-size-small)" fill="var(--sui-content-muted)">
+            <title>{label}</title>{short}
+        </text>
+    );
+}
+
 function Plot({ panel, rows, pivot }: { panel: CenterPanel; rows: CenterRow[]; pivot?: Pivot }) {
     const { colorScheme } = useAppThemeControls();
     const { fields, data, truncated } = useMemo(() => chartValues(panel, rows), [panel, rows]);
@@ -60,6 +74,7 @@ function Plot({ panel, rows, pivot }: { panel: CenterPanel; rows: CenterRow[]; p
                             stroke="var(--sui-border)" strokeDasharray="3 4" />
                         <XAxis {...axis} {...(horizontal ? numbers : category)} minTickGap={20} tickMargin={8} />
                         <YAxis {...axis} {...(horizontal ? category : numbers)} width={horizontal ? 114 : 46}
+                            tick={horizontal ? <CategoryTick /> : axis.tick}
                             interval={horizontal ? 0 : 'preserveEnd'} />
                         {series.some(item => item.overlay) && (
                             <YAxis {...axis} {...numbers} yAxisId="overlay" orientation="right" width={42} />

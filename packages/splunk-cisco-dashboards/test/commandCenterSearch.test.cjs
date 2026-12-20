@@ -55,6 +55,7 @@ function harness(t, catalog) {
         },
     });
     const { useCommandCenterSearch, useCenterDrilldown } = load('pages/command_center/search.ts', {
+        './trafficPlan.json': require('../src/main/webapp/pages/command_center/trafficPlan.json'),
         '@/common/services/searchbaseCatalogue': { getSearchbaseCatalogue: catalog },
         '@/common/services/splunkSearchService': dispatcher,
     });
@@ -263,4 +264,56 @@ test('every Command Center drilldown dispatches the bound search in the selected
         }
     }
     assert.equal(count, 336);
+});
+
+test('coverage counters share one aggregate per tab while preserving field-specific results and SPL', async t => {
+    const { readCommandCenters } = require('../src/main/webapp/pages/command_center/definitions.cjs');
+    const { centers } = JSON.parse(readCommandCenters());
+    const ui = harness(t, async () => []);
+    for (const id of ['coverage', 'firewalls']) {
+        const panels = centers.inventory.tabs.find(tab => tab.id === id).sections[0].panels.filter(p => p.summaryOnly);
+        assert.equal(panels.length, 4);
+        const before = ui.calls.length;
+        await ui.show(panels);
+        assert.equal(ui.calls.length, before + 1);
+        const call = ui.calls.at(-1);
+        const row = Object.fromEntries(panels.map((p, i) => [p.metric, String(i)]));
+        await act(async () => call.reply([row]));
+        for (const p of panels) {
+            assert.equal(ui.state[p.id].spl, p.spl);
+            assert.equal(p.spl, call.fields.search + '\n| fields ' + p.metric);
+            assert.deepEqual(ui.state[p.id].rows, [{ [p.metric]: row[p.metric] }]);
+        }
+    }
+});
+
+test('service traffic shares a scan only for matching originals in the same app and scope', async t => {
+    const plan = require('../src/main/webapp/pages/command_center/trafficPlan.json');
+    const records = Object.entries(plan.inputs).map(([id, spec]) => record(id, spec.original));
+    const ui = harness(t, async () => records);
+    const panels = records.map(({ id }) => ({ id, searchId: id }));
+    await ui.show(panels);
+    assert.equal(ui.calls.length, 1);
+    assert.equal(ui.calls[0].fields.search, plan.query);
+    assert.equal(ui.calls[0].fields.count, '3000');
+    await act(async () => ui.calls[0].reply([
+        { ccKind: 'A', Records: '12', Application: 'HTTP', Denied: '5' },
+        { ccKind: 'D', Records: '14', Denied: '6' },
+    ]));
+    const [app, decisions, remote] = records;
+    assert.equal(ui.state[app.id].spl, app.search);
+    assert.equal(ui.state[app.id].rows[0].Application, 'HTTP');
+    assert.equal('Denied' in ui.state[app.id].rows[0], false);
+    assert.equal(ui.state[decisions.id].rows[0].Denied, '6');
+    assert.deepEqual(ui.state[remote.id].rows, []);
+    await ui.show([panels[0]]);
+    assert.equal(ui.calls.at(-1).fields.search, app.search);
+    remote.dispatchContext = 'other';
+    await ui.show(panels);
+    assert.equal(ui.calls.at(-1).fields.search, decisions.search);
+    remote.dispatchContext = 'network';
+    app.search += ' | head 1';
+    await ui.show(panels, { refresh: 1 });
+    assert.equal(ui.calls.at(-2).fields.search, app.search);
+    assert.equal(ui.calls.filter(call => call.fields.search === plan.query).length, 1);
 });

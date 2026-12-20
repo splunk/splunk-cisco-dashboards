@@ -1,0 +1,46 @@
+{
+  "query": "(`index_network` OR `index_firewall` OR `index_security` OR `index_f5` OR `index_windows`) tag=network tag=communicate\n| foreach dvc host src src_ip dest dest_ip dest_port action app bytes [ eval <<FIELD>>=if(coalesce(mvcount(mvdedup('<<FIELD>>')),0)=1,nullif(trim(mvindex(mvdedup('<<FIELD>>'),0)),\"\"),null()) ]\n| eval Device=coalesce('dvc','host',\"Not reported\"), Source=coalesce('src','src_ip'), Destination=coalesce('dest','dest_ip'), Port='dest_port', Action='action', Application='app', ByteValue=if(tonumber('bytes')>=0 AND tonumber('bytes')=floor(tonumber('bytes')),tonumber('bytes'),null())\n| eval Decision=case(lower(Action) IN (\"allow\",\"allowed\",\"accept\",\"permit\",\"permitted\"),\"Allowed\",lower(Action) IN (\"deny\",\"denied\",\"drop\",\"dropped\",\"block\",\"blocked\",\"reject\"),\"Denied\",true(),\"Unknown\")\n| eval SourceValid=if(cidrmatch(\"0.0.0.0/0\",Source) OR cidrmatch(\"::/0\",Source),1,0), DestinationValid=if(cidrmatch(\"0.0.0.0/0\",Destination) OR cidrmatch(\"::/0\",Destination),1,0)\n| eval Port=tonumber(Port)\n| eval ccGroup=mvappend(\"D\",if(ByteValue>=0 AND isnotnull(Application),\"A\".Application,null()),if(Decision=\"Allowed\" AND SourceValid=1 AND DestinationValid=1 AND Port IN (22,3389,445,5985,5986),\"R\".Source.\" \".Destination.\" \".Port,null()))\n| stats count as Records sum(ByteValue) as ObservedBytes max(_time) as LastSeen count(eval(Decision=\"Denied\")) as Denied count(eval(Decision=\"Allowed\")) as Allowed count(eval(Decision=\"Unknown\")) as Unknown by Device ccGroup\n| eval ccKind=substr(ccGroup,1,1), ccKey=substr(ccGroup,2), DeniedPct=round(100*Denied/Records,2)\n| eventstats count as TotalGroups by ccKind\n| sort 0 - Records\n| streamstats count as ccRank by ccKind\n| where ccRank<=1000\n| eval RowsTruncated=if(TotalGroups>1000,1,0), Application=ccKey, Source=mvindex(split(ccKey,\" \"),0), Destination=mvindex(split(ccKey,\" \"),1), Port=mvindex(split(ccKey,\" \"),2)",
+  "inputs": {
+    "mv_traffic_application_bytes": {
+      "kind": "A",
+      "original": "(`index_network` OR `index_firewall` OR `index_security` OR `index_f5` OR `index_windows`) tag=network tag=communicate\n| foreach dvc host app bytes [ eval <<FIELD>>=if(coalesce(mvcount(mvdedup('<<FIELD>>')),0)=1,nullif(trim(mvindex(mvdedup('<<FIELD>>'),0)),\"\"),null()) ]\n| eval Device=coalesce('dvc','host',\"Not reported\"), Application='app', ByteValue=if(tonumber('bytes')>=0 AND tonumber('bytes')=floor(tonumber('bytes')),tonumber('bytes'),null())\n| eval ByteValue=tonumber(ByteValue)\n| where ByteValue>=0 AND isnotnull(Application)\n| stats count as Records sum(ByteValue) as ObservedBytes max(_time) as LastSeen by Device Application\n| eventstats count as TotalGroups\n| eval RowsTruncated=if(TotalGroups>1000,1,0)\n| sort 1000 - Records\n| table Device Application Records ObservedBytes LastSeen TotalGroups RowsTruncated\n| appendpipe [ stats count as _empty | where _empty=0 | eval message=\"No qualifying observations. Check source fields, tags, index routing, permissions, thresholds and the finite time window; this is not a health verdict.\" | fields message ]",
+      "columns": [
+        "Device",
+        "Application",
+        "Records",
+        "ObservedBytes",
+        "LastSeen",
+        "TotalGroups",
+        "RowsTruncated"
+      ]
+    },
+    "mv_traffic_decision_rates": {
+      "kind": "D",
+      "original": "(`index_network` OR `index_firewall` OR `index_security` OR `index_f5` OR `index_windows`) tag=network tag=communicate\n| foreach dvc host action [ eval <<FIELD>>=if(coalesce(mvcount(mvdedup('<<FIELD>>')),0)=1,nullif(trim(mvindex(mvdedup('<<FIELD>>'),0)),\"\"),null()) ]\n| eval Device=coalesce('dvc','host',\"Not reported\"), Action='action'\n| eval Decision=case(lower(Action) IN (\"allow\",\"allowed\",\"accept\",\"permit\",\"permitted\"),\"Allowed\",lower(Action) IN (\"deny\",\"denied\",\"drop\",\"dropped\",\"block\",\"blocked\",\"reject\"),\"Denied\",true(),\"Unknown\")\n| stats count as Records count(eval(Decision=\"Denied\")) as Denied count(eval(Decision=\"Allowed\")) as Allowed count(eval(Decision=\"Unknown\")) as Unknown by Device\n| eval DeniedPct=round(100*Denied/Records,2)\n| eventstats count as TotalGroups\n| eval RowsTruncated=if(TotalGroups>1000,1,0)\n| sort 1000 - Records\n| table Device Records Allowed Denied Unknown DeniedPct TotalGroups RowsTruncated\n| appendpipe [ stats count as _empty | where _empty=0 | eval message=\"No qualifying observations. Check source fields, tags, index routing, permissions, thresholds and the finite time window; this is not a health verdict.\" | fields message ]",
+      "columns": [
+        "Device",
+        "Records",
+        "Allowed",
+        "Denied",
+        "Unknown",
+        "DeniedPct",
+        "TotalGroups",
+        "RowsTruncated"
+      ]
+    },
+    "mv_traffic_remote_administration": {
+      "kind": "R",
+      "original": "(`index_network` OR `index_firewall` OR `index_security` OR `index_f5` OR `index_windows`) tag=network tag=communicate\n| foreach dvc host src src_ip dest dest_ip dest_port action [ eval <<FIELD>>=if(coalesce(mvcount(mvdedup('<<FIELD>>')),0)=1,nullif(trim(mvindex(mvdedup('<<FIELD>>'),0)),\"\"),null()) ]\n| eval Device=coalesce('dvc','host',\"Not reported\"), Source=coalesce('src','src_ip'), Destination=coalesce('dest','dest_ip'), Port='dest_port', Action='action'\n| eval Decision=case(lower(Action) IN (\"allow\",\"allowed\",\"accept\",\"permit\",\"permitted\"),\"Allowed\",lower(Action) IN (\"deny\",\"denied\",\"drop\",\"dropped\",\"block\",\"blocked\",\"reject\"),\"Denied\",true(),\"Unknown\")\n| eval SourceValid=if(cidrmatch(\"0.0.0.0/0\",Source) OR cidrmatch(\"::/0\",Source),1,0), DestinationValid=if(cidrmatch(\"0.0.0.0/0\",Destination) OR cidrmatch(\"::/0\",Destination),1,0)\n| eval Port=tonumber(Port)\n| where Decision=\"Allowed\" AND SourceValid=1 AND DestinationValid=1 AND Port IN (22,3389,445,5985,5986)\n| stats count as Records max(_time) as LastSeen by Device Source Destination Port\n| eventstats count as TotalGroups\n| eval RowsTruncated=if(TotalGroups>1000,1,0)\n| sort 1000 - Records\n| table Device Source Destination Port Records LastSeen TotalGroups RowsTruncated\n| appendpipe [ stats count as _empty | where _empty=0 | eval message=\"No qualifying observations. Check source fields, tags, index routing, permissions, thresholds and the finite time window; this is not a health verdict.\" | fields message ]",
+      "columns": [
+        "Device",
+        "Source",
+        "Destination",
+        "Port",
+        "Records",
+        "LastSeen",
+        "TotalGroups",
+        "RowsTruncated"
+      ]
+    }
+  }
+}

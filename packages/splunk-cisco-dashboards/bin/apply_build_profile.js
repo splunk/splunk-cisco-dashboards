@@ -419,6 +419,10 @@ function filterNavigationNodes(nodes, excludedIds) {
         filteredNode[key] = filterNavigationNodes(value, excludedIds);
       }
     }
+    // Removing the last developer link must also remove its empty submenu.
+    if (filteredNode.collection && !filteredNode.collection.some(
+      (child) => child.a || child.view || child.collection,
+    )) return [];
     return [filteredNode];
   });
 }

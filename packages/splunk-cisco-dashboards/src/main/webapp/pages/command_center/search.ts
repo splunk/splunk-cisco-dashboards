@@ -13,10 +13,11 @@ import {
     runSearch,
 } from '@/common/services/splunkSearchService';
 
+import trafficPlan from './trafficPlan.json';
 import type { CenterPanel } from './catalog';
 import type { PrepareSearch } from './scope';
 
-type Source = Pick<CenterPanel, 'id' | 'searchId' | 'spl'>;
+type Source = Pick<CenterPanel, 'id' | 'searchId' | 'spl' | 'summaryOnly' | 'metric'>;
 type Range = { earliest: string; latest: string };
 export type CenterRow = Record<string, unknown>;
 
@@ -33,6 +34,20 @@ export interface CenterSearchState {
 
 type Results = Record<string, CenterSearchState>;
 const ROW_LIMIT = 1000;
+// Combine only the three shipped definitions, in one dispatch context. Any
+// customized or scoped search, missing record or direct link runs independently.
+const trafficInputs = Object.entries(trafficPlan.inputs);
+function matchingTrafficGroup(sources: readonly Source[], entries: SearchbaseRecord[], app: string, prepare?: PrepareSearch) {
+    return trafficInputs.every(([key, input]) => {
+        if (!sources.some(source => source.searchId === key)) { return false; }
+        const item = entries.find(entry => entry.id === key);
+        if (!item || (item.dispatchContext || getSearchAppContext()) !== app) { return false; }
+        const original = item.search.trim();
+        const effective = prepare ? prepare(key, original, true) : original;
+        return effective.replace(/\s*\|/g, '|') === input.original.replace(/\s*\|/g, '|');
+    });
+}
+
 const pending = (): CenterSearchState => ({
     record: null,
     spl: '',
@@ -114,7 +129,7 @@ const useSearches = (
             ? getSearchbaseCatalogue({ includeHidden: true }).catch(() => null)
             : null;
 
-        const load = async ({ id, searchId, spl: pipeline }: Source) => {
+        const load = async ({ id, searchId, spl: pipeline, summaryOnly, metric }: Source) => {
             const entries = searchId ? await catalogue : null;
             if (signal.aborted) { return; }
             // Studio references are stanza IDs. Only configured drilldowns may
@@ -148,18 +163,38 @@ const useSearches = (
             try {
                 // The app dispatcher shares identical in-flight queries, bounds
                 // concurrency and releases queued jobs when the section changes.
-                const response = await runSearch({
-                    spl, appContext: app, earliestTime: request.earliest, latestTime: request.latest,
-                    signal, count: ROW_LIMIT, tag: `command-center:${record?.id || id}`,
+                // Inventory counters project one field from the same aggregate row.
+                // Dispatch the identical parent once and keep the original SPL for links.
+                const projection = `\n| fields ${metric}`;
+                const shared = !searchId && summaryOnly && metric && /^(gap|fw)_kpi_/.test(id)
+                    && spl.endsWith(projection);
+                const input = trafficInputs.find(([key]) => key === searchId)?.[1];
+                const batch = input && entries && !request.drilldown
+                    && matchingTrafficGroup(request.sources, entries, app, request.prepare);
+                const execute = (query: string, count: number) => runSearch({
+                    spl: query, appContext: app, earliestTime: request.earliest, latestTime: request.latest,
+                    signal, count, tag: `command-center:${record?.id || id}`,
                     dispatchPriority: request.drilldown ? INTERACTIVE_DRILLDOWN_PRIORITY : DEFAULT_DISPATCH_PRIORITY,
                 });
-                const rows = response.results as CenterRow[];
+                const individual = () => execute(shared ? spl.slice(0, -projection.length) : spl, ROW_LIMIT);
+                let rows: CenterRow[];
+                let failed = false;
+                if (batch && input) {
+                    const response = await execute(trafficPlan.query, ROW_LIMIT * trafficInputs.length);
+                    if (response.cachedFailure) { throw new Error('Traffic aggregate unavailable'); }
+                    rows = (response.results as CenterRow[]).filter(row => row.ccKind === input.kind)
+                        .map(row => Object.fromEntries(input.columns.map(key => [key, row[key]])));
+                } else {
+                    const response = await individual();
+                    rows = response.results as CenterRow[];
+                    failed = Boolean(response.cachedFailure);
+                }
                 publish(id, {
                     ...panel,
-                    rows: panelRows(rows),
+                    rows: shared && metric ? panelRows(rows).map(row => ({ [metric]: row[metric] })) : panelRows(rows),
                     rowLimitReached: rows.length >= ROW_LIMIT,
                     loading: false,
-                    error: response.cachedFailure ? 'This search failed earlier. Reload the page to retry.' : null,
+                    error: failed ? 'This search failed earlier. Reload the page to retry.' : null,
                 });
             } catch (error) {
                 publish(id, { ...panel, loading: false, error: failureMessage(error) });

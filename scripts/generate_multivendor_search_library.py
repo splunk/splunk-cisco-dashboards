@@ -52,6 +52,9 @@ REVISIONS['infoblox_txt_null_queries']='1.0.1'
 REVISIONS['intrusion_alert_actions']='1.0.1'
 REVISIONS['pan_globalprotect_failures']='1.0.1'
 REVISIONS['zscaler_zia_transfer_sizes']='1.0.2'
+REVISIONS.update(traffic_application_bytes='1.0.2', traffic_decision_rates='1.0.1',
+                 traffic_remote_administration='1.0.1', dns_nxdomain_clients='1.0.1',
+                 dns_servfail_resolvers='1.0.1', dns_response_latency='1.0.1', web_server_errors='1.0.2')
 def event(**kw): return {'host':'device-a','_time':{'expr':'now()-60'},**kw}
 def norm(mapping, defaults=(), ip_targets=(), family_field=None, integers=None):
     raw=list(dict.fromkeys(a for aliases in mapping.values() for a in aliases.split()))
@@ -117,14 +120,19 @@ DNSCODE='| eval Code=case(lower(Reply) IN ("nxdomain","non-existent domain","3")
 COMMON='Equal repeated scalar values collapse; conflicting scalars and blank aliases become unknown. Counts are observations, not unique sessions or incidents. '
 # Twenty different vendor-neutral operational questions. CIM tags constrain scope;
 # no Cisco fields, source types or companion data models are required.
+# Service Investigations reads high-volume tagged events. Normalize only the
+# fields each aggregation consumes, retaining every alias for those fields.
+def project(mapping, *keys):
+    return {name:mapping[name] for name in ('Device', *keys)}
+
 def neutral(slug,name,source,mapping,body,cols,desc,limits,rows,records,groups=1,extra='',assertion='',ref='traffic',defaults=(),order='- Records'):
     add('Vendor neutral',slug,'Network Essentials - '+name,source,mapping,body,cols,desc,limits,rows,records,groups,extra,assertion,REF[ref],defaults,order)
-neutral('traffic_application_bytes','Application Transfer Observations',CT,TRAFFIC,
+neutral('traffic_application_bytes','Application Transfer Observations',CT,project(TRAFFIC, 'Application', 'ByteValue'),
  '| eval ByteValue=tonumber(ByteValue)\n| where ByteValue>=0 AND isnotnull(Application)\n| stats count as Records sum(ByteValue) as ObservedBytes max(_time) as LastSeen by Device Application',
  'Device Application Records ObservedBytes LastSeen','Ranks reported traffic bytes by device and application.',
  'Requires nonnegative per-record CIM bytes, not cumulative device counters. Start/end updates can repeat session totals; select a terminal-event feed before interpreting totals as traffic volume.',
  [event(app='https',bytes=100),event(app='https',bytes=['200','200']),event(app='https',bytes=-1)],2,extra='sum(ObservedBytes) as Bytes',assertion='Bytes=300',defaults=('Device',))
-neutral('traffic_decision_rates','Explicit Policy Decision Rates',CT,TRAFFIC,DECISION+'''
+neutral('traffic_decision_rates','Explicit Policy Decision Rates',CT,project(TRAFFIC, 'Action'),DECISION+'''
 | stats count as Records count(eval(Decision="Denied")) as Denied count(eval(Decision="Allowed")) as Allowed count(eval(Decision="Unknown")) as Unknown by Device
 | eval DeniedPct=round(100*Denied/Records,2)''','Device Records Allowed Denied Unknown DeniedPct','Compares explicit denied, allowed and unknown traffic decisions per reporting device.',
  'Unknown and teardown/reset-only actions remain in the denominator. This is a record share, not firewall effectiveness or unique session failure rate.',
@@ -144,7 +152,7 @@ neutral('traffic_port_fanout','Destination Port Fan-out Candidates',CT,TRAFFIC,I
 | where Ports>=10''','_time Device Source Destination Records Ports','Finds a source/destination pair with ten or more observed destination ports in fifteen minutes.',
  'Port diversity is a candidate for review, not proof of scanning. Logging duplicates increase record counts but not distinct port counts.',
  [event(src='192.0.2.1',dest='198.51.100.1',dest_port=i) for i in range(10)]+[event(src='192.0.2.1',dest='198.51.100.1',dest_port=-1)],10,extra='max(Ports) as N',assertion='N=10',defaults=('Device',))
-neutral('traffic_remote_administration','Allowed Remote Administration Port Observations',CT,TRAFFIC,DECISION+'\n'+IP+'''
+neutral('traffic_remote_administration','Allowed Remote Administration Port Observations',CT,project(TRAFFIC, 'Source', 'Destination', 'Port', 'Action'),DECISION+'\n'+IP+'''
 | eval Port=tonumber(Port)
 | where Decision="Allowed" AND SourceValid=1 AND DestinationValid=1 AND Port IN (22,3389,445,5985,5986)
 | stats count as Records max(_time) as LastSeen by Device Source Destination Port''','Device Source Destination Port Records LastSeen','Inventories allowed records on common remote-administration ports.',
@@ -176,7 +184,7 @@ neutral('authentication_method_visibility','Authentication Method Visibility',CA
  'Method presence does not prove MFA, authentication strength or compliance. A source absent for the entire window is outside this denominator.',
  [event(app='vpn',authentication_method='certificate'),event(app='vpn')],2,extra='sum(WithMethod) as N',assertion='N=1',ref='auth',defaults=('Application',))
 for slug,name,code,field in [('dns_nxdomain_clients','NXDOMAIN Client Hotspots','NXDOMAIN','Client'),('dns_servfail_resolvers','SERVFAIL Resolver Hotspots','SERVFAIL','Resolver')]:
-    neutral(slug,name,CD,DNS,DNSCODE+f'\n| where Code="{code}" AND isnotnull({field})\n| stats count as Records dc(Query) as Queries max(_time) as LastSeen by Device {field}',
+    neutral(slug,name,CD,project(DNS,field,'Query','Reply','ReplyId'),DNSCODE+f'\n| where Code="{code}" AND isnotnull({field})\n| stats count as Records dc(Query) as Queries max(_time) as LastSeen by Device {field}',
       f'Device {field} Records Queries LastSeen',f'Ranks observed {code} responses by {field.lower()}.',
       'Requires response data; query-only logging cannot establish response outcomes. Retries are separate records and no service-wide failure rate is inferred.',
       [event(src='192.0.2.1',dest='192.0.2.53',query='example.test',reply_code=code),event(src='192.0.2.1',dest='192.0.2.53',query='example.test',reply_code='NOERROR')],1,ref='dns',defaults=('Device',))
@@ -191,13 +199,13 @@ neutral('dns_unusual_query_types','TXT and NULL Query Observations',CD,{**DNS,'Q
   event(src='192.0.2.1',record_type='A',query_type='TXT',query='example.test'),
   event(src='192.0.2.1',record_type=['TXT','NULL'],query_type='Query',query='example.test'),
   event(src='192.0.2.1',query_type='Query',query='example.test')],4,groups=2,ref='dns',defaults=('Device',))
-neutral('dns_response_latency','DNS Response-Time Observations',CD,DNS,
+neutral('dns_response_latency','DNS Response-Time Observations',CD,project(DNS, 'Resolver', 'Latency'),
  '| eval Seconds=tonumber(Latency)\n| where Seconds>=0 AND isnotnull(Resolver)\n| stats count as Records median(Seconds) as MedianSeconds perc95(Seconds) as P95Seconds max(Seconds) as MaxSeconds by Device Resolver',
  'Device Resolver Records MedianSeconds P95Seconds MaxSeconds','Summarizes valid observed DNS response times by resolver.',
  'CIM response_time must be in seconds consistently for these sources. Missing latency is excluded, not zero; query-only logs cannot establish response time.',
  [event(dest='192.0.2.53',response_time=0),event(dest='192.0.2.53',response_time=0.2),event(dest='192.0.2.53',response_time=-1)],2,extra='max(MaxSeconds) as Max',assertion='Max=0.2',ref='dns',defaults=('Device',))
 WEB={**DEVICE,'Destination':'dest dest_ip','URL':'url','Status':'status','Method':'http_method','Client':'src src_ip'}
-neutral('web_server_errors','HTTP Server-Error Observations',SCOPE+' tag=web',WEB,
+neutral('web_server_errors','HTTP Server-Error Observations',SCOPE+' tag=web',project(WEB, 'Destination', 'Status', 'Client'),
  '| eval Status=tonumber(Status)\n| where Status>=500 AND Status<=599 AND isnotnull(Destination)\n| stats count as Records dc(Client) as Clients max(_time) as LastSeen by Device Destination Status',
  'Device Destination Status Records Clients LastSeen','Ranks reported HTTP 5xx responses by destination and status.',
  'A proxy-generated 5xx may differ from an origin application failure. Record counts are not unique requests when multiple logging layers are combined.',
@@ -721,6 +729,28 @@ def render_docs():
       'The generator owns the final block beginning with `[mv_traffic_application_bytes]`. Review edits in the generator, regenerate using `--write`, and regenerate this reference using `--docs`. Keep source and reference together. Do not replace generated entries with manual changes or assume real-vendor execution from the fixture results.',''])
     return '\n'.join(lines)
 
+# One tagged scan for the Service Investigations traffic panels. stats groups
+# each event by its applicable keys without expanding or collecting raw rows.
+# IP validation makes the space separator unambiguous for remote endpoints.
+PLAN=ROOT/'packages/splunk-cisco-dashboards/src/main/webapp/pages/command_center/trafficPlan.json'
+def traffic_plan():
+    groups={'traffic_application_bytes':'A','traffic_decision_rates':'D','traffic_remote_administration':'R'}
+    inputs={e['id']:{'kind':groups[e['id'][3:]],'original':e['query'],
+                     'columns':e['query'].split('| table ')[-1].splitlines()[0].split()}
+            for e in ENTRIES if e['id'][3:] in groups}
+    fields=project(TRAFFIC,'Source','Destination','Port','Action','Application','ByteValue')
+    normal=norm(fields,('Device',),integers=INTEGER_FIELDS['traffic_application_bytes'])
+    query='\n'.join([CT,normal,DECISION,IP,"""| eval Port=tonumber(Port)
+| eval ccGroup=mvappend("D",if(ByteValue>=0 AND isnotnull(Application),"A".Application,null()),if(Decision="Allowed" AND SourceValid=1 AND DestinationValid=1 AND Port IN (22,3389,445,5985,5986),"R".Source." ".Destination." ".Port,null()))
+| stats count as Records sum(ByteValue) as ObservedBytes max(_time) as LastSeen count(eval(Decision="Denied")) as Denied count(eval(Decision="Allowed")) as Allowed count(eval(Decision="Unknown")) as Unknown by Device ccGroup
+| eval ccKind=substr(ccGroup,1,1), ccKey=substr(ccGroup,2), DeniedPct=round(100*Denied/Records,2)
+| eventstats count as TotalGroups by ccKind
+| sort 0 - Records
+| streamstats count as ccRank by ccKind
+| where ccRank<=1000
+| eval RowsTruncated=if(TotalGroups>1000,1,0), Application=ccKey, Source=mvindex(split(ccKey," "),0), Destination=mvindex(split(ccKey," "),1), Port=mvindex(split(ccKey," "),2)"""])
+    return json.dumps({'query':query,'inputs':inputs},indent=2)+'\n'
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--manifest',action='store_true');ap.add_argument('--write',action='store_true');ap.add_argument('--check',action='store_true');ap.add_argument('--docs',action='store_true');args=ap.parse_args()
     generated=render()
@@ -737,7 +767,11 @@ def main():
     else:
         assert all('['+e['id']+']' not in current for e in ENTRIES),'Duplicate ID outside managed block'
         wanted=current.rstrip()+'\n\n'+generated
-    if args.write:CONF.write_text(wanted);print('Wrote 80 standalone optional searches')
-    elif args.check:assert current==wanted,'Catalogue differs from generator';print('80 catalogue definitions match source contracts')
+    if args.write:
+        PLAN.write_text(traffic_plan())
+        CONF.write_text(wanted);print('Wrote 80 standalone optional searches')
+    elif args.check:
+        assert PLAN.read_text()==traffic_plan(),'Traffic plan differs from source contracts'
+        assert current==wanted,'Catalogue differs from generator';print('80 catalogue definitions match source contracts')
     else:ap.print_help()
 if __name__=='__main__':main()
