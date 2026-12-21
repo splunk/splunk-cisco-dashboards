@@ -113,7 +113,14 @@ function ChatClues({ value, save, close }: { value: string; save: (text: string)
     return <Dialog title="Chat clues" width={500} close={close}>
         <p>Keep field names, source details or sample SPL handy for follow-ups. For event searches, put each filter on its own line, such as <code>index=network</code>.</p>
         <ControlGroup label="Clues for this chat" error={tooLong} help={tooLong ? 'Shorten your clues to 1,800 characters.' : `${text.length} / 1,800 characters`}>
-            <TextArea error={tooLong} rowsMin={4} rowsMax={9} value={text} onChange={(_, data) => setText(data.value)} />
+            <TextArea error={tooLong} rowsMin={4} rowsMax={9} value={text} onChange={(_, data) => setText(data.value)}
+                onKeyDown={event => {
+                    if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        close();
+                    }
+                }} />
         </ControlGroup>
         <p>These clues go to the selected model with your next questions. Leave out secrets and raw events. New chat clears them.</p>
         <Row style={{ justifyContent: 'end' }}>

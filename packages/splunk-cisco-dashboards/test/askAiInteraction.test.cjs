@@ -1406,7 +1406,9 @@ test("clues survive follow-ups and closing, but not removal, New chat or a works
     });
     if (text.length > 1800) {
       assert.ok(ui.disabled(ui.button("Pin clues")));
-      await ui.click("Cancel");
+      await act(async () => field.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      assert.ok(!ui.get('[role="dialog"]'));
+      assert.ok(ui.button("Clues pinned"));
     } else await ui.click("Pin clues");
   };
   await ui.click("Ask AI");
