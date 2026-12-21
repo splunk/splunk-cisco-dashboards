@@ -38,7 +38,7 @@ Browse the current release and recorded historical versions below. The newest re
 
 ::: release Unreleased | Version 1.1.20
 - In **Ask AI (Preview)**, select **Add clues** to keep source names, fields and sample SPL available across follow-ups in the same chat.
-- Find new searches saved from **Ask AI (Preview)** in a workspace section’s **Add search** picker without changing the default app filter.
+- Type a search name in **Add search** to find new and previously saved **Ask AI (Preview)** searches from this app without changing the default app filter.
 - Explore each of the five secure networking pillars in a **Command Center**. Choose **Drill down** to investigate a related search or **Details** to inspect the panel results. Both use the selected time range.
 - Compare Catalyst session hours and traffic in **Client usage**. Review device connectivity in **Fleet health**, security data coverage and enforcement in **Investigations**, and ThousandEyes results in **Service health**.
 - Explore room occupancy by hour, visitor locations, campus movement and device roles in charts. Open **Details** for the underlying rows.

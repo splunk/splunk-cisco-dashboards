@@ -1251,6 +1251,7 @@ export async function saveDraftToSearchbase(
     const catalogue = await getSearchbaseCatalogue({ allApps: true });
     const saved = catalogue.find((record) => record.id === id && record.ownerApp === INSIGHTS_APP_ID);
     if (saved?.search === search && saved.searchName === draft.title &&
+        saved.explicitOwnerContext && saved.dispatchContextForce &&
         saved.catalogueApp === INSIGHTS_APP_ID && saved.dispatchContext === INSIGHTS_APP_ID) {
         return saved;
     }

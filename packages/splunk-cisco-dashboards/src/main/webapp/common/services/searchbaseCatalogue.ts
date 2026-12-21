@@ -86,6 +86,8 @@ export interface SearchbaseRecord {
     tags: string[];
     /** Splunk app namespace that owns/stores this stanza. */
     ownerApp: string;
+    /** True only when Splunk supplies both the ACL owner and a matching dispatch context. */
+    explicitOwnerContext?: boolean;
     /** Source-app classification from the stanza's `dispatch_context`. */
     catalogueApp: string;
     /** Whether `dispatch_context` is forced for execution. */
@@ -488,13 +490,17 @@ const fetchSearchbase = async (
         const dispatchContextForce = isTruthyConfValue(
             content.dispatch_context_force
         );
+        const id = typeof e.name === 'string' ? e.name : '';
+        const searchOrigin = sanitizeConfText(content.search_origin, 64);
+        const configuredContext = sanitizeAppName(content.dispatch_context);
         const appContexts = resolveSearchbaseAppContexts(
             ownerApp,
-            sanitizeAppName(content.dispatch_context),
-            dispatchContextForce
+            configuredContext,
+            dispatchContextForce,
+            { id, searchOrigin, aclApp }
         );
         out.push({
-            id: typeof e.name === 'string' ? e.name : '',
+            id,
             searchName,
             category: typeof content.category === 'string' ? content.category : '',
             subCategory: typeof content.sub_category === 'string' ? content.sub_category : '',
@@ -503,9 +509,10 @@ const fetchSearchbase = async (
             // force=0, keep that source app available to the App facet while
             // executing in the stanza-owning app namespace.
             ...appContexts,
+            explicitOwnerContext: aclApp === ownerApp && configuredContext === ownerApp,
             searchHidden: isTruthyConfValue(content.search_hidden),
             searchInternal: isTruthyConfValue(content.search_internal),
-            searchOrigin: sanitizeConfText(content.search_origin, 64),
+            searchOrigin,
             description: typeof content.description === 'string' ? content.description : '',
             explanation: typeof content.explanation === 'string' ? content.explanation : '',
             solution: typeof content.solution === 'string' ? content.solution : '',

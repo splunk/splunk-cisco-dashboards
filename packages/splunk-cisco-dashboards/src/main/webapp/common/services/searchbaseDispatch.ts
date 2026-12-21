@@ -1,3 +1,5 @@
+import { INSIGHTS_APP_ID } from '../lib/constants';
+
 export interface SearchbaseAppContexts {
     ownerApp: string;
     catalogueApp: string;
@@ -13,9 +15,15 @@ export interface SearchbaseAppContexts {
 export const resolveSearchbaseAppContexts = (
     ownerApp: string,
     configuredContext: string | undefined,
-    dispatchContextForce: boolean
+    dispatchContextForce: boolean,
+    stanza?: { id: string; searchOrigin?: string; aclApp: string }
 ): SearchbaseAppContexts => {
-    const catalogueApp = configuredContext || ownerApp;
+    // Ask AI saves without an explicit context inherit Searchbase's default.
+    // Attribute only our own unforced custom drafts to their verified owner.
+    const inheritedDefault = configuredContext === 'searchbase' && !dispatchContextForce &&
+        stanza?.aclApp === INSIGHTS_APP_ID && ownerApp === INSIGHTS_APP_ID &&
+        stanza.searchOrigin === 'custom' && stanza.id.startsWith('ask_ai_');
+    const catalogueApp = inheritedDefault ? ownerApp : configuredContext || ownerApp;
     return {
         ownerApp,
         catalogueApp,

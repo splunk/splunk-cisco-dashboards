@@ -306,7 +306,7 @@ test("Ask AI stanza IDs include UTC time and distinguish drafts made in the same
 function savedRecord(id, draft) {
   const app = "splunk-cisco-dashboards";
   return {
-    id, ownerApp: app, catalogueApp: app, dispatchContext: app,
+    id, ownerApp: app, catalogueApp: app, dispatchContext: app, dispatchContextForce: true, explicitOwnerContext: true,
     searchName: draft.title, search: `search ${draft.spl}`,
   };
 }
@@ -392,6 +392,11 @@ test("draft saves use complete defaults without a reference and require a signed
   assert.equal(saved.get("description"), "<p>Device counts</p>");
 
   // A successful POST alone cannot confirm discoverability in the default app filter.
+  for (const mismatch of [{ explicitOwnerContext: false }, { dispatchContextForce: false }, { ownerApp: "searchbase" }, { dispatchContext: "searchbase" }]) {
+    const wrong = { ...catalogue[0], ...mismatch };
+    await assert.rejects(load({ catalogue: [wrong], fetch }).saveDraftToSearchbase(draft, "ask_ai_test",
+      { description: "" }, new AbortController().signal), /could not confirm/);
+  }
   catalogue[0].catalogueApp = "searchbase";
   await assert.rejects(load({ catalogue, fetch }).saveDraftToSearchbase(draft, "ask_ai_test",
     { description: "" }, new AbortController().signal), /could not confirm/);
@@ -1287,4 +1292,42 @@ test("pinned clues survive history eviction, prompt budgeting and event field se
     answer: {explanation: '"'.repeat(600)}})), signal(), undefined, context);
   assert.ok(prompts[2].length <= 14000);
   assert.equal(requestData(prompts[2]).context.clues, clues);
+});
+
+test("catalogue finds app-owned Ask AI drafts with inherited Searchbase defaults without redirecting other searches", async () => {
+  const app = "splunk-cisco-dashboards";
+  const imports = {
+    "../lib/constants": { INSIGHTS_APP_ID: app },
+    "./splunkSearchService": { getSearchAppContext: () => app },
+  };
+  const draft = {
+    name: "ask_ai_20261221T191033Z_a0b4e24bba5c91d5f4e928a3", acl: { app },
+    content: { search_name: "ACI Faults Across All Fabrics", search_origin: "custom",
+      dispatch_context: "searchbase", dispatch_context_force: "0", default_viz: "splunk.table" },
+  };
+  const change = (fields) => ({ ...draft, content: { ...draft.content, ...fields } });
+  const entry = [
+    draft, { ...draft, acl: { app: "other" } }, { ...draft, acl: {} },
+    { ...draft, name: "ordinary" }, change({ search_origin: "shipped" }),
+    change({ dispatch_context_force: "1" }), change({ dispatch_context: "other" }),
+    change({ dispatch_context: app, dispatch_context_force: "1" }),
+    change({ search_hidden: "1" }),
+  ];
+  const fetch = async () => ({ ok: true, json: async () => ({ entry }) });
+  for (const file of ["searchbaseDispatch", "searchbaseCatalogue"]) {
+    const sourcePath = path.resolve(__dirname, "../src/main/webapp/common/services", file + ".ts");
+    const code = ts.transpileModule(readFileSync(sourcePath, "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const service = {};
+    new Function("exports", "require", "window", "fetch", code)(
+      service, (id) => imports[id], { __SPLUNK_RUNTIME__: true }, fetch);
+    imports["./" + file] = service;
+  }
+  const records = await imports["./searchbaseCatalogue"].getSearchbaseCatalogue({ allApps: true });
+  assert.deepEqual(records.map(r => r.explicitOwnerContext), [false, false, false, false, false, false, false, true]);
+  assert.deepEqual(records.map(r => [r.catalogueApp, r.dispatchContext]), [
+    [app, app], ["searchbase", "other"], ["searchbase", app], ["searchbase", app],
+    ["searchbase", app], ["searchbase", "searchbase"], ["other", app], [app, app],
+  ]);
 });
