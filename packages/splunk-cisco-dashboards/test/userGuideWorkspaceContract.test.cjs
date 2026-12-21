@@ -147,3 +147,20 @@ test("customer release notes exclude repository and delivery processes", () => {
   assert.equal(releases[0][1], version, 'latest customer release notes match the app version');
   assert.match(history, /Catalyst Operations \(Preview\)[\s\S]*?Security Operations Overview \(Preview\)/);
 });
+
+test("both quick guides have working links and cover the path from a draft to a workspace", () => {
+  const { html } = parseGuide(markdown);
+  for (const id of ["workspace-quick-start", "ask-ai-quick-start"]) {
+    assert.ok(html.includes('href="#' + id + '"'));
+    const guide = html.split('data-guide-section="' + id + '"')[1].split("</section>")[0];
+    for (const [, target] of guide.matchAll(/href="#([^"]+)"/g)) {
+      assert.ok(html.includes('id="' + target + '"'), target);
+    }
+    if (id === "workspace-quick-start") {
+      assert.match(guide, /Add for me.*Add for everyone/s);
+      assert.match(guide, /Edit workspaces.*Edit section titles.*Add section.*Publish workspace layout/s);
+    } else {
+      assert.match(guide, /More examples.*Add clues.*Open in Search.*Save to Searchbase.*User-created.*Created by/s);
+    }
+  }
+});

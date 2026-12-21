@@ -19,6 +19,8 @@ Use the app to:
 - Tune index macros so packaged searches work with the indexes in your environment.
 - Review Common Information Model (CIM) and Cisco data-model readiness before relying on accelerated searches.
 
+[Home and workspaces quick guide](#workspace-quick-start) · [Ask AI quick guide](#ask-ai-quick-start)
+
 ### Common tasks
 
 | I need to | Go to |
@@ -37,6 +39,7 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
+- Open **More examples** in a new Ask AI chat to try a question about a network or a selected tile. The **User Guide** now includes quick guides for Ask AI and Insights Workspace.
 - In **Ask AI (Preview)**, select **Add clues** to keep source names, fields and sample SPL available across follow-ups in the same chat.
 - Choose **Add search > Advanced filters > User-created** to find custom searches saved in this app, including searches saved from **Ask AI (Preview)**. Filter by **Me** or **Other users** to narrow the list.
 - Explore each of the five secure networking pillars in a **Command Center**. Choose **Drill down** to investigate a related search or **Details** to inspect the panel results. Both use the selected time range.
@@ -489,6 +492,81 @@ This is the first Alpha release of Splunk App for Secure Networking. It provides
 - Some features require accelerated data models or optional supporting apps.
 - Alpha functionality, content, and compatibility may change before a generally available release.
 :::
+
+## Home and workspaces quick guide {#workspace-quick-start}
+
+Open **Insights Workspace** in the left menu. Try building a view for a morning operations review. You can start by adding a tile just for yourself.
+
+### Read the home page
+
+1. Select the workspace title at the top left to switch views. Choose a time range such as **Last 24 hours** and use **Refresh** to update the results.
+2. Scan the **Signal Rail**, the row of headline metrics at the top. Expand a section to see its tiles. Use the arrows to page through tiles or the section menu **⋮ > Focus this section** to give it more room.
+3. Open a tile in **Search** to investigate the data. For help understanding the calculation, choose **Ask AI about this tile** when available.
+
+### Add a tile for yourself
+
+1. Open **⋮** on the section heading and choose **Add search**.
+2. Check **Visibility** before adding anything. Choose **Add for me** to try the tile in this browser. Managers may see **Add for everyone** selected by default. That choice changes the shared workspace.
+3. Search by name or tag. For example, try `packet loss`. **Suggested** limits results to the section. Under **Advanced filters**, select **Entire catalogue** to broaden the search and check the app filter.
+4. Select the add button on the matching search. Use **Show more tiles** in the section menu or page through the section if the tile is off screen. Open **Configure tile > Options > Chart style** to change its appearance.
+
+### Create or manage a shared workspace
+
+Workspace managers can select the workspace title and choose **Edit workspaces**. If you need access, ask your Splunk administrator about `ssne_manage_insights_workspaces`.
+
+1. Select **New** to start from a template, or select an existing workspace and choose **Duplicate** to copy its layout. To edit the original, select it and change its settings directly.
+2. For a new workspace, enter a **Display name** such as **Morning operations** and a unique **Workspace ID** such as `morning_ops`. Start the ID with a lowercase letter and use only lowercase letters, numbers and underscores.
+3. Choose a template, check **Workspace sections**, and select at least one area. Set the visible tile count and map placement. **Display name** appears in the switcher. **Header title** appears on the page.
+4. Select **Save workspace**. Check the time range, section names and tiles in the saved view. To remove a custom workspace, choose **Delete workspace** only after reviewing who uses it. Built-in workspaces cannot be deleted.
+
+### Add, rename or hide a section
+
+- **Add a new area.** In **Edit workspaces**, select your workspace, check the area under **Workspace sections**, and select **Save workspace**.
+- **Rename a section.** Open a section’s **⋮ > Edit section titles**. Edit the title in **Edit sections** and select **Save**.
+- **Change visibility.** In that same dialog, use **Hide** or **Show** beside a specific section. **Add section** reveals the next hidden section. It is disabled when all available sections are visible or the visible limit is reached. Keep at least one section visible.
+
+### Share the layout
+
+Drag tiles into order and use **Show more tiles** or **Show fewer tiles** to adjust the count. From **Configure tile**, select **Publish workspace layout**, review the change and choose **Publish layout**. This shares the tile order and visible counts with viewers. Use **Configure Signal Rail** in the top toolbar to choose and order the shared headline metrics separately.
+
+See [workspace permissions and saved settings](#workspaces-where-settings-are-saved) or [create a search with Ask AI](#ask-ai-quick-start).
+
+## Ask AI quick guide (Preview) {#ask-ai-quick-start}
+
+Open **Ask AI** on the Insights Workspace toolbar. If you see **Find searches**, you can still browse saved searches. Ask your administrator to check the AI connection and your access.
+
+### Try a three-question investigation
+
+1. Select **More examples** in a new chat. Selecting a question sends it immediately. Try “Draft SPL to count ACI faults by fabric and severity.”
+2. In the same chat, ask “Keep only critical faults and rank fabrics by count.” You can change the question without repeating the original request.
+3. Ask “Which field identifies the fabric, and what happens if it’s missing?” Compare the explanation with the draft. If your environment uses a different field, tell Ask AI its name.
+
+Use **Add clues** to keep field names, source names or a short SPL example available across follow-ups. For example, “Our controller field is apic_host. Group by controller when the fabric name is missing.” Use only details you have verified. **What AI can see** shows what may reach the model. Leave out secrets and raw events.
+
+### Choose a starting point
+
+| Goal | Try this |
+| --- | --- |
+| Understand the page | What does this workspace show? |
+| Understand a metric | Select a tile at the top of the chat, then ask “How is this calculated?” |
+| Find an existing search | Find a search for Catalyst Center device health. |
+| Create a search | Draft SPL to rank Meraki networks by offline device count. |
+| Refine a draft | Show only the top five and include the network name. |
+
+Use **Clear tile** to leave the selected metric. **New chat** clears the conversation, clues and unsaved drafts after confirmation. Save any draft you want to keep first.
+
+### Choose a model and reasoning level
+
+If you have multiple approved local GPT-OSS models, select the model beside the message box. Choose **Low** for a quick first draft, **Medium** for a follow-up or **High** for a more involved question. Higher levels can take longer. Switching local models keeps the conversation. With AI Toolkit, the available presets depend on your approved connections. Switching connections starts a new chat after confirmation.
+
+### Check, save and reuse the search
+
+1. Select **Expand** to review the SPL, sources and explanation. Check the index, time range, filters and grouping. A draft can pass syntax checks and still answer the wrong question.
+2. Choose **Open in Search** to run the SPL and verify the results. A draft alone does not show live event counts.
+3. With write access, select **Add to Searchbase**. Review the name, description, SPL, category, sub-category and tags. Select **Save to Searchbase** and look for the confirmation with the saved name.
+4. To add it to the home page, open the section’s **⋮ > Add search > Advanced filters**. Select **User-created**, then **Created by > Me**. Search for the saved name, check **Visibility** and add the tile. If it is already in the section, select **Show added searches** to find it.
+
+See [the home page quick guide](#workspace-quick-start) for personal and shared layout options.
 
 ## Prerequisites {#prerequisites}
 

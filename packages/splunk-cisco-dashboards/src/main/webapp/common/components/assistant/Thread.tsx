@@ -109,6 +109,18 @@ export function Starters({ panel, hasTiles, disabled, ask }: {
         ...(!panel && hasTiles ? [{ label: 'What does this workspace show?', icon: <ChartLine />, prompt: 'What does this workspace show?' }] : []),
         { label: find, icon: <Magnifier />, prompt: `${find}.` },
     ];
+    const examples = panel ? [
+        'Explain this tile’s handling of missing values.',
+        'Draft SPL to show this metric in 15-minute intervals.',
+        'Explain this tile’s filters. Which events do they exclude?',
+    ] : [
+        'Draft SPL to count ACI faults by fabric and severity.',
+        'Draft SPL to rank Meraki networks by offline device count.',
+        'Find a search for Catalyst Center device health.',
+        'Draft SPL for the top 10 firewall destinations by blocked connection count.',
+        'Find a search for Duo authentication failures.',
+        'Draft SPL to chart average WAN packet loss by transport every 15 minutes.',
+    ];
     return <Welcome aria-label="Suggested questions">
         <AskAiIcon size={36} />
         <h3>What would you like to explore?</h3>
@@ -118,6 +130,17 @@ export function Starters({ panel, hasTiles, disabled, ask }: {
                 onClick={() => ask(item.prompt)}>
                 {item.icon} {item.label} <ArrowRight />
             </CardAction>)}
+            <CollapsiblePanel appearance="subtle" inset={false} title="More examples">
+                <Stack style={{ gap: 8 }}>
+                    <small>Select a question to send it now.</small>
+                    {examples.map(prompt => <CardAction key={prompt} disabled={disabled} onClick={() => ask(prompt)}>
+                        {prompt} <ArrowRight />
+                    </CardAction>)}
+                </Stack>
+            </CollapsiblePanel>
+            <Link appearance="standalone" to="user_guide#ask-ai-quick-start" openInNewContext>
+                Ask AI quick guide
+            </Link>
         </Stack>
     </Welcome>;
 }

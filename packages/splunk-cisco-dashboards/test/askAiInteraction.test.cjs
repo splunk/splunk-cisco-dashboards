@@ -1532,3 +1532,32 @@ test("clues survive follow-ups and closing, but not removal, New chat or a works
   await ui.mount({ contextId: "another" });
   assert.ok(!ui.button("Clues pinned"));
 });
+
+test("more examples opens without sending and the selected workspace question sends once", async t => {
+  const calls = [];
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    askModel: async question => { calls.push(question); return { explanation: "Drafted." }; },
+  }, workspace);
+  await ui.click("Ask AI");
+  assert.ok(ui.get('a[href$="user_guide#ask-ai-quick-start"]'));
+  await ui.click("More examples");
+  assert.deepEqual(calls, []);
+  const prompt = "Draft SPL to count ACI faults by fabric and severity.";
+  await ui.click(prompt);
+  assert.deepEqual(calls, [prompt]);
+});
+
+test("more examples changes with the selected tile and uses its SPL", async t => {
+  let request;
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    askModel: async (...args) => { request = args; return { explanation: "Tile explanation." }; },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.choose(0, "packet");
+  await ui.click("More examples");
+  assert.ok(!ui.button("Draft SPL to count ACI faults by fabric and severity."));
+  await ui.click("Explain this tile’s handling of missing values.");
+  assert.equal(request[5], workspace.panels[0].spl);
+});

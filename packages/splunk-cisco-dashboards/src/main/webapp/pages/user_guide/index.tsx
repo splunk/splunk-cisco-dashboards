@@ -41,6 +41,8 @@ const GUIDE_GROUPS = [
     sections: [
       { id: "overview", label: "Overview" },
       { id: "release-notes", label: "What’s New / Release Notes" },
+      { id: "workspace-quick-start", label: "Home and workspaces quick guide" },
+      { id: "ask-ai-quick-start", label: "Ask AI quick guide" },
       { id: "prerequisites", label: "Prerequisites" },
       { id: "install", label: "Day-One Setup" },
     ],
