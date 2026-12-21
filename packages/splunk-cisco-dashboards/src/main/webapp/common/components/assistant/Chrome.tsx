@@ -238,12 +238,14 @@ export const SendButton = styled(Button)`
     &&[aria-disabled="true"], &&:disabled { opacity: 0.7; }
 `;
 
-export function Composer({ clueAction, form, send, provider, model, name, reasoning, setReasoning, busy, needsChoice, failed, chooseModel, showScope, children }: {
+export function Composer({ clueAction, form, send, provider, model, name, localModels, selectLocalModel, reasoning, setReasoning, busy, needsChoice, failed, chooseModel, showScope, children }: {
     clueAction: React.ReactNode;
     form: React.ReactNode;
     send: React.ReactNode;
     provider: string;
     model?: ToolkitConnection;
+    localModels?: string[];
+    selectLocalModel: (id: string) => void;
     reasoning?: AskAiSettings['reasoning'];
     setReasoning: (level: NonNullable<AskAiSettings['reasoning']>) => void;
     name: string;
@@ -254,6 +256,7 @@ export function Composer({ clueAction, form, send, provider, model, name, reason
     showScope: () => void;
     children: React.ReactNode;
 }) {
+    const multiple = localModels && localModels.length > 1;
     const selected = needsChoice ? 'Choose a model' : model?.model || name;
     const effort = model?.effort ? ` · ${model.effort}` : '';
     return <Footer>
@@ -262,14 +265,19 @@ export function Composer({ clueAction, form, send, provider, model, name, reason
             {form}
             <Row style={{ justifyContent: 'space-between', gap: 6 }}>
                 <Row style={{ flexWrap: 'nowrap', minWidth: reasoning ? 'min(100%, 232px)' : 0, flex: '1 1 0', gap: 4 }}>
-                    <Model aria-label={`Model and reasoning, ${selected}${effort}`} disabled={busy} onClick={chooseModel}
+                    {multiple ? <Select inline appearance="subtle" labelText="Model"
+                        value={name} disabled={busy ? 'dimmed' : false} onChange={(_, { value }) => {
+                            if (typeof value === 'string' && localModels.includes(value)) {selectLocalModel(value);}
+                        }}>
+                        {localModels.map(id => <Select.Option key={id} value={id} label={id.replace(/^ollama:/, '')} />)}
+                    </Select> : <Model aria-label={`Model and reasoning, ${selected}${effort}`} disabled={busy} onClick={chooseModel}
                         title={[provider, name, model?.model, model?.effort].filter(Boolean).join(' · ')}>
                         <SlidersTripleHorizontal width={15} height={15} />
                         <Ellipsis><b>{selected}</b>{!reasoning && effort}</Ellipsis>
                         <ChevronDown width={13} height={13} />
-                    </Model>
-                    {reasoning && <Select inline appearance="subtle" labelText="Reasoning" defaultPlacement="above"
-                        value={reasoning} disabled={busy} onChange={(_, { value }) => {
+                    </Model>}
+                    {reasoning && <Select inline appearance="subtle" labelText="Reasoning"
+                        value={reasoning} disabled={busy ? 'dimmed' : false} onChange={(_, { value }) => {
                             if (value === 'Low' || value === 'Medium' || value === 'High') {setReasoning(value);}
                         }}>
                         <Select.Option value="Low" label="Low" />
@@ -281,7 +289,9 @@ export function Composer({ clueAction, form, send, provider, model, name, reason
             </Row>
         </Input>
         <Connection data-unavailable={needsChoice || failed}>
-            <Ellipsis title={name}><b>{provider}</b> · {name}</Ellipsis>
+            {multiple ? <TextAction aria-label="Standalone AI model and reasoning settings" onClick={chooseModel} disabled={busy}>
+                <SlidersTripleHorizontal width={15} height={15} />{provider}
+            </TextAction> : <Ellipsis title={name}><b>{provider}</b> · {name}</Ellipsis>}
             <TextAction onClick={showScope}><InformationCircle width={13} height={13} />What AI can see</TextAction>
         </Connection>
     </Footer>;

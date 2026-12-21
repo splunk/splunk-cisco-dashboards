@@ -9,6 +9,11 @@ provider = <string>
 standalone_model = <string>
 * Model selected after a successful connection test. Do not enter credentials here.
 
+additional_standalone_models = <string>
+* Comma-separated approved local Ollama GPT-OSS IDs such as ollama:gpt-oss:120b.
+* Only used with a local GPT-OSS default. Leave empty for one model.
+* Switching these models preserves chat context on the same local server.
+
 api_host = <string>
 * Optional approved public HTTPS hostname only, with /v1/chat/completions on port 443.
 * Store its bearer token in Splunk secure storage with realm ssne_ask_ai and this

@@ -571,6 +571,22 @@ test("standalone requests send only the selected model's advertised reasoning le
   assert.deepEqual(sent, ["low", "medium", "high", undefined]);
 });
 
+test("standalone requests use the alternate local model and fail closed after revocation", async () => {
+  const ids = ["ollama:gpt-oss:20b", "ollama:gpt-oss:120b"];
+  const sent = [];
+  const api = load({ fetch: async (url, init) => {
+    if (init.method !== "POST") return Response.json({ models: ids, reasoning_models: ids });
+    const { model, reasoning } = JSON.parse(init.body);
+    sent.push([model, reasoning]);
+    return completion("OK");
+  } });
+  const target = { ...standalone, standaloneId: ids[1], reasoning: "Medium" };
+  await api.invokeModel("example", target, signal());
+  ids.pop();
+  await assert.rejects(api.invokeModel("example", target, signal()), /denied/);
+  assert.deepEqual(sent, [[target.standaloneId, "medium"]]);
+});
+
 test("Standalone connection test uses model discovery, same-origin proxy and only a sample prompt", async () => {
   const calls = [];
   const api = load({ fetch: async (url, init) => {

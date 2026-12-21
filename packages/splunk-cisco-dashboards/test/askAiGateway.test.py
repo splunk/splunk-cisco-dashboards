@@ -92,6 +92,25 @@ class GatewayTest(unittest.TestCase):
         self.assertEqual(self.request(model=model)["status"], 200)
         self.assertEqual(self.send_mock.call_args.args[1]["think"], "low")
 
+    def test_local_model_approval_and_revocation(self):
+        small, large = "ollama:gpt-oss:20b", "ollama:gpt-oss:120b"
+        self.tags.extend([{"name": small[7:]}, {"name": large[7:]}])
+        self.config["additional_standalone_models"] = f" {large}, {small}, {large}, {REMOTE}, {LOCAL}"
+        self.assertNotEqual(self.request(model=large)["status"], 200)
+        self.config["standalone_model"] = small
+        info = gateway._serve(dict(session=dict(authtoken="caller"), system_authtoken="system",
+                                   method="GET", query=dict(selected="1")))
+        self.assertEqual(info["models"], [small, large])
+        self.assertEqual(info["reasoning_models"], [small, large])
+        self.assertNotEqual(self.request(model=LOCAL)["status"], 200)
+        for model in (large, small):
+            for level in ("low", "medium", "high"):
+                self.assertEqual(self.request(model=model, reasoning=level)["status"], 200)
+                body = self.send_mock.call_args.args[1]
+                self.assertEqual((body["model"], body["think"]), (model[7:], level))
+        self.config["additional_standalone_models"] = ""
+        self.assertNotEqual(self.request(model=large, reasoning="high")["status"], 200)
+
     def test_permission_rechecked_for_each_request(self):
         self.assertEqual(self.request()["payload"], {"response": "answer"})
         self.user.clear()

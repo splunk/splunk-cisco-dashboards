@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Button from '@splunk/react-ui/Button';
 import Chip from '@splunk/react-ui/Chip';
@@ -415,7 +415,10 @@ export default function AskAi({
     const [adding, setAdding] = useState(false);
     const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
 
-    const [settings, setSettings] = useState<AskAiSettings>();
+    const [savedSettings, setSettings] = useState<AskAiSettings>();
+    const [localModel, setLocalModel] = useState('');
+    const settings = useMemo(() => savedSettings?.localModels?.includes(localModel)
+        ? { ...savedSettings, standaloneId: localModel } : savedSettings, [savedSettings, localModel]);
     const [effort, setEffort] = useState<AskAiSettings['reasoning']>();
     const reasoning = settings?.reasoning && (effort ?? settings.reasoning);
     const [selection, setSelection] = useState('');
@@ -532,6 +535,7 @@ export default function AskAi({
             setPhase(null);
             setConversation([]);
             setClues('');
+            setLocalModel('');
             setSelection('');
             setEffort(undefined);
             setQuestion('');
@@ -911,6 +915,7 @@ export default function AskAi({
     };
 
     const clear = (focus = true) => {
+        setLocalModel('');
         setEffort(undefined);
         setFocusTile(undefined);
         cancelFinderTimer();
@@ -1306,7 +1311,7 @@ export default function AskAi({
                         }
                     })}
                     clues={clues} updateClues={setClues}
-                    settings={settings} reasoning={reasoning} setReasoning={setEffort} choices={modelChoices} connection={connection} needsChoice={needsChoice}
+                    settings={settings} selectLocalModel={setLocalModel} reasoning={reasoning} setReasoning={setEffort} choices={modelChoices} connection={connection} needsChoice={needsChoice}
                     reset={next => {
                         if (busy || (next && !approvedNames.includes(next))) {return;}
                         clear();

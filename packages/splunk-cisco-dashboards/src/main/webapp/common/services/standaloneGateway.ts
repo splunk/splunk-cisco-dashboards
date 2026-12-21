@@ -18,7 +18,9 @@ export async function standaloneAccess(signal: AbortSignal, id = '') {
     const access = await response.json();
     const ids: string[] = Array.isArray(access?.models)
         ? access.models.filter((value: unknown): value is string => typeof value === 'string' && validStandaloneId(value)) : [];
-    return { ids: [...new Set(ids)], adjustable: Boolean(id && access?.reasoning_model === id) };
+    const adjustableIds = ids.filter(value => value === access?.reasoning_model ||
+        (Array.isArray(access?.reasoning_models) && access.reasoning_models.includes(value)));
+    return { ids: [...new Set(ids)], adjustable: adjustableIds.includes(id), adjustableIds };
 }
 
 interface Completion {

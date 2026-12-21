@@ -179,6 +179,12 @@ def _serve(request):
     config = _read(BASE + "configs/conf-ask_ai/model", token)
     active = config.get("provider") == "standalone" and str(config.get("enabled")).lower() in ("true", "1")
     selected = config.get("standalone_model", "") if active else ""
+    approved = [selected] if selected else []
+    if selected and _supports_effort(selected):
+        for item in config.get("additional_standalone_models", "").split(","):
+            item = item.strip()
+            if re.fullmatch(r"ollama:gpt-oss:[a-zA-Z0-9_.-]+", item) and item not in approved:
+                approved.append(item)
     if request["method"] == "GET":
         query = dict(request.get("query") or [])
         if query.get("source_hints") == "1":
@@ -190,7 +196,7 @@ def _serve(request):
             except Exception:
                 # Optional app missing, inaccessible, or slow. Keep normal discovery.
                 return {"hints": []}
-        ids = [selected] if selected else []
+        ids = approved
         if admin and dict(request.get("query") or []).get("discover") == "1":
             ids = []
             hosted = _hosted_id(config)
@@ -202,7 +208,7 @@ def _serve(request):
                 if not ids:
                     raise OSError()
         if selected and _supports_effort(selected) and query.get("selected") == "1":
-            return {"models": ids, "reasoning_model": selected}
+            return {"models": ids, "reasoning_model": selected, "reasoning_models": approved}
         return {"models": ids}
     if request["method"] != "POST":
         raise ValueError()
@@ -221,7 +227,7 @@ def _serve(request):
         raise ValueError()
     if data["test"] is True and admin:
         prompt = PROBE
-    elif data["test"] is not False or model != selected:
+    elif data["test"] is not False or model not in approved:
         raise PermissionError()
     if "reasoning" in data and (data["test"] or not _supports_effort(model)
                                 or data["reasoning"] not in ("low", "medium", "high")):

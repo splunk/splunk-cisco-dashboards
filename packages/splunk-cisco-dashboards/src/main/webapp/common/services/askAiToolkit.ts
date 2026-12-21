@@ -36,6 +36,7 @@ export interface ToolkitConnection {
 }
 
 export interface AskAiSettings {
+    localModels?: string[];
     reasoning?: 'Low' | 'Medium' | 'High';
     additional?: string[];
     available?: ToolkitConnection[];
@@ -201,15 +202,15 @@ export async function getAskAiSettings(setup = false): Promise<AskAiSettings> {
             return undefined;
         }) : undefined;
     let canUseModel = canUseToolkit;
-    let adjustable = false;
+    let localModels: string[] | undefined;
     if (provider === 'standalone') {
         const access = enabled ? await standaloneAccess(AbortSignal.timeout(8000), standaloneId).catch(() => undefined) : undefined;
         canUseModel = Boolean(access?.ids.includes(standaloneId));
-        adjustable = Boolean(canUseModel && access?.adjustable);
+        if (canUseModel && access?.adjustable) {localModels = access.adjustableIds;}
     }
     return {
         enabled, provider, connection, standaloneId, canUseToolkit, canUseModel,
-        ...(adjustable ? { reasoning: 'Low' as const } : {}),
+        ...(localModels ? { localModels, reasoning: 'Low' as const } : {}),
         writable,
         ...(additional.length ? { additional } : {}),
         ...(retryDiscovery ? { retryDiscovery } : {}),

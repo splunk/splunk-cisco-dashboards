@@ -147,6 +147,7 @@ interface Props {
     choose: (tile?: ChatTurn['panel']) => void;
     reveal?: Reveal;
     settings: AskAiSettings;
+    selectLocalModel: (id: string) => void;
     reasoning?: AskAiSettings['reasoning'];
     setReasoning: (value: NonNullable<AskAiSettings['reasoning']>) => void;
     connection: string;
@@ -172,7 +173,7 @@ interface Props {
 }
 
 export default function Assistant({
-    layout, headingRef, focusComposer, close, context, panel, range, choose, reveal, tiles, settings, reasoning, setReasoning, connection, choices, needsChoice,
+    layout, headingRef, focusComposer, close, context, panel, range, choose, reveal, tiles, settings, selectLocalModel, reasoning, setReasoning, connection, choices, needsChoice,
     clues, updateClues, reset, refresh, form, send, ask, typing, turns, loading, activity, preview, feedback, failure, catalog, matches, actions,
 }: Props) {
     const [overlay, setDialog] = useState<Overlay>();
@@ -336,7 +337,7 @@ export default function Assistant({
         <Composer clueAction={<TextAction disabled={actions.busy} onClick={() => setOverlay({ kind: 'clues' })}>
             {clues ? 'Clues pinned' : 'Add clues'}
         </TextAction>} form={form} send={send} provider={provider} model={selected} name={name} busy={actions.busy}
-            reasoning={reasoning} setReasoning={setReasoning}
+            localModels={settings.localModels} selectLocalModel={selectLocalModel} reasoning={reasoning} setReasoning={setReasoning}
             needsChoice={needsChoice} failed={Boolean(turn?.modelFailed)} chooseModel={() => setOverlay({ kind: 'models' })}
             showScope={() => setOverlay({ kind: 'scope' })}>
             {!loading && notice}

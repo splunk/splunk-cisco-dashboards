@@ -1052,6 +1052,27 @@ test("local GPT-OSS reasoning changes the next request without clearing the curr
   assert.deepEqual(calls, [["Low", 0], ["High", 1], ["Medium", 2]]);
 });
 
+test("switching approved local models preserves history and independently selects reasoning", async t => {
+  const calls = [];
+  const localModels = ["ollama:gpt-oss:20b", "ollama:gpt-oss:120b"];
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    getAskAiSettings: async () => ({ ...toolkitSettings, provider: "standalone", standaloneId: localModels[0], localModels, reasoning: "Low" }),
+    askModel: async (_, examples, target, history) => {
+      calls.push([target.standaloneId, target.reasoning, history.length]);
+      return { explanation: "Kept the earlier question." };
+    },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.send("Draft SPL for failed logins by hour");
+  await ui.choose(ui.get('select[aria-label="Model"]'), localModels[1]);
+  await ui.choose(ui.get('select[aria-label="Reasoning"]'), "High");
+  await ui.send("Draft SPL for failed logins by user");
+  await ui.choose(ui.get('select[aria-label="Model"]'), localModels[0]);
+  await ui.send("Draft SPL for failed logins by host");
+  assert.deepEqual(calls, [[localModels[0], "Low", 0], [localModels[1], "High", 1], [localModels[0], "High", 2]]);
+});
+
 test("a standalone endpoint without reasoning support offers no override", async t => {
   const ui = await render(t, "AskAi", { withDock: true,
     getAskAiSettings: async () => ({ ...toolkitSettings, provider: "standalone", standaloneId: "ollama:other" }),
