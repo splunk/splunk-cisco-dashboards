@@ -1579,17 +1579,29 @@ const customScopeJs = ts.transpileModule(
   "return browseRecords;",
   { compilerOptions: { target: ts.ScriptTarget.ES2020 } },
 ).outputText;
-const scopeRecords = new Function("scope", "query", "addableRecords", "suggestedRecords", "currentAppOwner", "useMemo", "useCallback", customScopeJs);
+const scopeRecords = new Function("scope", "query", "addableRecords", "suggestedRecords", "currentAppOwner", "useMemo", "useCallback", "creator", "username", customScopeJs);
 const customRecords = [
-  { ownerApp: "local", searchOrigin: "custom", defaultViz: "splunk.table" },
-  { ownerApp: "local", searchOrigin: "custom", defaultViz: "splunk.line" },
+  { ownerApp: "local", searchOrigin: "custom", searchAuthor: " Codex ", defaultViz: "splunk.table" },
+  { ownerApp: "local", searchOrigin: "custom", searchAuthor: "alex", defaultViz: "splunk.line" },
   { ownerApp: "local", searchOrigin: "shipped" },
   { ownerApp: "other", searchOrigin: "custom" },
 ];
-const browseScope = (scope, query = "", suggestions = [customRecords[2]]) =>
-  scopeRecords(scope, query, customRecords, suggestions, "local", (fn) => fn(), (fn) => fn);
+const browseScope = (scope, query = "", suggestions = [customRecords[2]], creator = "everyone") =>
+  scopeRecords(scope, query, customRecords, suggestions, "local", (fn) => fn(), (fn) => fn, creator, "codex");
 assert.deepEqual(browseScope("custom"), customRecords.slice(0, 2));
 assert.deepEqual(browseScope("custom", "", []), customRecords.slice(0, 2));
 assert.deepEqual(browseScope("suggested"), [customRecords[2]]);
 assert.deepEqual(browseScope("suggested", "ACI"), customRecords.slice(0, 3));
 assert.deepEqual(browseScope("all"), customRecords);
+
+assert.deepEqual(browseScope("custom", "", [], "me"), [customRecords[0]]);
+assert.deepEqual(browseScope("custom", "", [], "others"), [customRecords[1]]);
+const byCreator = (creator, viewer, author) => scopeRecords("custom", "", [
+  { ...customRecords[0], searchAuthor: author },
+], [], "local", (fn) => fn(), (fn) => fn, creator, viewer);
+for (const author of [undefined, "", "nobody", "Unknown", "-"]) {
+  assert.equal(byCreator("everyone", "codex", author).length, 1);
+  assert.equal(byCreator("others", "codex", author).length, 0);
+}
+assert.equal(byCreator("others", "", "alex").length, 0);
+assert.equal(byCreator("me", null, "alex").length, 0);

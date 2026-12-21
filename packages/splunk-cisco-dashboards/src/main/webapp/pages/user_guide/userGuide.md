@@ -38,7 +38,7 @@ Browse the current release and recorded historical versions below. The newest re
 
 ::: release Unreleased | Version 1.1.20
 - In **Ask AI (Preview)**, select **Add clues** to keep source names, fields and sample SPL available across follow-ups in the same chat.
-- Choose **Add search > Advanced filters > User-created** to find custom searches saved in this app, including searches saved from **Ask AI (Preview)**.
+- Choose **Add search > Advanced filters > User-created** to find custom searches saved in this app, including searches saved from **Ask AI (Preview)**. Filter by **Me** or **Other users** to narrow the list.
 - Explore each of the five secure networking pillars in a **Command Center**. Choose **Drill down** to investigate a related search or **Details** to inspect the panel results. Both use the selected time range.
 - Compare Catalyst session hours and traffic in **Client usage**. Review device connectivity in **Fleet health**, security data coverage and enforcement in **Investigations**, and ThousandEyes results in **Service health**.
 - Explore room occupancy by hour, visitor locations, campus movement and device roles in charts. Open **Details** for the underlying rows.
@@ -817,7 +817,7 @@ Test the workspace with a role that represents the intended audience before publ
 - **Add for me** adds a private tile to the current user's browser-scoped workspace view.
 - **Add for everyone** adds a shared tile to the workspace layout and requires workspace-management permission. The section's **Add search** drawer selects this scope when you have permission.
 
-The picker opens in **Suggested** scope with searches from `splunk-cisco-dashboards` that match the active section. Choose **Advanced filters > User-created** to list custom searches saved by you and other users in this app, including tables, without typing a name. Select **Entire catalogue** to browse compatible searches from other installed Searchbase providers. The app filter still starts with only `splunk-cisco-dashboards` selected. Searches already configured in the section remain hidden unless the user chooses to show added searches.
+The picker opens in **Suggested** scope with searches from `splunk-cisco-dashboards` that match the active section. Choose **Advanced filters > User-created** to list custom searches saved by you and other users in this app, including tables, without typing a name. Filter by **Created by** to see your searches or those created by other users. Searches without a recorded author appear only under **Everyone**. Select **Entire catalogue** to browse compatible searches from other installed Searchbase providers. The app filter still starts with only `splunk-cisco-dashboards` selected. Searches already configured in the section remain hidden unless the user chooses to show added searches.
 
 Workspace managers can publish a tile style from **Configure tile > Chart style > Save as workspace default for all users**. Personal choices take precedence; choose **Default** on a tile to inherit the shared style. Publishing affects only the selected workspace and does not change the search definition.
 

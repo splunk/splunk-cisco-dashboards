@@ -1302,7 +1302,7 @@ test("catalogue finds app-owned Ask AI drafts with inherited Searchbase defaults
   };
   const draft = {
     name: "ask_ai_20261221T191033Z_a0b4e24bba5c91d5f4e928a3", acl: { app },
-    content: { search_name: "ACI Faults Across All Fabrics", search_origin: "custom",
+    content: { search_name: "ACI Faults Across All Fabrics", search_origin: "custom", search_author: " codex ", updated_author: "editor",
       dispatch_context: "searchbase", dispatch_context_force: "0", default_viz: "splunk.table" },
   };
   const change = (fields) => ({ ...draft, content: { ...draft.content, ...fields } });
@@ -1325,6 +1325,7 @@ test("catalogue finds app-owned Ask AI drafts with inherited Searchbase defaults
     imports["./" + file] = service;
   }
   const records = await imports["./searchbaseCatalogue"].getSearchbaseCatalogue({ allApps: true });
+  assert.equal(records[0].searchAuthor, "codex");
   assert.deepEqual(records.map(r => r.explicitOwnerContext), [false, false, false, false, false, false, false, true]);
   assert.deepEqual(records.map(r => [r.catalogueApp, r.dispatchContext]), [
     [app, app], ["searchbase", "other"], ["searchbase", app], ["searchbase", app],

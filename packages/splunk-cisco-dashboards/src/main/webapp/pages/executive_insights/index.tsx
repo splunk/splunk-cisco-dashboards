@@ -78,6 +78,7 @@ import WorkspaceThemeToggle from "./WorkspaceThemeToggle";
 import { clearThemeReloadSettings, reloadWithTheme, themeReloadSettings } from "./themeReload";
 import { secureNetworkingEssentialsCatalogUrl } from "@/common/lib/appCatalogUrl";
 import { buildWorkspaceDrilldownDefinition } from "@/common/lib/dashboardDrilldown";
+import { getCurrentSplunkUsername } from "@/common/lib/splunk";
 import { splunkSearchbaseUrl } from "@/common/lib/splunkSearchUrl";
 import { normalizeSharedImageSource } from "@/common/lib/imageSource";
 import { DashboardSection } from "@/common/components/workspace/DashboardSection";
@@ -6399,6 +6400,18 @@ const isDefaultAddTileAppSelection = (
 const isUserCreatedSearch = (record: SearchbaseRecord, app: string): boolean =>
   record.ownerApp === app && record.searchOrigin === "custom";
 
+type CreatorFilter = "everyone" | "me" | "others";
+
+const matchesCreator = (record: SearchbaseRecord, filter: CreatorFilter, username: string): boolean => {
+  if (filter === "everyone") {return true;}
+  const author = record.searchAuthor?.trim().toLowerCase();
+  const viewer = username.trim().toLowerCase();
+  if (!viewer || !author || author === "nobody" || author === "unknown" || author === "-") {
+    return false;
+  }
+  return filter === "me" ? author === viewer : author !== viewer;
+};
+
 const recordMatchesAddTileAppSelection = (
   record: SearchbaseRecord,
   selection: ReadonlySet<string>,
@@ -6582,6 +6595,17 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
   const [sharedRemovalSaving, setSharedRemovalSaving] = useState(false);
   const [sharedRemovalAnnouncement, setSharedRemovalAnnouncement] =
     useState("");
+  const [creator, setCreator] = useState<CreatorFilter>("everyone");
+  const [username, setUsername] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) {return undefined;}
+    let active = true;
+    getCurrentSplunkUsername().then(
+      (name) => {if (active) {setUsername(name.trim());}},
+      () => {if (active) {setUsername("");}},
+    );
+    return () => {active = false;};
+  }, [open]);
   const [scope, setScope] = useState<"suggested" | "custom" | "all">("suggested");
   const [includeAddedSearches, setIncludeAddedSearches] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -6607,6 +6631,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
     setSharedRemovalSaving(false);
     setSharedRemovalAnnouncement("");
     setScope("suggested");
+    setCreator("everyone");
     setIncludeAddedSearches(false);
     if (typeof window === "undefined") {
         return undefined;
@@ -6706,12 +6731,16 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
     [currentAppOwner, searching, userCreated],
   );
   const browseRecords = useMemo(() => {
-    if (userCreated) {return addableRecords.filter(isCustomCandidate);}
+    if (userCreated) {
+      return addableRecords.filter((record) =>
+        isCustomCandidate(record) && matchesCreator(record, creator, username ?? ""),
+      );
+    }
     if (browsingEntireCatalogue) {return addableRecords;}
     if (!searching) {return suggestedRecords;}
     const suggested = new Set(suggestedRecords);
     return addableRecords.filter((record) => suggested.has(record) || isCustomCandidate(record));
-  }, [addableRecords, browsingEntireCatalogue, isCustomCandidate, searching, suggestedRecords, userCreated]);
+  }, [addableRecords, browsingEntireCatalogue, creator, isCustomCandidate, searching, suggestedRecords, userCreated, username]);
 
   const addedSearchbaseIds = useMemo(
     () =>
@@ -7002,6 +7031,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
 
   const activeFilterCount =
     (scope !== "suggested" ? 1 : 0) +
+    (userCreated && creator !== "everyone" ? 1 : 0) +
     (!isDefaultAddTileAppSelection(selectedApps, currentAppOwner) ? 1 : 0) +
     (includeAddedSearches ? 1 : 0) +
     (includeHiddenSearches ? 1 : 0) +
@@ -7012,7 +7042,8 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
     activeTags.size;
   const facetsActive = activeFilterCount > 0;
   const activeScope = browsingEntireCatalogue ? "all" : scope;
-  const scopeLabel = { custom: "User-created", suggested: "Suggested", all: "Entire catalogue" }[activeScope];
+  const creatorLabel = { everyone: "User-created", me: "Created by me", others: "Created by others" }[creator];
+  const scopeLabel = { custom: creatorLabel, suggested: "Suggested", all: "Entire catalogue" }[activeScope];
   const availableSearchLabel = includeAddedSearches
     ? `${scopeLabel} · ${matchingAddableCount.toLocaleString()} to add · ${matchingAddedCount.toLocaleString()} added`
     : `${scopeLabel} · ${matchingAddableCount.toLocaleString()} to add`;
@@ -7027,6 +7058,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
     setSelectedSubCategory(ALL_ADD_TILE_SUB_CATEGORIES);
     setActiveTags(new Set());
     setScope("suggested");
+    setCreator("everyone");
   };
 
   const handleDrawerClose = () => {
@@ -7121,6 +7153,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
                 <RadioBar
                   onChange={(_event, { value }) => {
                     setScope(value);
+                    setCreator("everyone");
                     setSelectedApps(makeDefaultAddTileAppSelection(currentAppOwner));
                   }}
                   value={activeScope}
@@ -7133,39 +7166,56 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
                 </RadioBar>
               </ControlGroup>
 
-              <ControlGroup
-                help={
-                  browsingEntireCatalogue
-                    ? "Narrows the installed-app catalogue by the search execution app."
-                    : "Choose Entire catalogue to filter other apps."
-                }
-                label="App"
-              >
-                {browsingEntireCatalogue ? (
-                  <Multiselect
-                    compact
-                    filter
-                    onChange={(_event, { values }) =>
-                      setSelectedApps(new Set(values.map(String)))
-                    }
-                    placeholder={`All apps (${apps.length})`}
-                    showSelectedValuesFirst="nextOpen"
-                    values={Array.from(selectedApps)}
+              {userCreated ? (
+                <ControlGroup
+                  controlsLayout="none"
+                  help={username === "" ? "Splunk could not identify your account. Showing all custom searches." : undefined}
+                  label="Created by"
+                >
+                  <RadioBar
+                    onChange={(_event, { value }) => setCreator(value)}
+                    value={creator}
                   >
-                    {apps.map((app) => (
-                      <Multiselect.Option
-                        description={`${appCountByName.get(app) ?? 0} searches`}
-                        descriptionPosition="right"
-                        key={app}
-                        label={app}
-                        value={app}
-                      />
-                    ))}
-                  </Multiselect>
-                ) : (
-                  <StaticContent>This app</StaticContent>
-                )}
-              </ControlGroup>
+                    <RadioBar.Option label="Everyone" value="everyone" />
+                    <RadioBar.Option disabled={!username} label="Me" value="me" />
+                    <RadioBar.Option disabled={!username} label="Other users" value="others" />
+                  </RadioBar>
+                </ControlGroup>
+              ) : (
+                <ControlGroup
+                  help={
+                    browsingEntireCatalogue
+                      ? "Narrows the installed-app catalogue by the search execution app."
+                      : "Choose Entire catalogue to filter other apps."
+                  }
+                  label="App"
+                >
+                  {browsingEntireCatalogue ? (
+                    <Multiselect
+                      compact
+                      filter
+                      onChange={(_event, { values }) =>
+                        setSelectedApps(new Set(values.map(String)))
+                      }
+                      placeholder={`All apps (${apps.length})`}
+                      showSelectedValuesFirst="nextOpen"
+                      values={Array.from(selectedApps)}
+                    >
+                      {apps.map((app) => (
+                        <Multiselect.Option
+                          description={`${appCountByName.get(app) ?? 0} searches`}
+                          descriptionPosition="right"
+                          key={app}
+                          label={app}
+                          value={app}
+                        />
+                      ))}
+                    </Multiselect>
+                  ) : (
+                    <StaticContent>This app</StaticContent>
+                  )}
+                </ControlGroup>
+              )}
 
               <ControlGroup controlsLayout="stack" label="Visibility">
                 <Checkbox
