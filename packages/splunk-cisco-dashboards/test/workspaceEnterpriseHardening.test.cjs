@@ -1572,3 +1572,24 @@ for (const hook of [
 }
 
 console.log("Insights Workspace enterprise hardening contract passed.");
+
+const customScopeJs = ts.transpileModule(
+  profile.slice(profile.indexOf("const isUserCreatedSearch ="), profile.indexOf("const recordMatchesAddTileAppSelection =")) +
+  profile.slice(profile.indexOf("  const userCreated = scope"), profile.indexOf("  const addedSearchbaseIds = useMemo", profile.indexOf("  const userCreated = scope"))) +
+  "return browseRecords;",
+  { compilerOptions: { target: ts.ScriptTarget.ES2020 } },
+).outputText;
+const scopeRecords = new Function("scope", "query", "addableRecords", "suggestedRecords", "currentAppOwner", "useMemo", "useCallback", customScopeJs);
+const customRecords = [
+  { ownerApp: "local", searchOrigin: "custom", defaultViz: "splunk.table" },
+  { ownerApp: "local", searchOrigin: "custom", defaultViz: "splunk.line" },
+  { ownerApp: "local", searchOrigin: "shipped" },
+  { ownerApp: "other", searchOrigin: "custom" },
+];
+const browseScope = (scope, query = "", suggestions = [customRecords[2]]) =>
+  scopeRecords(scope, query, customRecords, suggestions, "local", (fn) => fn(), (fn) => fn);
+assert.deepEqual(browseScope("custom"), customRecords.slice(0, 2));
+assert.deepEqual(browseScope("custom", "", []), customRecords.slice(0, 2));
+assert.deepEqual(browseScope("suggested"), [customRecords[2]]);
+assert.deepEqual(browseScope("suggested", "ACI"), customRecords.slice(0, 3));
+assert.deepEqual(browseScope("all"), customRecords);

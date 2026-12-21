@@ -6396,6 +6396,9 @@ const isDefaultAddTileAppSelection = (
   return app ? selection.size === 1 && selection.has(app) : selection.size === 0;
 };
 
+const isUserCreatedSearch = (record: SearchbaseRecord, app: string): boolean =>
+  record.ownerApp === app && record.searchOrigin === "custom";
+
 const recordMatchesAddTileAppSelection = (
   record: SearchbaseRecord,
   selection: ReadonlySet<string>,
@@ -6579,7 +6582,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
   const [sharedRemovalSaving, setSharedRemovalSaving] = useState(false);
   const [sharedRemovalAnnouncement, setSharedRemovalAnnouncement] =
     useState("");
-  const [showEntireCatalogue, setShowEntireCatalogue] = useState(false);
+  const [scope, setScope] = useState<"suggested" | "custom" | "all">("suggested");
   const [includeAddedSearches, setIncludeAddedSearches] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const sharedRemovalReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -6603,7 +6606,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
     setSharedRemovalError(null);
     setSharedRemovalSaving(false);
     setSharedRemovalAnnouncement("");
-    setShowEntireCatalogue(false);
+    setScope("suggested");
     setIncludeAddedSearches(false);
     if (typeof window === "undefined") {
         return undefined;
@@ -6691,25 +6694,24 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
   // app-qualified reference so identical stanza ids remain unambiguous.
   const suggestedRecords =
     sectionRecords.length > 0 ? sectionRecords : profileRecords;
+  const userCreated = scope === "custom";
   const browsingEntireCatalogue =
-    showEntireCatalogue || suggestedRecords.length === 0;
+    scope === "all" || (!userCreated && suggestedRecords.length === 0);
   // Custom drafts default to tables and may have no section mapping. Include
   // them during a text search without changing the initial suggestions.
   const searching = query.trim().length > 0;
   const isCustomCandidate = useCallback(
     (record: SearchbaseRecord) =>
-      searching && record.ownerApp === currentAppOwner && record.searchOrigin === "custom",
-    [currentAppOwner, searching],
+      (userCreated || searching) && isUserCreatedSearch(record, currentAppOwner),
+    [currentAppOwner, searching, userCreated],
   );
   const browseRecords = useMemo(() => {
+    if (userCreated) {return addableRecords.filter(isCustomCandidate);}
     if (browsingEntireCatalogue) {return addableRecords;}
     if (!searching) {return suggestedRecords;}
     const suggested = new Set(suggestedRecords);
     return addableRecords.filter((record) => suggested.has(record) || isCustomCandidate(record));
-  }, [addableRecords, browsingEntireCatalogue, isCustomCandidate, searching, suggestedRecords]);
-  const showScopeToggle =
-    suggestedRecords.length > 0 &&
-    addableRecords.length > suggestedRecords.length;
+  }, [addableRecords, browsingEntireCatalogue, isCustomCandidate, searching, suggestedRecords, userCreated]);
 
   const addedSearchbaseIds = useMemo(
     () =>
@@ -6773,9 +6775,9 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
   const browseEligibleRecords = useMemo(
     () =>
       browseVisibilityRecords.filter((record) =>
-        recordMatchesAddTileAppSelection(record, selectedApps),
+        userCreated || recordMatchesAddTileAppSelection(record, selectedApps),
       ),
-    [browseVisibilityRecords, selectedApps],
+    [browseVisibilityRecords, selectedApps, userCreated],
   );
 
   const browseVisibleRecords = useMemo(() => {
@@ -6999,17 +7001,18 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
     : filteredRecords.length;
 
   const activeFilterCount =
-    (showEntireCatalogue && showScopeToggle ? 1 : 0) +
+    (scope !== "suggested" ? 1 : 0) +
     (!isDefaultAddTileAppSelection(selectedApps, currentAppOwner) ? 1 : 0) +
     (includeAddedSearches ? 1 : 0) +
     (includeHiddenSearches ? 1 : 0) +
     (includeDrilldownSearches ? 1 : 0) +
-    (includeTableSearches ? 1 : 0) +
+    (!userCreated && includeTableSearches ? 1 : 0) +
     (selectedCategory !== ALL_ADD_TILE_CATEGORIES ? 1 : 0) +
     (selectedSubCategory !== ALL_ADD_TILE_SUB_CATEGORIES ? 1 : 0) +
     activeTags.size;
   const facetsActive = activeFilterCount > 0;
-  const scopeLabel = browsingEntireCatalogue ? "Entire catalogue" : "Suggested";
+  const activeScope = browsingEntireCatalogue ? "all" : scope;
+  const scopeLabel = { custom: "User-created", suggested: "Suggested", all: "Entire catalogue" }[activeScope];
   const availableSearchLabel = includeAddedSearches
     ? `${scopeLabel} · ${matchingAddableCount.toLocaleString()} to add · ${matchingAddedCount.toLocaleString()} added`
     : `${scopeLabel} · ${matchingAddableCount.toLocaleString()} to add`;
@@ -7023,7 +7026,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
     setSelectedCategory(ALL_ADD_TILE_CATEGORIES);
     setSelectedSubCategory(ALL_ADD_TILE_SUB_CATEGORIES);
     setActiveTags(new Set());
-    setShowEntireCatalogue(false);
+    setScope("suggested");
   };
 
   const handleDrawerClose = () => {
@@ -7108,29 +7111,33 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
                   : "Advanced filters"
               }
             >
-              {showScopeToggle && (
-                <ControlGroup
-                  controlsLayout="none"
-                  help="Suggested matches this workspace section using searches from this app. Entire catalogue includes addable searches from every installed Searchbase provider."
-                  label="Scope"
+              <ControlGroup
+                controlsLayout="none"
+                help={userCreated
+                  ? "Includes tables and searches you or others saved from Ask AI in this app."
+                  : "Choose User-created for custom searches in this app or Entire catalogue to browse other apps."}
+                label="Scope"
+              >
+                <RadioBar
+                  onChange={(_event, { value }) => {
+                    setScope(value);
+                    setSelectedApps(makeDefaultAddTileAppSelection(currentAppOwner));
+                  }}
+                  value={activeScope}
                 >
-                  <RadioBar
-                    onChange={(_event, { value }) =>
-                      setShowEntireCatalogue(value === "all")
-                    }
-                    value={showEntireCatalogue ? "all" : "suggested"}
-                  >
+                  {suggestedRecords.length > 0 && (
                     <RadioBar.Option label="Suggested" value="suggested" />
-                    <RadioBar.Option label="Entire catalogue" value="all" />
-                  </RadioBar>
-                </ControlGroup>
-              )}
+                  )}
+                  <RadioBar.Option label="User-created" value="custom" />
+                  <RadioBar.Option label="Entire catalogue" value="all" />
+                </RadioBar>
+              </ControlGroup>
 
               <ControlGroup
                 help={
                   browsingEntireCatalogue
                     ? "Narrows the installed-app catalogue by the search execution app."
-                    : "Suggested searches are already limited to this app. Choose Entire catalogue to filter other apps."
+                    : "Choose Entire catalogue to filter other apps."
                 }
                 label="App"
               >
@@ -7186,7 +7193,8 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
                   Show drill-down searches
                 </Checkbox>
                 <Checkbox
-                  checked={includeTableSearches}
+                  checked={userCreated || includeTableSearches}
+                  disabled={userCreated}
                   onChange={(_event, { checked }) =>
                     setIncludeTableSearches(checked)
                   }
