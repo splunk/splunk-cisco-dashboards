@@ -96,7 +96,9 @@ function levelLabel(item: ToolkitConnection, options: ToolkitConnection[]) {
     return duplicate ? `${level} · ${item.name}` : level;
 }
 
-export function ConnectionDialog({ settings, choices, connection, close, manage, select }: {
+export function ConnectionDialog({ settings, choices, connection, close, manage, select, reasoning, setReasoning }: {
+    reasoning?: AskAiSettings['reasoning'];
+    setReasoning: (value: NonNullable<AskAiSettings['reasoning']>) => void;
     settings: AskAiSettings;
     choices: ToolkitConnection[];
     connection: string;
@@ -104,6 +106,7 @@ export function ConnectionDialog({ settings, choices, connection, close, manage,
     manage: () => void;
     select: (next: string) => void;
 }) {
+    const [level, setLevel] = useState(reasoning);
     const [draft, setDraft] = useState(connection);
     const toolkit = settings.provider === 'toolkit';
     const groups = new Map<string, ToolkitConnection[]>();
@@ -119,7 +122,10 @@ export function ConnectionDialog({ settings, choices, connection, close, manage,
     return <Dialog title="Model and reasoning" width={430} close={close}>
         {toolkit ? <>
             <p>Available through Splunk AI Toolkit</p>
-            <ChoiceCards aria-label="Model" value={group} onChange={(_, { value }) => {
+            {groups.size === 1 && selected ? <div>
+                <strong>{selected.model || selected.name}</strong>
+                {selected.model && <p>{selected.name}</p>}
+            </div> : <ChoiceCards aria-label="Model" value={group} onChange={(_, { value }) => {
                 const options = groups.get(String(value));
                 const match = options?.find(item => item.effort === selected?.effort) ?? options?.[0];
                 if (match) {setDraft(match.name);}
@@ -132,8 +138,9 @@ export function ConnectionDialog({ settings, choices, connection, close, manage,
                         </span>
                     </RadioList.Option>;
                 })}
-            </ChoiceCards>
-            {selected && <>
+            </ChoiceCards>}
+            {selected && presets.length === 1 && <p><strong>Reasoning</strong> · {names[0]}</p>}
+            {selected && presets.length > 1 && <>
                 <strong>Reasoning</strong>
                 {presets.length > 3 || names.some(name => name.length > 18) ?
                     <Select labelText="Reasoning" value={draft} onChange={(_, { value }) => setDraft(String(value))}>
@@ -144,15 +151,28 @@ export function ConnectionDialog({ settings, choices, connection, close, manage,
                     </Levels>}
             </>}
             {choices.length > 1 ? <p>Changing connections starts a new chat. Previous messages won’t be sent to the new connection.</p>
-                : <p>Only one connection is approved for your account. Reasoning is set in AI Toolkit.</p>}
+                : <p>AI Toolkit sets the reasoning level for this connection.</p>}
         </> : <>
-            <p>Standalone AI</p><strong>{settings.standaloneId}</strong>
-            <p>Your administrator sets the model. Reasoning follows the configured endpoint.</p>
+            <p>Standalone AI</p><strong>{settings.standaloneId.replace(/^ollama:/, '')}</strong>
+            {level ? <>
+                <strong>Reasoning</strong>
+                <Levels inline={false} aria-label="Reasoning" value={level} onChange={(_, { value }) => {
+                    if (value === 'Low' || value === 'Medium' || value === 'High') {setLevel(value);}
+                }}>
+                    {(['Low', 'Medium', 'High'] as const).map(option =>
+                        <RadioBar.Option key={option} value={option} label={option} />)}
+                </Levels>
+                <p>Applies to your next question and stays selected for this chat. Higher reasoning can take longer.</p>
+            </> : <p>Your administrator sets the model. Reasoning follows the configured endpoint.</p>}
         </>}
         <Row style={{ borderTop: '1px solid var(--ai-rule)', paddingTop: 16 }}>
             {settings.writable && <TextAction onClick={manage}><Cog /> Manage connections</TextAction>}
             <Action appearance="primary" data-tone="primary" label="Done" style={{ marginInlineStart: 'auto' }}
-                disabled={toolkit && !selected} onClick={() => {close(); if (selected) {select(draft);}}} />
+                disabled={toolkit && !selected} onClick={() => {
+                    close();
+                    if (toolkit && selected) {select(draft);}
+                    if (!toolkit && level) {setReasoning(level);}
+                }} />
         </Row>
     </Dialog>;
 }

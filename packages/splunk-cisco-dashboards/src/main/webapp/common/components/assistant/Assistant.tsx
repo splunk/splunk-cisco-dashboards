@@ -147,6 +147,8 @@ interface Props {
     choose: (tile?: ChatTurn['panel']) => void;
     reveal?: Reveal;
     settings: AskAiSettings;
+    reasoning?: AskAiSettings['reasoning'];
+    setReasoning: (value: NonNullable<AskAiSettings['reasoning']>) => void;
     connection: string;
     choices: ToolkitConnection[];
     needsChoice: boolean;
@@ -170,7 +172,7 @@ interface Props {
 }
 
 export default function Assistant({
-    layout, headingRef, focusComposer, close, context, panel, range, choose, reveal, tiles, settings, connection, choices, needsChoice,
+    layout, headingRef, focusComposer, close, context, panel, range, choose, reveal, tiles, settings, reasoning, setReasoning, connection, choices, needsChoice,
     clues, updateClues, reset, refresh, form, send, ask, typing, turns, loading, activity, preview, feedback, failure, catalog, matches, actions,
 }: Props) {
     const [overlay, setDialog] = useState<Overlay>();
@@ -210,7 +212,8 @@ export default function Assistant({
     const suggested = turn && draft && !typing ? nextQuestion(turn, draft) : undefined;
     const provider = settings.provider === 'toolkit' ? 'AI Toolkit' : 'Standalone AI';
     const name = settings.provider === 'toolkit' ? connection : settings.standaloneId;
-    const selected = choices.find(item => item.name === connection);
+    const selected = reasoning ? { name, provider, model: name.replace(/^ollama:/, ''), effort: reasoning }
+        : choices.find(item => item.name === connection);
     const total = tiles?.length ?? 0;
     const sections = new Set(tiles?.map(item => item.section)).size;
     const scope = total ? `${total} ${total === 1 ? 'tile' : 'tiles'} ${sections === 1 ? 'in 1 section' : `across ${sections} sections`}` : 'No visible tiles';
@@ -352,7 +355,7 @@ export default function Assistant({
         {overlay?.kind === 'clues' && <ChatClues value={clues} close={hide} save={text => {updateClues(text); hide();}} />}
         {overlay?.kind === 'scope' && <ScopeDialog close={hide} context={context} panel={panel} range={range} scope={scope}
             connection={name} provider={provider} />}
-        {overlay?.kind === 'models' && <ConnectionDialog close={hide} settings={settings} choices={choices} connection={name}
+        {overlay?.kind === 'models' && <ConnectionDialog reasoning={reasoning} setReasoning={setReasoning} close={hide} settings={settings} choices={choices} connection={name}
             manage={() => setOverlay({ kind: 'connections' })} select={next => {
                 if (next === connection || actions.busy) {return;}
                 if (turn || clues) {setOverlay({ kind: 'new', next });}

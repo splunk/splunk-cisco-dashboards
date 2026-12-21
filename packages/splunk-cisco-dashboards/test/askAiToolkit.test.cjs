@@ -552,6 +552,25 @@ test("unsupported settings and providers never fall through to Toolkit", async (
   assert.equal(calls, 0);
 });
 
+test("standalone requests send only the selected model's advertised reasoning levels", async () => {
+  const id = "ollama:gpt-oss:20b";
+  const sent = [];
+  let advertised = id;
+  const api = load({ fetch: async (url, init) => {
+    if (init.method !== "POST") return Response.json({ models: [id], reasoning_model: advertised });
+    sent.push(JSON.parse(init.body).reasoning);
+    return completion("OK");
+  } });
+  const target = { ...standalone, standaloneId: id };
+  for (const reasoning of ["Low", "Medium", "High"]) {
+    await api.invokeModel("example", { ...target, reasoning }, signal());
+  }
+  advertised = "ollama:other";
+  await assert.rejects(api.invokeModel("example", { ...target, reasoning: "High" }, signal()), /unavailable/);
+  await api.testAskAiConnection(target, signal());
+  assert.deepEqual(sent, ["low", "medium", "high", undefined]);
+});
+
 test("Standalone connection test uses model discovery, same-origin proxy and only a sample prompt", async () => {
   const calls = [];
   const api = load({ fetch: async (url, init) => {

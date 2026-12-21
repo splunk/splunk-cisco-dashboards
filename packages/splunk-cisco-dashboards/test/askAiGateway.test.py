@@ -74,6 +74,24 @@ class GatewayTest(unittest.TestCase):
             call.side_effect = TimeoutError()
             self.assertEqual(lookup(), {"hints": []})
 
+    def test_effort_only_for_selected_local_gpt_oss(self):
+        model = "ollama:gpt-oss:20b"
+        self.assertNotEqual(self.request(reasoning="high")["status"], 200)
+        self.assertNotEqual(self.request(model=model, reasoning="high")["status"], 200)
+        self.config["standalone_model"] = model
+        self.tags.append({"name": "gpt-oss:20b"})
+        info = gateway._serve(dict(session=dict(authtoken="caller"), system_authtoken="system",
+                                   method="GET", query=dict(selected="1")))
+        self.assertEqual(info["reasoning_model"], model)
+        for bad in ["max", "High", None, {}, True]:
+            self.assertNotEqual(self.request(model=model, reasoning=bad)["status"], 200)
+        self.assertEqual(self.send_mock.call_count, 0)
+        for level in ("low", "medium", "high"):
+            self.assertEqual(self.request(model=model, reasoning=level)["status"], 200)
+            self.assertEqual(self.send_mock.call_args.args[1]["think"], level)
+        self.assertEqual(self.request(model=model)["status"], 200)
+        self.assertEqual(self.send_mock.call_args.args[1]["think"], "low")
+
     def test_permission_rechecked_for_each_request(self):
         self.assertEqual(self.request()["payload"], {"response": "answer"})
         self.user.clear()

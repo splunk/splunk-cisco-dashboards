@@ -18,7 +18,7 @@ export async function standaloneAccess(signal: AbortSignal, id = '') {
     const access = await response.json();
     const ids: string[] = Array.isArray(access?.models)
         ? access.models.filter((value: unknown): value is string => typeof value === 'string' && validStandaloneId(value)) : [];
-    return { ids: [...new Set(ids)] };
+    return { ids: [...new Set(ids)], adjustable: Boolean(id && access?.reasoning_model === id) };
 }
 
 interface Completion {
@@ -92,17 +92,19 @@ async function readCompletion(response: Response, onText?: (text: string) => voi
     }
 }
 
-export async function standaloneCompletion(prompt: string, id: string, signal: AbortSignal, onText?: (text: string) => void, test = false) {
+export async function standaloneCompletion(prompt: string, id: string, signal: AbortSignal, onText?: (text: string) => void, test = false,
+    reasoning?: 'Low' | 'Medium' | 'High') {
     if (!validStandaloneId(id)) {throw new Error('Invalid standalone connection.');}
     const access = await standaloneAccess(signal, test ? '' : id);
     if (!access.ids.includes(id)) {throw new Error('Standalone AI access denied.');}
+    if (reasoning && !access.adjustable) {throw new Error('Reasoning is unavailable for this model.');}
     const init = getDefaultFetchInit();
     const headers = new Headers(init.headers);
     headers.set('Content-Type', 'application/json; charset=UTF-8');
     signal.throwIfAborted();
     const response = await fetch(createRESTURL('scd_ask_ai', namespace), {
         ...init, method: 'POST', redirect: 'error', signal, headers,
-        body: JSON.stringify({ model: id, prompt, test }),
+        body: JSON.stringify({ model: id, prompt, test, reasoning: reasoning?.toLowerCase() }),
     });
     if (!response.ok) {throw new Error('Standalone AI request failed.');}
     return readCompletion(response, onText);

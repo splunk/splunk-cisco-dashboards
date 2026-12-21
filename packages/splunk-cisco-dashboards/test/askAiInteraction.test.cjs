@@ -1017,13 +1017,46 @@ test("guided setup tests before enabling, never writes on cancel, and requires f
   assert.equal(ui.get("select").value, "toolkit");
 });
 
-test("a single approved Toolkit model shows both controls and excludes unapproved connections", async t => {
+test("a single approved Toolkit model shows static details and excludes unapproved connections", async t => {
   const ui = await render(t, "AskAi", { withDock: true, getAskAiSettings: async () => toolkitSettings }, workspace);
   await ui.click("Ask AI");
   await ui.click("Model and reasoning");
   assert.match(ui.text(), /Model A.*Reasoning.*Low/);
+  assert.equal(ui.get('[role="dialog"] [role="radio"]'), null);
   assert.doesNotMatch(ui.text(), /High/);
   assert.ok(ui.button("Manage connections"));
+});
+
+test("local GPT-OSS reasoning changes the next request without clearing the current chat", async t => {
+  const calls = [];
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    getAskAiSettings: async () => ({ ...toolkitSettings, provider: "standalone", standaloneId: "ollama:gpt-oss:20b", reasoning: "Low" }),
+    askModel: async (_, examples, target, history) => {
+      calls.push([target.reasoning, history.length]);
+      return { explanation: "Kept the earlier question." };
+    },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.send("Draft SPL for failed logins by hour");
+  for (const level of ["High", "Medium"]) {
+    await ui.click("Model and reasoning");
+    await ui.radio(level);
+    await ui.click("Done");
+    assert.match(ui.button("Model and reasoning").getAttribute("aria-label"), new RegExp(level));
+    await ui.send("Draft SPL for failed logins by user " + level);
+  }
+  assert.deepEqual(calls, [["Low", 0], ["High", 1], ["Medium", 2]]);
+});
+
+test("a standalone endpoint without reasoning support offers no override", async t => {
+  const ui = await render(t, "AskAi", { withDock: true,
+    getAskAiSettings: async () => ({ ...toolkitSettings, provider: "standalone", standaloneId: "ollama:other" }),
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.click("Model and reasoning");
+  assert.match(ui.text(), /Reasoning follows the configured endpoint/);
+  assert.equal(ui.get('[role="dialog"] [role="radio"]'), null);
 });
 
 test("different models only offer their own reasoning choices and route to the chosen connection", async t => {

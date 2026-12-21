@@ -416,6 +416,8 @@ export default function AskAi({
     const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
 
     const [settings, setSettings] = useState<AskAiSettings>();
+    const [effort, setEffort] = useState<AskAiSettings['reasoning']>();
+    const reasoning = settings?.reasoning && (effort ?? settings.reasoning);
     const [selection, setSelection] = useState('');
     const [settingsRevision, setSettingsRevision] = useState(0);
     const toolkit = settings?.provider === 'toolkit';
@@ -426,7 +428,7 @@ export default function AskAi({
     const modelChoices = approvedNames.map(name => settings?.available?.find(item => item.name === name)
         ?? { name, model: '', effort: '', provider: '' });
     const detail = toolkit ? [currentModel?.provider || 'AI Toolkit', connection, currentModel?.model, currentModel?.effort].filter(Boolean).join(' · ')
-        : `Standalone AI · ${settings?.standaloneId}`;
+        : ['Standalone AI', settings?.standaloneId, reasoning].filter(Boolean).join(' · ');
     const needsChoice = toolkit && !approvedNames.includes(connection);
     const [clues, setClues] = useState('');
     const [conversation, setConversation] = useState<ChatTurn[]>([]);
@@ -531,6 +533,7 @@ export default function AskAi({
             setConversation([]);
             setClues('');
             setSelection('');
+            setEffort(undefined);
             setQuestion('');
             setFocusTile(undefined);
             setResult(null);
@@ -555,7 +558,7 @@ export default function AskAi({
             setFeedback({ error: true, text: 'Choose an available connection before sending.' });
             return;
         }
-        const modelMode = useModel && canAskAi && settings && { ...settings, connection };
+        const modelMode = useModel && canAskAi && settings && { ...settings, connection, reasoning };
         if (modelMode) {
             conversationSequence.current += 1;
         }
@@ -908,6 +911,7 @@ export default function AskAi({
     };
 
     const clear = (focus = true) => {
+        setEffort(undefined);
         setFocusTile(undefined);
         cancelFinderTimer();
         pending.current = null;
@@ -1010,6 +1014,7 @@ export default function AskAi({
                 focused === chatInput.current || focused === setupButton.current || focused === panelHeading.current;
             clear(false);
             setSelection('');
+            setEffort(undefined);
             setSettings(undefined);
             setSettingsRevision(value => value + 1);
         } else if (showSetup) {setupButton.current?.focus();}
@@ -1301,7 +1306,7 @@ export default function AskAi({
                         }
                     })}
                     clues={clues} updateClues={setClues}
-                    settings={settings} choices={modelChoices} connection={connection} needsChoice={needsChoice}
+                    settings={settings} reasoning={reasoning} setReasoning={setEffort} choices={modelChoices} connection={connection} needsChoice={needsChoice}
                     reset={next => {
                         if (busy || (next && !approvedNames.includes(next))) {return;}
                         clear();

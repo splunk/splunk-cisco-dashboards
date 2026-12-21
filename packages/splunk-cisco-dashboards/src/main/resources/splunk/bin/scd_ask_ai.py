@@ -113,7 +113,11 @@ def _setup_hosted(data, user):
     return {"verified": True}
 
 
-def _complete(model_id, prompt, config, token):
+def _supports_effort(model_id):
+    return model_id.split(":", 2)[:2] == ["ollama", "gpt-oss"]
+
+
+def _complete(model_id, prompt, config, token, effort="low"):
     messages = [{"role": "user", "content": prompt}]
     if model_id.startswith("ollama:") and model_id in _local_models():
         body = {"model": model_id[7:], "messages": messages, "stream": False,
@@ -121,7 +125,7 @@ def _complete(model_id, prompt, config, token):
         if prompt != PROBE:
             body["format"] = "json"
         if model_id[7:].startswith("gpt-oss"):
-            body["think"] = "low"
+            body["think"] = effort
         response = _request("/api/chat", body)
         if response.get("done") is not True or response.get("done_reason", "stop") != "stop":
             raise OSError()
@@ -197,6 +201,8 @@ def _serve(request):
             except (OSError, http.client.HTTPException, ValueError, KeyError):
                 if not ids:
                     raise OSError()
+        if selected and _supports_effort(selected) and query.get("selected") == "1":
+            return {"models": ids, "reasoning_model": selected}
         return {"models": ids}
     if request["method"] != "POST":
         raise ValueError()
@@ -208,7 +214,7 @@ def _serve(request):
         if not admin:
             raise PermissionError()
         return _setup_hosted(data, user)
-    if not isinstance(data, dict) or set(data) != {"model", "prompt", "test"}:
+    if not isinstance(data, dict) or set(data) - {"reasoning"} != {"model", "prompt", "test"}:
         raise ValueError()
     model, prompt = data["model"], data["prompt"]
     if not isinstance(model, str) or not model or not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 14000:
@@ -217,7 +223,10 @@ def _serve(request):
         prompt = PROBE
     elif data["test"] is not False or model != selected:
         raise PermissionError()
-    return {"response": _complete(model, prompt, config, token)}
+    if "reasoning" in data and (data["test"] or not _supports_effort(model)
+                                or data["reasoning"] not in ("low", "medium", "high")):
+        raise ValueError()
+    return {"response": _complete(model, prompt, config, token, data.get("reasoning", "low"))}
 
 
 class AskAiHandler(PersistentServerConnectionApplication):

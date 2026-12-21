@@ -36,6 +36,7 @@ export interface ToolkitConnection {
 }
 
 export interface AskAiSettings {
+    reasoning?: 'Low' | 'Medium' | 'High';
     additional?: string[];
     available?: ToolkitConnection[];
     retryDiscovery?: boolean;
@@ -200,12 +201,15 @@ export async function getAskAiSettings(setup = false): Promise<AskAiSettings> {
             return undefined;
         }) : undefined;
     let canUseModel = canUseToolkit;
+    let adjustable = false;
     if (provider === 'standalone') {
-        canUseModel = enabled && await standaloneAccess(AbortSignal.timeout(8000), standaloneId)
-            .then(({ ids }) => ids.includes(standaloneId)).catch(() => false);
+        const access = enabled ? await standaloneAccess(AbortSignal.timeout(8000), standaloneId).catch(() => undefined) : undefined;
+        canUseModel = Boolean(access?.ids.includes(standaloneId));
+        adjustable = Boolean(canUseModel && access?.adjustable);
     }
     return {
         enabled, provider, connection, standaloneId, canUseToolkit, canUseModel,
+        ...(adjustable ? { reasoning: 'Low' as const } : {}),
         writable,
         ...(additional.length ? { additional } : {}),
         ...(retryDiscovery ? { retryDiscovery } : {}),
@@ -256,7 +260,7 @@ export function buildModelSearch(prompt: string, connection: string): string {
     return `| makeresults | eval scd_prompt=urldecode("${encoded}") | ai prompt="{scd_prompt}" connection="${connection}" | fields ai_result_1`;
 }
 
-export type ModelTarget = Pick<AskAiSettings, 'provider' | 'connection' | 'standaloneId'>;
+export type ModelTarget = Pick<AskAiSettings, 'provider' | 'connection' | 'standaloneId' | 'reasoning'>;
 
 function unreadableReply(message: string) {
     return Object.assign(new Error(message), { name: 'UnreadableReply' });
@@ -266,7 +270,7 @@ export async function invokeModel(prompt: string, target: ModelTarget, signal: A
     signal.throwIfAborted();
     if (!prompt.trim() || prompt.length > MAX_PROMPT_CHARS) {throw new Error('The AI request is too long.');}
     if (target.provider === 'standalone') {
-        return standaloneCompletion(prompt, target.standaloneId, signal, onText);
+        return standaloneCompletion(prompt, target.standaloneId, signal, onText, false, target.reasoning);
     }
     if (target.provider !== 'toolkit') {throw new Error('Unknown Ask AI provider.');}
     const { connection } = target;
