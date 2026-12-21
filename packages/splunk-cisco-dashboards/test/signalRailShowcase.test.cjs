@@ -138,3 +138,15 @@ test('One Cisco Glass works inside opaque Splunk navigation and respects accessi
         assert.doesNotMatch(renderCard(theme, '(prefers-contrast: more)'), /backdrop-filter:/);
     }
 });
+
+test('workspace hover fix disables only backdrop sampling on glass cards and KPI grips', () => {
+    const css = fs.readFileSync(path.join(root, 'src/main/webapp/common/styles/tailwind.css'), 'utf8');
+    const rules = require('postcss').parse(css).nodes.filter(node => node.type === 'rule');
+    const rail = "#scan-root .scd-overview-page [data-variant='one-cisco-glass'] .scd-signal-rail-item";
+    const grip = '#scan-root .scd-overview-page .scd-workspace-kpi-tile .group\\/tile-actions > button';
+    const rule = rules.find(node => node.selectors.includes(rail));
+    assert.deepEqual(rule.selectors, [rail, grip]);
+    assert.deepEqual(rule.nodes.map(({ prop, value }) => [prop, value]), [
+        ['-webkit-backdrop-filter', 'none'], ['backdrop-filter', 'none'],
+    ]);
+});

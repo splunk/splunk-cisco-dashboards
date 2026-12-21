@@ -200,6 +200,15 @@ body.scd-overview-active .panel-body,
   background-image: none !important;
 }
 
+/* The workspace spotlight is already a soft gradient. Keep SUI's glass
+ * tint, rim and accessibility fallbacks, but avoid sampling the backdrop
+ * on each hover repaint of the rail or the KPI drag handles. */
+#scan-root .scd-overview-page [data-variant='one-cisco-glass'] .scd-signal-rail-item,
+#scan-root .scd-overview-page .scd-workspace-kpi-tile .group\/tile-actions > button {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* Share the lower-edge glow across the glass Signal Rail and section KPI tiles. */
 #scan-root .scd-overview-page[data-rail-glow='true'] [data-variant='one-cisco-glass'] .scd-signal-rail-item,
 #scan-root .scd-overview-page[data-tile-glow='true'] .scd-workspace-kpi-tile {
