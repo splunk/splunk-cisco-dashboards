@@ -14,7 +14,7 @@ import Pin from '@splunk/react-icons/Pin';
 import Plus from '@splunk/react-icons/Plus';
 import SlidersTripleHorizontal from '@splunk/react-icons/SlidersTripleHorizontal';
 import AskAiIcon from '@/common/components/AskAiIcon';
-import type { ToolkitConnection } from '@/common/services/askAiToolkit';
+import type { AskAiSettings, ToolkitConnection } from '@/common/services/askAiToolkit';
 import { Action, Ellipsis, IconAction, PageTitle, Row, TextAction } from './surfaces';
 import type { ChatTurn } from './conversation';
 
@@ -238,12 +238,14 @@ export const SendButton = styled(Button)`
     &&[aria-disabled="true"], &&:disabled { opacity: 0.7; }
 `;
 
-export function Composer({ clueAction, form, send, provider, model, name, busy, needsChoice, failed, chooseModel, showScope, children }: {
+export function Composer({ clueAction, form, send, provider, model, name, reasoning, setReasoning, busy, needsChoice, failed, chooseModel, showScope, children }: {
     clueAction: React.ReactNode;
     form: React.ReactNode;
     send: React.ReactNode;
     provider: string;
     model?: ToolkitConnection;
+    reasoning?: AskAiSettings['reasoning'];
+    setReasoning: (level: NonNullable<AskAiSettings['reasoning']>) => void;
     name: string;
     busy: boolean;
     needsChoice: boolean;
@@ -258,13 +260,23 @@ export function Composer({ clueAction, form, send, provider, model, name, busy, 
         {children}
         <Input>
             {form}
-            <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-                <Model aria-label={`Model and reasoning, ${selected}${effort}`} disabled={busy} onClick={chooseModel}
-                    title={[provider, name, model?.model, model?.effort].filter(Boolean).join(' · ')}>
-                    <SlidersTripleHorizontal width={15} height={15} />
-                    <Ellipsis><b>{selected}</b>{effort}</Ellipsis>
-                    <ChevronDown width={13} height={13} />
-                </Model>
+            <Row style={{ justifyContent: 'space-between', gap: 6 }}>
+                <Row style={{ flexWrap: 'nowrap', minWidth: reasoning ? 'min(100%, 232px)' : 0, flex: '1 1 0', gap: 4 }}>
+                    <Model aria-label={`Model and reasoning, ${selected}${effort}`} disabled={busy} onClick={chooseModel}
+                        title={[provider, name, model?.model, model?.effort].filter(Boolean).join(' · ')}>
+                        <SlidersTripleHorizontal width={15} height={15} />
+                        <Ellipsis><b>{selected}</b>{!reasoning && effort}</Ellipsis>
+                        <ChevronDown width={13} height={13} />
+                    </Model>
+                    {reasoning && <Select inline appearance="subtle" labelText="Reasoning" defaultPlacement="above"
+                        value={reasoning} disabled={busy} onChange={(_, { value }) => {
+                            if (value === 'Low' || value === 'Medium' || value === 'High') {setReasoning(value);}
+                        }}>
+                        <Select.Option value="Low" label="Low" />
+                        <Select.Option value="Medium" label="Medium" />
+                        <Select.Option value="High" label="High" />
+                    </Select>}
+                </Row>
                 <Row style={{ flexWrap: 'nowrap', flexShrink: 0 }}>{clueAction}{send}</Row>
             </Row>
         </Input>

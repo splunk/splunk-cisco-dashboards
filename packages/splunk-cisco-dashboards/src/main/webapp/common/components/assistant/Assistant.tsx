@@ -336,6 +336,7 @@ export default function Assistant({
         <Composer clueAction={<TextAction disabled={actions.busy} onClick={() => setOverlay({ kind: 'clues' })}>
             {clues ? 'Clues pinned' : 'Add clues'}
         </TextAction>} form={form} send={send} provider={provider} model={selected} name={name} busy={actions.busy}
+            reasoning={reasoning} setReasoning={setReasoning}
             needsChoice={needsChoice} failed={Boolean(turn?.modelFailed)} chooseModel={() => setOverlay({ kind: 'models' })}
             showScope={() => setOverlay({ kind: 'scope' })}>
             {!loading && notice}

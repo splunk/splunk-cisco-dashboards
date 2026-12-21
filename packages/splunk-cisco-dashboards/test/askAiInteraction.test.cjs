@@ -38,7 +38,8 @@ async function render(t, file, overrides, props = {}, dependenciesForTest = {}) 
     restore.forEach((restoreGlobal) => restoreGlobal());
     container.remove();
   });
-  const Select = ({ children, value, disabled, onChange, elementRef }) => h("select", {
+  const Select = ({ children, value, disabled, onChange, elementRef, labelText }) => h("select", {
+    "aria-label": labelText,
     ref: elementRef, value, disabled, onChange: (e) => onChange(e, { value: e.target.value }),
   }, children);
   Select.Option = ({ value, label }) => h("option", { value }, label);
@@ -116,7 +117,7 @@ async function render(t, file, overrides, props = {}, dependenciesForTest = {}) 
     await act(async () => control.click());
   };
   const choose = async (index, value) => act(async () => {
-    const select = container.querySelectorAll("select")[index];
+    const select = typeof index === "number" ? container.querySelectorAll("select")[index] : index;
     select.value = value;
     select.dispatchEvent(new win.Event("change", { bubbles: true }));
   });
@@ -1022,6 +1023,7 @@ test("a single approved Toolkit model shows static details and excludes unapprov
   await ui.click("Ask AI");
   await ui.click("Model and reasoning");
   assert.match(ui.text(), /Model A.*Reasoning.*Low/);
+  assert.equal(ui.get('select[aria-label="Reasoning"]'), null);
   assert.equal(ui.get('[role="dialog"] [role="radio"]'), null);
   assert.doesNotMatch(ui.text(), /High/);
   assert.ok(ui.button("Manage connections"));
@@ -1040,9 +1042,10 @@ test("local GPT-OSS reasoning changes the next request without clearing the curr
   await ui.click("Ask AI");
   await ui.send("Draft SPL for failed logins by hour");
   for (const level of ["High", "Medium"]) {
-    await ui.click("Model and reasoning");
-    await ui.radio(level);
-    await ui.click("Done");
+    const picker = ui.get('select[aria-label="Reasoning"]');
+    assert.ok(picker);
+    await ui.choose(picker, level);
+    assert.equal(ui.get('[role="dialog"]'), null);
     assert.match(ui.button("Model and reasoning").getAttribute("aria-label"), new RegExp(level));
     await ui.send("Draft SPL for failed logins by user " + level);
   }
