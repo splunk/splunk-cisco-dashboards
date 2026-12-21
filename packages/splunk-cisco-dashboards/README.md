@@ -7,6 +7,7 @@ Use Dashboard Manager to create and share your own dashboards.
 
 ### 1.1.20 (unreleased)
 
+- Find new searches saved from **Ask AI (Preview)** in a workspace section’s **Add search** picker without changing the default app filter.
 - Explore each of the five secure networking pillars in a **Command Center**. Choose **Drill down** to investigate a related search or **Details** to inspect the panel results. Both use the selected time range.
 - Compare Catalyst session hours and traffic in **Client usage**. Review device connectivity in **Fleet health**, security data coverage and enforcement in **Investigations**, and ThousandEyes results in **Service health**.
 - Explore room occupancy by hour, visitor locations, campus movement and device roles in charts. Open **Details** for the underlying rows.

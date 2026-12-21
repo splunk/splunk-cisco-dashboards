@@ -303,13 +303,19 @@ test("Ask AI stanza IDs include UTC time and distinguish drafts made in the same
   assert.notEqual(first, second);
 });
 
+function savedRecord(id, draft) {
+  const app = "splunk-cisco-dashboards";
+  return {
+    id, ownerApp: app, catalogueApp: app, dispatchContext: app,
+    searchName: draft.title, search: `search ${draft.spl}`,
+  };
+}
+
 test("saving a reviewed draft parses it without execution and recovers an existing matching stanza on retry", async () => {
   const calls = [];
   const draft = { title: "Device counts", spl: "index=devices | stats count" };
   const id = load().createAskAiDraftId(new Date("2026-11-24T15:30:42Z"));
-  const catalogue = [{
-    id, ownerApp: "splunk-cisco-dashboards", searchName: draft.title, search: `search ${draft.spl}`,
-  }];
+  const catalogue = [savedRecord(id, draft)];
   const { saveDraftToSearchbase } = load({ catalogue, fetch: async (url, options) => {
     calls.push({ url, options });
     return { ok: url.endsWith("search/v2/parser"), status: 400 };
@@ -324,7 +330,7 @@ test("saving a reviewed draft parses it without execution and recovers an existi
   assert.deepEqual(writes, [draft.spl]);
   assert.equal(calls.length, 2);
   assert.equal(calls[0].options.body.get("parse_only"), "true");
-  assert.match(calls[1].url, /configs\/conf-searchbase/);
+  assert.match(calls[1].url, /^\/splunk-cisco-dashboards\/configs\/conf-searchbase/);
   const saved = calls[1].options.body;
   assert.equal(saved.get("name"), id);
   assert.equal(saved.get("search_name"), draft.title);
@@ -332,6 +338,8 @@ test("saving a reviewed draft parses it without execution and recovers an existi
   assert.equal(saved.get("search_author"), "codex");
   assert.equal(saved.get("updated_author"), "codex");
   assert.equal(saved.get("search_origin"), "custom");
+  assert.equal(saved.get("dispatch_context"), "splunk-cisco-dashboards");
+  assert.equal(saved.get("dispatch_context_force"), "1");
   assert.equal(saved.get("category"), "Compliance and Auditing");
   assert.equal(saved.get("sub_category"), "Search");
   assert.equal(saved.get("tags"), "Ask AI, AI Defense");
@@ -371,7 +379,7 @@ test("Toolkit error result rows and partial structured drafts are not displayed 
 
 test("draft saves use complete defaults without a reference and require a signed-in author", async () => {
   const draft = { title: "Device counts", spl: "index=devices | stats count" };
-  const catalogue = [{ id: "ask_ai_test", ownerApp: "splunk-cisco-dashboards", searchName: draft.title, search: `search ${draft.spl}` }];
+  const catalogue = [savedRecord("ask_ai_test", draft)];
   let saved;
   const fetch = async (url, options) => {
     if (url.includes("conf-searchbase")) saved = options.body;
@@ -383,6 +391,11 @@ test("draft saves use complete defaults without a reference and require a signed
   assert.equal(saved.get("tags"), "Ask AI");
   assert.equal(saved.get("description"), "<p>Device counts</p>");
 
+  // A successful POST alone cannot confirm discoverability in the default app filter.
+  catalogue[0].catalogueApp = "searchbase";
+  await assert.rejects(load({ catalogue, fetch }).saveDraftToSearchbase(draft, "ask_ai_test",
+    { description: "" }, new AbortController().signal), /could not confirm/);
+
   await assert.rejects(load({ username: "", fetch: async () => assert.fail("No save without an author") })
     .saveDraftToSearchbase(draft, "ask_ai_test", { description: "" }, new AbortController().signal), /signed-in author/);
 });
@@ -390,7 +403,7 @@ test("draft saves use complete defaults without a reference and require a signed
 test("manual review parses the displayed macro draft before writing and never dispatches it", async () => {
   const draft = { title: "Reviewed macro", spl: "index=example `custom_filter` | stats count" };
   const id = "ask_ai_review_test";
-  const catalogue = [{ id, ownerApp: "splunk-cisco-dashboards", searchName: draft.title, search: `search ${draft.spl}` }];
+  const catalogue = [savedRecord(id, draft)];
   const calls = [];
   const api = load({ catalogue, fetch: async (url, options) => {
     calls.push({ url, body: options.body });

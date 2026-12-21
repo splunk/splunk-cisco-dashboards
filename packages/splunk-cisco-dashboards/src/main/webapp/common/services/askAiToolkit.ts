@@ -1221,6 +1221,9 @@ export async function saveDraftToSearchbase(
         sub_category: metadata.subCategory?.trim() || 'Search',
         tags: tags.join(', '),
         search_origin: 'custom',
+        // The picker filters by dispatch_context, which can default to Searchbase even for app-owned stanzas.
+        dispatch_context: INSIGHTS_APP_ID,
+        dispatch_context_force: '1',
         // Searchbase uses the digest of the title and exact SPL it stores.
         quid: md5(draft.title + search).toString().toUpperCase(),
         default_viz: 'splunk.table',
@@ -1236,7 +1239,8 @@ export async function saveDraftToSearchbase(
     clearSearchbaseCache();
     const catalogue = await getSearchbaseCatalogue({ allApps: true });
     const saved = catalogue.find((record) => record.id === id && record.ownerApp === INSIGHTS_APP_ID);
-    if (saved?.search === search && saved.searchName === draft.title) {
+    if (saved?.search === search && saved.searchName === draft.title &&
+        saved.catalogueApp === INSIGHTS_APP_ID && saved.dispatchContext === INSIGHTS_APP_ID) {
         return saved;
     }
     throw new Error('Searchbase could not confirm the saved search. Retry to check the same record.');
