@@ -146,7 +146,7 @@ const QUESTION_STORAGE_KEY = 'scd:ask-ai:question';
 const SEARCHBASE_LISTING_URL = 'https://splunkbase.splunk.com/app/7188';
 const RESULT_BATCH_SIZE = 5;
 const FIND_SEARCHES_DELAY_MS = 350;
-const CHAT_TURN_LIMIT = 12;
+const CHAT_TURN_LIMIT = 24;
 
 function readQuestion(): string {
     if (!getCurrentSplunkUsername()) {
@@ -428,6 +428,7 @@ export default function AskAi({
     const detail = toolkit ? [currentModel?.provider || 'AI Toolkit', connection, currentModel?.model, currentModel?.effort].filter(Boolean).join(' · ')
         : `Standalone AI · ${settings?.standaloneId}`;
     const needsChoice = toolkit && !approvedNames.includes(connection);
+    const [clues, setClues] = useState('');
     const [conversation, setConversation] = useState<ChatTurn[]>([]);
     const currentTurn = conversation[conversation.length - 1];
     const modelFailed = currentTurn?.modelFailed;
@@ -458,7 +459,7 @@ export default function AskAi({
     const canAskAi = Boolean(settings?.enabled && settings.canUseModel && (!toolkit || approvedNames.length));
     const settingsEnabled = useRef(false);
     const hasChat = useRef(false);
-    useEffect(() => { hasChat.current = conversation.length > 0; }, [conversation]);
+    useEffect(() => { hasChat.current = Boolean(clues || conversation.length); }, [clues, conversation]);
     useEffect(() => { settingsEnabled.current = canAskAi; onReady?.(canAskAi); }, [canAskAi, onReady]);
     const launcherLabel = canAskAi ? 'Ask AI' : 'Find searches';
 
@@ -528,6 +529,7 @@ export default function AskAi({
             cancelFinderTimer();
             setPhase(null);
             setConversation([]);
+            setClues('');
             setSelection('');
             setQuestion('');
             setFocusTile(undefined);
@@ -622,7 +624,7 @@ export default function AskAi({
                                 setPreview(text);
                                 setPhase('receiving');
                             }
-                        },
+                        }, clues || undefined,
                     );
                     if (pending.current === request) {
                         setConversation(turns => turns.map(turn => turn.id === turnId ? { ...turn, answer: response } : turn));
@@ -653,7 +655,7 @@ export default function AskAi({
                 : [];
             if (pending.current === request) {
                 const scope = modelMode && !panel && explanationSpl === undefined && askAiIntent(submitted) === 'draft'
-                    ? investigationScope(submitted, currentTurn?.investigation?.scope) : undefined;
+                    ? investigationScope(submitted, currentTurn?.investigation?.scope, clues) : undefined;
                 const ranked = rankSearchbaseMatches(catalogue, submitted);
                 const assistantMatches = modelMode ? rankAssistantSearchMatches(catalogue, scope?.topic ?? submitted) : undefined;
                 const records = ranked.length ? ranked : assistantMatches?.matches ?? ranked;
@@ -691,7 +693,7 @@ export default function AskAi({
                         const initial = investigation?.problem ? { explanation: investigation.problem } : await askModel(
                             submitted, examples, modelMode, conversation.map(conversationTurn),
                             AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
-                            explanationSpl, { workspace: context, range: scopedRange, panel, eventBase,
+                            explanationSpl, { workspace: context, clues: clues || undefined, range: scopedRange, panel, eventBase,
                                 draftQuestion: Boolean(explainDraft && relatedDraftId),
                                 activeDraftSpl: explanationSpl === undefined ? priorSpl : undefined,
                                 evidence: investigation && {
@@ -914,6 +916,7 @@ export default function AskAi({
         nextResultToFocus.current = null;
         setQuestion('');
         setConversation([]);
+        setClues('');
         setShowCatalogMatches(false);
         setResult(null);
         setFeedback(null);
@@ -1265,7 +1268,7 @@ export default function AskAi({
     const busy = loading || adding || draftBusy;
     // Closing the dock leaves an active conversation in memory. Notify the
     // workspace without sharing or persisting any prompts or search text.
-    const sessionActive = conversation.length > 0 || (canAskAi && (busy || Boolean(question.trim())));
+    const sessionActive = conversation.length > 0 || (canAskAi && (busy || Boolean(clues || question.trim())));
     useEffect(() => { onSessionChange?.(sessionActive); }, [onSessionChange, sessionActive]);
     const selectPanel = (tile?: ChatTurn['panel']) => {
         setFocusTile(tile);
@@ -1297,6 +1300,7 @@ export default function AskAi({
                             setFeedback({ error: true, text: 'This tile is no longer visible.' });
                         }
                     })}
+                    clues={clues} updateClues={setClues}
                     settings={settings} choices={modelChoices} connection={connection} needsChoice={needsChoice}
                     reset={next => {
                         if (busy || (next && !approvedNames.includes(next))) {return;}

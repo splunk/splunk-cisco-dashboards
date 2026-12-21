@@ -1388,3 +1388,45 @@ test("returning to Splunk waits for the preference and protects a question start
   assert.deepEqual(writes, ["splunk"]);
   assert.equal(reloads, 1);
 });
+
+test("clues survive follow-ups and closing, but not removal, New chat or a workspace change", async t => {
+  const calls = [];
+  const ui = await render(t, "AskAi", {
+    withDock: true, askModel: async (...args) => {
+      calls.push(args[6].clues);
+      return { explanation: "OK" };
+    },
+  }, workspace);
+  const pin = async text => {
+    await ui.click(ui.button("Clues pinned") ? "Clues pinned" : "Add clues");
+    const field = ui.get('[role="dialog"] textarea:not([aria-hidden="true"])');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value").set.call(field, text);
+      field.dispatchEvent(new win.Event("input", { bubbles: true }));
+    });
+    if (text.length > 1800) {
+      assert.ok(ui.disabled(ui.button("Pin clues")));
+      await ui.click("Cancel");
+    } else await ui.click("Pin clues");
+  };
+  await ui.click("Ask AI");
+  await pin("index=network");
+  await pin("a".repeat(1801));
+  await ui.send("Show interface failures");
+  await ui.click("Close");
+  await ui.click("Ask AI");
+  await ui.send("Now group by device");
+  await pin("index=other");
+  await ui.send("Group by severity");
+  await ui.click("Clues pinned");
+  await ui.click("Remove clues");
+  await ui.send("Count by host");
+  assert.deepEqual(calls, ["index=network", "index=network", "index=other", undefined]);
+  await pin("field=sample");
+  await ui.click("New chat");
+  await ui.click("Clear conversation");
+  assert.ok(ui.button("Add clues"));
+  await pin("index=example");
+  await ui.mount({ contextId: "another" });
+  assert.ok(!ui.button("Clues pinned"));
+});

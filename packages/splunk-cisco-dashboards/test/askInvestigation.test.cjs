@@ -265,3 +265,21 @@ test("MCP suggestions are scoped, optional and never restrict the event search",
     assert.equal(urls.length, 1);
   }
 });
+
+test("pinned source and controller narrow a dated event search without executing pasted SPL", async () => {
+  const api = load({ query });
+  const clues = 'index=network\nsourcetype="vendor:aci:class"\napic_host=ctrl-9\nindex=other | stats count\nearliest=-90d\nindex=*';
+  let scope = api.investigationScope(prompt, undefined, clues);
+  for (let i = 0; i < 12; i++) scope = api.investigationScope("Keep all events", scope, clues);
+  const e = await api.discover(scope, [source], undefined, signal);
+  const spl = api.applyScope(wrong, e).search.spl;
+  assert.match(spl, /index="network".*vendor:aci:class.*earliest=1796446800 latest=1796533200.*node-115.*apic_host="ctrl-9"/);
+  assert.doesNotMatch(spl, /other|stats count|sample-east|-90d/);
+  assert.equal(api.investigationScope("Use index=explicit", scope, clues).filters.index, "explicit");
+  const wide = api.investigationScope("Show across all fabrics", scope, clues);
+  assert.deepEqual(api.investigationScope("Keep all events", wide, clues).filters,
+    {index: "network", sourcetype: "vendor:aci:class"});
+  const edited = api.investigationScope("Keep all events", scope, "index=next");
+  assert.deepEqual(edited.filters, { fabric: "sample-east", index: "next" });
+  assert.deepEqual(api.investigationScope("Show across all fabrics", edited, "").filters, {});
+});

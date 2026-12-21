@@ -183,7 +183,7 @@ export function ScopeDialog({ close, context, panel, range, scope, connection, p
             <dt>Time range</dt><dd>{range}</dd>
             <dt>Connection</dt><dd>{connection}</dd>
         </Scope>
-        <p>{provider} receives your question, recent replies, time range, workspace, section and tile names,
+        <p>{provider} receives your question, pinned clues, recent replies, time range, workspace, section and tile names,
             and the selected tile’s SPL. Searches may include definitions and index, sourcetype and field names.</p>
         <p>Content can leave your environment through the configured connection. <strong>Event results stay in Splunk.</strong></p>
         <Action style={{ justifySelf: 'end' }} appearance="primary" data-tone="primary" label="Done" onClick={close} />

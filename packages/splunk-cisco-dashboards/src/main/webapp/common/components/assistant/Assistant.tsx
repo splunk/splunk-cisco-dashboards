@@ -8,6 +8,8 @@ import Clock from '@splunk/react-icons/Clock';
 import LayersTriple from '@splunk/react-icons/LayersTriple';
 import TerminalConsole from '@splunk/react-icons/TerminalConsole';
 import Button from '@splunk/react-ui/Button';
+import ControlGroup from '@splunk/react-ui/ControlGroup';
+import TextArea from '@splunk/react-ui/TextArea';
 import Message from '@splunk/react-ui/Message';
 import ScreenReaderContent from '@splunk/react-ui/ScreenReaderContent';
 import WaitSpinner from '@splunk/react-ui/WaitSpinner';
@@ -105,7 +107,24 @@ const Suggestion = styled(CardAction)`
     &&:hover { border-color: currentColor; }
 `;
 
-type Overlay = { kind: 'models' | 'scope' | 'compare' | 'setup' | 'connections' | 'matches' }
+function ChatClues({ value, save, close }: { value: string; save: (text: string) => void; close: () => void }) {
+    const [text, setText] = useState(value);
+    const tooLong = text.length > 1800;
+    return <Dialog title="Chat clues" width={500} close={close}>
+        <p>Keep field names, source details or sample SPL handy for follow-ups. For event searches, put each filter on its own line, such as <code>index=network</code>.</p>
+        <ControlGroup label="Clues for this chat" error={tooLong} help={tooLong ? 'Shorten your clues to 1,800 characters.' : `${text.length} / 1,800 characters`}>
+            <TextArea error={tooLong} rowsMin={4} rowsMax={9} value={text} onChange={(_, data) => setText(data.value)} />
+        </ControlGroup>
+        <p>These clues go to the selected model with your next questions. Leave out secrets and raw events. New chat clears them.</p>
+        <Row style={{ justifyContent: 'end' }}>
+            {value && <Button appearance="subtle" label="Remove clues" onClick={() => save('')} />}
+            <Button label="Cancel" onClick={close} />
+            <Action appearance="primary" data-tone="primary" label="Pin clues" disabled={tooLong || !text.trim()} onClick={() => save(text.trim())} />
+        </Row>
+    </Dialog>;
+}
+
+type Overlay = { kind: 'clues' | 'models' | 'scope' | 'compare' | 'setup' | 'connections' | 'matches' }
     | { kind: 'new'; next?: string }
     | { kind: 'save' | 'edit' | 'view'; turn: ChatTurn };
 
@@ -124,6 +143,8 @@ interface Props {
     connection: string;
     choices: ToolkitConnection[];
     needsChoice: boolean;
+    clues: string;
+    updateClues: (text: string) => void;
     reset: (next?: string) => void;
     refresh: (changed: boolean, writing?: Promise<void>) => void;
     form: React.ReactNode;
@@ -143,7 +164,7 @@ interface Props {
 
 export default function Assistant({
     layout, headingRef, focusComposer, close, context, panel, range, choose, reveal, tiles, settings, connection, choices, needsChoice,
-    reset, refresh, form, send, ask, typing, turns, loading, activity, preview, feedback, failure, catalog, matches, actions,
+    clues, updateClues, reset, refresh, form, send, ask, typing, turns, loading, activity, preview, feedback, failure, catalog, matches, actions,
 }: Props) {
     const [overlay, setDialog] = useState<Overlay>();
     const origin = useRef<HTMLElement | null>(null);
@@ -247,7 +268,7 @@ export default function Assistant({
     };
     return <Frame className="scd-ask-ai" data-ai-compact={layout.width < 400} data-ai-small={layout.width < 316}>
         <Header headingRef={headingRef} layout={{ ...layout, setExpanded: adjustLayout }} close={close} busy={actions.busy} loading={loading}
-            newChat={() => { if (turn || typing) {setOverlay({ kind: 'new' });} else {clear();} }}
+            newChat={() => { if (turn || typing || clues) {setOverlay({ kind: 'new' });} else {clear();} }}
             configure={settings.writable ? () => setOverlay({ kind: 'setup' }) : undefined}
             tiles={tiles} panel={panel} context={context} range={range} choose={choose} />
         <Body ref={body} data-wide={Boolean(wide)}>
@@ -302,7 +323,9 @@ export default function Assistant({
             </>}
             {feedback}
         </Body>
-        <Composer form={form} send={send} provider={provider} model={selected} name={name} busy={actions.busy}
+        <Composer clueAction={<TextAction disabled={actions.busy} onClick={() => setOverlay({ kind: 'clues' })}>
+            {clues ? 'Clues pinned' : 'Add clues'}
+        </TextAction>} form={form} send={send} provider={provider} model={selected} name={name} busy={actions.busy}
             needsChoice={needsChoice} failed={Boolean(turn?.modelFailed)} chooseModel={() => setOverlay({ kind: 'models' })}
             showScope={() => setOverlay({ kind: 'scope' })}>
             {!loading && notice}
@@ -319,12 +342,13 @@ export default function Assistant({
                 onClick={() => ask('Explain this tile and its output fields.')} />}
             {needsChoice && <Message type="warning">Choose an available model before sending.</Message>}
         </Composer>
+        {overlay?.kind === 'clues' && <ChatClues value={clues} close={hide} save={text => {updateClues(text); hide();}} />}
         {overlay?.kind === 'scope' && <ScopeDialog close={hide} context={context} panel={panel} range={range} scope={scope}
             connection={name} provider={provider} />}
         {overlay?.kind === 'models' && <ConnectionDialog close={hide} settings={settings} choices={choices} connection={name}
             manage={() => setOverlay({ kind: 'connections' })} select={next => {
                 if (next === connection || actions.busy) {return;}
-                if (turn) {setOverlay({ kind: 'new', next });}
+                if (turn || clues) {setOverlay({ kind: 'new', next });}
                 else {clear(next);}
             }} />}
         {(overlay?.kind === 'setup' || overlay?.kind === 'connections') && settings.writable &&
@@ -333,8 +357,8 @@ export default function Assistant({
                 refresh(changed, writing);
             } }} />}
         {overlay?.kind === 'new' && <Dialog close={hide} title="New chat" width={440}>
-            <p>{overlay.next ? `Start a new chat with ${overlay.next}? This clears earlier messages and drafts. They won’t be sent to the new connection.`
-                : 'Clear your questions, replies and unsaved drafts? Saved searches will remain in Searchbase.'}</p>
+            <p>{overlay.next ? `Start a new chat with ${overlay.next}? This clears earlier messages, pinned clues and drafts. They won’t be sent to the new connection.`
+                : 'Clear your questions, replies, pinned clues and unsaved drafts? Saved searches will remain in Searchbase.'}</p>
             <Row style={{ justifyContent: 'end' }}>
                 <Button label="Cancel" onClick={hide} />
                 <Action appearance="primary" data-tone="primary" label={overlay.next ? 'Switch and start new chat' : 'Clear conversation'}

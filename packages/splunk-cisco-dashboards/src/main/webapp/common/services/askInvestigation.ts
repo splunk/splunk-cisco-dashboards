@@ -8,6 +8,10 @@ import type { SearchbaseRecord } from './searchbaseCatalogue';
 type Range = { earliest: string; latest: string };
 type Filters = Record<string, string>;
 interface Scope {
+    // Preserve the original conversation scope separately so editing or removing
+    // a pinned filter cannot leave it behind on subsequent turns.
+    unpinned?: Scope;
+    excluded?: string[];
     topic: string;
     explicit: string[];
     problem?: string;
@@ -47,7 +51,32 @@ function calendarDay(text: string) {
     return named && month !== null && month >= 0 ? `${named[3]}-${two(month + 1)}-${two(+named[2])}` : undefined;
 }
 
-export function investigationScope(text: string, previous?: Scope): Scope | undefined {
+export function investigationScope(text: string, previous?: Scope, clues = ''): Scope | undefined {
+    const base = messageScope(text, previous?.unpinned ?? previous);
+    if (!base || !clues) {return base;}
+    const filters = { ...base.filters };
+    const explicit = new Set(base.explicit);
+    // Only isolated literal assignments are filters. Never run pasted SPL or
+    // interpolate operators, wildcards, time modifiers or free-form notes.
+    for (const line of clues.split(/\r?\n/)) {
+        const match = line.trim().match(/^([a-zA-Z][\w.]{0,48})\s*=\s*(?:"([\w:.-]{1,80})"|([\w:.-]{1,80}))$/);
+        if (!match) {continue;}
+        const key = /^(?:index|sourcetype)$/i.test(match[1]) ? match[1].toLowerCase() : match[1];
+        const value = match[2] ?? match[3];
+        if (/^(?:earliest|latest|starttime|endtime|constructor|prototype)$/i.test(key) ||
+            key in filters || (['index', 'sourcetype'].includes(key) && !identifier.test(value))) {continue;}
+        if (base.excluded?.includes(key) || (base.excluded?.includes('fabric') &&
+            /^(?:apic_host|controller_host|controllerHost)$/.test(key))) {continue;}
+        filters[key] = value;
+        explicit.add(key);
+    }
+    if (!explicit.has('fabric') && (filters.apic_host || filters.controller_host || filters.controllerHost)) {
+        delete filters.fabric;
+    }
+    return { ...base, filters, explicit: [...explicit], unpinned: base };
+}
+
+function messageScope(text: string, previous?: Scope): Scope | undefined {
     // A new, explicitly named source starts its own investigation. A user
     // can still supply a missing source with “use index=…” on a follow-up.
     const newSource = /\b(?:index|sourcetype)\s*=/i.test(text) && !/^(?:use |keep |same |instead )/i.test(text);
@@ -55,6 +84,7 @@ export function investigationScope(text: string, previous?: Scope): Scope | unde
         ? previous : undefined;
     const filters: Filters = { ...prior?.filters };
     const explicit = new Set(prior?.explicit);
+    const excluded = new Set(prior?.excluded);
     let problem: string | undefined;
     if ((text.match(/\b(?:20\d\d-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}\/20\d\d|[a-z]+ \d{1,2},? 20\d\d)\b/gi)?.length ?? 0) > 1) {
         problem = 'Please choose a single calendar day or set a date range in the workspace and ask again.';
@@ -64,15 +94,18 @@ export function investigationScope(text: string, previous?: Scope): Scope | unde
             const name = /^(?:sourcetype|index)$/i.test(key) ? key.toLowerCase() : key;
             filters[name] = value.replace(/\.$/, '');
             explicit.add(name);
+            excluded.delete(name);
         }
     }
     for (const [, name, value] of text.matchAll(/\b(fabric|site|host|region|tenant|cluster|namespace|environment|controller)\s+["']?([a-z\d][\w.-]{1,63})/gi)) {
         if (!/^(?:on|in|with|name|is|and|or|the|by|of|from|instead|for|to|events?|logs?|status|health|errors?)$/i.test(value)) {
+            excluded.delete(name.toLowerCase());
             explicit.delete(name.toLowerCase());
             filters[name.toLowerCase()] = value.replace(/\.$/, '');
         }
     }
     for (const [, key] of text.matchAll(/\bacross all (fabric|site|host|region|tenant|cluster|namespace|environment|controller)s\b/gi)) {
+        excluded.add(key.toLowerCase());
         delete filters[key.toLowerCase()];
         explicit.delete(key.toLowerCase());
     }
@@ -90,7 +123,7 @@ export function investigationScope(text: string, previous?: Scope): Scope | unde
         /\b(?:index|sourcetype)\s*=\s*"?[\w:.-]*\*/i.test(text)) {
         problem = 'Please specify a single concrete index or sourcetype for this investigation.';
     }
-    return { day, relative: relative ?? (day || /workspace time/i.test(text) ? undefined : prior?.relative), entity, filters, events, topic: prior?.topic ?? text, explicit: [...explicit], problem };
+    return { ...(excluded.size ? { excluded: [...excluded] } : {}), day, relative: relative ?? (day || /workspace time/i.test(text) ? undefined : prior?.relative), entity, filters, events, topic: prior?.topic ?? text, explicit: [...explicit], problem };
 }
 
 // Only definitions visible to the session. Never execute a dashboard query,

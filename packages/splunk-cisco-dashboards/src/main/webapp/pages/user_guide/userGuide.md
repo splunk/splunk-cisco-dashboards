@@ -37,6 +37,7 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
+- In **Ask AI (Preview)**, select **Add clues** to keep source names, fields and sample SPL available across follow-ups in the same chat.
 - Find new searches saved from **Ask AI (Preview)** in a workspace section’s **Add search** picker without changing the default app filter.
 - Explore each of the five secure networking pillars in a **Command Center**. Choose **Drill down** to investigate a related search or **Details** to inspect the panel results. Both use the selected time range.
 - Compare Catalyst session hours and traffic in **Client usage**. Review device connectivity in **Fleet health**, security data coverage and enforcement in **Investigations**, and ThousandEyes results in **Service health**.
@@ -851,6 +852,10 @@ Select the model name in the message box to open **Model and reasoning**. Choose
 Select **What AI can see** below the message box to review the scope. Ask AI can send your question, recent conversation, workspace name, selected time range, tile and section names, the selected tile’s SPL, relevant Searchbase definitions, and selected index, sourcetype and field names to the selected model. It does not attach event results. Check your question and SPL for sensitive values. If the model is unavailable, you can still use matching Searchbase searches. Ask AI will not send your request to the other provider.
 
 Enter a question and press Enter to send it. Use Shift+Enter for a new line. Start with **What does this workspace show?** or ask which tiles cover a topic. Workspace summaries use up to 80 eligible tile names and their sections. They cannot tell you the latest values or whether a metric is healthy. Even when the time range ends at **Now**, check the latest event timestamp to see how recent the data is.
+
+Select **Add clues** beside Send. Enter relevant fields, source details or sample SPL, then choose **Pin clues**. For an event investigation, put a simple filter such as `index=network` or `sourcetype=network:events` on its own line. Each such line narrows the search. Keep example SPL on a separate line with its commands. Ask AI does not run pasted SPL. Check the draft before running it.
+
+Select **Clues pinned** to edit or remove clues. The configured model receives pinned clues with questions, so omit credentials and raw events. The chat keeps up to 24 exchanges and can use up to 10 recent answers as space allows. Clues stay pinned even as older messages drop out. Removing clues does not erase earlier messages or drafts. Start a **New chat** for a clean slate. Switching workspace or connection, or reloading the page, also clears clues.
 
 Select a tile under **On this workspace** to focus it on the dashboard and use it for follow-up questions. A reference becomes unavailable if its tile is no longer visible.
 

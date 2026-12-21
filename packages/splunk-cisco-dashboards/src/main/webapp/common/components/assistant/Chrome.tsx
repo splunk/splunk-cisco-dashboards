@@ -238,7 +238,8 @@ export const SendButton = styled(Button)`
     &&[aria-disabled="true"], &&:disabled { opacity: 0.7; }
 `;
 
-export function Composer({ form, send, provider, model, name, busy, needsChoice, failed, chooseModel, showScope, children }: {
+export function Composer({ clueAction, form, send, provider, model, name, busy, needsChoice, failed, chooseModel, showScope, children }: {
+    clueAction: React.ReactNode;
     form: React.ReactNode;
     send: React.ReactNode;
     provider: string;
@@ -264,7 +265,7 @@ export function Composer({ form, send, provider, model, name, busy, needsChoice,
                     <Ellipsis><b>{selected}</b>{effort}</Ellipsis>
                     <ChevronDown width={13} height={13} />
                 </Model>
-                {send}
+                <Row style={{ flexWrap: 'nowrap', flexShrink: 0 }}>{clueAction}{send}</Row>
             </Row>
         </Input>
         <Connection data-unavailable={needsChoice || failed}>

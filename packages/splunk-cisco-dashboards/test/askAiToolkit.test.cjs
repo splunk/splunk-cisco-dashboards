@@ -170,8 +170,8 @@ test("long conversations keep the latest clarification and draft within the prom
   const sent = requestData(prompt);
   assert.ok(prompt.length <= 14000);
   assert.ok(sent.examples.length > 0 && sent.examples.length < examples.length);
-  assert.equal(sent.conversation.length, 3);
-  assert.deepEqual(sent.conversation[2], { question: "Which time bucket?", answer: "By day." });
+  assert.equal(sent.conversation.length, 4);
+  assert.deepEqual(sent.conversation[3], { question: "Which time bucket?", answer: "By day." });
   assert.equal(sent.lastDraft, "index=devices | stats count");
 });
 
@@ -1019,7 +1019,7 @@ test("overview prompts contain labels and bounded follow-up context only, and bi
   assert.match(prompt, /never describe data as live or real-time/i);
   assert.equal(payload.earliest, "-2h");
   assert.equal(payload.latest, "now");
-  assert.deepEqual(payload.previous.map(item => item.question), ["Earlier 1", "Earlier 2", "Earlier 3"]);
+  assert.deepEqual(payload.previous.map(item => item.question), ["Earlier 0", "Earlier 1", "Earlier 2", "Earlier 3"]);
   assert.deepEqual(payload.tiles, [{ number: 1, title: "Packet loss", section: "WAN" }, { number: 2, title: "Failed logins", section: "Users" }]);
   assert.doesNotMatch(prompt, /local-|private|real result|untrusted\.invalid|unrelated/);
   assert.equal(reply.explanation, "Check Failed logins, then Packet loss.");
@@ -1264,4 +1264,27 @@ test("only transient Toolkit discovery failures allow another lookup on open", a
     assert.equal(current.connection, "fast");
     assert.deepEqual(current.available, cause === "empty" ? [] : undefined);
   }
+});
+
+test("pinned clues survive history eviction, prompt budgeting and event field selection", async () => {
+  const prompts = [];
+  const api = load({ oneShot: async ({search}) => {
+    prompts.push(promptFrom(search));
+    return {results: [{ai_result_1: '{"explanation":"OK","fields":["severity"]}'}]};
+  } });
+  const history = Array.from({length: 22}, (_, i) => ({ question: "Turn " + i, answer: {explanation: "OK"} }));
+  const clues = 'index=network\nExample: index=network | stats count by site';
+  const context = {workspace: "Campus", clues};
+  await api.askModel("Group by site", [], "approved", history, signal(), undefined, context);
+  const data = requestData(prompts[0]);
+  assert.equal(data.context.clues, clues);
+  assert.deepEqual(data.conversation.map(t => t.question), history.slice(-10).map(t => t.question));
+  await api.askModel("Investigate", [], "approved", history, signal(), undefined, {
+    ...context, eventBase: "index=network", evidence: {fields: ["severity"]},
+  });
+  assert.equal(requestData(prompts[1]).clues, clues);
+  await api.askModel("Change the grouping", [], "approved", history.map(t => ({...t, question: '"'.repeat(500),
+    answer: {explanation: '"'.repeat(600)}})), signal(), undefined, context);
+  assert.ok(prompts[2].length <= 14000);
+  assert.equal(requestData(prompts[2]).context.clues, clues);
 });
