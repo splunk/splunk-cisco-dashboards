@@ -5116,6 +5116,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
             contextId={insightsWorkspace.id}
             dock={assistantDock}
             onReady={setAssistantReady}
+            onSearchSaved={() => setSearchbaseRefreshToken((n) => n + 1)}
             onSessionChange={setAssistantActive}
             tileRequest={tileRequest}
             onReveal={revealAssistantTile}
@@ -6692,9 +6693,20 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
     sectionRecords.length > 0 ? sectionRecords : profileRecords;
   const browsingEntireCatalogue =
     showEntireCatalogue || suggestedRecords.length === 0;
-  const browseRecords = browsingEntireCatalogue
-    ? addableRecords
-    : suggestedRecords;
+  // Custom drafts default to tables and may have no section mapping. Include
+  // them during a text search without changing the initial suggestions.
+  const searching = query.trim().length > 0;
+  const isCustomCandidate = useCallback(
+    (record: SearchbaseRecord) =>
+      searching && record.ownerApp === currentAppOwner && record.searchOrigin === "custom",
+    [currentAppOwner, searching],
+  );
+  const browseRecords = useMemo(() => {
+    if (browsingEntireCatalogue) {return addableRecords;}
+    if (!searching) {return suggestedRecords;}
+    const suggested = new Set(suggestedRecords);
+    return addableRecords.filter((record) => suggested.has(record) || isCustomCandidate(record));
+  }, [addableRecords, browsingEntireCatalogue, isCustomCandidate, searching, suggestedRecords]);
   const showScopeToggle =
     suggestedRecords.length > 0 &&
     addableRecords.length > suggestedRecords.length;
@@ -6745,7 +6757,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
         record,
         drilldownSearchNames,
         includeDrilldownSearches,
-        includeTableSearches,
+        includeTableSearches || isCustomCandidate(record),
       );
     });
   }, [
@@ -6754,6 +6766,7 @@ const OverviewAddTilePanel: React.FC<OverviewAddTilePanelProps> = ({
     includeDrilldownSearches,
     includeHiddenSearches,
     includeTableSearches,
+    isCustomCandidate,
     isHiddenSearchbaseRecord,
   ]);
 

@@ -96,6 +96,7 @@ export interface SearchbaseRecord {
     searchHidden?: boolean;
     /** True for runtime-only entries excluded from workspace discovery. */
     searchInternal?: boolean;
+    searchOrigin?: string;
     /** HTML description (carries inline tags from the conf). */
     description: string;
     /**
@@ -148,6 +149,7 @@ interface SearchbaseEntry {
     acl?: { app?: string };
     content?: {
         search_name?: string;
+        search_origin?: string;
         category?: string;
         sub_category?: string;
         tags?: string;
@@ -503,6 +505,7 @@ const fetchSearchbase = async (
             ...appContexts,
             searchHidden: isTruthyConfValue(content.search_hidden),
             searchInternal: isTruthyConfValue(content.search_internal),
+            searchOrigin: sanitizeConfText(content.search_origin, 64),
             description: typeof content.description === 'string' ? content.description : '',
             explanation: typeof content.explanation === 'string' ? content.explanation : '',
             solution: typeof content.solution === 'string' ? content.solution : '',

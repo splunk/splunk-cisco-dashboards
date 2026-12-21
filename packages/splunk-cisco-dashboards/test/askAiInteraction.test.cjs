@@ -1122,6 +1122,7 @@ test("five questions keep four numbered drafts, the exact pinned SPL, history, c
 
 test("review, cancel, retry and confirm a custom draft without creating a second stanza or changing the search target", async t => {
   let allocated = 0;
+  let refreshes = 0;
   const attempts = [];
   const ui = await render(t, "AskAi", {
     withDock: true, createAskAiDraftId: () => "draft-" + ++allocated,
@@ -1132,7 +1133,7 @@ test("review, cancel, retry and confirm a custom draft without creating a second
       if (attempts.length === 1) throw new Error("Confirmation pending.");
       return { ownerApp: "test", searchName: draft.title, search: draft.spl, id, tags: [], ...details };
     },
-  }, workspace);
+  }, { ...workspace, onSearchSaved: () => refreshes++ });
   await ui.click("Ask AI");
   await ui.send("Show ISE attempts");
   await ui.click("Add to Searchbase");
@@ -1147,6 +1148,7 @@ test("review, cancel, retry and confirm a custom draft without creating a second
     name.dispatchEvent(new win.Event("input", { bubbles: true }));
   });
   await ui.click("Save to Searchbase");
+  assert.equal(refreshes, 0);
   assert.equal(attempts[0].draft.title, "New name");
   assert.equal(attempts[0].details.description, "Test description.");
   assert.equal(attempts[0].details.manuallyReviewed, true);
@@ -1154,6 +1156,7 @@ test("review, cancel, retry and confirm a custom draft without creating a second
   assert.ok(ui.disabled(name));
   assert.equal(ui.get('[role="dialog"]').querySelector('textarea[aria-label="Search SPL"]'), null);
   await ui.click("Save to Searchbase");
+  assert.equal(refreshes, 1);
   assert.equal(allocated, 1);
   assert.deepEqual(attempts[1], attempts[0]);
   const confirmation = ui.get('[role="dialog"]');

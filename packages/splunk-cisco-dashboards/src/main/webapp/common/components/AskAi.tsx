@@ -183,6 +183,7 @@ interface AskAiProps {
     contextId?: string;
     dock?: HTMLElement | null;
     onReady?: (ready: boolean) => void;
+    onSearchSaved?: () => void;
     onSessionChange?: (active: boolean) => void;
     tileRequest?: { id: string; trigger: HTMLElement | null };
     onReveal?: (id: string) => boolean;
@@ -368,6 +369,7 @@ export default function AskAi({
     contextId = context,
     dock,
     onReady,
+    onSearchSaved,
     onSessionChange,
     tileRequest,
     onReveal,
@@ -863,6 +865,7 @@ export default function AskAi({
                     else if (!turn.draftReview?.id) {updateDraftReview(turn.id, { id: undefined });}
                 });
                 if (activeContext.current !== contextId) {return;}
+                onSearchSaved?.();
                 review = { saved };
                 setResult((current) => {
                     if (!current) {return { question: turn.question, ambiguousIds: new Set(), records: [saved], visibleCount: 1 };}
