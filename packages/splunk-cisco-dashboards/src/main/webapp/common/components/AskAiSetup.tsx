@@ -170,7 +170,7 @@ interface SetupDialog {
     close: (changed: boolean, writing?: Promise<void>) => void;
 }
 
-export default function AskAiSetup({ dialog }: { dialog?: SetupDialog } = {}) {
+export default function AskAiSetup({ dialog, guidedSetup = false }: { dialog?: SetupDialog; guidedSetup?: boolean } = {}) {
     const [tab, setTab] = useState('Setup');
     const firstStep = dialog?.startAtConnections ? 'Model' : 'Provider';
     const [step, setStep] = useState<Step | undefined>(dialog ? firstStep : undefined);
@@ -179,7 +179,7 @@ export default function AskAiSetup({ dialog }: { dialog?: SetupDialog } = {}) {
     const [model, setModel] = useState('');
     const [secretInput, setSecretInput] = useState('');
     const secure = window.location.protocol === 'https:';
-    const steps = wizardSteps.filter(item => hosted || (item !== 'Endpoint' && item !== 'Key'));
+    const steps: Step[] = guidedSetup ? ['Provider', 'Test', 'Done'] : wizardSteps.filter(item => hosted || (item !== 'Endpoint' && item !== 'Key'));
     const [consent, setConsent] = useState(false);
     const [tested, setTested] = useState(false);
     const [verified, setVerified] = useState(false);
@@ -467,8 +467,8 @@ export default function AskAiSetup({ dialog }: { dialog?: SetupDialog } = {}) {
                 })}
                 {writable && allSelected && <p>To add another model or reasoning level, create a connection in AI Toolkit, then refresh this list.</p>}
                 <div className="ask-ai-actions">
-                    <Button type="button" appearance="secondary" label="Add connection" disabled={busy || !settings.writable || !valid || allSelected}
-                        onClick={() => { clearMessages(); setNames([...names, '']); }} />
+                    {(!guidedSetup || !allSelected) && <Button type="button" appearance="secondary" label="Add connection" disabled={busy || !settings.writable || !valid || allSelected}
+                        onClick={() => { clearMessages(); setNames([...names, '']); }} />}
                     {writable && <Link appearance="standalone" to={aiToolkitUrl()} openInNewContext>Open AI Toolkit</Link>}
                     {writable && <Button label="Refresh list" appearance="subtle" type="button" disabled={busy} onClick={() => { void refreshConnections(); }} />}
                     {writable && !settings.available?.length && <Link appearance="standalone" to="https://splunkbase.splunk.com/app/2890" openInNewContext>Get AI Toolkit on Splunkbase</Link>}
@@ -588,13 +588,26 @@ export default function AskAiSetup({ dialog }: { dialog?: SetupDialog } = {}) {
     }
     const addConnection = () => {
         resetDraft();
-        if (settings.provider === 'toolkit' && settings.connection &&
+        if (!guidedSetup && settings.provider === 'toolkit' && settings.connection &&
             (!settings.available || settings.available.some(item => !saved.includes(item.name)))) {
             setNames([...saved, '']);
         }
-        move('Welcome');
+        move(guidedSetup ? 'Provider' : 'Welcome');
     };
-    const overview = <section>
+    const sectionLabel = step === 'Provider' ? 'Connection settings' : step;
+    const inlineFields = guidedSetup && step === 'Provider';
+    const overview = guidedSetup ? <section className="ai-stack">
+        <Heading level={2} variant="title2">{enabled ? 'Ask AI is enabled' : 'Ask AI is off'}</Heading>
+        {saved.map((id, index) => <p key={id}>
+            <strong>{id}</strong>{index === 0 && ' (default)'}{describes(id) !== id && ` · ${describes(id)}`}
+        </p>)}
+        <p>{enabled ? `${accessLabel}.` : 'You can still use Find searches.'} Select <strong>Continue to Configure data</strong> to keep these settings.</p>
+        <div className="ask-ai-actions">
+            {writable && <Button label={saved.length ? 'Change connection' : 'Connect Ask AI'}
+                elementRef={launch} onClick={addConnection} />}
+            <Button label="Review access" appearance="subtle" onClick={() => navigate('Access')} />
+        </div>
+    </section> : <section>
         <div className="ask-ai-actions">
             <AskAiIcon />
             <div className="ai-title">
@@ -635,17 +648,17 @@ export default function AskAiSetup({ dialog }: { dialog?: SetupDialog } = {}) {
         {!writable && <p>Only an app administrator can change these settings.</p>}
         <div role="tabpanel" id="ai-panel" aria-labelledby={`ai-tab-${tab}`} ref={panel} tabIndex={0} className="ai-stack">
             {tab === 'Setup' && !step && overview}
-            {tab === 'Setup' && step && <section ref={wizard} tabIndex={-1} aria-label={`Step ${stepIndex + 1} of ${steps.length}, ${step}`}>
+            {tab === 'Setup' && step && <section ref={wizard} tabIndex={-1} aria-label={guidedSetup ? sectionLabel : `Step ${stepIndex + 1} of ${steps.length}, ${step}`}>
                 <div className="ask-ai-actions">
                     <div className="ai-title"><Heading level={2} variant="title2">{step === 'Done' ? 'Setup complete' : 'Connect Ask AI'}</Heading></div>
-                    {step !== 'Done' && !hosted && <Button label="Skip to advanced" disabled={busy} onClick={() => navigate('Connections')} />}
-                    <Button label="Close wizard" appearance="subtle" disabled={busy} onClick={closeWizard} />
+                    {!guidedSetup && step !== 'Done' && !hosted && <Button label="Skip to advanced" disabled={busy} onClick={() => navigate('Connections')} />}
+                    <Button label={guidedSetup ? 'Return to overview' : 'Close wizard'} appearance="subtle" disabled={busy} onClick={closeWizard} />
                 </div>
-                <div className="ai-steps">
+                {!guidedSetup && <div className="ai-steps">
                     <StepBar activeStepId={stepIndex} aria-label="Connection steps">
                         {steps.map((item, index) => <StepBar.Step key={item} stepId={index}>{item}</StepBar.Step>)}
                     </StepBar>
-                </div>
+                </div>}
                 {step === 'Welcome' && <>
                     <Heading level={3} variant="title3">Welcome to Ask AI</Heading>
                     <p>Choose a provider, review who has access, and run a first test. Your current settings stay in place until you finish.</p>
@@ -661,7 +674,7 @@ export default function AskAiSetup({ dialog }: { dialog?: SetupDialog } = {}) {
                         </RadioList>
                     </ControlGroup>
                 </>}
-                {step === 'Endpoint' && <ControlGroup label="Endpoint hostname"
+                {(step === 'Endpoint' || (inlineFields && hosted)) && <ControlGroup label="Endpoint hostname"
                     help="Enter a public DNS hostname only. Ask AI uses HTTPS on port 443 and /v1/chat/completions."
                     error={host && !endpointValid ? 'Enter a hostname without a protocol, path or port.' : undefined}>
                     <Text error={Boolean(host && !endpointValid)} value={host} placeholder="api.example.com" onChange={(_, { value }) => {
@@ -669,30 +682,31 @@ export default function AskAiSetup({ dialog }: { dialog?: SetupDialog } = {}) {
                         setSecretInput('');
                     }} />
                 </ControlGroup>}
-                {step === 'Model' && (hosted ? <ControlGroup label="Default model" help="Enter the exact model ID from your provider."
+                {(step === 'Model' || inlineFields) && (hosted ? <ControlGroup label="Default model" help="Enter the exact model ID from your provider."
                     error={model && !modelValid ? 'Enter a valid model ID.' : undefined}>
                     <Text error={Boolean(model && !modelValid)} value={model} onChange={(_, { value }) => setModel(value.trim())} />
                 </ControlGroup> : connectionFields)}
-                {step === 'Key' && <ControlGroup label="Provider key"
+                {(step === 'Key' || (inlineFields && hosted)) && <ControlGroup label="Provider key"
                     error={secretInput && !keyValid ? 'Use up to 4,096 printable ASCII characters without spaces or line breaks.' : undefined}
                     help={`This key is only sent to ${host}. Finish setup stores it in Splunk credential storage. Existing keys cannot be replaced here.`}>
                     <Text error={Boolean(secretInput && !keyValid)} type="password" autoComplete="new-password" value={secretInput} placeholder="Paste provider key or token"
                         onChange={(_, { value }) => setSecretInput(value)} />
                 </ControlGroup>}
-                {step === 'Access' && access}
+                {inlineFields && toolkit && !settings.canUseToolkit && access}
+                {(step === 'Access' || (guidedSetup && step === 'Test')) && access}
                 {step === 'Test' && <>
                     <Heading level={3} variant="title3">Run a first test</Heading>
                     {selected.map(id => <p key={id}>{id}{describes(id) !== id && ` · ${describes(id)}`}</p>)}
                     {approval}
                 </>}
                 {notifications}
-                {step === 'Done' && <p>Return to the workspace and open Ask AI. Choose a model below your message.</p>}
+                {step === 'Done' && <p>{guidedSetup ? 'Ask AI is enabled. Continue to Configure data.' : 'Return to the workspace and open Ask AI. Choose a model below your message.'}</p>}
                 <div className="ask-ai-actions">
-                    {step !== 'Done' && <Button label="Back" disabled={busy || !stepIndex} onClick={() => move(steps[stepIndex - 1])} />}
+                    {step !== 'Done' && (!guidedSetup || stepIndex > 0) && <Button label="Back" disabled={busy || !stepIndex} onClick={() => move(steps[stepIndex - 1])} />}
                     {step === 'Test' && <Button appearance="primary" label={tested ? 'Finish setup' : 'Run first test'}
                         disabled={busy || !consent || !ready} onClick={() => { void update(true, !tested); }} />}
-                    {step !== 'Done' && step !== 'Test' && <Button appearance="primary" label="Continue"
-                        disabled={!canContinue} onClick={() => move(steps[stepIndex + 1])} />}
+                    {step !== 'Done' && step !== 'Test' && <Button appearance="primary" label={guidedSetup ? 'Review and test' : 'Continue'}
+                        disabled={busy || (guidedSetup ? !ready : !canContinue)} onClick={() => move(steps[stepIndex + 1])} />}
                     {step === 'Done' && <Button label="View connections" appearance="primary" onClick={() => navigate('Connections')} />}
                 </div>
             </section>}

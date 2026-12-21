@@ -1521,7 +1521,7 @@ function scdSetupRenderWelcomeStep(root) {
     [
       ...(root.scdSetupState?.configured ? [scdSetupAiShortcut()] : []),
       {
-        label: "Start setup",
+        label: "Next: Verify readiness",
         // eslint-disable-next-line no-use-before-define
         onClick: () => scdSetupTransition(root, scdSetupRenderDiscoveryStep),
       },
@@ -2275,6 +2275,7 @@ function scdSetupRenderAskAiScreen(root, direct = false) {
   const mountPanel = () => {
     if (!screen.isConnected) { return; }
     const panel = scdSetupElement("scd-ask-ai-setup", "");
+    panel.dataset.guidedSetup = String(!direct);
     panel.dataset.colorScheme = root.dataset.colorScheme;
     screen.replaceChildren(panel);
   };

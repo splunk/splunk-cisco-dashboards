@@ -933,6 +933,49 @@ test("Find searches links administrators directly to Ask AI setup when disabled"
   assert.ok(ui.get('a[href*="tool=ask-ai"]'));
 });
 
+test("step 4 shows the saved model and keeps changes optional without a nested wizard", async t => {
+  const tests = [], saves = [];
+  const ui = await render(t, "AskAiSetup", {
+    getAskAiSettings: async () => ({ ...toolkitSettings, available: toolkitSettings.available.slice(0, 1) }),
+    testAskAiConnection: async ({ connection }) => tests.push(connection),
+    saveAskAiSettings: async (...args) => saves.push(args),
+  }, { guidedSetup: true });
+  assert.match(ui.text(), /Ask AI is enabled.*fast.*Model A.*Low.*Your session has access/);
+  await ui.click("Change connection");
+  assert.doesNotMatch(ui.text(), /Welcome to Ask AI|Add connection|Close wizard/);
+  assert.match(ui.text(), /Splunk AI Toolkit.*Default AI Toolkit connection/);
+  await ui.click("Review and test");
+  assert.ok(ui.disabled(ui.button("Run first test")));
+  await ui.approve();
+  await ui.click("Run first test");
+  assert.deepEqual(tests, ["fast"]);
+  await ui.click("Back");
+  await ui.click("Review and test");
+  assert.ok(ui.disabled(ui.button("Run first test")));
+  await ui.click("Return to overview");
+  assert.deepEqual(saves, []);
+});
+
+test("step 4 connects a new model only after approval, test and explicit save", async t => {
+  const saves = [];
+  const ui = await render(t, "AskAiSetup", {
+    getAskAiSettings: async () => ({ ...toolkitSettings, enabled: false, connection: "" }),
+    testAskAiConnection: async () => {},
+    saveAskAiSettings: async (...args) => saves.push(args),
+  }, { guidedSetup: true });
+  await ui.click("Connect Ask AI");
+  assert.ok(ui.disabled(ui.button("Review and test")));
+  await ui.choose(0, "deep");
+  await ui.click("Review and test");
+  await ui.approve();
+  await ui.click("Run first test");
+  assert.deepEqual(saves, []);
+  await ui.click("Finish setup");
+  assert.deepEqual(saves, [["toolkit", "deep", true, []]]);
+  await ui.click("Return to overview");
+  assert.match(ui.text(), /Ask AI is enabled.*deep.*High/);
+});
+
 test("guided setup tests before enabling, never writes on cancel, and requires fresh approval after edits", async t => {
   const tests = [], saves = [];
   const ui = await render(t, "AskAiSetup", {

@@ -54,7 +54,7 @@ Browse the current release and recorded historical versions below. The newest re
 - Reduced intermittent shading on **One Cisco Glass** cards when hovering over workspace section titles and charts.
 - Restored the translucent background on **One Cisco Glass** Signal Rail cards when the Splunk navigation bar is opaque. The cards stay solid if you prefer reduced transparency or higher contrast.
 - In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.
-- Ask AI setup is optional. Use the guided connection test during setup or select **Set up Ask AI** from the workspace later. Administrators can review saved connections and access requirements. Select the model name in chat to change the model or reasoning level to switch between approved AI Toolkit presets.
+- Ask AI setup is optional. Step 4 shows your saved connections and access status. You can keep the current settings, test a new connection, or select **Set up Ask AI** from the workspace later. Administrators can review saved connections and access requirements. Select the model name in chat to change the model or reasoning level to switch between approved AI Toolkit presets.
 - Improved text and input contrast in Ask AI setup when switching between light and dark mode.
 - Ask AI (Preview) can check shared saved searches, dashboards and populated field names for investigations. Expand **Sources and checks** to review the evidence. A supported calendar day in your request takes precedence over the workspace time picker for that draft.
 - Follow-ups for the same day can reuse recent source checks. Ask AI drafts handle the latest state per object, rankings within groups and follow-up limits more consistently.
@@ -538,7 +538,7 @@ Setup contains seven stages:
 1. **Welcome:** review what Setup changes and start the guided flow.
 2. **Verify readiness:** check the Splunk environment and required capabilities.
 3. **Review packages:** confirm which supporting apps and add-ons are installed and enabled.
-4. **Set up Ask AI (optional)** lets you test a model connection. Choose **Finish setup** to enable it. To skip AI, select **Continue to Configure data**.
+4. **Set up Ask AI (optional)** shows your current settings. To keep them or skip AI, select **Continue to Configure data**. To make changes, select **Connect Ask AI** or **Change connection**, choose a provider and model together, then select **Review and test**. After a successful test, select **Finish setup** to enable Ask AI for all workspaces.
 5. **Configure data:** scan a bounded time range, review routing macro proposals, and choose the search-performance mode.
 6. **Tune CIM models:** run one bounded discovery search per CIM data model. Models backed by matching data are selected automatically; clear any allow list that you want to leave unchanged. You can select **Skip CIM tuning** when no model remains selected.
 7. **Review & finish:** compare current and proposed values, then select **Save changes and finish**. Setup persists every reviewed user-tunable app routing macro and matched CIM allow list to the owning app's local configuration, including definitions that currently match a shipped default. TA-owned Cisco DC Networking macros and the Cisco Enterprise Networking sourcetype allow-list macro remain outside this user-driven save path.
@@ -832,7 +832,7 @@ In **Ask AI**, select **Expand** to review the current draft or **Collapse** to 
 
 Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. Administrators can open **Set up Ask AI** from the workspace panel or use step 4 during installation. In Ask AI, select the settings icon to choose a provider, select one or more connections and test them. For advanced settings, open **Set up Ask AI** on the setup welcome page. To skip it during installation, select **Continue to Configure data**.
 
-1. On **Setup**, choose **Get started** or **Add a connection**. Choose a provider and a model. Only one provider is active at a time.
+1. In step 4, select **Connect Ask AI** or **Change connection**. In the separate Ask AI wizard, select **Get started** or **Add a connection**. Choose a provider and a model. Only one provider is active at a time.
 2. Check **Access** for the Splunk permissions your users need. The wizard does not change roles or grant access.
 3. Review the destinations and confirm organizational approval. **Run first test** sends a short sample prompt without your searches or event data. Check that each selected model responds.
 4. Choose **Finish setup** to enable the connection for all workspaces. Closing the wizard before this step leaves the active settings unchanged. To edit the list directly, use **Connections** and **Test and enable**.

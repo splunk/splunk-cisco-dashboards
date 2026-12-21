@@ -28,7 +28,7 @@ class AskAiSetupElement extends HTMLElement {
             <SplunkThemeProvider family="prisma" density="comfortable"
                 colorScheme={this.dataset.colorScheme === 'light' ? 'light' : 'dark'}
                 customizeTheme={customizeTheme}>
-                <AskAiSetup />
+                <AskAiSetup guidedSetup={this.dataset.guidedSetup === 'true'} />
             </SplunkThemeProvider>
         );
     }
