@@ -96,8 +96,8 @@ const SourceCard = styled(CardAction)`
     }
 `;
 
-export function Starters({ panel, hasTiles, disabled, ask }: {
-    panel?: ChatTurn['panel']; hasTiles: boolean; disabled: boolean; ask: Ask;
+export function Starters({ guide, panel, hasTiles, disabled, ask }: {
+    guide: () => void; panel?: ChatTurn['panel']; hasTiles: boolean; disabled: boolean; ask: Ask;
 }) {
     const iseAuth = panel && /\bise\b/i.test(panel.title) && /auth/i.test(panel.title);
     const draftPrompt = panel ? 'Draft a search to break down this tile by device' : 'Draft SPL for failed logins by hour';
@@ -138,9 +138,7 @@ export function Starters({ panel, hasTiles, disabled, ask }: {
                     </CardAction>)}
                 </Stack>
             </CollapsiblePanel>
-            <Link appearance="standalone" to="user_guide#ask-ai-quick-start" openInNewContext>
-                Ask AI quick guide
-            </Link>
+            <TextAction onClick={guide}>Ask AI quick guide</TextAction>
         </Stack>
     </Welcome>;
 }

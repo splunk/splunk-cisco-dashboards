@@ -205,6 +205,7 @@ import {
 } from "@/common/hooks/useBrandingOverride";
 import { APP_VERSION_LABEL } from "@/common/lib/buildInfo";
 import { SortableMetricCard } from "@/common/components/workspace/SortableMetricCard";
+import { WorkspaceHelp, EditorHelp } from "@/common/components/workspace/QuickGuide";
 import { WorkspaceManager } from "@/common/components/workspace/WorkspaceManager";
 import {
   INTERACTIVE_DRILLDOWN_PRIORITY,
@@ -5136,6 +5137,7 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
               },
             }))}
           />
+          <WorkspaceHelp />
           <Button
             appearance="subtle"
             hideLabel
@@ -8665,6 +8667,7 @@ const SectionTitlesEditorModal: React.FC<SectionTitlesEditorModalProps> = ({
       contentClassName="overflow-y-auto"
     >
       <div className="space-y-5 px-5 py-5">
+        <EditorHelp sections />
         <div className="flex items-center justify-between gap-3">
           <div className="text-sm font-semibold sui-color-default">
             {layoutDraft.length} of {maxSections} visible

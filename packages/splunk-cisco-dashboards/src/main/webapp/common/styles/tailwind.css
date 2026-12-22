@@ -462,13 +462,13 @@ body.scd-overview-active .panel-body,
   font-family: inherit;
 }
 
-:is(#scan-root, .scd-insights-layer-content, [data-workspace-modal-portal="document"]) a:where(:not(.scd-ask-ai a)) {
+:is(#scan-root, .scd-insights-layer-content, [data-workspace-modal-portal="document"]) a:where(:not(.scd-ask-ai a, .scd-guide-link)) {
   text-decoration: none;
   color: inherit;
 }
 
 :is(#scan-root, .scd-insights-layer-content, [data-workspace-modal-portal="document"]) ul,
-:is(#scan-root, .scd-insights-layer-content, [data-workspace-modal-portal="document"]) ol {
+:is(#scan-root, .scd-insights-layer-content, [data-workspace-modal-portal="document"]) ol:where(:not(.scd-guide-steps)) {
   margin: 0;
   padding: 0;
   list-style: none;

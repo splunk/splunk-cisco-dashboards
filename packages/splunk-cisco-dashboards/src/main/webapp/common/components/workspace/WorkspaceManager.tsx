@@ -11,6 +11,7 @@ import RadioList from '@splunk/react-ui/RadioList';
 import Select from '@splunk/react-ui/Select';
 import Text from '@splunk/react-ui/Text';
 import { variables } from '@splunk/themes';
+import { EditorHelp } from './QuickGuide';
 import { Copy, Plus, Save, Trash2 } from '@/common/icons/SuiIcon';
 
 import {
@@ -617,6 +618,7 @@ export const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({
                         </EditorHeader>
 
                         <EditorBody>
+                            <EditorHelp />
                             <FieldsGrid>
                                 <ControlGroup
                                     label="Display name"

@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import Link from '@splunk/react-ui/Link';
 import styled from 'styled-components';
 import ArrowLeft from '@splunk/react-icons/ArrowLeft';
 import ArrowRight from '@splunk/react-icons/ArrowRight';
@@ -131,7 +132,7 @@ function ChatClues({ value, save, close }: { value: string; save: (text: string)
     </Dialog>;
 }
 
-type Overlay = { kind: 'clues' | 'models' | 'scope' | 'compare' | 'setup' | 'connections' | 'matches' }
+type Overlay = { kind: 'guide' | 'clues' | 'models' | 'scope' | 'compare' | 'setup' | 'connections' | 'matches' }
     | { kind: 'new'; next?: string }
     | { kind: 'save' | 'edit' | 'view'; turn: ChatTurn };
 
@@ -219,6 +220,7 @@ export default function Assistant({
     const sections = new Set(tiles?.map(item => item.section)).size;
     const scope = total ? `${total} ${total === 1 ? 'tile' : 'tiles'} ${sections === 1 ? 'in 1 section' : `across ${sections} sections`}` : 'No visible tiles';
     const earlier = turns.length - 2;
+    const guide = () => setOverlay({ kind: 'guide' });
     const hide = () => setOverlay(undefined);
     const inspect = (tab: string) => {
         nextFocus.current = '[role="tab"][aria-selected="true"]';
@@ -278,13 +280,13 @@ export default function Assistant({
         layout.setExpanded(expanded);
     };
     return <Frame className="scd-ask-ai" data-ai-compact={layout.width < 400} data-ai-small={layout.width < 316}>
-        <Header headingRef={headingRef} layout={{ ...layout, setExpanded: adjustLayout }} close={close} busy={actions.busy} loading={loading}
+        <Header guide={guide} headingRef={headingRef} layout={{ ...layout, setExpanded: adjustLayout }} close={close} busy={actions.busy} loading={loading}
             newChat={() => { if (turn || typing || clues) {setOverlay({ kind: 'new' });} else {clear();} }}
             configure={settings.writable ? () => setOverlay({ kind: 'setup' }) : undefined}
             tiles={tiles} panel={panel} context={context} range={range} choose={choose} />
         <Body ref={body} data-wide={Boolean(wide)}>
             <ScreenReaderContent role="status">{turn?.answer ? 'Ask AI reply ready.' : ''}</ScreenReaderContent>
-            {!turn && <Starters panel={panel} hasTiles={Boolean(total)} disabled={typing || actions.busy || needsChoice} ask={ask} />}
+            {!turn && <Starters guide={guide} panel={panel} hasTiles={Boolean(total)} disabled={typing || actions.busy || needsChoice} ask={ask} />}
             {history && <History turns={turns} back={() => switchHistory(false)} view={show} />}
             {!history && turn && <>
                 {!wide && earlier > 0 && <Earlier>
@@ -354,6 +356,16 @@ export default function Assistant({
                 onClick={() => ask('Explain this tile and its output fields.')} />}
             {needsChoice && <Message type="warning">Choose an available model before sending.</Message>}
         </Composer>
+        {overlay?.kind === 'guide' && <Dialog title="Ask AI quick guide" width={500} close={hide}>
+            <Stack>
+                <p><strong>Choose a focus.</strong> Ask about the workspace or select a tile and ask “How is this calculated?” Selecting an example sends it immediately.</p>
+                <p><strong>Try a draft.</strong> Ask “Count ACI faults by fabric and severity.” Follow up in the same chat with “Show only critical faults.”</p>
+                <p><strong>Keep context.</strong> Use Add clues to pin field names or filters. Leave out secrets and raw events. New chat clears clues and unsaved drafts.</p>
+                <p><strong>Adjust reasoning.</strong> Select the model by the message box to see available options. Higher reasoning can take longer.</p>
+                <p><strong>Review the SPL.</strong> Expand the draft to check its sources. Open in Search runs it. To keep it, choose Add to Searchbase, review the details and save.</p>
+                <Link appearance="standalone" to="user_guide#ask-ai-quick-start" openInNewContext>View full guide</Link>
+            </Stack>
+        </Dialog>}
         {overlay?.kind === 'clues' && <ChatClues value={clues} close={hide} save={text => {updateClues(text); hide();}} />}
         {overlay?.kind === 'scope' && <ScopeDialog close={hide} context={context} panel={panel} range={range} scope={scope}
             connection={name} provider={provider} />}

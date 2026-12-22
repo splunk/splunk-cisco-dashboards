@@ -1540,11 +1540,17 @@ test("more examples opens without sending and the selected workspace question se
     askModel: async question => { calls.push(question); return { explanation: "Drafted." }; },
   }, workspace);
   await ui.click("Ask AI");
+  await ui.click("Ask AI quick guide");
   assert.ok(ui.get('a[href$="user_guide#ask-ai-quick-start"]'));
+  await ui.click("Close dialog");
   await ui.click("More examples");
   assert.deepEqual(calls, []);
   const prompt = "Draft SPL to count ACI faults by fabric and severity.";
   await ui.click(prompt);
+  await ui.click("Open Ask AI quick guide");
+  assert.ok(ui.get('a[href$="user_guide#ask-ai-quick-start"]'));
+  await ui.click("Close dialog");
+  assert.match(ui.text(), /Drafted/);
   assert.deepEqual(calls, [prompt]);
 });
 

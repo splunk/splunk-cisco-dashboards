@@ -39,7 +39,7 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
-- Open **More examples** in a new Ask AI chat to try a question about a network or a selected tile. The **User Guide** now includes quick guides for Ask AI and Insights Workspace.
+- Open **More examples** in a new Ask AI chat to try a question about a network or a selected tile. Select the question mark in the workspace toolbar or Ask AI header for a quick guide. Expand the quick guide in either editor for help with workspaces or sections.
 - In **Ask AI (Preview)**, select **Add clues** to keep source names, fields and sample SPL available across follow-ups in the same chat.
 - Choose **Add search > Advanced filters > User-created** to find custom searches saved in this app, including searches saved from **Ask AI (Preview)**. Filter by **Me** or **Other users** to narrow the list.
 - Explore each of the five secure networking pillars in a **Command Center**. Choose **Drill down** to investigate a related search or **Details** to inspect the panel results. Both use the selected time range.

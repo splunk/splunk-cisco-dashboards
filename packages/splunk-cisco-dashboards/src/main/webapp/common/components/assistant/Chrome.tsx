@@ -11,6 +11,7 @@ import Cog from '@splunk/react-icons/Cog';
 import Cross from '@splunk/react-icons/Cross';
 import InformationCircle from '@splunk/react-icons/InformationCircle';
 import Pin from '@splunk/react-icons/Pin';
+import QuestionCircle from '@splunk/react-icons/QuestionCircle';
 import Plus from '@splunk/react-icons/Plus';
 import SlidersTripleHorizontal from '@splunk/react-icons/SlidersTripleHorizontal';
 import AskAiIcon from '@/common/components/AskAiIcon';
@@ -71,9 +72,10 @@ export interface PanelLayout {
 
 type Tile = NonNullable<ChatTurn['panel']>;
 
-export function Header({ headingRef, layout, newChat, configure, close, tiles, panel, context, range, busy, loading, choose }: {
+export function Header({ headingRef, layout, guide, newChat, configure, close, tiles, panel, context, range, busy, loading, choose }: {
     headingRef: React.Ref<HTMLHeadingElement>;
     layout: PanelLayout;
+    guide: () => void;
     newChat: () => void;
     configure?: () => void;
     close: () => void;
@@ -90,6 +92,8 @@ export function Header({ headingRef, layout, newChat, configure, close, tiles, p
         <Toolbar>
             <AskAiIcon size={25} />
             <PageTitle level={2} variant="title2" elementRef={headingRef} tabIndex={-1}>Ask AI</PageTitle>
+            <IconAction appearance="subtle" label="Open Ask AI quick guide" title="Ask AI quick guide" hideLabel
+                icon={<QuestionCircle aria-hidden="true" />} onClick={guide} />
             <IconAction appearance="subtle" label="New chat" hideLabel disabled={busy} onClick={newChat}
                 icon={<Plus width={19} height={19} />} />
             {configure && <IconAction appearance="subtle" label="Set up Ask AI" hideLabel disabled={busy}
