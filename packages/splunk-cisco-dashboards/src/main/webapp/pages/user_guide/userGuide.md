@@ -39,6 +39,8 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
+- In **Add search**, choose **Advanced filters > Entire catalogue** and select **Show table searches** to find new Cisco networking searches such as **SD-WAN - BGP Peer State by Edge** and **Nexus Dashboard - Switch Advisories and Live Protect**. Each search requires its corresponding data feed.
+- ACI searches distinguish fault codes on the same object. SD-WAN session counts retain edges with no reported local site. ThousandEyes latency displays and path quality scores now convert seconds to milliseconds.
 - Open **More examples** in a new Ask AI chat to try a question about a network or a selected tile. Select **?** in the workspace toolbar, Ask AI header or either editor header to open a quick guide.
 - In **Ask AI (Preview)**, select **Add clues** to keep source names, fields and sample SPL available across follow-ups in the same chat.
 - Choose **Add search > Advanced filters > User-created** to find custom searches saved in this app, including searches saved from **Ask AI (Preview)**. Filter by **Me** or **Other users** to narrow the list.

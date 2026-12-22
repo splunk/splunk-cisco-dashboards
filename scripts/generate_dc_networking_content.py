@@ -5,6 +5,7 @@ Run with --check to verify generated defaults without writing. This script only
 touches its marked config blocks and its own dashboard; it never contacts Splunk.
 """
 import argparse
+from html import escape
 import json
 from dc_networking_charts import add_charts
 from pathlib import Path
@@ -21,8 +22,27 @@ CONTEXT = '''| eval Product=case(match(sourcetype,"^cisco:dc:nd:"),"Nexus Dashbo
 | eval DCWorkspaceScope=1'''
 
 
+ACI_FAULTS = '(sourcetype="cisco:dc:aci:health" OR (sourcetype="cisco:dc:aci:class" AND component IN ("faultInst","faultDelegate"))) code=* code!="null" dn=*'
+CPU_FIELDS = """| eval Cpu=coalesce('Row_info.cpuid',cpuid,'Row_info{}.cpuid'), IdlePct=tonumber(coalesce('Row_info.idle',idle,'Row_info{}.idle',cpu_state_idle,'Row_info.cpu_state_idle','Row_info{}.cpu_state_idle'))"""
+HEALTH = """coalesce(tonumber(replace('vendor.healthStr',"%","")),tonumber('vendor.health'))"""
+
+
+SAN_LINK = """| eval SanFabric=coalesce(fabric_db_id,'vendor.fabricDbID','vendor.fdbId','vendor.fabricKey.fdbId','vendor.fabricName','vendor.fabricKey.name',"Unreported"), Switch=coalesce('vendor.logicalName','vendor.swName','vendor.name',switch_db_id,'vendor.switchDbID','vendor.switchDbId','vendor.swDbId',"Unreported"), Interface=coalesce('vendor.ifName','vendor.swIfName',resource_id), Peer=coalesce('vendor.connectedToStr','vendor.connectedTo','vendor.connToInterfaceIfName',"Unreported")"""
+
+
 def base(selector):
-    return '`index_dc` ' + selector + '\n' + CONTEXT
+    query = '`index_dc` ' + selector + '\n' + CONTEXT
+    if ACI_FAULTS in selector:
+        # Keep the APIC code in the identity and apply lifecycle after resolving the latest sample.
+        query += """
+| eval FaultKey=code."|".dn, lc=lower(coalesce(lc,"unknown")), severity=if(Product="ACI",lower(coalesce(nullif(trim(vendor_severity),""),"unknown")),severity)"""
+    if 'cisco:dc:nd:anomalies' in selector:
+        query += '\n| eval anomalyId=coalesce(anomalyId,id,compositeKey), severity=if(Product="Nexus Dashboard",lower(coalesce(nullif(trim(vendor_severity),""),severity)),severity)'
+    if 'component=nxresource' in selector:
+        query += '\n' + CPU_FIELDS
+    if 'cisco:dc:mds:congestion' in selector:
+        query += '\n' + SAN_LINK
+    return query
 
 
 def latest(keys):
@@ -83,8 +103,8 @@ add('aci_health', 'ACI fabric and tenant health', 'dc_aci',
 
 add('aci_faults', 'ACI latest active faults', 'dc_aci',
     'Which fault, object and APIC need attention?',
-    base('sourcetype IN ("cisco:dc:aci:class","cisco:dc:aci:health") (component=faultInst OR fault_class=faultInst)') + latest('Account Controller dn') + '''
-| where severity IN ("critical","major","minor","warning") AND NOT lc IN ("retaining","soaking-clearing")
+    base(ACI_FAULTS) + latest('Account Controller FaultKey') + '''
+| where severity IN ("critical","major","minor","warning") AND NOT lc IN ("cleared","retaining","soaking-clearing")
 | eval Severity=severity, Signal=code, Evidence=descr, Entity=dn, Rank=case(severity="critical",1,severity="major",2,true(),3)
 | sort 1000 Rank - _time
 | table Product Account Fabric Device Severity Signal Evidence Entity AgeMinutes Observed''',
@@ -93,7 +113,6 @@ add('aci_faults', 'ACI latest active faults', 'dc_aci',
 add('nexus_resources', 'Nexus 9000 CPU headroom', 'dc_nexus',
     'Which device and CPU have the least remaining headroom?',
     base('sourcetype="cisco:dc:nexus9k" component=nxresource') + '''
-| eval Cpu=coalesce('Row_info.cpuid',cpuid), IdlePct=tonumber(coalesce('Row_info.idle',cpu_state_idle))
 | where isnotnull(Cpu)''' + latest('Controller DeviceAddress Cpu') + '''
 | eval BusyPct=if(IdlePct>=0 AND IdlePct<=100,round(100-IdlePct,2),null()), State=case(isnull(BusyPct),"Unreported",BusyPct>=90,"Review",true(),"Measured")
 | sort 1000 - BusyPct
@@ -113,15 +132,15 @@ add('nexus_sensors', 'Nexus 9000 reported sensor thresholds', 'dc_nexus',
 add('san_health', 'MDS switch health through NDFC', 'dc_san',
     'Which SAN switches report warnings or resource pressure?',
     base('sourcetype="cisco:dc:mds:inventory" resource_type=mds_switch') + latest('Account resource_id') + '''
-| eval Device=coalesce(mvindex('vendor.displayValues{}',0),'vendor.switchName',resource_id), HealthPct=tonumber(replace('vendor.healthStr',"%","")), CpuPct=tonumber('vendor.cpuUsage'), MemoryPct=tonumber('vendor.memoryUsage'), Status=coalesce(status,"Unreported")
+| eval Device=coalesce(mvindex('vendor.displayValues{}',0),'vendor.switchName',resource_id), HealthPct=''' + HEALTH + ''', CpuPct=tonumber('vendor.cpuUsage'), MemoryPct=tonumber('vendor.memoryUsage'), Status=coalesce(status,"Unreported")
 | sort 1000 HealthPct - CpuPct
 | table Account Fabric Device Status HealthPct CpuPct MemoryPct AgeMinutes Observed''',
     ('san_congestion', 'san_analytics', 'events'), 'network_dc_mds_switch_health')
 
 add('san_congestion', 'MDS SAN transmit wait and utilization', 'dc_san',
     'Where is transmit wait reported and which interface is affected?',
-    base('sourcetype="cisco:dc:mds:congestion" resource_type IN (congested_device,congested_isl)') + latest('Account resource_type resource_id') + '''
-| eval Entity='vendor.entityName', Interface='vendor.swIfName', TxWaitPct=tonumber('vendor.pTxWait'), TxUtilPct=tonumber('vendor.pTxUtil'), RxUtilPct=tonumber('vendor.pRxUtil')
+    base('sourcetype="cisco:dc:mds:congestion" resource_type IN (congested_device,congested_isl)') + latest('Account resource_type SanFabric Switch Interface Peer') + '''
+| eval Entity=coalesce('vendor.entityName',Switch), TxWaitPct=tonumber('vendor.pTxWait'), TxUtilPct=tonumber('vendor.pTxUtil'), RxUtilPct=tonumber('vendor.pRxUtil')
 | sort 1000 - TxWaitPct
 | table Account Fabric Entity Interface TxWaitPct TxUtilPct RxUtilPct AgeMinutes Observed''',
     ('san_health', 'san_analytics', 'events'), 'network_dc_mds_congestion')
@@ -188,7 +207,7 @@ add('reported_links', 'Reported topology and physical connection evidence', None
 
 add('events', 'Related DC observations in the selected scope', None,
     'What did the selected sources report in this time window?',
-    base('sourcetype="cisco:dc:*" (sourcetype="*:syslog" OR sourcetype="cisco:dc:nd:anomalies" OR component=faultInst OR fault_class=faultInst OR dataset=platform_audit)') + '''
+    base('sourcetype="cisco:dc:*" (sourcetype="*:syslog" OR sourcetype="cisco:dc:nd:anomalies" OR (' + ACI_FAULTS + ') OR dataset=platform_audit)') + '''
 | eval Severity=coalesce(severity,level,"Unreported"), Evidence=coalesce(anomalyString,anomalyStr,descr,message,'vendor.message',"Inspect raw event in Search")
 | sort 500 - _time
 | table Observed Product Account Fabric Device Severity Evidence source sourcetype''')
@@ -196,11 +215,11 @@ add('events', 'Related DC observations in the selected scope', None,
 # A single union keeps the queue comparable without joining unrelated products.
 add('attention', 'What needs my attention?', 'dc_attention',
     'Which explicit faults or measured pressures should I investigate first?',
-    base('(sourcetype="cisco:dc:nd:anomalies" OR (sourcetype IN ("cisco:dc:aci:class","cisco:dc:aci:health") (component=faultInst OR fault_class=faultInst)) OR (sourcetype="cisco:dc:mds:congestion" resource_type IN (congested_device,congested_isl)) OR (sourcetype="cisco:dc:mds:inventory" resource_type=mds_switch) OR (sourcetype="cisco:dc:nexus9k:dme" component=eqptSensor))') + '''
-| eval SignalId=case(Product="Nexus Dashboard",coalesce(anomalyId,compositeKey),Product="ACI",dn,Product="Nexus 9000",'Row_info.dn',true(),resource_id), SignalKind=coalesce(resource_type,component,sourcetype)
+    base('(sourcetype="cisco:dc:nd:anomalies" OR (' + ACI_FAULTS + ') OR (sourcetype="cisco:dc:mds:congestion" resource_type IN (congested_device,congested_isl)) OR (sourcetype="cisco:dc:mds:inventory" resource_type=mds_switch) OR (sourcetype="cisco:dc:nexus9k:dme" component=eqptSensor))') + '''
+| eval SignalId=case(Product="Nexus Dashboard",coalesce(anomalyId,compositeKey),Product="ACI",FaultKey,sourcetype="cisco:dc:mds:congestion",SanFabric."|".Switch."|".Interface."|".Peer,Product="Nexus 9000",'Row_info.dn',true(),resource_id), SignalKind=if(Product="ACI","fault",coalesce(resource_type,component,sourcetype))
 | where isnotnull(SignalId)''' + latest('Product Account Controller SignalKind SignalId') + '''
 | eval TxWaitPct=tonumber('vendor.pTxWait'), Temperature=tonumber('Row_info.tempValue'), MajorThreshold=tonumber('Row_info.majorThresh')
-| eval NeedsAttention=case(Product="Nexus Dashboard" AND lower(cleared)="false" AND lower(expired)="false",1,Product="ACI" AND severity IN ("critical","major","minor","warning") AND NOT lc IN ("retaining","soaking-clearing"),1,resource_type="mds_switch" AND isnotnull(status) AND NOT lower(status) IN ("ok","healthy","normal","null","unknown"),1,Product="MDS / NDFC" AND TxWaitPct>0,1,Product="Nexus 9000" AND isnotnull(Temperature) AND isnotnull(MajorThreshold) AND Temperature>=MajorThreshold,1,true(),0)
+| eval NeedsAttention=case(Product="Nexus Dashboard" AND lower(cleared)="false" AND lower(expired)="false",1,Product="ACI" AND severity IN ("critical","major","minor","warning") AND NOT lc IN ("cleared","retaining","soaking-clearing"),1,resource_type="mds_switch" AND isnotnull(status) AND NOT lower(status) IN ("ok","healthy","normal","null","unknown"),1,Product="MDS / NDFC" AND TxWaitPct>0,1,Product="Nexus 9000" AND isnotnull(Temperature) AND isnotnull(MajorThreshold) AND Temperature>=MajorThreshold,1,true(),0)
 | where NeedsAttention=1
 | eval Severity=coalesce(severity,if(resource_type="mds_switch",status,null()),"Review"), Signal=coalesce(anomalyType,code,resource_type,component), Evidence=coalesce(anomalyString,anomalyStr,descr,if(isnotnull(TxWaitPct),"Reported transmit wait ".TxWaitPct."%",null()),status,"Reported sensor threshold reached"), Device=if(Product="MDS / NDFC",coalesce('vendor.entityName','vendor.swIfName',mvindex('vendor.displayValues{}',0),Device),Device), Rank=case(Severity="critical",1,Severity="major",2,TxWaitPct>=50,2,true(),3)
 | sort 1000 Rank - _time
@@ -270,7 +289,7 @@ add('fabric_map', 'DC fabrics for the standard map', None,
 | table itemType siteId siteName role shortName status alerts lastUpdated telemetrySource Account Controller Fabric ActiveAnomalies CriticalAnomalies ObservedFabrics Connectivity""",
     ('nd_anomalies', 'nd_fabrics', 'fabric_inventory', 'fabric_links'))
 
-add_charts(SEARCHES, base)
+add_charts(SEARCHES, base, ACI_FAULTS, HEALTH)
 
 def block_file(name, body):
     path = DEFAULT / name
@@ -291,6 +310,34 @@ def block_file(name, body):
     return path, existing.rstrip() + '\n\n' + BEGIN + '\n' + body.strip() + '\n' + END + '\n'
 
 
+def search_guidance(record):
+    # Use only the actual selector. The shared normalization mentions every product.
+    selector = record['query'].split('\n', 1)[0]
+    sources = ('nd:', 'aci:', 'nexus9k', 'mds:', 'hyperfabric:')
+    products = [product for source, product in zip(sources, PRODUCTS)
+                if 'cisco:dc:' + source in selector]
+    if 'cisco:dc:*' in selector:
+        products = PRODUCTS
+    notes = []
+    if ACI_FAULTS in selector:
+        notes.append('APIC fault codes and object DNs identify faults per controller. The search uses native APIC severity and excludes cleared, retaining and soaking-clearing states from active counts.')
+    if 'nd:anomalies' in selector:
+        notes.append('The search identifies anomalies by anomaly ID, alternate ID or composite key within each account and controller.')
+    if 'component=nxresource' in selector:
+        notes.append('CPU busy percentage equals 100 minus reported idle percentage. Readings outside 0 to 100 are invalid.')
+    if 'resource_type=port_counter' in selector:
+        notes.append('Port rates require bit counters reported per second. Node inventory alone cannot establish throughput.')
+    if 'resource_type=mds_switch' in selector and 'vendor.health' in record['query']:
+        notes.append('Switch health uses the reported percentage string or the numeric health field when available.')
+    if record.get('note'):
+        notes.append(record['note'])
+    elif '| sort 1000 ' in record['query']:
+        notes.append('The table shows up to 1,000 rows in the selected time range. Narrow the scope to inspect additional records.')
+    else:
+        notes.append('Check the selected time range and scope. Missing observations do not establish health.')
+    return ','.join(['DC Networking Workspace'] + products), ' '.join(notes)
+
+
 def generate():
     stanzas = []
     for key, record in SEARCHES.items():
@@ -307,16 +354,17 @@ def generate():
             viz['overview'] = [dict(workspace='dc_networking', section=record['section'], tileId='dc_workspace_' + key,
                                     label=record.get('label', record['title']), subLabel=record['question'], valueField=record.get('value_field', 'Observations'), unit=record.get('unit', ''), comparePeriod=False,
                                     color=record.get('color', '#649ef5'), thresholdNote=record.get('note', 'Latest observed evidence in the selected window; missing measurements remain unknown.'))]
+        tags, explanation = search_guidance(record)
         metadata = dict(search_name='DC Networking Workspace - ' + record['title'], search_author='akhamis',
-                        updated_author='akhamis', version='1.0.0', date_created='2026-11-07', date_updated='2026-11-07',
+                        updated_author='akhamis', version='1.0.0', date_created='2026-11-07', date_updated='2026-12-22',
                         category='Data Center', sub_category='DC Networking Workspace', search_type='display',
-                        tags='DC Networking Workspace,' + ','.join(PRODUCTS), dispatch_context='splunk-cisco-dashboards',
+                        tags=tags, dispatch_context='splunk-cisco-dashboards',
                         dispatch_context_force='1', search_hidden='0', default_viz=chart,
                         viz_options=json.dumps(viz, separators=(',', ':')),
-                        description='<p>' + record['question'] + '</p>',
-                        explanation='<p>Uses lab observations, controller-scoped identities and the selected time and exact scope. Latest observed state is not a complete current snapshot. Repeated polls are not distinct faults. Missing fields remain unknown.</p>',
-                        solution='<p>Review product, fabric/site, device and observation age. Open the related product detail, then related observations or Search. Shared timing is context, not proof of cause.</p>',
-                        related_info='<p>' + ('Reuses the field and state semantics of shipped Searchbase stanza <code>' + record['reuse'] + '</code>. ' if record['reuse'] else '') + 'Inventory serial matches do not imply adjacency. Physical connections require reported endpoint/port evidence. A traffic path requires traffic/path observations.</p>')
+                        description='<p>' + escape(record['question']) + '</p>',
+                        explanation='<p>' + escape(explanation) + '</p>',
+                        solution='<p>Check the last observation time and compare the affected scope with the source controller. Use related searches to investigate changes in the same time range.</p>',
+                        related_info='<p>Filter by account or controller before comparing devices with the same name across fabrics.</p>')
         related = ([key] if record['section'] and chart == 'splunk.table' else []) + list(record['related'])
         if related:
             metadata['drilldown_stanza_ids'] = ','.join('dc_workspace_' + ref for ref in dict.fromkeys(related))

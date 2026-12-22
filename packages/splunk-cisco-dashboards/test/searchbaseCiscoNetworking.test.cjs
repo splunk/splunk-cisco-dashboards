@@ -8,7 +8,7 @@ const { test } = require("node:test");
 const root = path.resolve(__dirname, "../src/main/resources/splunk");
 const conf = fs.readFileSync(path.join(root, "default/searchbase.conf"), "utf8");
 const blocks = new Map(
-  [...conf.matchAll(/^\[([^\]]+)\]\n([\s\S]*?)(?=^\[|(?![\s\S]))/gm)]
+  [...conf.matchAll(/^\[([^\]\n]+)\]\n([\s\S]*?)(?=^\[[^\]\n]+\]$|(?![\s\S]))/gm)]
     .map((match) => [match[1], match[2]]),
 );
 const search = (id) => {
@@ -37,7 +37,7 @@ const candidates = [
 ];
 
 test("new networking searches retain index abstraction, bounded output and documentation", () => {
-  const names = [...conf.matchAll(/^\[([^\]]+)\]/gm)].map((m) => m[1]);
+  const names = [...conf.matchAll(/^\[([^\]\n]+)\]/gm)].map((m) => m[1]);
   for (const [id, macro, sourcetype] of candidates) {
     assert.equal(names.filter((name) => name === id).length, 1, `${id} must be unique`);
     const spl = search(id);
@@ -74,12 +74,38 @@ test("state selection precedes ND open-state filtering across KPIs and drilldown
 test("ACI detail and rollup use the same latest non-cleared fault population", () => {
   const rollup = search("network_aci_top_fault_codes");
   const detail = search("network_aci_recent_faults_table");
-  for (const spl of [rollup, detail]) {
-    assert.match(spl, /sourcetype="cisco:dc:aci:class" component=faultInst/);
-    assert.match(spl, /max\(_time\) as last_observed by controller dn/);
-    assert.ok(spl.indexOf("| dedup controller dn") < spl.indexOf('lower(severity)!="cleared"'));
-    assert.match(spl, /coalesce\(lc,""\)!="retaining"/);
+  const population = (spl) => spl.split("\n").slice(0, 4).join("\n");
+  assert.equal(population(rollup), population(detail));
+  assert.match(rollup, /sourcetype="cisco:dc:aci:class" AND component IN \("faultInst","faultDelegate"\)/);
+  assert.match(rollup, /vendor_severity/);
+  assert.match(rollup, /\| dedup controller code dn\n\| where severity IN/);
+  assert.match(rollup, /NOT lifecycle IN \("cleared","retaining","soaking-clearing"\)/);
+});
+
+test("Command Center examples are searchable, scoped and bounded", () => {
+  const examples = [...blocks.keys()].filter((id) => id.startsWith("network_cc_"));
+  assert.ok(examples.includes("network_cc_ise_endpoint_history"));
+  assert.ok(examples.includes("network_cc_nd_device_security"));
+  for (const id of examples) {
+    const body = blocks.get(id);
+    assert.match(body, /^dispatch_context = splunk-cisco-dashboards$/m, id);
+    assert.match(body, /^dispatch_context_force = 1$/m, id);
+    assert.match(body, /^search_hidden = 0$/m, id);
+    assert.match(search(id), /^`index_\w+` /, id);
+    assert.match(search(id), /\| sort 1000 /, id);
+    assert.doesNotMatch(search(id), /earliest=|latest=|index=|\|\s*(?:outputlookup|collect|delete)\b/, id);
+    for (const field of ["description", "tags", "explanation", "execution_plan", "solution", "related_info"]) {
+      assert.match(body, new RegExp("^" + field + " = .+", "m"), id);
+    }
   }
+});
+
+test("DC chart counts do not inherit a detail page limit", () => {
+  for (const [id] of blocks) {
+    if (!id.startsWith("dc_workspace_")) continue;
+    assert.doesNotMatch(search(id), /\| sort 1000 [^\n]+\n[\s\S]*\| stats /, id);
+  }
+  assert.match(search("dc_workspace_aci_faults"), /\| sort 1000 /);
 });
 
 test("heterogeneous datasets and multivalue records remain correctly scoped", () => {
@@ -107,4 +133,48 @@ test("coverage drilldowns resolve and defaults stay deployment-neutral", () => {
   assert.match(macros, /\[index_dc\]\ndefinition = index IN \(\*\)/);
   assert.match(macros, /cisco:dc:hyperfabric:\*/);
   assert.match(macros, /cisco:dc:mds:\*/);
+});
+
+test("Ask AI retrieves networking examples from the shipped catalogue", () => {
+  const ts = require("typescript");
+  const source = fs.readFileSync(path.resolve(__dirname, "../src/main/webapp/common/services/askSearchbase.ts"), "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  });
+  const ranking = {};
+  new Function("exports", outputText)(ranking);
+  const records = [...blocks].map(([id, body]) => {
+    const field = (name) => body.match(new RegExp("^" + name + " = (.*)$", "m"))?.[1] || "";
+    return {
+      id, ownerApp: "splunk-cisco-dashboards", search: search(id), searchName: field("search_name"),
+      category: field("category"), subCategory: field("sub_category"), tags: field("tags").split(","),
+      description: field("description"), searchHidden: field("search_hidden") === "1",
+      searchInternal: field("search_internal") === "1",
+    };
+  });
+  const prompts = {
+    sdwan_bgp_peers: "Which SD-WAN edges have BGP peers down?",
+    catalyst_interface_state: "Which Catalyst Center interfaces are enabled but down?",
+    ise_endpoint_history: "Find the last ISE success before an authentication failure",
+    ios_mnemonics: "Show recurring IOS syslog messages",
+    meraki_webhooks: "Find Meraki webhook delivery errors",
+    nd_device_security: "Which Nexus Dashboard switches have advisories and Live Protect?",
+    aci_routing_peers: "Show ACI BGP and OSPF neighbors",
+    nexus_sensor_margin: "Which Nexus temperature sensors are near the major threshold?",
+    mds_tx_wait: "Which MDS interfaces have transmit wait?",
+    hf_port_enablement: "How many Hyperfabric ports are enabled per node?",
+    aci_audit: "Show ACI authentication and configuration changes",
+    mds_isl: "Show performance for MDS inter-switch links",
+    nd_traffic: "Find Nexus Dashboard flow collection by fabric",
+    hf_activity: "Show Hyperfabric audit notifications",
+    catalyst_applications: "Show Catalyst Center application traffic",
+    sdwan_advisory: "Find SD-WAN security advisories by target",
+    meraki_api: "Find Meraki API rate limits",
+    meraki_power: "Show Meraki switch power module status",
+  };
+  for (const [key, question] of Object.entries(prompts)) {
+    const { examples } = ranking.rankAssistantSearchMatches(records, question);
+    const ids = examples.map((example) => example.id);
+    assert.ok(ids.includes("network_cc_" + key), question + " matched " + ids.join(", "));
+  }
 });

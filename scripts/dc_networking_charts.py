@@ -1,7 +1,10 @@
 """Chart-first DC catalogue. Tables remain the full-fidelity drilldown searches."""
 
 
-def add_charts(searches, base):
+import re
+
+
+def add_charts(searches, base, aci, health):
     for record in searches.values():
         record['section'] = None
 
@@ -26,15 +29,18 @@ def add_charts(searches, base):
         register(key, title, section, query, detail, unit=unit)
 
     def snapshot(key, title, section, source, transform, details, unit=''):
-        query = searches[source]['query'].rsplit('\n| table ', 1)[0] + '\n' + transform + '\n| where isnotnull(Metric)'
+        detail = searches[source]['query'].rsplit('\n| table ', 1)[0]
+        # Only the detail table is capped. Aggregate over the entire observed population.
+        if '| stats ' in transform or '| sort ' in transform:
+            detail = re.sub(r'\n\| sort 1000 [^\n]+$', '', detail)
+        query = detail + '\n' + transform + '\n| where isnotnull(Metric)'
         register(key, title, section, query, details, 'splunk.bar', unit,
                  'Latest observed entities in the selected scope/time, not a historical series. Missing values are not zero.')
 
     nd = 'sourcetype="cisco:dc:nd:anomalies"'
-    aci = 'sourcetype IN ("cisco:dc:aci:class","cisco:dc:aci:health") (component=faultInst OR fault_class=faultInst)'
     nd_id = 'Account Controller anomalyId'
     active = 'if(lower(cleared)="false" AND lower(expired)="false",1,if(lower(cleared)="true" OR lower(expired)="true",0,null()))'
-    aci_active = 'case(severity IN ("critical","major","minor","warning") AND NOT lc IN ("retaining","soaking-clearing"),1,severity="cleared" OR lc IN ("retaining","soaking-clearing"),0,true(),null())'
+    aci_active = 'case(severity IN ("critical","major","minor","warning") AND NOT lc IN ("cleared","retaining","soaking-clearing"),1,severity="cleared" OR lc IN ("cleared","retaining","soaking-clearing"),0,true(),null())'
 
     # A combined timeline uses the same lifecycle logic as the two product views.
     history('attention_history', 'Observed active faults and anomalies', 'dc_attention',
@@ -44,7 +50,7 @@ def add_charts(searches, base):
             'sum(Metric)', ['attention', 'nd_anomalies', 'aci_faults', 'events'])
     # Derive the identity before bucketing (anomaly IDs and APIC DNs are distinct).
     q = searches['attention_history']['query']
-    searches['attention_history']['query'] = q.replace('| eval Bucket=', '| eval SignalKey=coalesce(anomalyId,compositeKey,dn)\n| eval Bucket=', 1)
+    searches['attention_history']['query'] = q.replace('| eval Bucket=', '| eval SignalKey=if(Product="ACI",FaultKey,anomalyId)\n| eval Bucket=', 1)
     snapshot('attention_products', 'Reported items to review by product', 'dc_attention', 'attention',
              '| stats count as Metric by Product | sort 10 - Metric', ['attention', 'events'])
     snapshot('coverage_age', 'How old is each product’s latest observation?', 'dc_attention', 'coverage',
@@ -69,7 +75,7 @@ def add_charts(searches, base):
                 'Account Controller dn', 'if(tonumber(cur)>=0 AND tonumber(cur)<=100,tonumber(cur),null())',
                 'avg(Metric)', ['aci_health', 'aci_faults'], '%')
     history('aci_fault_history', 'ACI active-fault history', 'dc_aci', aci,
-            'Account Controller dn', aci_active, 'sum(Metric)', ['aci_faults', 'events'])
+            'Account Controller FaultKey', aci_active, 'sum(Metric)', ['aci_faults', 'events'])
     snapshot('aci_fault_severity', 'ACI active faults by severity', 'dc_aci', 'aci_faults',
              '| stats count as Metric by Severity', ['aci_faults'])
 
@@ -77,9 +83,9 @@ def add_charts(searches, base):
                              ('nexus_cpu_peak_history', 'Nexus 9000 busiest CPU', 'max(Metric)')]:
         history(key, label, 'dc_nexus', 'sourcetype="cisco:dc:nexus9k" component=nxresource',
                 'Controller DeviceAddress CpuKey',
-                'if(tonumber(\'Row_info.idle\')>=0 AND tonumber(\'Row_info.idle\')<=100,100-tonumber(\'Row_info.idle\'),null())',
+                'if(IdlePct>=0 AND IdlePct<=100,100-IdlePct,null())',
                 agg, ['nexus_resources', 'events'], '%')
-        searches[key]['query'] = searches[key]['query'].replace('| eval Bucket=', "| eval CpuKey='Row_info.cpuid'\n| where isnotnull(CpuKey)\n| eval Bucket=", 1)
+        searches[key]['query'] = searches[key]['query'].replace('| eval Bucket=', "| eval CpuKey=Cpu\n| where isnotnull(CpuKey)\n| eval Bucket=", 1)
     history('nexus_temperature_history', 'Nexus 9000 peak reported temperature (Celsius)', 'dc_nexus',
             'sourcetype="cisco:dc:nexus9k:dme" component=eqptSensor', 'Controller DeviceAddress SensorKey',
             'if(lower(\'Row_info.unit\') IN ("c","celsius","degrees c"),tonumber(\'Row_info.tempValue\'),null())',
@@ -88,7 +94,7 @@ def add_charts(searches, base):
     snapshot('nexus_cpu_comparison', 'Which CPU has the least current headroom?', 'dc_nexus', 'nexus_resources',
              '| eval CpuLabel=DeviceAddress." CPU ".Cpu | rename BusyPct as Metric | table CpuLabel Metric', ['nexus_resources'], '%')
 
-    for key, label, value in [('san_health_history', 'MDS observed switch health', 'tonumber(replace(\'vendor.healthStr\',"%",""))'),
+    for key, label, value in [('san_health_history', 'MDS observed switch health', health),
                               ('san_cpu_history', 'MDS CPU pressure', 'tonumber(\'vendor.cpuUsage\')'),
                               ('san_memory_history', 'MDS memory pressure', 'tonumber(\'vendor.memoryUsage\')')]:
         history(key, label, 'dc_san', 'sourcetype="cisco:dc:mds:inventory" resource_type=mds_switch',
@@ -96,7 +102,7 @@ def add_charts(searches, base):
     for key, label, value in [('san_wait_history', 'SAN highest reported transmit wait', "tonumber('vendor.pTxWait')"),
                               ('san_util_history', 'SAN highest reported transmit utilization', "tonumber('vendor.pTxUtil')")]:
         history(key, label, 'dc_san', 'sourcetype="cisco:dc:mds:congestion" resource_type IN (congested_device,congested_isl)',
-                'Account resource_type resource_id', value, 'max(Metric)', ['san_congestion', 'san_analytics'], '%')
+                'Account resource_type SanFabric Switch Interface Peer', value, 'max(Metric)', ['san_congestion', 'san_analytics'], '%')
     snapshot('san_switch_health', 'Which SAN switches report the lowest health?', 'dc_san', 'san_health',
              '| rename HealthPct as Metric | table Device Metric | sort 20 Metric', ['san_health', 'san_analytics'], '%')
 
@@ -176,7 +182,7 @@ def add_charts(searches, base):
             'if(component="fvTenant",HealthPct,null())', ['aci_health', 'aci_faults'], 'splunk.fillergauge')
     percent('aci_fabric_health_now', 'Latest observed mean fabric health', 'dc_aci', 'aci_health',
             'if(component="fabricHealthTotal",HealthPct,null())', ['aci_health', 'aci_faults'])
-    history('aci_critical_history', 'ACI active critical-fault history', 'dc_aci', aci, 'Account Controller dn',
+    history('aci_critical_history', 'ACI active critical-fault history', 'dc_aci', aci, 'Account Controller FaultKey',
             'if((' + aci_active + ')=1,if(severity="critical",1,0),' + aci_active + ')',
             'sum(Metric)', ['aci_faults', 'events'])
 

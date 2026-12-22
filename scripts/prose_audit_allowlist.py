@@ -108,11 +108,6 @@ ALLOWED: list[tuple[str, str, str, str]] = [
         "returns, beside Not-Listed and Not-Evaluated.",
     ),
     (
-        "secure_networking_cloud_native_security_activity", "R8", "confirmed",
-        "A hedge that disclaims verification ('valid before provider-specific "
-        "normalization is confirmed') rather than asserting it.",
-    ),
-    (
         "dc_networking_change_tenant_threshold_current_tenant_threshold_statistics",
         "R8", "verified",
         "'verified-scalability limits' names Cisco's APIC Verified "
