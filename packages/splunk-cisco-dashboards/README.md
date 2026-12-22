@@ -7,7 +7,7 @@ Use Dashboard Manager to create and share your own dashboards.
 
 ### 1.1.20 (unreleased)
 
-- Open **More examples** in a new Ask AI chat to try a question about a network or a selected tile. Select the question mark in the workspace toolbar or Ask AI header for a quick guide. Expand the quick guide in either editor for help with workspaces or sections.
+- Open **More examples** in a new Ask AI chat to try a question about a network or a selected tile. Select **?** in the workspace toolbar, Ask AI header or either editor header to open a quick guide.
 - In **Ask AI (Preview)**, select **Add clues** to keep source names, fields and sample SPL available across follow-ups in the same chat.
 - Choose **Add search > Advanced filters > User-created** to find custom searches saved in this app, including searches saved from **Ask AI (Preview)**. Filter by **Me** or **Other users** to narrow the list.
 - Explore each of the five secure networking pillars in a **Command Center**. Choose **Drill down** to investigate a related search or **Details** to inspect the panel results. Both use the selected time range.

@@ -8660,6 +8660,7 @@ const SectionTitlesEditorModal: React.FC<SectionTitlesEditorModalProps> = ({
       isOpen={isOpen}
       variant="form"
       title="Edit sections"
+      headerActions={<EditorHelp sections />}
       subtitle={`${layoutDraft.length} of ${maxSections} visible`}
       onClose={onClose}
       closeOnBackdrop={false}
@@ -8667,7 +8668,6 @@ const SectionTitlesEditorModal: React.FC<SectionTitlesEditorModalProps> = ({
       contentClassName="overflow-y-auto"
     >
       <div className="space-y-5 px-5 py-5">
-        <EditorHelp sections />
         <div className="flex items-center justify-between gap-3">
           <div className="text-sm font-semibold sui-color-default">
             {layoutDraft.length} of {maxSections} visible

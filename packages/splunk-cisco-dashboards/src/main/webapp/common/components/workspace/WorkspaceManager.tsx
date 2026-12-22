@@ -199,6 +199,14 @@ const WorkspaceEditor = styled.section`
     flex-direction: column;
 `;
 
+const ManagerHeading = styled.div`
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    gap: ${variables.spacingSmall};
+`;
+
 const EditorHeader = styled.header`
     padding: ${variables.spacingMedium} ${variables.spacingLarge};
     border-bottom: 1px solid ${variables.borderColorWeak};
@@ -546,6 +554,7 @@ export const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({
         <>
             <Modal
                 divider="both"
+                aria-label="Insights workspaces"
                 initialFocus="first"
                 onRequestClose={onClose}
                 open={open}
@@ -554,10 +563,15 @@ export const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({
                     width: `min(1040px, calc(100vw - ${variables.spacingXXLarge}))`,
                 }}
             >
-                <Modal.Header
-                    subtitle="Reusable customer demo views"
-                    title="Insights workspaces"
-                />
+                <Modal.Header>
+                    <ManagerHeading>
+                        <div>
+                            <EditorTitle as="h2">Insights workspaces</EditorTitle>
+                            <EditorDescription>Reusable customer demo views</EditorDescription>
+                        </div>
+                        <EditorHelp />
+                    </ManagerHeading>
+                </Modal.Header>
                 <Modal.Body className="scd-insights-layer-content">
                     <ManagerLayout>
                         <WorkspaceNavigation aria-label="Available workspaces">
@@ -618,7 +632,6 @@ export const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({
                         </EditorHeader>
 
                         <EditorBody>
-                            <EditorHelp />
                             <FieldsGrid>
                                 <ControlGroup
                                     label="Display name"

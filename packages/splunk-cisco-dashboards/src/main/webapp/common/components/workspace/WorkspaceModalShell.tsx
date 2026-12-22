@@ -249,6 +249,8 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
         });
 
         const onKeyDown = (event: KeyboardEvent) => {
+            // The portaled guide manages its own Escape key and focus trap.
+            if (event.target instanceof Element && event.target.closest('.scd-editor-guide')) {return;}
             if (event.key === 'Escape') {
                 event.preventDefault();
                 event.stopPropagation();
