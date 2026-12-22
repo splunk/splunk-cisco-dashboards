@@ -8554,16 +8554,10 @@ const SectionTitlesEditorModal: React.FC<SectionTitlesEditorModalProps> = ({
     setIsSaving(false);
   }, [isOpen, values, visibleSections]);
 
+  const [guideOpen, setGuideOpen] = useState(false);
   useEffect(() => {
-    if (!isOpen) {
-        return undefined;
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isSaving) {onClose();}
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, isSaving, onClose]);
+    if (!isOpen) {setGuideOpen(false);}
+  }, [isOpen]);
 
   if (!isOpen) {
     return null;
@@ -8660,7 +8654,8 @@ const SectionTitlesEditorModal: React.FC<SectionTitlesEditorModalProps> = ({
       isOpen={isOpen}
       variant="form"
       title="Edit sections"
-      headerActions={<EditorHelp sections />}
+      headerActions={<EditorHelp sections onOpenChange={setGuideOpen} />}
+      guideOpen={guideOpen}
       subtitle={`${layoutDraft.length} of ${maxSections} visible`}
       onClose={onClose}
       closeOnBackdrop={false}

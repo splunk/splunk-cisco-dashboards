@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSplunkTheme } from '@splunk/themes';
 import { createPortal } from 'react-dom';
 import { ExternalLink, PanelRightOpen, X } from '@/common/icons/SuiIcon';
 
@@ -19,6 +20,7 @@ interface WorkspaceModalShellProps {
     openInSearchbaseHref?: string;
     onOpenDetailTable?: () => void;
     detailTableTitle?: string;
+    guideOpen?: boolean;
     headerMeta?: React.ReactNode;
     headerActions?: React.ReactNode;
     wide?: boolean;
@@ -105,6 +107,7 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
     openInSearchbaseHref,
     onOpenDetailTable,
     detailTableTitle,
+    guideOpen = false,
     headerMeta,
     headerActions,
     wide = false,
@@ -115,6 +118,7 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
     children,
 }) => {
     const { colorScheme } = useAppThemeControls();
+    const { zindexModalBackdrop } = useSplunkTheme();
     const generatedTitleId = React.useId();
     const generatedSubtitleId = React.useId();
     const titleId = providedTitleId ?? generatedTitleId;
@@ -377,7 +381,7 @@ export const WorkspaceModalShell: React.FC<WorkspaceModalShellProps> = ({
             data-workspace-modal-backdrop="true"
             data-app-color-scheme={colorScheme}
             style={{
-                zIndex: 1900,
+                zIndex: guideOpen ? Number(zindexModalBackdrop) - 1 : 1900,
                 backgroundColor: `rgba(2, 6, 23, ${FIXED_BACKDROP_OPACITY})`,
                 backdropFilter: `blur(${FIXED_BACKDROP_BLUR_PX}px)`,
                 WebkitBackdropFilter: `blur(${FIXED_BACKDROP_BLUR_PX}px)`,

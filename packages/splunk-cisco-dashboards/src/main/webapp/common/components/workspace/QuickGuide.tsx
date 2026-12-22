@@ -44,15 +44,19 @@ export function WorkspaceHelp() {
     </>;
 }
 
-export function EditorHelp({ sections = false }: { sections?: boolean }) {
+export function EditorHelp({ sections = false, onOpenChange }: { sections?: boolean; onOpenChange?: (open: boolean) => void }) {
     const [open, setOpen] = useState(false);
     const trigger = React.useRef<HTMLButtonElement | HTMLAnchorElement | null>(null);
+    const toggle = (next: boolean) => {
+        setOpen(next);
+        onOpenChange?.(next);
+    };
     const title = sections ? 'Section quick guide' : 'Workspace quick guide';
     return <>
         <Button elementRef={trigger} appearance="subtle" hideLabel label={title} title={title}
-            icon={<QuestionCircle aria-hidden="true" />} onClick={() => setOpen(true)} />
+            icon={<QuestionCircle aria-hidden="true" />} onClick={() => toggle(true)} />
         <Modal open={open} className="scd-editor-guide" returnFocus={trigger} closeOnClickAway={false}
-            onRequestClose={() => setOpen(false)} style={{ width: 'min(460px, 94vw)' }}>
+            onRequestClose={() => toggle(false)} style={{ width: 'min(460px, 94vw)' }}>
             <Modal.Header title={title} />
             <Modal.Body className="scd-insights-layer-content">
                 <div className="space-y-2 pb-3">
