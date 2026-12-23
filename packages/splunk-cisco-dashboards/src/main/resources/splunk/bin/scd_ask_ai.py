@@ -13,7 +13,9 @@ from splunk.persistconn.application import PersistentServerConnectionApplication
 BASE = "/servicesNS/nobody/splunk-cisco-dashboards/"
 MAX_BYTES = 512 * 1024
 MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,150}")
-PROBE = "Reply with a brief confirmation that you received this connection test."
+PROBE = "Splunk connection test. Using the demo index, how many events did each host report? Return only a single line of simple Splunk SPL starting with index=demo and using the stats command. No aliases, markdown or explanation."
+PROBES = {field: PROBE.replace("each host", "each " + field)
+          for field in ("host", "source", "sourcetype")}
 
 
 def _read(path, token):
@@ -92,7 +94,7 @@ def _setup_hosted(data, user):
     # As in Insights Suite's LLM catalog, credentials live in storage/passwords.
     # Create only, with the signed-in administrator's permissions. A new
     # connection can never rotate a key used by an existing connection.
-    if set(data) != {"action", "host", "model", "secret"}:
+    if set(data) - {"sample"} != {"action", "host", "model", "secret"}:
         raise ValueError()
     host, model, secret = data["host"], data["model"], data["secret"]
     if (not isinstance(host, str) or len(host) > 253
@@ -100,9 +102,16 @@ def _setup_hosted(data, user):
             or not isinstance(model, str) or not MODEL.fullmatch(model)
             or not isinstance(secret, str) or not re.fullmatch(r"[!-~]{1,4096}", secret)):
         raise ValueError()
-    answer = _hosted_completion(host, model, PROBE, secret)
+    field = data.get("sample", "host")
+    if not isinstance(field, str) or field not in PROBES:
+        raise ValueError()
+    answer = _hosted_completion(host, model, PROBES[field], secret)
     if not isinstance(answer, str) or not answer.strip():
         raise OSError()
+    # Never echo arbitrary endpoint output (or an echoed key) back to the client.
+    sample = re.sub(r"^```(?:spl|splunk)?\s*|\s*```$", "", answer.strip(), flags=re.I)
+    if not re.fullmatch(r'(?:search\s+)?index\s*=\s*(?:demo|"demo")\s*\|\s*stats\s+count\s+by\s+' + field, sample, re.I):
+        return {"verified": False, "sample_failed": True}
     if data["action"] == "save_hosted":
         response, _ = rest.simpleRequest(
             BASE + "storage/passwords", sessionKey=user, method="POST",
@@ -110,7 +119,7 @@ def _setup_hosted(data, user):
             getargs={"output_mode": "json"}, rawResult=True)
         if response.status not in (200, 201):
             raise OSError()
-    return {"verified": True}
+    return {"verified": True, "sample_valid": True}
 
 
 def _supports_effort(model_id):
@@ -122,7 +131,7 @@ def _complete(model_id, prompt, config, token, effort="low"):
     if model_id.startswith("ollama:") and model_id in _local_models():
         body = {"model": model_id[7:], "messages": messages, "stream": False,
                 "options": {"temperature": 0, "num_predict": 4096}}
-        if prompt != PROBE:
+        if prompt not in PROBES.values():
             body["format"] = "json"
         if model_id[7:].startswith("gpt-oss"):
             body["think"] = effort
@@ -226,7 +235,7 @@ def _serve(request):
     if not isinstance(model, str) or not model or not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 14000:
         raise ValueError()
     if data["test"] is True and admin:
-        prompt = PROBE
+        prompt = prompt if prompt in PROBES.values() else PROBE
     elif data["test"] is not False or model not in approved:
         raise PermissionError()
     if "reasoning" in data and (data["test"] or not _supports_effort(model)

@@ -39,6 +39,7 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
+- **Ask AI setup** lists available model connections, checks role capabilities and verifies sample SPL before you enable a provider. You can skip AI and continue to use Find searches.
 - **Ask AI (Preview)** suggests questions for visible tiles and follow-ups. Review and run historical comparisons, anomaly checks and forecasts for ACI faults, ISE authentication failures and WAN packet loss.
 - In **Add search**, choose **Advanced filters > Entire catalogue** and select **Show table searches** to find new Cisco networking searches such as **SD-WAN - BGP Peer State by Edge** and **Nexus Dashboard - Switch Advisories and Live Protect**. Each search requires its corresponding data feed.
 - ACI searches distinguish fault codes on the same object. SD-WAN session counts retain edges with no reported local site. ThousandEyes latency displays and path quality scores now convert seconds to milliseconds.
@@ -925,9 +926,10 @@ In **Ask AI**, select **Expand** to review the current draft or **Collapse** to 
 Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. Administrators can open **Set up Ask AI** from the workspace panel or use step 4 during installation. In Ask AI, select the settings icon to choose a provider, select one or more connections and test them. For advanced settings, open **Set up Ask AI** on the setup welcome page. To skip it during installation, select **Continue to Configure data**.
 
 1. In step 4, select **Connect Ask AI** or **Change connection**. In the separate Ask AI wizard, select **Get started** or **Add a connection**. Choose a provider and a model. Only one provider is active at a time.
-2. Check **Access** for the Splunk permissions your users need. The wizard does not change roles or grant access.
-3. Review the destinations and confirm organizational approval. **Run first test** sends a short sample prompt without your searches or event data. Check that each selected model responds.
-4. Choose **Finish setup** to enable the connection for all workspaces. Closing the wizard before this step leaves the active settings unchanged. To edit the list directly, use **Connections** and **Test and enable**.
+2. Review the available AI Toolkit connections and Standalone AI models. On first setup, **Use suggestion** selects a visible Toolkit connection if you have command access, otherwise an available local or configured HTTPS model. Check the destination with your administrator. **Check again** refreshes the lists. If no model appears, follow the provider requirements below or skip AI.
+3. Under **Check a user role (optional)**, enter a role name and select **Check role** to check direct and inherited capabilities. Verify Toolkit connection sharing separately. **Optional analytics** checks whether Splunk lists the `fit` and `apply` commands. The check does not run a model or verify data coverage. You can still draft searches without those commands.
+4. Choose a sample question about events by host, source or sourcetype. Confirm organizational approval and select **Run first test**. Each selected model must generate a simple count grouped by the requested field in a fictional demo index. Check the displayed SPL. No events are read and no generated search is run. If the sample fails, check access and retry or select another model. Changing the question requires fresh approval.
+5. Choose **Finish setup** to enable the connection for all workspaces. Closing the wizard before this step leaves the active settings unchanged. To edit the list directly, use **Connections** and **Test and enable**.
 
 ### Provider requirements
 

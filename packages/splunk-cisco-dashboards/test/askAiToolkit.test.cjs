@@ -559,7 +559,7 @@ test("standalone requests send only the selected model's advertised reasoning le
   const api = load({ fetch: async (url, init) => {
     if (init.method !== "POST") return Response.json({ models: [id], reasoning_model: advertised });
     sent.push(JSON.parse(init.body).reasoning);
-    return completion("OK");
+    return completion("index=demo | stats count by host");
   } });
   const target = { ...standalone, standaloneId: id };
   for (const reasoning of ["Low", "Medium", "High"]) {
@@ -591,7 +591,7 @@ test("Standalone connection test uses model discovery, same-origin proxy and onl
   const calls = [];
   const api = load({ fetch: async (url, init) => {
     calls.push([url, init]);
-    return init.method === "POST" ? completion("OK") : Response.json(access);
+    return init.method === "POST" ? completion("index=demo | stats count by host") : Response.json(access);
   } });
   await api.testAskAiConnection(standalone, signal());
   assert.equal(calls.length, 2);
@@ -1195,7 +1195,7 @@ test("hosted setup refuses plaintext transport and never places the key in a URL
   const requests = [];
   const fetch = async (url, options) => {
     requests.push([url, options]);
-    return Response.json({ verified: true });
+    return Response.json({ verified: true, sample_valid: true });
   };
   const probe = (protocol, save) => load({ fetch, protocol }).gateway.configureHostedModel(
     "example.org", "model", "fixture", save, new AbortController().signal);
@@ -1366,4 +1366,36 @@ test("catalogue finds app-owned Ask AI drafts with inherited Searchbase defaults
     [app, app], ["searchbase", "other"], ["searchbase", app], ["searchbase", app],
     ["searchbase", app], ["searchbase", "searchbase"], ["other", app], [app, app],
   ]);
+});
+
+test("setup verifies the full sample without running generated SPL or accepting a greeting", async () => {
+  let calls = 0;
+  let answer = "index=demo | stats count by host";
+  const api = load({ oneShot: async () => { calls++; return {results:[{ ai_result_1: answer }]}; } });
+  await api.testAskAiConnection(toolkit, signal());
+  for (answer of ["OK", "index=demo | stats count by host | delete", "index=* | stats count by host"]) {
+    await assert.rejects(api.testAskAiConnection(toolkit,signal()), {name:"SampleMismatch"});
+  }
+  for (const field of ["source", "sourcetype"]) {
+    answer = "index=demo | stats count by " + field;
+    await api.testAskAiConnection(toolkit, signal(), field);
+    await assert.rejects(api.testAskAiConnection(toolkit, signal(), "host"), { name: "SampleMismatch" });
+  }
+  assert.equal(calls, 8);
+});
+
+test("role lookup includes inherited grants and command discovery requires both commands", async () => {
+  let disabled=false;
+  const api=load({ fetch: async url => {
+    if (url.includes("authorization/roles/")) return Response.json({entry:[{name:"operator",content:{
+      capabilities:["search"], imported_capabilities:["ssne_use_ask_ai"]}}]});
+    const name=url.includes("/fit?")?"fit":"apply";
+    return Response.json({entry:[{name,content:{disabled:disabled && name==="fit"}}]});
+  }});
+  assert.deepEqual(await api.checkAskRole("operator","standalone",signal()),[]);
+  assert.deepEqual(await api.checkAskRole("operator","toolkit",signal()),["apply_ai_commander_command"]);
+  await assert.rejects(api.checkAskRole("../admin","standalone",signal()));
+  assert.ok(await api.checkAnalysisCommands(signal()));
+  disabled=true;
+  assert.equal(await api.checkAnalysisCommands(signal()),false);
 });

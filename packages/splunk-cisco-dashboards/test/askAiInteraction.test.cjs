@@ -49,6 +49,7 @@ async function render(t, file, overrides, props = {}, dependenciesForTest = {}) 
   Drawer.Body = ({ children }) => h("main", null, children);
   const settings = { enabled: true, writable: true, canUseToolkit: true, canUseModel: true, provider: "toolkit", connection: "approved", standaloneId: "" };
   const service = {
+    checkAnalysisCommands: async () => true, checkAskRole: async () => [],
     getAskAiSettings: async () => settings, aiToolkitUrl: () => "/connections", askAiSetupUrl: () => "/setup?setup=1&tool=ask-ai#ask-ai",
     isValidAiConnection: (name) => Boolean(name), isNexusAccountCountQuestion: () => false,
     askAiIntent: () => "draft", isTileExplanation: (text) => text.startsWith("Explain this tile"),
@@ -80,7 +81,7 @@ async function render(t, file, overrides, props = {}, dependenciesForTest = {}) 
       rankAssistantSearchMatches: (rows) => ({ matches: rows, examples: rows }) },
     "@/common/services/askInvestigation": overrides.investigation ?? { investigationScope: () => undefined },
     "@/common/services/askAiToolkit": service, "../services/askAiToolkit": service,
-    "../services/standaloneGateway": { standaloneAccess: overrides.standaloneAccess, configureHostedModel: overrides.configureHostedModel },
+    "../services/standaloneGateway": { standaloneAccess: overrides.standaloneAccess ?? (async () => ({ ids: [] })), configureHostedModel: overrides.configureHostedModel },
     ...dependenciesForTest,
   };
   const components = new Map();
@@ -1601,4 +1602,44 @@ test("history suggestions require review, fall back without training writes and 
   await ui.send("Draft SPL for ISE failures by device");
   assert.ok(payload);
   assert.doesNotMatch(JSON.stringify(payload), /63\.219/);
+});
+
+test("first run recommends available local AI, inspects a role and previews SPL without enabling", async t => {
+  let calls = 0;
+  const ui = await render(t, "AskAiSetup", {
+    getAskAiSettings: async () => ({ ...toolkitSettings, available: [], enabled: false, connection: "" }),
+    standaloneAccess: async () => ({ ids: ["ollama:gpt-oss:120b","ollama:gpt-oss:20b","openai:example.org:model"] }),
+    checkAnalysisCommands: async () => false,
+    checkAskRole: async (role, provider) => {
+      assert.equal(role, "operator");
+      assert.equal(provider, "standalone");
+      return ["ssne_use_ask_ai"];
+    },
+    testAskAiConnection: async target => { calls++; assert.equal(target.standaloneId,"ollama:gpt-oss:20b"); },
+    saveAskAiSettings: assert.fail,
+  }, { guidedSetup: true });
+  await ui.click("Connect Ask AI");
+  assert.match(ui.text(), /Suggested.*ollama:gpt-oss:20b/);
+  await ui.click("Use suggestion");
+  assert.match(ui.text(), /Low, Medium or High/);
+  await ui.click("Review and test");
+  assert.match(ui.text(), /Could not verify fit and apply/);
+  await ui.click("Check a user role (optional)");
+  const field = ui.get('input[placeholder="Enter a role name"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, "value").set.call(field, "operator");
+    field.dispatchEvent(new win.Event("input", { bubbles: true }));
+  });
+  await ui.click("Check role");
+  assert.match(ui.text(), /operator for missing capabilities.*ssne_use_ask_ai/);
+  assert.equal(calls, 0);
+  await ui.approve();
+  await ui.click("Run first test");
+  assert.equal(calls, 1);
+  assert.match(ui.text(), /SPL sample passed.*index=demo \| stats count by host/);
+  await ui.choose(0,"source");
+  assert.equal(ui.disabled(ui.button("Run first test")),true);
+  assert.doesNotMatch(ui.text(), /SPL sample passed/);
+  await ui.click("Back");
+  assert.doesNotMatch(ui.text(), /SPL sample passed/);
 });

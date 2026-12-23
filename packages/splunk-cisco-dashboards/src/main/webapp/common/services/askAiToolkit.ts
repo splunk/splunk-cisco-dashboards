@@ -294,13 +294,43 @@ export async function invokeModel(prompt: string, target: ModelTarget, signal: A
     return text;
 }
 
-export async function testAskAiConnection(target: ModelTarget, signal: AbortSignal): Promise<void> {
-    const sample = 'Reply with a brief confirmation that you received this connection test.';
-    if (target.provider === 'standalone') {
-        await standaloneCompletion(sample, target.standaloneId, signal, undefined, true);
-    } else {
-        await invokeModel(sample, target, signal);
+// The gateway enforces the same fixed, data-free task for unapproved models.
+export type SampleField = 'host' | 'source' | 'sourcetype';
+export async function testAskAiConnection(target: ModelTarget, signal: AbortSignal, field: SampleField = 'host'): Promise<void> {
+    const sample = `Splunk connection test. Using the demo index, how many events did each ${field} report? Return only a single line of simple Splunk SPL starting with index=demo and using the stats command. No aliases, markdown or explanation.`;
+    const answer = target.provider === 'standalone'
+        ? await standaloneCompletion(sample, target.standaloneId, signal, undefined, true)
+        : await invokeModel(sample, target, signal);
+    // Verify the entire answer against a known search. Never dispatch or render model output here.
+    const match = /^(?:search\s+)?index\s*=\s*(?:demo|"demo")\s*\|\s*stats\s+count\s+by\s+(host|source|sourcetype)$/i.exec(
+        answer.trim().replace(/^```(?:spl|splunk)?\s*|\s*```$/gi, ''),
+    );
+    if (match?.[1].toLowerCase() !== field) {
+        throw new DOMException('Sample did not match', 'SampleMismatch');
     }
+}
+
+export async function checkAnalysisCommands(signal: AbortSignal) {
+    const checks = await Promise.all(['fit', 'apply'].map(async command => {
+        const url = createRESTURL(`configs/conf-commands/${command}?output_mode=json`, SETTINGS_NAMESPACE);
+        const response = await fetch(url, { ...getDefaultFetchInit(), signal });
+        if (!response.ok) {return false;}
+        const entry = (await response.json()).entry?.[0];
+        return entry?.name === command && ['false', '0'].includes(String(entry.content?.disabled));
+    }));
+    return checks.every(Boolean);
+}
+
+export async function checkAskRole(role: string, provider: AiProvider, signal: AbortSignal) {
+    if (!role || role === '.' || role === '..' || /[/?#\\]/.test(role)) {throw new Error('Invalid role');}
+    const url = createRESTURL(`authorization/roles/${encodeURIComponent(role)}?output_mode=json`);
+    const response = await fetch(url, { ...getDefaultFetchInit(), signal });
+    if (!response.ok) {throw new Error('Cannot inspect this role');}
+    const entry = (await response.json()).entry?.[0];
+    if (entry?.name !== role || !Array.isArray(entry.content?.capabilities)) {throw new Error('Role unavailable');}
+    const inherited = entry.content.imported_capabilities;
+    const grants = new Set([...entry.content.capabilities, ...(Array.isArray(inherited) ? inherited : [])]);
+    return ['search', provider === 'toolkit' ? EXECUTE_AI : 'ssne_use_ask_ai'].filter(cap => !grants.has(cap));
 }
 
 /** Explain a complete event search followed by one ordinary stats aggregation. Anything

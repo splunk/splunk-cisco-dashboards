@@ -49,7 +49,7 @@ class GatewayTest(unittest.TestCase):
         if path == "/api/chat":
             return {"done": self.done, "message": {"content": "answer"}}
         self.assertEqual((path, host, key), ("/v1/chat/completions", HOST, "fixture"))
-        return {"choices": [{"message": {"content": "answer"}, "finish_reason": "stop"}]}
+        return {"choices": [{"message": {"content": "index=demo | stats count by host" if body["messages"][0]["content"] == gateway.PROBE else "answer"}, "finish_reason": "stop"}]}
 
     def request(self, method="POST", **params):
         data = dict(model=LOCAL, prompt="demo", test=False)
@@ -125,6 +125,10 @@ class GatewayTest(unittest.TestCase):
         self.assertEqual(self.request()["status"], 403)
         self.assertEqual(self.request(test=True)["status"], 200)
         self.assertEqual(self.send_mock.call_args.args[1]["messages"][0]["content"], gateway.PROBE)
+        for field in ("source", "sourcetype"):
+            prompt = gateway.PROBES[field]
+            self.assertEqual(self.request(test=True, prompt=prompt)["status"], 200)
+            self.assertEqual(self.send_mock.call_args.args[1]["messages"][0]["content"], prompt)
 
     def test_unapproved_model_or_request_never_reaches_provider(self):
         for params in [dict(test=True), dict(test="true"), dict(model=REMOTE), dict(prompt="x"*14001),
@@ -160,15 +164,18 @@ class GatewayTest(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 setup()
             self.user = {"roles": ["admin"]}
-            for params in [dict(prompt="injected"), dict(host="local/test"), dict(secret="a\nb"), dict(model="")]:
+            for params in [dict(prompt="injected"), dict(sample="host | delete"), dict(host="local/test"), dict(secret="a\nb"), dict(model="")]:
                 with self.assertRaises(ValueError):
                     setup(**params)
             self.send_mock.assert_not_called()
-            self.assertEqual(setup(), {"verified": True})
+            with patch.object(gateway, "_hosted_completion", return_value="index=demo | stats count by host | delete"):
+                self.assertTrue(setup(action="save_hosted")["sample_failed"])
+                call.assert_not_called()
+            self.assertEqual(setup(), {"verified": True, "sample_valid": True})
             self.assertEqual(self.send_mock.call_args.args[1]["messages"][0]["content"], gateway.PROBE)
             call.assert_not_called()
             call.return_value = (MagicMock(status=201), b"")
-            self.assertEqual(setup(action="save_hosted"), {"verified": True})
+            self.assertEqual(setup(action="save_hosted"), {"verified": True, "sample_valid": True})
             self.assertEqual(call.call_args.args, (gateway.BASE + "storage/passwords",))
             self.assertEqual(call.call_args.kwargs["sessionKey"], "caller")
             self.assertEqual(call.call_args.kwargs["postargs"],
