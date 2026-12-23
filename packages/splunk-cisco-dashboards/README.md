@@ -16,7 +16,7 @@ Use Dashboard Manager to create and share your own dashboards.
 - Choose **Add search > Advanced filters > User-created** to find custom searches saved in this app, including searches saved from **Ask AI (Preview)**. Filter by **Me** or **Other users** to narrow the list.
 - Explore each of the five secure networking pillars in a **Command Center**. Choose **Diagnose** to investigate a related search or **View results** to inspect the panel results. Both use the selected time range.
 - Compare Catalyst session hours and traffic in **Client usage**. Review device connectivity in **Fleet health**, security data coverage and enforcement in **Investigations**, and ThousandEyes results in **Service health**.
-- Explore room occupancy by hour, visitor locations, campus movement and device roles in charts. Open **View results** for the underlying rows.
+- Explore room occupancy by hour, visitor locations, campus movement and device roles in charts. Choose **View results** and then **View table** for the underlying rows.
 - Review Microsoft 365 audit events in **Workplace Intelligence** when your default search indexes include `o365:management:activity`.
 - Find Catalyst Operations and IT Health in **Secure Infrastructure > Campus & Wireless** and ThousandEyes in **Agentic Ops > Digital Experience**. Open **More** for Security Operations, Workplace Intelligence, NetOps Readiness and Asset Inventory.
 - Command Centers replace the supplied Dashboard Studio dashboards. Existing dashboard bookmarks open the corresponding Command Center. Your own dashboards and shared copies remain in **Dashboard Manager**.

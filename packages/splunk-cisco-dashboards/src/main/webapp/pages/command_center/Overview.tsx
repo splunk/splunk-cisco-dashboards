@@ -2,11 +2,10 @@ import React from 'react';
 import Button from '@splunk/react-ui/Button';
 import Clickable from '@splunk/react-ui/Clickable';
 import Heading from '@splunk/react-ui/Heading';
-import ScreenReaderContent from '@splunk/react-ui/ScreenReaderContent';
 import Badge from '@splunk/react-ui/Badge';
 import AskAiIcon from '@/common/components/AskAiIcon';
 import { InfoTooltip } from '@/common/components/workspace/InfoTooltip';
-import { ArrowRight, ExternalLink } from '@/common/icons/SuiIcon';
+import { ArrowRight, ExternalLink, Maximize2 } from '@/common/icons/SuiIcon';
 import { splunkSearchAppUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import type { CenterPanel } from './catalog';
 import type { Pivot } from './ResultTable';
@@ -75,6 +74,9 @@ export default function Overview({ panels, results, range, ask, inspect, pivot }
         <div className="cc-panels">
             {panels.filter(panel => !panel.summaryOnly).map(panel => {
                 const result = results[panel.id];
+                const resultsId = `cc-link-${panel.id}`;
+                const expand = () => inspect(panel, resultsId);
+                const interactive = panel.kind === 'map' || panel.pivot?.[1] === 'readinessSite';
                 return (
                     <article id={`cc-card-${panel.id}`} key={panel.id} tabIndex={-1}
                         className="cc-panel" aria-labelledby={`cc-heading-${panel.id}`}>
@@ -91,6 +93,9 @@ export default function Overview({ panels, results, range, ask, inspect, pivot }
                                         icon={<DiagnoseIcon />}
                                         onClick={event => inspect(panel, event.currentTarget.id, panel.drilldownIds[0])} />
                                 )}
+                                <Button aria-haspopup="dialog" id={resultsId} appearance="subtle" hideLabel
+                                    label={`View results for ${panel.title}`} icon={<Maximize2 size={16} aria-hidden="true" />}
+                                    onClick={expand} />
                                 {ask && result.spl && (
                                     <Button label={`Ask AI about ${panel.title}`} hideLabel appearance="subtle"
                                         icon={<AskAiIcon size={16} />} onClick={event => ask(panel, event.currentTarget)} />
@@ -105,15 +110,8 @@ export default function Overview({ panels, results, range, ask, inspect, pivot }
                         {panel.spl?.includes('$site_tok$') && <span className="cc-scope-note">
                             {panel.spl.includes('$client_type_tok$') ? 'Site and client type filters' : 'Site filter'}
                         </span>}
-                        <PanelResult title={panel.title} panel={panel} result={result} pivot={pivot} />
-                        <footer>
-                            <span>{result.rowLimitReached && 'First 1,000 results'}</span>
-                            <Clickable aria-haspopup="dialog" className="cc-details-link" id={`cc-link-${panel.id}`}
-                                onClick={event => inspect(panel, event.currentTarget.id)}>
-                                View results <ScreenReaderContent>for {panel.title}</ScreenReaderContent>
-                                <ArrowRight size={14} aria-hidden="true" />
-                            </Clickable>
-                        </footer>
+                        {result.rowLimitReached && <small>First 1,000 results</small>}
+                        <PanelResult expand={interactive ? undefined : expand} title={panel.title} panel={panel} result={result} pivot={pivot} />
                     </article>
                 );
             })}

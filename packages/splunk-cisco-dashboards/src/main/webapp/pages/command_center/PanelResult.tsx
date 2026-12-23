@@ -4,6 +4,7 @@ import { formatCompactMetricNumber } from '@/common/lib/metricValueFormat';
 import { useAppThemeControls, type AppColorScheme } from '@/common/theme/AppThemeProvider';
 import { C3_SERIES_PALETTE, resolveSeriesColor, visualizationPalette } from '@/common/theme/c3VisualizationPalette';
 import { AlertTriangle, BarChart3 } from '@/common/icons/SuiIcon';
+import PlotSurface from './PlotSurface';
 import type { CenterPanel } from './catalog';
 import { chartValues, numeric } from './presentation';
 import type { CenterRow, CenterSearchState } from './search';
@@ -43,7 +44,7 @@ function CategoryTick({ x = 0, y = 0, payload }: { x?: number; y?: number; paylo
     );
 }
 
-function Plot({ panel, rows, pivot }: { panel: CenterPanel; rows: CenterRow[]; pivot?: Pivot }) {
+function Plot({ panel, rows, pivot, expand }: { panel: CenterPanel; rows: CenterRow[]; pivot?: Pivot; expand?: () => void }) {
     const { colorScheme } = useAppThemeControls();
     const { fields, data, truncated } = useMemo(() => chartValues(panel, rows), [panel, rows]);
     if (!fields.length) {return <ResultTable title={panel.title} rows={rows} compact={panel} action={panel.pivot} pivot={pivot} />;}
@@ -69,9 +70,9 @@ function Plot({ panel, rows, pivot }: { panel: CenterPanel; rows: CenterRow[]; p
     const numbers = { type: 'number' as const, tickFormatter: formatCompactMetricNumber };
     const axis = { axisLine: false, tickLine: false, tick: { fill: 'var(--sui-content-muted)', fontSize: 'var(--sui-font-size-small)' } };
     return (
-        <div className="cc-plot">
+        <PlotSurface expand={expand} title={panel.title}>
             <div className="cc-plot-area" role="img" style={{ minHeight }}
-                aria-label={`${panel.title}, ${panel.kind} chart. ${fields.join(', ')}. Open details to read the table.`}>
+                aria-label={`${panel.title}, ${panel.kind} chart. ${fields.join(', ')}. Use View table in Panel results to read the values.`}>
                 <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={data} layout={horizontal ? 'vertical' : 'horizontal'}
                         margin={{ top: 8, right: 14, bottom: 0, left: 0 }} accessibilityLayer={false}>
@@ -122,9 +123,9 @@ function Plot({ panel, rows, pivot }: { panel: CenterPanel; rows: CenterRow[]; p
                 {series.map(({ name, dataKey, color, overlay }) => (
                     <span key={dataKey}><i style={{ background: color }} />{name}{overlay && ' (right)'}</span>
                 ))}
-                {truncated && <span>Preview · See all results in details</span>}
+                {truncated && <span>Preview · Use View table for all results</span>}
             </div>
-        </div>
+        </PlotSurface>
     );
 }
 
@@ -138,8 +139,8 @@ export function LoadingPlot() {
 }
 
 function PanelResult({
-    panel, result, title, pivot, action,
-}: { panel?: CenterPanel; result: CenterSearchState; title: string; pivot?: Pivot; action?: CenterPanel['pivot'] }) {
+    panel, result, title, pivot, action, expand,
+}: { expand?: () => void; panel?: CenterPanel; result: CenterSearchState; title: string; pivot?: Pivot; action?: CenterPanel['pivot'] }) {
     if (result.loading) {return <LoadingPlot />;}
     if (result.hint) {return <div className="cc-empty">{result.hint}</div>;}
     if (result.error || !result.rows.length) {
@@ -154,7 +155,7 @@ function PanelResult({
         return <ResultTable rows={result.rows} compact={panel} title={title} action={action ?? panel?.pivot} pivot={pivot} />;
     }
     if (['linkgraph', 'sankey', 'map', 'punchcard'].includes(panel.kind)) {
-        return <SpecialtyPlot panel={panel} rows={result.rows} />;
+        return <SpecialtyPlot expand={expand} panel={panel} rows={result.rows} />;
     }
     if (panel.kind === 'scatter') {
         const x = panel.x || '_time';
@@ -165,8 +166,8 @@ function PanelResult({
             return a === null || b === null ? [] : [{ [x]: a, [y]: b }];
         });
         if (!points.length) {return <ResultTable title={title} rows={result.rows} compact={panel} />;}
-        return <div className="cc-plot">
-            <div className="cc-plot-area" role="img" aria-label={`${title}. Open details to read the table.`}>
+        return <PlotSurface expand={expand} title={panel.title}>
+            <div className="cc-plot-area" role="img" aria-label={`${title}. Use View table in Panel results to read the values.`}>
                 <ResponsiveContainer width="100%" height="100%">
                     <ScatterChart accessibilityLayer={false}>
                         <CartesianGrid stroke="var(--sui-border)" strokeDasharray="3 4" />
@@ -178,9 +179,9 @@ function PanelResult({
                 </ResponsiveContainer>
             </div>
             <div className="cc-legend">{panel.x} × {panel.y[0].replace(/_/g, ' ')}</div>
-        </div>;
+        </PlotSurface>;
     }
-    return <Plot panel={panel} rows={result.rows} pivot={pivot} />;
+    return <Plot expand={expand} panel={panel} rows={result.rows} pivot={pivot} />;
 }
 
 export default React.memo(PanelResult);

@@ -174,7 +174,7 @@
     scroll-margin: 6px;
 }
 .cc-panel:focus-visible, #cc-related:focus-visible { outline: 2px solid var(--sui-focus-color); }
-.cc-panel > header, .cc-panel > footer {
+.cc-panel > header {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -186,22 +186,10 @@
     overflow-wrap: anywhere;
 }
 .cc-tools { gap: 2px; flex-shrink: 0; }
-.cc-panel > footer {
-    margin-top: auto;
-    color: var(--sui-content-muted);
-    font-size: var(--sui-font-size-small);
-    border-top: 1px solid var(--cc-edge-soft);
-    padding-top: 4px;
-}
-#scan-root .cc-details-link {
-    color: var(--sui-content-link);
-    display: inline-flex;
-    align-items: center;
-    font-weight: 600;
-    padding: 4px 0 0 6px;
-    gap: 5px;
-}
-.cc-details-link:hover { text-decoration: underline; }
+.cc-plot[role="button"] { cursor: pointer; }
+.cc-plot[role="button"]:focus-visible { outline: 2px solid var(--sui-focus-color); outline-offset: 2px; }
+.cc-panel .cc-plot-area { flex-basis: 208px; }
+.cc-panel small { color: var(--sui-content-muted); }
 .cc-plot, .cc-loading, .cc-empty {
     display: flex;
     flex-direction: column;
@@ -445,7 +433,7 @@
     color: var(--sui-content-muted);
     font-size: var(--sui-font-size-small);
 }
-.cc-panel > footer { flex-wrap: wrap; }
+
 
 .cc-campus-map {
     isolation: isolate;

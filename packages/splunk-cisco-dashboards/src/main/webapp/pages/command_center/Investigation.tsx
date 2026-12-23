@@ -140,13 +140,16 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
     const title = (detail && (record?.searchName || searchTitles[detail])) || panel?.title || section.label;
     const ids = panel?.drilldownIds ?? section.relatedIds ?? [];
     const body = useRef<HTMLElement>(null);
+    const [tableFor, setTableFor] = useState<string>();
     const select = (id?: string) => {
         body.current?.scrollTo(0, 0);
+        setTableFor(undefined);
         onChange(id);
     };
-    const [tableFor, setTableFor] = useState<string>();
-    const chart = detail ? diagnosticChart(detail, title, result) : undefined;
-    const showChart = chart && tableFor !== detail;
+    const original = panel && panel.kind !== 'table' && !panel.summaryOnly ? panel : undefined;
+    const chart = detail ? diagnosticChart(detail, title, result) : original;
+    const chartId = detail ?? panel?.id;
+    const showChart = chart && tableFor !== chartId;
     const reading = !detail && panel ? headline(panel, result.rows) : undefined;
     const name = panel?.title ?? section.label;
     return (
@@ -178,8 +181,8 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                             <div id="cc-diagnostic-bar" className="cc-diagnostic-bar">
                                 {record && <Clickable className="cc-diag-link" to={splunkSearchbaseUrl(record.id)}
                                     openInNewContext rel="noopener noreferrer">Open in Searchbase</Clickable>}
-                                {chart && <Clickable className="cc-diag-link"
-                                    onClick={() => setTableFor(showChart ? detail : undefined)}>
+                                {chart && result.rows.length > 0 && <Clickable className="cc-diag-link"
+                                    onClick={() => setTableFor(showChart ? chartId : undefined)}>
                                     {showChart ? 'View table' : 'View chart'}
                                 </Clickable>}
                                 <CanvasAction key={detail ?? panel?.id} title={title} result={result} range={range} />

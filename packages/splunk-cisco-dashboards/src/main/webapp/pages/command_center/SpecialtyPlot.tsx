@@ -3,6 +3,7 @@ import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from 'react-le
 import 'leaflet/dist/leaflet.css';
 import { defaultMapTileStyleId, MAP_TILE_STYLE_PRESETS } from '@/common/maps/mapTileStyles';
 import { useAppThemeControls } from '@/common/theme/AppThemeProvider';
+import PlotSurface from './PlotSurface';
 import type { CenterPanel } from './catalog';
 import type { CenterRow } from './search';
 import ResultTable from './ResultTable';
@@ -37,8 +38,8 @@ function CampusMap({ sites }: { sites: ReturnType<typeof campuses> }) {
     </MapContainer>;
 }
 
-export default function SpecialtyPlot({ panel, rows }: { panel: CenterPanel; rows: CenterRow[] }) {
-    const label = `${panel.title}. Open details for all values in a table.`;
+export default function SpecialtyPlot({ panel, rows, expand }: { expand?: () => void; panel: CenterPanel; rows: CenterRow[] }) {
+    const label = `${panel.title}. Use View table in Panel results for all values.`;
     const table = <ResultTable title={panel.title} rows={rows} compact={panel} />;
     if (panel.kind === 'map') {
         const sites = campuses(rows);
@@ -51,7 +52,7 @@ export default function SpecialtyPlot({ panel, rows }: { panel: CenterPanel; row
     if (panel.kind === 'punchcard') {
         const cells = occupancy(rows);
         if (!cells.length) {return table;}
-        return <div className="cc-plot">
+        return <PlotSurface expand={expand} title={panel.title}>
             <svg viewBox="0 0 528 190" className="cc-special" role="img" aria-label={label}>
                 {days.map((day, i) => <text key={day} x={4} y={18 + i * 23}>{day.slice(0, 3)}</text>)}
                 {Array.from({ length: 12 }, (_, i) => <text key={i} x={56 + i * 40} y={181} textAnchor="middle">
@@ -64,12 +65,12 @@ export default function SpecialtyPlot({ panel, rows }: { panel: CenterPanel; row
                 </circle>)}
             </svg>
             <div className="cc-legend">Larger dots show higher occupancy. Hollow dots show 0%. Blanks have no samples.</div>
-        </div>;
+        </PlotSurface>;
     }
     const roles = panel.kind === 'linkgraph';
     const { starts, ends, links, height, total } = flowLayout(rows, roles);
     if (!links.length) {return table;}
-    return <div className="cc-plot">
+    return <PlotSurface expand={expand} title={panel.title}>
         <svg viewBox={`0 0 530 ${height}`} className="cc-special" role="img" aria-label={label}>
             {links.map(({ from, to, depth, count, y1, y2 }) =>
                 <path key={JSON.stringify([from, to])} d={`M155 ${y1} C255 ${y1} 275 ${y2} 375 ${y2}`} fill="none"
@@ -87,5 +88,5 @@ export default function SpecialtyPlot({ panel, rows }: { panel: CenterPanel; row
         <div className="cc-legend">{roles ? 'Site → role' : 'From → to'} · {total.toLocaleString()}
             {roles ? ' devices shown' : ' transitions shown'}
             {rows.length > links.length && ' · Largest valid links shown'}</div>
-    </div>;
+    </PlotSurface>;
 }

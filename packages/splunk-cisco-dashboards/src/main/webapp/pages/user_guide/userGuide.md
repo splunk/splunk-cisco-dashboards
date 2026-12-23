@@ -48,7 +48,7 @@ Browse the current release and recorded historical versions below. The newest re
 - Choose **Add search > Advanced filters > User-created** to find custom searches saved in this app, including searches saved from **Ask AI (Preview)**. Filter by **Me** or **Other users** to narrow the list.
 - Explore each of the five secure networking pillars in a **Command Center**. Choose **Diagnose** to investigate a related search or **View results** to inspect the panel results. Both use the selected time range.
 - Compare Catalyst session hours and traffic in **Client usage**. Review device connectivity in **Fleet health**, security data coverage and enforcement in **Investigations**, and ThousandEyes results in **Service health**.
-- Explore room occupancy by hour, visitor locations, campus movement and device roles in charts. Open **View results** for the underlying rows.
+- Explore room occupancy by hour, visitor locations, campus movement and device roles in charts. Choose **View results** and then **View table** for the underlying rows.
 - Review Microsoft 365 audit events in **Workplace Intelligence** when your default search indexes include `o365:management:activity`.
 - Find Catalyst Operations and IT Health in **Secure Infrastructure > Campus & Wireless** and ThousandEyes in **Agentic Ops > Digital Experience**. Open **More** for Security Operations, Workplace Intelligence, NetOps Readiness and Asset Inventory.
 - Command Centers replace the supplied Dashboard Studio dashboards. Existing dashboard bookmarks open the corresponding Command Center. Your own dashboards and shared copies remain in **Dashboard Manager**.
@@ -775,7 +775,7 @@ Select a pillar in the app menu to open its **Overview**. Choose another tab to 
 | NetOps Readiness | Readiness score, Before · Capacity planning, During · Live operations, After · Recovery, Service health |
 | Asset Inventory | Inventory, Data coverage, Firewall coverage |
 
-Choose **Diagnose** to open the first supporting search for a panel. Choose a numbered search in **Investigation** to switch searches without changing the time range. Select **Panel results** to return to the original results. Choose **View results** to inspect the panel itself. Select a column heading to sort. The table shows up to 1,000 rows. **Open in Search** runs the selected search in Splunk. **Open in Searchbase** opens the saved definition when available. A zero is a measured value. **No results** means the selected range returned no matching data.
+Choose **Diagnose** to open the first supporting search for a panel. Choose a numbered search in **Investigation** to switch searches without changing the time range. Select **Panel results** to return to the original results. Select the expand icon (**View results**) in the panel header or click a chart to see the original visualization. Choose **View table** to inspect the rows and **View chart** to switch back. Charts with site drilldowns keep their click actions. Select a column heading to sort. The table shows up to 1,000 rows. **Open in Search** runs the selected search in Splunk. **Open in Searchbase** opens the saved definition when available. A zero is a measured value. **No results** means the selected range returned no matching data.
 
 - In **Zero Trust Access**, use **Authentication** to investigate wireless trust and authentication failures. Under **User Activity > User investigation**, apply a username or wildcard to the cross-source activity search.
 - In **Secure Infrastructure > Secure Data Center**, switch between Fabric Operations, Data Center Security, Runtime Security and Runtime Investigation. Only the selected section runs its searches.
@@ -819,7 +819,7 @@ The dialog loads on demand and requests cancellation when closed. Changing the d
 
 ### Campus & Wireless
 
-Use **Client usage** to compare session hours and traffic by band, protocol and SSID. **Fleet health** brings together Catalyst inventory, Meraki counts and SD-WAN connectivity. In **Sites**, thicker links indicate more devices with that role. Open **View results** for the returned rows. For traffic by protocol, use **Diagnose** to compare the Catalyst data model with the client events.
+Use **Client usage** to compare session hours and traffic by band, protocol and SSID. **Fleet health** brings together Catalyst inventory, Meraki counts and SD-WAN connectivity. In **Sites**, thicker links indicate more devices with that role. Choose **View results** and then **View table** for the returned rows. For traffic by protocol, use **Diagnose** to compare the Catalyst data model with the client events.
 
 Open **Secure Infrastructure > Campus & Wireless** for Catalyst Operations and IT Health. Select an issue in **Devices & issues** to see the issue details, or select a client in **Clients** to investigate its activity. Open **Agentic Ops > Digital Experience** for ThousandEyes latency, loss, jitter, alerts and endpoint traces.
 
@@ -831,7 +831,7 @@ Wired and wireless total/healthy headlines use the latest global source window f
 
 In **Security Operations > Investigations**, check **Signal coverage** before interpreting a low event count. Use **Firewall & malware** to inspect application traffic, URL blocks and file detections. **NetOps Readiness > Service health** compares test degradation, latency, loss and jitter with site and tunnel status.
 
-In **Workplace Intelligence**, open **Rooms** for occupancy by weekday and hour. **Visitors** shows movement between buildings from presence events and the latest visitor counts from device count events. The bundled map covers Austin, Boston, Chicago and Plano. The map uses Esri basemap tiles. Open **View results** to read the results without map tiles. **Microsoft 365** shows audit activity by workload, operation, account and client. It requires access to `o365:management:activity` in your default search indexes. Missing events do not confirm an absence of activity.
+In **Workplace Intelligence**, open **Rooms** for occupancy by weekday and hour. **Visitors** shows movement between buildings from presence events and the latest visitor counts from device count events. The bundled map covers Austin, Boston, Chicago and Plano. The map uses Esri basemap tiles. Choose **View results** and then **View table** to read the results without map tiles. **Microsoft 365** shows audit activity by workload, operation, account and client. It requires access to `o365:management:activity` in your default search indexes. Missing events do not confirm an absence of activity.
 
 ## Insights Workspaces {#workspaces}
 
@@ -1089,7 +1089,7 @@ The editor first checks its offline city list. For an unmatched site, enter expl
 
 Open **Secure Infrastructure > Service Investigations** to compare application transfers, explicit policy decisions, DNS NXDOMAIN responses, DNS response times, HTTP server errors and allowed remote administration traffic. The six tables use CIM-tagged data across vendors. Configure the corresponding add-ons, field extractions, tags, index routing and search permissions before using them.
 
-Select **View results** beneath a table and choose a search under **Investigation**. For IPv6 and interface evidence, use **Related investigations** above the tables. The selected search uses the same time range. Check the user, device and session identifiers before comparing results across sources. The app does not apply a row filter from one table to another.
+Select **View results** in the table header and choose a search under **Investigation**. For IPv6 and interface evidence, use **Related investigations** above the tables. The selected search uses the same time range. Check the user, device and session identifiers before comparing results across sources. The app does not apply a row filter from one table to another.
 
 In the original Network Service Investigations dashboard, use **Investigate** beside a table. **About** explains the data source and how to interpret the results. Select **Advanced time range** beside the **30d** shortcut to choose a custom range and span.
 
