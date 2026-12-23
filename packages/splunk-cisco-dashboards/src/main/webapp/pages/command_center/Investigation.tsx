@@ -86,7 +86,7 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
         <Modal open returnFocus={returnFocus} onRequestClose={onBack} style={{ width: 'min(1280px, 96vw)' }}>
             <Modal.Header title={panel?.title ?? section.label}
                 subtitle={`${ids.length ? 'Diagnostic deep dive' : 'Panel results'} · ${rangeLabel || [range.earliest, range.latest].join(' – ')}`} />
-            <Modal.Body className="scd-insights-layer-content">
+            <Modal.Body>
                 <div className="cc-investigation">
                     {ids.length > 0 && (
                         <nav aria-label="Investigation" className="cc-investigation-nav">
