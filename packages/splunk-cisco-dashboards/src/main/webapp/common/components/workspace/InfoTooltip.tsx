@@ -503,7 +503,7 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
                     iconClassName
                 )}
             >
-                <Info variant="filled" className="h-4 w-4" aria-hidden="true" />
+                <Info variant="outlined" className="h-5 w-5" aria-hidden="true" />
             </button>
             {popover}
         </span>
