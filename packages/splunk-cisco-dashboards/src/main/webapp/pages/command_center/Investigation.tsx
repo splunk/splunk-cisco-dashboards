@@ -10,13 +10,14 @@ import { addLeadingSearchCommand } from '@splunk/splunk-utils/search';
 import { AiCanvasDialog, useAiCanvasEligibility } from '@/common/components/AiCanvasDialog';
 import { SplSyntax } from '@/common/components/SplSyntax';
 import { SearchbaseDrilldownGuidance } from '@/common/components/workspace/SearchbaseDrilldownGuidance';
+import { ArrowDown, ArrowUp, Calendar, ChevronRight, Layers, Search } from '@/common/icons/SuiIcon';
 import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import { CANVAS_PREVIEW_ROWS, prepareWorkspaceTable } from '../dashboardbuilder/aiCanvasIntegration';
 
-import { searchTitles } from './catalog';
+import { searchTitles, type CenterPanel } from './catalog';
 import type { Pivot } from './ResultTable';
 import PanelResult from './PanelResult';
-import { resultColumns } from './presentation';
+import { headline, resultColumns } from './presentation';
 import type { CenterRoute } from './route';
 import type { CenterSearchState } from './search';
 
@@ -77,58 +78,143 @@ interface InvestigationProps {
     pivot: Pivot;
 }
 
+function DiagnosticRail({ ids, value, onChange, includePanel }: SelectorProps & {
+    value?: string;
+    includePanel: boolean;
+}) {
+    const [order, setOrder] = useState(ids);
+    const [editing, setEditing] = useState(false);
+    const move = (from: number, to: number) => {
+        const next = order.slice();
+        next.splice(to, 0, ...next.splice(from, 1));
+        setOrder(next);
+    };
+    return (
+        <nav aria-label="Investigation" className="cc-investigation-nav">
+            <div className="cc-row">
+                <strong>Investigation · {ids.length}</strong>
+                {ids.length > 1 && <Clickable className="cc-diag-link" onClick={() => setEditing(!editing)}>
+                    {editing ? 'Done' : 'Reorder'}
+                </Clickable>}
+            </div>
+            {editing && <small>Order applies while this window is open.</small>}
+            {order.map((id, index) => {
+                const name = searchTitles[id] ?? id;
+                return (
+                    <div key={id} className="cc-rail-item">
+                        <Clickable className="cc-investigation-choice" aria-current={value === id ? 'true' : undefined}
+                            title={name} onClick={() => onChange(id)}>
+                            <span className="cc-investigation-number">{index + 1}</span>
+                            <span className="cc-rail-name">{name}</span>
+                            {value === id && <ChevronRight size={14} aria-hidden="true" />}
+                            <span className="cc-rail-source">Linked</span>
+                        </Clickable>
+                        {editing && <div className="cc-actions">
+                            <Button hideLabel label={`Move ${name} up`} icon={<ArrowUp />} disabled={!index}
+                                onClick={() => move(index, index - 1)} />
+                            <Button hideLabel label={`Move ${name} down`} icon={<ArrowDown />} disabled={index === order.length - 1}
+                                onClick={() => move(index, index + 1)} />
+                        </div>}
+                    </div>
+                );
+            })}
+            {includePanel && <Clickable className="cc-investigation-choice" aria-current={!value ? 'true' : undefined}
+                onClick={() => onChange()}>
+                <Layers size={16} aria-hidden="true" /> Panel results
+            </Clickable>}
+        </nav>
+    );
+}
+
+function diagnosticChart(id: string, title: string, result: CenterSearchState): CenterPanel | undefined {
+    const kind = result.record?.defaultViz?.replace(/^splunk\./, '');
+    if (kind !== 'line' && kind !== 'area' && kind !== 'column' && kind !== 'bar') {return undefined;}
+    const fields = resultColumns(result.rows);
+    if (fields.length < 2) {return undefined;}
+    return { id, title, description: '', kind, x: fields.includes('_time') ? '_time' : fields[0], y: [], drilldownIds: [] };
+}
+
 export default function Investigation({ route, result, rangeLabel, onChange, onBack, returnFocus, pivot }: InvestigationProps) {
     const { section, panel, detail, range } = route;
     const { record, spl, app } = result;
     const title = (detail && (record?.searchName || searchTitles[detail])) || panel?.title || section.label;
     const ids = panel?.drilldownIds ?? section.relatedIds ?? [];
+    const body = useRef<HTMLElement>(null);
+    const select = (id?: string) => {
+        body.current?.scrollTo(0, 0);
+        onChange(id);
+    };
+    const [tableFor, setTableFor] = useState<string>();
+    const chart = detail ? diagnosticChart(detail, title, result) : undefined;
+    const showChart = chart && tableFor !== detail;
+    const reading = !detail && panel ? headline(panel, result.rows) : undefined;
+    const name = panel?.title ?? section.label;
     return (
-        <Modal open returnFocus={returnFocus} onRequestClose={onBack} style={{ width: 'min(1280px, 96vw)' }}>
-            <Modal.Header title={panel?.title ?? section.label}
-                subtitle={`${ids.length ? 'Diagnostic deep dive' : 'Panel results'} · ${rangeLabel || [range.earliest, range.latest].join(' – ')}`} />
-            <Modal.Body>
+        <Modal open returnFocus={returnFocus} onRequestClose={onBack} aria-labelledby="cc-diagnostic-name"
+            className="scd-insights-layer-content cc-diagnostic-modal" style={{ width: 'min(1120px, 96vw)', borderRadius: 6 }}>
+            <Modal.Header style={{ padding: '12px 18px' }}>
+                <div className="cc-diagnostic-head">
+                    <span className="cc-diagnostic-icon"><Search size={18} aria-hidden="true" /></span>
+                    <div>
+                        <strong>{ids.length ? 'Diagnostic deep dive' : 'Panel results'}</strong>
+                        <h2 id="cc-diagnostic-name">{name}</h2>
+                    </div>
+                </div>
+            </Modal.Header>
+            <Modal.Body style={{ padding: 0 }}>
                 <div className="cc-investigation">
-                    {ids.length > 0 && (
-                        <nav aria-label="Investigation" className="scd-insights-layer-content cc-investigation-nav">
-                            <strong>Investigation · {ids.length}</strong>
-                            {panel && (
-                                <Clickable className="cc-investigation-choice" aria-current={!detail ? 'true' : undefined} onClick={() => onChange()}>
-                                    Panel results
-                                </Clickable>
-                            )}
-                            {ids.map((id, index) => (
-                                <Clickable className="cc-investigation-choice" key={id} aria-current={detail === id ? 'true' : undefined}
-                                    onClick={() => onChange(id)}>
-                                    <span className="cc-investigation-number">{index + 1}</span>{searchTitles[id] ?? id}
-                                </Clickable>
-                            ))}
-                        </nav>
-                    )}
-                    <section className="cc-detail-body" aria-labelledby="cc-investigation-title">
-                        <div className="cc-row">
-                            <Heading aria-live="polite" level={2} id="cc-investigation-title" tabIndex={-1}>{title}</Heading>
-                            <div className="cc-actions">
-                                {spl && <Button label="Open in Search" appearance="primary"
-                                    to={splunkSearchAppUrl(spl, range, app)} openInNewContext rel="noopener noreferrer" />}
-                                {record && <Button label="Open in Searchbase" to={splunkSearchbaseUrl(record.id)}
-                                    openInNewContext rel="noopener noreferrer" />}
+                    {ids.length > 0 && <DiagnosticRail key={panel?.id ?? section.id} ids={ids}
+                        value={detail} onChange={select} includePanel={Boolean(panel)} />}
+                    <section ref={body} className="cc-detail-body" aria-labelledby="cc-investigation-title">
+                        <div className="cc-diagnostic-card">
+                            <Heading aria-live="polite" level={2} id="cc-investigation-title" tabIndex={-1}>
+                                <Layers aria-hidden="true" size={15} /> {title}
+                            </Heading>
+                            <div className="cc-diagnostic-data" key={detail ?? panel?.id}>
+                                <PanelResult panel={showChart ? chart : undefined} result={result} title={title}
+                                    action={detail ? undefined : panel?.pivot} pivot={pivot} />
+                                {result.rowLimitReached && <p>Showing up to 1,000 rows. Open in Search for the full results.</p>}
+                            </div>
+                            <div className="cc-diagnostic-bar">
+                                {record && <Clickable className="cc-diag-link" to={splunkSearchbaseUrl(record.id)}
+                                    openInNewContext rel="noopener noreferrer">Open in Searchbase</Clickable>}
+                                {chart && <Clickable className="cc-diag-link"
+                                    onClick={() => setTableFor(showChart ? detail : undefined)}>
+                                    {showChart ? 'View table' : 'View chart'}
+                                </Clickable>}
                                 <CanvasAction key={detail ?? panel?.id} title={title} result={result} range={range} />
+                                <span><Calendar aria-hidden="true" size={16} />{rangeLabel || [range.earliest, range.latest].join(' – ')}</span>
+                                {spl && <Button label="Open in Search" hideLabel icon={<Search size={16} />}
+                                    to={splunkSearchAppUrl(spl, range, app)} openInNewContext rel="noopener noreferrer" />}
                             </div>
                         </div>
-                        {!detail && panel?.description && <p>{panel.description}</p>}
-                        <PanelResult key={detail ?? panel?.id} result={result} title={title} action={detail ? undefined : panel?.pivot} pivot={pivot} />
-                        {result.rowLimitReached && <p>Showing up to 1,000 rows. Open in Search for the full results.</p>}
-                        {spl && <CollapsiblePanel title="View SPL"><SplSyntax spl={spl} /></CollapsiblePanel>}
-                        {record && (
-                            <CollapsiblePanel title="Search guidance">
-                                <SearchbaseDrilldownGuidance metadata={{ ...record, title }} appearance="inline" />
-                            </CollapsiblePanel>
-                        )}
+                        <div className="cc-diagnostic-meta">
+                            <section className="cc-diagnostic-card">
+                                <h3>About This Search</h3>
+                                {record && <SearchbaseDrilldownGuidance appearance="inline"
+                                    metadata={{ ...record, title, solution: '', executionPlan: '' }} />}
+                                {!record?.description && !record?.explanation && (
+                                    <p>{(!detail && panel?.description) || 'No description available.'}</p>
+                                )}
+                                {spl && <CollapsiblePanel appearance="subtle" inset={false} title="View SPL"><SplSyntax spl={spl} /></CollapsiblePanel>}
+                            </section>
+                            <section className="cc-diagnostic-card">
+                                <div className="cc-row"><h3>Diagnosis by Severity</h3><small>Selected time range</small></div>
+                                <span className="cc-diagnostic-status" data-tone={reading?.status}>
+                                    {result.loading ? 'Checking…' : reading?.status ?? 'Unscored'}
+                                </span>
+                                {!result.loading && <p>{reading?.status
+                                    ? `${reading.exact} falls in the ${reading.status} range for this metric.`
+                                    : 'No severity score is available for this search.'}</p>}
+                                {record && <SearchbaseDrilldownGuidance appearance="inline"
+                                    metadata={{ ...record, title, description: '', explanation: '', relatedInfo: '' }} />}
+                            </section>
+                        </div>
                     </section>
                 </div>
             </Modal.Body>
-            <Modal.Footer>
-                <Button label="Close" onClick={onBack} />
+            <Modal.Footer style={{ padding: '12px 18px' }}>
+                <Button label="Close" appearance="subtle" onClick={onBack} />
             </Modal.Footer>
         </Modal>
     );
