@@ -7,6 +7,7 @@ Use Dashboard Manager to create and share your own dashboards.
 
 ### 1.1.20 (unreleased)
 
+- **Ask AI (Preview)** suggests questions for visible tiles and follow-ups. Review and run historical comparisons, anomaly checks and forecasts for ACI faults, ISE authentication failures and WAN packet loss.
 - In **Add search**, choose **Advanced filters > Entire catalogue** and select **Show table searches** to find new Cisco networking searches such as **SD-WAN - BGP Peer State by Edge** and **Nexus Dashboard - Switch Advisories and Live Protect**. Each search requires its corresponding data feed.
 - ACI searches distinguish fault codes on the same object. SD-WAN session counts retain edges with no reported local site. ThousandEyes latency displays and path quality scores now convert seconds to milliseconds.
 - Open **More examples** in a new Ask AI chat to try a question about a network or a selected tile. Select **?** in the workspace toolbar, Ask AI header or either editor header to open a quick guide.

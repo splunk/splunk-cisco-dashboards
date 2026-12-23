@@ -21,6 +21,7 @@ export interface DraftReview {
 }
 
 export interface ChatTurn extends AssistantTurn {
+    analysis?: import('./behavior').Analysis;
     draftNumber?: number;
     relatedDraftId?: number;
     ambiguousSource?: boolean;
@@ -104,6 +105,7 @@ export function activeDraft(turns: ChatTurn[]) {
 
 export function describeTurn(turn: ChatTurn) {
     if (turn.draftNumber) {return `Draft ${turn.draftNumber}`;}
+    if (turn.analysis) {return 'Historical analysis';}
     if (turn.overview) {return 'Workspace';}
     if (turn.modelFailed) {return 'No answer';}
     if (turn.recommendation) {return 'Searchbase';}

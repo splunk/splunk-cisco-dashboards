@@ -96,7 +96,9 @@ const SourceCard = styled(CardAction)`
     }
 `;
 
-export function Starters({ guide, panel, hasTiles, disabled, ask }: {
+export function Starters({ guide, panel, hasTiles, disabled, ask, prompt: historical, exampleTile }: {
+    exampleTile?: ChatTurn['panel'];
+    prompt?: string;
     guide: () => void; panel?: ChatTurn['panel']; hasTiles: boolean; disabled: boolean; ask: Ask;
 }) {
     const iseAuth = panel && /\bise\b/i.test(panel.title) && /auth/i.test(panel.title);
@@ -107,6 +109,7 @@ export function Starters({ guide, panel, hasTiles, disabled, ask }: {
         { label: draft, icon: <TerminalConsole />, prompt: iseAuth ? draft : `${draft}.` },
         ...(panel ? [{ label: `Explain ${panel.title}`, icon: <ChartLine />, prompt: 'Explain this tile and its output fields.' }] : []),
         ...(!panel && hasTiles ? [{ label: 'What does this workspace show?', icon: <ChartLine />, prompt: 'What does this workspace show?' }] : []),
+        ...(historical ? [{ label: historical, icon: <ChartLine />, prompt: historical }] : []),
         { label: find, icon: <Magnifier />, prompt: `${find}.` },
     ];
     const examples = panel ? [
@@ -114,6 +117,9 @@ export function Starters({ guide, panel, hasTiles, disabled, ask }: {
         'Draft SPL to show this metric in 15-minute intervals.',
         'Explain this tile’s filters. Which events do they exclude?',
     ] : [
+        'Is ACI fault volume unusual?',
+        'Forecast average WAN packet loss.',
+        'Check Spaces temperature with my saved model.',
         'Draft SPL to count ACI faults by fabric and severity.',
         'Draft SPL to rank Meraki networks by offline device count.',
         'Find a search for Catalyst Center device health.',
@@ -133,6 +139,10 @@ export function Starters({ guide, panel, hasTiles, disabled, ask }: {
             <CollapsiblePanel appearance="subtle" inset={false} title="More examples">
                 <Stack style={{ gap: 8 }}>
                     <small>Select a question to send it now.</small>
+                    {!panel && exampleTile && <CardAction disabled={disabled}
+                        onClick={() => ask('Explain this tile and its output fields.', undefined, exampleTile)}>
+                        Explain {exampleTile.title}<ArrowRight />
+                    </CardAction>}
                     {examples.map(prompt => <CardAction key={prompt} disabled={disabled} onClick={() => ask(prompt)}>
                         {prompt} <ArrowRight />
                     </CardAction>)}

@@ -74,6 +74,7 @@ async function render(t, file, overrides, props = {}, dependenciesForTest = {}) 
     "@/common/lib/searchbase": { isSearchBaseInstalled: async () => true },
     "@/common/lib/splunkSearchUrl": { splunkSearchAppUrl: (q, range) => "/search?" + new URLSearchParams({ q, ...range }),
       splunkSearchbaseUrl: (id) => "/searchbase/" + id },
+    "@/common/services/splunkSearchService": { runSearch: overrides.runSearch ?? assert.fail },
     "@/common/services/searchbaseCatalogue": { getSearchbaseCatalogue: overrides.getSearchbaseCatalogue ?? (async () => overrides.catalogue || []) },
     "@/common/services/askSearchbase": { ASK_SEARCHBASE_QUESTION_LIMIT: 500, rankSearchbaseMatches: (rows) => rows,
       rankAssistantSearchMatches: (rows) => ({ matches: rows, examples: rows }) },
@@ -1566,4 +1567,34 @@ test("more examples changes with the selected tile and uses its SPL", async t =>
   assert.ok(!ui.button("Draft SPL to count ACI faults by fabric and severity."));
   await ui.click("Explain this tile’s handling of missing values.");
   assert.equal(request[5], workspace.panels[0].spl);
+});
+
+test("history suggestions require review, fall back without training writes and keep aggregates out of chat", async t => {
+  const searches = [];
+  let payload;
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    askModel: async (...args) => { payload = args; return { explanation: "Review the sources." }; },
+    runSearch: async args => {
+      searches.push(args);
+      if (args.spl.includes("fit DensityFunction")) throw new Error("Unavailable");
+      return { results: [{ observed: "63.219", hours: 155, average: 4, low: 1, high: 8 }] };
+    },
+  }, pinned);
+  await ui.click("Ask AI");
+  await ui.click("Is the last hour unusual for ISE authentication failure rate?");
+  assert.equal(searches.length, 0);
+  assert.equal(payload, undefined);
+  await ui.click("Run analysis");
+  assert.equal(searches.length, 2);
+  assert.match(searches[0].spl, /where isnotnull\(prior\)\n\| fit DensityFunction/);
+  assert.doesNotMatch(searches[0].spl, /\binto\b/);
+  assert.equal(searches[0].earliestTime, "-168h@h");
+  assert.match(ui.text(), /Historical comparison instead.*63.219%.*above/);
+  await ui.send("Forecast it");
+  assert.equal(searches.length, 2);
+  assert.match(ui.text(), /Daily cycle/);
+  await ui.send("Draft SPL for ISE failures by device");
+  assert.ok(payload);
+  assert.doesNotMatch(JSON.stringify(payload), /63\.219/);
 });

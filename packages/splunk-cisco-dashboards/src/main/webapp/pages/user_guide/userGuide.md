@@ -39,6 +39,7 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
+- **Ask AI (Preview)** suggests questions for visible tiles and follow-ups. Review and run historical comparisons, anomaly checks and forecasts for ACI faults, ISE authentication failures and WAN packet loss.
 - In **Add search**, choose **Advanced filters > Entire catalogue** and select **Show table searches** to find new Cisco networking searches such as **SD-WAN - BGP Peer State by Edge** and **Nexus Dashboard - Switch Advisories and Live Protect**. Each search requires its corresponding data feed.
 - ACI searches distinguish fault codes on the same object. SD-WAN session counts retain edges with no reported local site. ThousandEyes latency displays and path quality scores now convert seconds to milliseconds.
 - Open **More examples** in a new Ask AI chat to try a question about a network or a selected tile. Select **?** in the workspace toolbar, Ask AI header or either editor header to open a quick guide.
@@ -536,6 +537,17 @@ See [workspace permissions and saved settings](#workspaces-where-settings-are-sa
 ## Ask AI quick guide (Preview) {#ask-ai-quick-start}
 
 Open **Ask AI** on the Insights Workspace toolbar. If you see **Find searches**, you can still browse saved searches. Ask your administrator to check the AI connection and your access.
+
+### Check a metric against its history
+
+Try “Is WAN packet loss unusual?” or “Forecast ISE authentication failure rate.” Ask AI suggests questions based on visible tiles, chat clues and recent questions. Select **Review analysis SPL** to check what the search covers. **Run analysis** returns a summary in the chat. **Open in Search** runs the same search in Splunk. Neither action sends results to the language model.
+
+These searches use all matching data you can access through the app’s index macros. They use their own time range and do not apply your tile filters or clues. For a specific site or fabric, ask for a draft SPL search instead.
+
+- **Comparison** checks the last complete hour against the 5th and 95th percentiles of the preceding 167 hours. At least 120 of those hours must have observations. ACI counts distinct controller, object and fault code combinations with warning, minor, major or critical severity. Hours without observations are missing, not zero.
+- **Anomaly check** uses the AI Toolkit’s `fit DensityFunction` on prior hours only. It assumes a normal distribution. An unusual value is a reason to investigate. No model is saved.
+- **Forecast** uses `predict` with a daily cycle and requires 168 consecutive hourly samples. Compare the last hour’s estimate with its actual value before relying on the current hour’s forecast. If fitting or forecasting is unavailable, the panel tries a percentile comparison.
+- **Check Spaces temperature with my saved model** under **More examples** requires your existing `spaces_temperature_density_model` in this app. It uses `apply` on the previous complete hour’s sensor averages. If scoring fails, check model access and sensor coverage.
 
 ### Try a three-question investigation
 

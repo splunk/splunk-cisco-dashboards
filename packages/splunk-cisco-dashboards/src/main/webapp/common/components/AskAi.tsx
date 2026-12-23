@@ -19,6 +19,7 @@ import { addLeadingSearchCommand } from '@splunk/splunk-utils/search';
 import { variables } from '@splunk/themes';
 import styled from 'styled-components';
 import AskAiIcon from '@/common/components/AskAiIcon';
+import { description as analysisDescription, plan, topic } from './assistant/behavior';
 import Assistant from './assistant/Assistant';
 import AskAiSetup from './AskAiSetup';
 import { SendButton, type PanelLayout } from './assistant/Chrome';
@@ -567,6 +568,22 @@ export default function AskAi({
             conversationSequence.current += 1;
         }
         const turnId = modelMode ? conversationSequence.current : undefined;
+        const analysis = turnId && dock && !selectedSpl && plan(submitted, topic(
+            focusedPanel?.title, currentTurn?.question, currentTurn?.recommendation?.searchName,
+            currentTurn?.answer?.search?.title, clues, focusedPanel?.spl,
+        ));
+        if (analysis && turnId) {
+            pending.current = null;
+            setFeedback(null);
+            setResult(null);
+            setShowCatalogMatches(false);
+            setQuestion('');
+            setConversation(turns => [...turns, {
+                id: turnId, question: submitted, answer: { explanation: analysisDescription(analysis) }, analysis,
+            }].slice(-CHAT_TURN_LIMIT));
+            chatInput.current?.focus({ preventScroll: true });
+            return;
+        }
         const retrying = currentTurn?.modelFailed && submitted === currentTurn.question &&
             currentTurn.panel?.id === focusedPanel?.id && currentTurn.panel?.spl === focusedPanel?.spl;
         const previousDraft = retrying ? activeDraft(conversation.slice(0, -1)) : activeDraft(conversation);

@@ -24,6 +24,8 @@ import { Composer, Header, type PanelLayout } from './Chrome';
 import { ConnectionDialog, ScopeDialog } from './Connection';
 import { DraftButtons, DraftCode, DraftNotice, DraftSummary, DraftTabs, InvestigationInfo, type DraftActions } from './Draft';
 import { CompareDialog, DraftDialog } from './DraftDialogs';
+import AnalysisCard from './AnalysisCard';
+import { suggestion, topic } from './behavior';
 import { History, nextQuestion, RelatedSearch, Sources, sourceCount, Starters, type Ask, type Reveal } from './Thread';
 
 const Body = styled.div`
@@ -211,7 +213,15 @@ export default function Assistant({
     const draft = activeDraft(turns);
     const previous = draft && [...turns].reverse().find(item => item.id < draft.id && item.draftNumber);
     const wide = layout.expanded && draft && !history;
+    const metric = topic(panel?.title, turn?.question, turn?.recommendation?.searchName,
+        turn?.answer?.search?.title, clues, panel?.spl, turn ? undefined : context,
+        ...(turn || panel ? [] : (tiles ?? []).map(tile => tile.title)));
+    const nextMode = turn?.analysis?.mode === 'forecast' ? 'compare' : 'anomaly';
+    const follow = metric && suggestion(metric, turn?.analysis?.mode === 'anomaly' ? 'forecast' : nextMode);
+    const cited = turn?.answer?.tiles?.[0];
+    const citedTile = cited && tiles?.find(tile => tile.id === cited.id && tile.title === cited.title);
     const suggested = turn && draft && !typing ? nextQuestion(turn, draft) : undefined;
+    const canSuggest = !typing && !actions.busy && !needsChoice && !suggested && !loading;
     const provider = settings.provider === 'toolkit' ? 'AI Toolkit' : 'Standalone AI';
     const name = settings.provider === 'toolkit' ? connection : settings.standaloneId;
     const selected = reasoning ? { name, provider, model: name.replace(/^ollama:/, ''), effort: reasoning }
@@ -286,7 +296,7 @@ export default function Assistant({
             tiles={tiles} panel={panel} context={context} range={range} choose={choose} />
         <Body ref={body} data-wide={Boolean(wide)}>
             <ScreenReaderContent role="status">{turn?.answer ? 'Ask AI reply ready.' : ''}</ScreenReaderContent>
-            {!turn && <Starters guide={guide} panel={panel} hasTiles={Boolean(total)} disabled={typing || actions.busy || needsChoice} ask={ask} />}
+            {!turn && <Starters exampleTile={tiles?.[0]} prompt={follow} guide={guide} panel={panel} hasTiles={Boolean(total)} disabled={typing || actions.busy || needsChoice} ask={ask} />}
             {history && <History turns={turns} back={() => switchHistory(false)} view={show} />}
             {!history && turn && <>
                 {!wide && earlier > 0 && <Earlier>
@@ -313,7 +323,8 @@ export default function Assistant({
                                     <TerminalConsole width={15} height={15} />
                                     <Ellipsis>Draft {item.draftNumber} · {draftTitle(item)}</Ellipsis><ChevronRight width={14} height={14} />
                                 </TextAction>}
-                                {!item.draftNumber && !item.relatedDraftId && sources(item)}
+                                {item.analysis && <AnalysisCard choice={item.analysis} />}
+                                {!item.analysis && !item.draftNumber && !item.relatedDraftId && sources(item)}
                             </article>}
                             {item.modelFailed && <Message type="warning" role="alert">{latest ? failure : 'No answer for this question.'}</Message>}
                         </React.Fragment>;
@@ -332,6 +343,11 @@ export default function Assistant({
                             </>}
                     </>}
                     {!draft && catalog}
+                    {canSuggest && !follow && citedTile && !panel && <Suggestion onClick={() => ask(
+                        'Explain this tile and its output fields.', undefined, citedTile,
+                    )}>Explain {citedTile.title}<ArrowRight /></Suggestion>}
+                    {follow && canSuggest && !turns.some(item => item.question === follow) &&
+                        <Suggestion onClick={() => ask(follow)}>{follow}<ArrowRight /></Suggestion>}
                 </Thread>
             </>}
             {feedback}
@@ -361,6 +377,7 @@ export default function Assistant({
                 <p><strong>Choose a focus.</strong> Ask about the workspace or select a tile and ask “How is this calculated?” Selecting an example sends it immediately.</p>
                 <p><strong>Try a draft.</strong> Ask “Count ACI faults by fabric and severity.” Follow up in the same chat with “Show only critical faults.”</p>
                 <p><strong>Keep context.</strong> Use Add clues to pin field names or filters. Leave out secrets and raw events. New chat clears clues and unsaved drafts.</p>
+                <p><strong>Check history.</strong> Try “Is WAN packet loss unusual?” Review the scope, then select Run analysis. Results stay in Splunk.</p>
                 <p><strong>Adjust reasoning.</strong> Select the model by the message box to see available options. Higher reasoning can take longer.</p>
                 <p><strong>Review the SPL.</strong> Expand the draft to check its sources. Open in Search runs it. To keep it, choose Add to Searchbase, review the details and save.</p>
                 <Link appearance="standalone" to="user_guide#ask-ai-quick-start" openInNewContext>View full guide</Link>
