@@ -74,7 +74,7 @@ test("documents the full setup, dashboard, and workspace operating model", () =>
     const labels = center.tabs.map(tab => tab.label).join(", ");
     assert.ok(centers.includes(`| ${center.title} | ${labels} |`), center.title);
   }
-  assert.match(centers, /Drill down[\s\S]*?Details[\s\S]*?Dashboard Manager/);
+  assert.match(centers, /Diagnose[\s\S]*?Investigation[\s\S]*?Panel results[\s\S]*?View results[\s\S]*?Dashboard Manager/);
   assert.match(markdown, /Duplicate, edit, and delete a workspace[\s\S]*?Configure the Signal Rail[\s\S]*?Reset behavior/);
   assert.match(markdown, /User-scoped browser local storage[\s\S]*?Memory only/);
 });

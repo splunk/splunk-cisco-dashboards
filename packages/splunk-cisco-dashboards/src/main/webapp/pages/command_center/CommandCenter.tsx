@@ -135,19 +135,24 @@ export default function CommandCenter({ center }: { center: Center }) {
         if (restoreTheme) {clearThemeReloadSettings(center.id);}
     }, [restoreTheme, center.id]);
 
+    const restoreOpener = () => {
+        if (opener.current) {
+            const origin = document.getElementById(opener.current);
+            const control = opener.current === 'cc-related' ? origin?.querySelector<HTMLElement>('button') : origin;
+            (control ?? scroller.current)?.focus();
+        }
+    };
     const inDetail = Boolean(inspecting);
     useLayoutEffect(() => {
         document.getElementById(`cc-tab-${tab.id}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        scroller.current?.scrollTo(0, 0);
+        if (!inDetail && !opener.current) {scroller.current?.scrollTo(0, 0);}
         if (inDetail) {
             if (!opener.current) {
                 opener.current = panel ? `cc-${panel.summaryOnly ? 'kpi' : 'link'}-${panel.id}` : 'cc-related';
             }
             document.getElementById('cc-investigation-title')?.focus({ preventScroll: true });
         } else if (opener.current) {
-            const origin = document.getElementById(opener.current);
-            const control = opener.current === 'cc-related' ? origin?.querySelector<HTMLElement>('button') : origin;
-            (control ?? scroller.current)?.focus();
+            restoreOpener();
             opener.current = undefined;
         }
     }, [tab, section, panel, inDetail]);
@@ -256,19 +261,17 @@ export default function CommandCenter({ center }: { center: Center }) {
                             </div>
                         )}
                         {tab.sections.length === 1 && <p>{tab.description}</p>}
-                        {!inspecting && <RelatedViews center={center} route={route} />}
+                        <RelatedViews center={center} route={route} />
                         <Progress pending={visible.filter(item => item.loading).length}
                             errors={visible.filter(item => item.error).length} />
                     </div>
                     <ScopeControls key={`${tab.id}.${section.id}`} route={route}
                         apply={scope => navigate({ ...route, scope }, true)} />
-                    {inspecting ? (
-                        <Investigation route={route} result={inspecting} onChange={changeDetail} onBack={close} pivot={pivot} />
-                    ) : (
+                    {section.panels.every(item => results[item.id]) && (
                         <>
                             {section.relatedIds && (
                                 <div id="cc-related" tabIndex={-1}>
-                                    <InvestigationSelector related ids={section.relatedIds} onChange={changeDetail} />
+                                    <InvestigationSelector ids={section.relatedIds} onChange={changeDetail} />
                                 </div>
                             )}
                             <Overview key={`${tab.id}.${section.id}`} panels={section.panels} results={results} range={timeRange}
@@ -278,6 +281,10 @@ export default function CommandCenter({ center }: { center: Center }) {
                                 }}
                                 ask={assistantReady ? (item, trigger) => setAskRequest({ id: panelKey(route, item), trigger }) : undefined} />
                         </>
+                    )}
+                    {inspecting && (
+                        <Investigation route={route} result={inspecting} rangeLabel={timeRange.label}
+                            onChange={changeDetail} onBack={close} returnFocus={restoreOpener} pivot={pivot} />
                     )}
                 </div>
             </main>
