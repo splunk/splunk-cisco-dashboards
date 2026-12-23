@@ -175,7 +175,7 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                                     action={detail ? undefined : panel?.pivot} pivot={pivot} />
                                 {result.rowLimitReached && <p>Showing up to 1,000 rows. Open in Search for the full results.</p>}
                             </div>
-                            <div className="cc-diagnostic-bar">
+                            <div id="cc-diagnostic-bar" className="cc-diagnostic-bar">
                                 {record && <Clickable className="cc-diag-link" to={splunkSearchbaseUrl(record.id)}
                                     openInNewContext rel="noopener noreferrer">Open in Searchbase</Clickable>}
                                 {chart && <Clickable className="cc-diag-link"
@@ -184,8 +184,8 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                                 </Clickable>}
                                 <CanvasAction key={detail ?? panel?.id} title={title} result={result} range={range} />
                                 <span><Calendar aria-hidden="true" size={16} />{rangeLabel || [range.earliest, range.latest].join(' – ')}</span>
-                                {spl && <Button label="Open in Search" hideLabel icon={<Search size={16} />}
-                                    to={splunkSearchAppUrl(spl, range, app)} openInNewContext rel="noopener noreferrer" />}
+                                {spl && <Button label="Open in Search (opens in new window)" hideLabel icon={<Search size={16} />}
+                                    to={splunkSearchAppUrl(spl, range, app)} target="_blank" rel="noopener noreferrer" />}
                             </div>
                         </div>
                         <div className="cc-diagnostic-meta">
