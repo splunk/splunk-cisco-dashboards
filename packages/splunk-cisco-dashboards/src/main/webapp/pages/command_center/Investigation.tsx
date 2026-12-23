@@ -89,7 +89,7 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
             <Modal.Body>
                 <div className="cc-investigation">
                     {ids.length > 0 && (
-                        <nav aria-label="Investigation" className="cc-investigation-nav">
+                        <nav aria-label="Investigation" className="scd-insights-layer-content cc-investigation-nav">
                             <strong>Investigation · {ids.length}</strong>
                             {panel && (
                                 <Clickable className="cc-investigation-choice" aria-current={!detail ? 'true' : undefined} onClick={() => onChange()}>
