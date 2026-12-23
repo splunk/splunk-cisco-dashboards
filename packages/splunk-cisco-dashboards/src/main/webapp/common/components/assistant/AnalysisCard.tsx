@@ -38,15 +38,25 @@ export default function AnalysisCard({ choice }: { choice: Analysis }) {
                     spl: query(method), earliestTime: range.earliest, latestTime: range.latest,
                     count: 2, signal, tag: 'ask_ai_history',
                 });
-                return summarize(method, response.results as Array<Record<string, unknown>>);
+                const rows = response.results as Array<Record<string, unknown>>;
+                return { text: summarize(method, rows), hours: Number(rows[0]?.hours) };
             } catch {
                 return undefined;
             }
         }
-        let summary = await evaluate(choice);
-        if (!summary && canCompare && !signal.aborted) {
-            const comparison = await evaluate({ metric: choice.metric, mode: 'compare' });
-            if (comparison) {summary = `${labels[choice.mode]} unavailable. Historical comparison instead · ${comparison}`;}
+        let summary: string | undefined;
+        if (canCompare) {
+            // Splunk predict fails on an empty series. Check coverage first and
+            // reuse this result if the model cannot produce a usable estimate.
+            const baseline = await evaluate({ metric: choice.metric, mode: 'compare' });
+            if (baseline?.text && !signal.aborted) {
+                const sparse = choice.mode === 'forecast' && baseline.hours !== 167;
+                if (!sparse) {summary = (await evaluate(choice))?.text;}
+                const reason = sparse ? 'Forecast needs 168 consecutive hours.' : `${labels[choice.mode]} unavailable.`;
+                if (!summary) {summary = `${reason} Historical comparison instead · ${baseline.text}`;}
+            }
+        } else {
+            summary = (await evaluate(choice))?.text;
         }
         if (!controller.signal.aborted) {
             setResult(signal.aborted ? 'Search timed out. Try again.' : summary || (choice.mode === 'saved'
@@ -59,10 +69,10 @@ export default function AnalysisCard({ choice }: { choice: Analysis }) {
     return <Stack>
         <strong>{labels[choice.mode]}</strong>
         {choice.mode === 'anomaly' && <small>Fits a normal distribution without saving a model.</small>}
-        {canCompare && <small>If unavailable, try a percentile comparison automatically.</small>}
+        {canCompare && <small>Checks coverage first. If unavailable, shows a percentile comparison.</small>}
         <CollapsiblePanel title="Review analysis SPL" appearance="subtle" inset={false}>
             <pre tabIndex={0}><code><SplSyntax spl={spl} /></code></pre>
-            {fallback && <><strong>Fallback</strong><pre tabIndex={0}><code><SplSyntax spl={fallback} /></code></pre></>}
+            {fallback && <><strong>Coverage check and fallback</strong><pre tabIndex={0}><code><SplSyntax spl={fallback} /></code></pre></>}
         </CollapsiblePanel>
         <Row>
             <Button appearance="primary" disabled={running} label={result ? 'Run again' : 'Run analysis'} onClick={() => {void run();}} />

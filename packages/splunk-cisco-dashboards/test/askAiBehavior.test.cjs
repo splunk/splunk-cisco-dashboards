@@ -34,6 +34,7 @@ test("partial and invalid observations never become healthy zeros", () => {
     assert.equal(behavior.summarize(c, [{ ...sample, ...bad }]), undefined);
   }
   assert.equal(behavior.summarize({ ...c, mode:"anomaly" }, [sample]), undefined);
+  assert.match(behavior.summarize({ ...c, mode:"anomaly" }, [{ ...sample, lower:-3, upper:104 }]), /0% to 100%/);
   const saved = behavior.plan("Check Spaces temperature with my saved model.");
   assert.match(behavior.query(saved), /apply user:spaces_temperature_density_model/);
   assert.equal(behavior.summarize(saved, [{ scored:5, total:6, unusual:1 }]), undefined);

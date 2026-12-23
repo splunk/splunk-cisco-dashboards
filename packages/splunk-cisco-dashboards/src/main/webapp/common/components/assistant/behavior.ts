@@ -103,14 +103,15 @@ export function summarize(choice: Analysis, rows: RecordRow[]) {
         if (!(scored > 0 && unusual >= 0 && unusual <= scored && scored === number(row, 'total'))) {return undefined;}
         return `Saved model flagged ${unusual} of ${scored} sensor averages.`;
     }
+    const ceiling = choice.metric === 'aci' ? Infinity : 100;
     const fmt = (value: number) => `${Number(value.toFixed(3))}${choice.metric === 'aci' ? '' : '%'}`;
     if (choice.mode === 'forecast') {
         if (!held || Number.isFinite(number(row, 'Value'))) {return undefined;}
         const values = [number(row, 'Forecast'), number(row, 'lower95(Forecast)'), number(row, 'upper95(Forecast)'), number(held, 'Forecast'), number(held, 'Value')];
         if (!values.every(Number.isFinite)) {return undefined;}
         const [estimate, low, high, expected, actual] = values;
-        if (estimate < 0 || (choice.metric !== 'aci' && estimate > 100)) {return undefined;}
-        return `Current hour estimate ${fmt(estimate)} (95% interval ${fmt(low)} to ${fmt(high)}). Last hour check · predicted ${fmt(expected)}, observed ${fmt(actual)}.`;
+        if (estimate < 0 || estimate > ceiling || expected < 0 || expected > ceiling || low > estimate || high < estimate) {return undefined;}
+        return `Current hour estimate ${fmt(estimate)} (95% interval ${fmt(Math.max(0, low))} to ${fmt(Math.min(ceiling, high))}). Last hour check · predicted ${fmt(expected)}, observed ${fmt(actual)}.`;
     }
     const observed = number(row, 'observed');
     const average = number(row, 'average');
@@ -118,9 +119,9 @@ export function summarize(choice: Analysis, rows: RecordRow[]) {
     const ml = choice.mode === 'anomaly';
     const low = number(row, ml ? 'lower' : 'low');
     const high = number(row, ml ? 'upper' : 'high');
-    if (![observed, average, hours, low, high].every(Number.isFinite) || hours < 120 || high < low) {return undefined;}
+    if (![observed, average, hours, low, high].every(Number.isFinite) || hours < 120 || high < low || high < 0 || low > ceiling) {return undefined;}
     let position = 'within';
     if (observed < low) {position = 'below';}
     if (observed > high) {position = 'above';}
-    return `Last hour ${fmt(observed)} · ${position} the ${ml ? 'fitted 95%' : 'historical 5th–95th percentile'} range of ${fmt(low)} to ${fmt(high)}. Average ${fmt(average)} across ${hours} of 167 prior hours.`;
+    return `Last hour ${fmt(observed)} · ${position} the ${ml ? 'fitted 95%' : 'historical 5th–95th percentile'} range of ${fmt(Math.max(0, low))} to ${fmt(Math.min(ceiling, high))}. Average ${fmt(average)} across ${hours} of 167 prior hours.`;
 }
