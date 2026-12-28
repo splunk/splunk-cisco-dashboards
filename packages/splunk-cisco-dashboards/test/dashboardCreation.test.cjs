@@ -17,6 +17,7 @@ function persistence(responses) {
   const calls = [];
   const module = { exports: {} };
   vm.runInNewContext(`(function(require, module, exports) {${compiled}\n})`, {
+    window: { $C: { USERNAME: "builder" } },
     URLSearchParams,
     fetch: async (url, init) => {
       calls.push({ url: new URL(url, "http://localhost"), ...init });
@@ -97,14 +98,34 @@ test("sharing conflicts and transport failures retain the saved dashboard identi
   }
 });
 
+function target(owner, sharing, extra = {}) {
+  return { entry: [{ name: "scd_creation_test", acl: {
+    app: "splunk-cisco-dashboards", owner, sharing, can_write: true, ...extra,
+  } }] };
+}
+
+test("stale or unauthorized saves stop before writing", async () => {
+  for (const response of [{ status: 404 }, {}, target("builder", "app"),
+    target("different", "user"), target("builder", "user", { app: "another" }),
+    target("builder", "user", { can_write: false }), target("builder", "user", { can_write: undefined })]) {
+    const api = persistence([response]);
+    const result = await api.updateDashMetadata("scd_creation_test", {}, "Test", "", "test", "dark", "builder", "user");
+    assert.ok(result.status >= 400);
+    assert.deepEqual(api.calls.map(call => call.method), ["GET"]);
+  }
+  const api = persistence([]);
+  assert.equal((await api.verifyDashboardWrite("id", "splunk-cisco-dashboards", "different", "user")).error.status, 403);
+  assert.equal(api.calls.length, 0);
+});
+
 test("explicit metadata edits update the existing dashboard without a create request", async () => {
-  const api = persistence([{ status: 200 }]);
+  const api = persistence([target("builder", "user"), { status: 200 }]);
   const result = await api.updateDashMetadata("scd_creation_test", {}, "Revised title", "Details", "test", "dark", "builder", "user");
   assert.equal(result.status, 200);
-  assert.equal(api.calls.length, 1);
-  assert.match(api.calls[0].url.pathname, /views\/scd_creation_test$/);
-  assert.equal(new URLSearchParams(api.calls[0].body).has("name"), false);
-  const xml = new URLSearchParams(api.calls[0].body).get("eai:data");
+  assert.equal(api.calls.length, 2);
+  assert.match(api.calls[1].url.pathname, /views\/scd_creation_test$/);
+  assert.equal(new URLSearchParams(api.calls[1].body).has("name"), false);
+  const xml = new URLSearchParams(api.calls[1].body).get("eai:data");
   assert.match(xml, /Revised title/);
   assert.match(xml, /isVisible="false"/);
   assert.match(xml, /"hideEdit": true/);
@@ -112,11 +133,11 @@ test("explicit metadata edits update the existing dashboard without a create req
 
 test("shared metadata edits preserve existing ownership and role permissions", async () => {
   for (const sharing of ["app", "global"]) {
-    const api = persistence([{ status: 200 }]);
+    const api = persistence([target("creator", sharing), { status: 200 }]);
     const result = await api.updateDashMetadata("scd_creation_test", {}, "Revised title", "", "test", "dark", "creator", sharing);
     assert.equal(result.status, 200);
-    assert.equal(api.calls.length, 1, "Metadata changes must not submit a new sharing ACL");
-    assert.match(api.calls[0].url.pathname, /servicesNS\/creator\/.*\/views\/scd_creation_test$/);
+    assert.equal(api.calls.length, 2, "Metadata changes must not submit a new sharing ACL");
+    assert.match(api.calls[1].url.pathname, /servicesNS\/nobody\/.*\/views\/scd_creation_test$/);
   }
 });
 
@@ -357,7 +378,7 @@ test('saving imported source JSON targets the chosen view ID independently of it
     const imported = { title: 'Imported title', description: 'Imported description', layout: { type: 'grid' }, visualizations: { chart_one: { type: 'splunk.singlevalue' } } };
     const handler = vm.runInNewContext(`${saveSource}\nhandleSaveClick`, {
       useCallback: (fn) => fn, cloneDeep: (v) => JSON.parse(JSON.stringify(v)),
-      editedDefinition: imported, dashID: id, currentDashboard: { app: 'splunk-cisco-dashboards', owner: 'builder', tag: 'dashboard_manager', theme: 'dark' },
+      editedDefinition: imported, dashID: id, currentDashboard: { title: id, sharing: 'user', app: 'splunk-cisco-dashboards', owner: 'builder', tag: 'dashboard_manager', theme: 'dark' },
       dashboardColorScheme: 'light', getDefinitionTextValue: (def, key, fallback) => def[key] || fallback,
       updateDash: async (...args) => { calls.push(args); return { status: 200 }; },
       notifyDashboard: () => {}, TOAST_TYPES: { SUCCESS: 'success', ERROR: 'error' },

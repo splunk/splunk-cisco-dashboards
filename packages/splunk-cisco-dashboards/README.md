@@ -7,6 +7,7 @@ Use Dashboard Manager to create and share your own dashboards.
 
 ### 1.1.20 (unreleased)
 
+- Dashboard Manager rechecks ownership, sharing and write access before saving. If access changes, reload the library before editing again. Panels warn about incomplete searches and use saved Searchbase time bounds when dashboard time tokens are unresolved. Missing bounds default to the last 24 hours.
 - Open Insights Workspace and the nine command centers from Splunk’s **Dashboards** list. Use **Dashboard Manager** to open and edit dashboards created there. Save older dashboards in Dashboard Manager to remove them from the standard list.
 - **Ask AI setup** lists available model connections, checks role capabilities and verifies sample SPL before you enable a provider. You can skip AI and continue to use Find searches.
 - **Ask AI (Preview)** suggests questions for visible tiles and follow-ups. Review and run historical comparisons, anomaly checks and forecasts for ACI faults, ISE authentication failures and WAN packet loss.

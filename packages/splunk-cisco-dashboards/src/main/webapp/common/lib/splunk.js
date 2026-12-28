@@ -135,6 +135,34 @@ export async function getDashboardPermissions(dashboardID, owner, app = INSIGHTS
     });
 }
 
+// Check the exact target again before writing. A private view can disappear or
+// be promoted while the editor is open, exposing an unrelated shared view.
+export async function verifyDashboardWrite(id, app, owner, sharing) {
+    const deny = (status, text) => ({ error: { status, messages: [{ type: 'ERROR', text }] } });
+    const changed = () => deny(409, 'Dashboard ownership or sharing changed. Reload Dashboard Manager before saving.');
+    if (!id || !owner || app !== INSIGHTS_APP_ID || !['user', 'app', 'global'].includes(sharing)) {
+        return changed();
+    }
+    if (sharing === 'user' && (owner === 'nobody' || owner !== await getCurrentSplunkUsername())) {
+        return deny(403, 'Only the owner can save a private dashboard.');
+    }
+    const namespaceOwner = sharing === 'user' ? owner : 'nobody';
+    const response = await getDashboardPermissions(id, namespaceOwner, app);
+    const entry = response.entry?.[0];
+    const acl = entry?.acl;
+    if (response.status !== 200) {
+        return deny(response.status || 503, 'Could not verify dashboard access. Reload Dashboard Manager before saving.');
+    }
+    if (entry?.name !== id || acl?.app !== app ||
+        acl.owner !== owner || acl.sharing !== sharing) {
+        return changed();
+    }
+    if (!dashboardPermissionEnabled(acl.can_write)) {
+        return deny(403, 'You do not have permission to edit this dashboard.');
+    }
+    return { namespaceOwner };
+}
+
 const permissionFingerprint = (acl) => JSON.stringify({
     owner: acl?.owner,
     app: acl?.app,
@@ -196,7 +224,13 @@ export async function addDash(
     sharing = 'user',
     updateExisting = false,
 ) {
-    const namespaceOwner = await resolveDashboardOwner(owner);
+    const target = updateExisting
+        ? await verifyDashboardWrite(dashName, INSIGHTS_APP_ID, owner, sharing)
+        : { namespaceOwner: await resolveDashboardOwner(owner) };
+    if (target.error) {
+        return target.error;
+    }
+    const { namespaceOwner } = target;
     if (!namespaceOwner) {
         return {
             status: 401,

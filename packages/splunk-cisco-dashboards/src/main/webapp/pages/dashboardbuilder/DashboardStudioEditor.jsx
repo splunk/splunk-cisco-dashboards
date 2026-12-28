@@ -67,6 +67,7 @@ import SaveButton from "./SaveButton";
 import InsightKpiButton from "./InsightKpiButton";
 import {
   getDashboards,
+  verifyDashboardWrite,
   getCurrentSplunkUsername,
   normalizeDashboardTheme,
   syncDashboardManagerNavigation,
@@ -361,8 +362,9 @@ async function updateDash(
   owner,
   description,
   label,
-  tag = "",
-  theme = "light",
+  tag,
+  theme,
+  sharing,
 ) {
   const dashboardTheme = normalizeDashboardTheme(theme, "light");
   const definition = `<dashboard version="2" theme="${dashboardTheme}" isVisible="false">
@@ -382,34 +384,20 @@ async function updateDash(
 
   const body = `eai:data=${encodeURIComponent(definition)}`;
 
-  const namespaceOwners = [...new Set([owner, "nobody"].filter(Boolean))];
-  let lastResponse;
-
-  for (const namespaceOwner of namespaceOwners) {
-    // eslint-disable-next-line no-await-in-loop -- Try the fallback namespace only after the current write returns.
-    const response = await fetch(
-      `/en-US/splunkd/__raw/servicesNS/${encodeURIComponent(
-        namespaceOwner,
-      )}/${encodeURIComponent(app)}/data/ui/views/${encodeURIComponent(
-        dashName,
-      )}?output_mode=json`,
-      {
-        ...defaultFetchInit,
-        method: "POST",
-        body,
-      },
-    );
-    // eslint-disable-next-line no-await-in-loop -- Try the fallback namespace only after the current write returns.
-    const data = await response.json();
-    data.status = response.status;
-    lastResponse = data;
-
-    if (response.status !== 404) {
-      return data;
-    }
+  const target = await verifyDashboardWrite(dashName, app, owner, sharing);
+  if (target.error) {
+    return target.error;
   }
-
-  return lastResponse;
+  const response = await fetch(
+    `/en-US/splunkd/__raw/servicesNS/${encodeURIComponent(
+      target.namespaceOwner,
+    )}/${encodeURIComponent(app)}/data/ui/views/${encodeURIComponent(
+      dashName,
+    )}?output_mode=json`,
+    { ...defaultFetchInit, method: "POST", body },
+  );
+  const data = await response.json();
+  return { ...data, status: response.status };
 }
 
 const getDefinitionTextValue = (definition, key, fallback = "") => {
@@ -1351,6 +1339,9 @@ const DashboardStudioEditor = ({
 
   const handleSaveClick = useCallback(() => {
     const saveDashboard = async () => {
+      if (!dashID || currentDashboard?.title !== dashID) {
+        throw new Error("Dashboard changed. Reload Dashboard Manager before saving.");
+      }
       const definitionToSave = cloneDeep(editedDefinition);
       const dashboardLabel = getDefinitionTextValue(
         definitionToSave,
@@ -1371,6 +1362,7 @@ const DashboardStudioEditor = ({
         dashboardLabel,
         currentDashboard.tag,
         currentDashboard.theme || dashboardColorScheme,
+        currentDashboard.sharing,
       );
 
       if (response.status >= 200 && response.status <= 299) {

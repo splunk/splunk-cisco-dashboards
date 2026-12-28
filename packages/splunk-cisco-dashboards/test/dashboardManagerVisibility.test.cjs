@@ -180,8 +180,8 @@ assert.match(
 );
 assert.match(
   editor,
-  /const namespaceOwners = \[\.\.\.new Set\(\[owner, "nobody"\]\.filter\(Boolean\)\)\][\s\S]*?if \(response\.status !== 404\)/,
-  "Dashboard saves must retry the native shared-app owner namespace after a missing private namespace",
+  /await verifyDashboardWrite\(dashName, app, owner, sharing\)/,
+  "Dashboard saves must verify ownership before a write",
 );
 assert.match(
   editor,

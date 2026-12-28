@@ -1,0 +1,41 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync(require.resolve('../src/main/webapp/pages/dashboardbuilder/SearchBaseDataSource.jsx'), 'utf8');
+const { resolveJobTime, projectFunc } = vm.runInNewContext(
+    source.slice(source.indexOf('const resolveBound'), source.indexOf('class SearchBaseSearch')) +
+        '\n({resolveJobTime, projectFunc})', {
+        _: String, pick: require('lodash/pick'), deprecatedSearchMetas: [],
+        DataSet: { fromJSONCols: (_, columns) => columns },
+        moment: () => ({ add: () => ({ toISOString: () => '' }) }),
+    },
+);
+test('resolve time bounds independently without passing unexpanded tokens', () => {
+    const stanza = { dispatch_earliest_time: '-6h', dispatch_latest_time: '-1h' };
+    const resolve = (earliest_time, latest_time, content = stanza) =>
+        ({ ...resolveJobTime({ earliest_time, latest_time }, content) });
+    assert.deepEqual(resolve('$time.earliest$', '$time.latest$'), { earliest_time: '-6h', latest_time: '-1h' });
+    assert.deepEqual(resolve(0, 'now'), { earliest_time: 0, latest_time: 'now' });
+    assert.deepEqual(resolve('-1d', ' '), { earliest_time: '-1d', latest_time: '-1h' });
+    assert.deepEqual(resolve(null, undefined, { dispatch_earliest_time: '$unknown$' }),
+        { earliest_time: '-24h@h', latest_time: 'now' });
+});
+const project = (result, job = {}) => projectFunc(result, {
+    content: { dispatchState: 'DONE', resultCount: 0, ...job },
+}, 'example', 'Verified empty');
+test('partial results do not claim verified absence and preserve rows and warnings', () => {
+    for (const message of ['Search results may be incomplete', 'Search peer is down', 'Subsearch truncated', 'Time limit reached']) {
+        const warning = { type: 'WARN', text: message };
+        const { meta } = project({ messages: [warning] }, { messages: { WARN: [message] } });
+        assert.match(meta.statusMessage, /incomplete/);
+        assert.equal(meta.serverLog.length, 1);
+        assert.equal(meta.serverLog[0].message, message);
+    }
+    const result = project({ columns: [[123]] }, { resultCount: 1, messages: { WARN: ['Partial data'] } });
+    assert.deepEqual(result.data, [[123]]);
+    assert.match(result.meta.statusMessage, /incomplete/);
+    assert.match(project({}, { isFinalized: '1' }).meta.statusMessage, /incomplete/);
+    assert.equal(project({ warnings: ['Unrelated notice'] }).meta.statusMessage, 'Verified empty');
+    assert.equal(project({ columns: [['Partial results']] }, { resultCount: 1 }).meta.statusMessage, '');
+});

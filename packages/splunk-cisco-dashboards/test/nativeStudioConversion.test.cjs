@@ -120,6 +120,7 @@ test('converted and extension-backed dashboards stay in Dashboard Manager', asyn
         normalizeDashboardTheme: (value) => value,
         escapeXml: (value) => value,
         escapeCdata: (value) => value,
+        verifyDashboardWrite: async (_, app, owner) => ({ namespaceOwner: owner }),
         defaultFetchInit: {},
         fetch: async (url, init) => { calls.push({ url, init }); return { status: 200, json: async () => ({}) }; },
     });
@@ -135,4 +136,22 @@ test('converted and extension-backed dashboards stay in Dashboard Manager', asyn
         assert.match(request.url, /servicesNS\/existing_owner\/splunk-cisco-dashboards\/data\/ui\/views\/existing_copy\?/);
         assert.equal(request.init.method, 'POST');
     }
+});
+
+test('a missing private dashboard never retries the write in the shared namespace', async () => {
+    const editor = fs.readFileSync(path.join(webapp, 'pages/dashboardbuilder/DashboardStudioEditor.jsx'), 'utf8');
+    const source = editor.slice(editor.indexOf('async function updateDash('), editor.indexOf('const getDefinitionTextValue'));
+    const calls = [];
+    const save = vm.runInNewContext(source + '\nupdateDash', {
+        normalizeDashboardTheme: String, escapeXml: String, escapeCdata: String, defaultFetchInit: {},
+        verifyDashboardWrite: async (_, app, owner, sharing) => sharing === 'user'
+            ? { namespaceOwner: owner } : { error: { status: 403 } },
+        fetch: async url => { calls.push(url); return { status: 404, json: async () => ({}) }; },
+    });
+    for (const [sharing, expected] of [['user', 404], ['app', 403]]) {
+        const result = await save('example', '{}', 'app', 'builder', '', '', '', 'dark', sharing);
+        assert.equal(result.status, expected);
+    }
+    assert.equal(calls.length, 1);
+    assert.match(calls[0], /servicesNS\/builder\/app\//);
 });

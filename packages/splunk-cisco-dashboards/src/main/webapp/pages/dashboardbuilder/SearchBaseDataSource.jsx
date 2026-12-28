@@ -168,7 +168,40 @@ const previewFetchPredicate = (searchState) => {
     );
 };
 
-const getStatusMessage = ({ status, isRealTimeSearch, totalCount, emptyResultMessage }) => {
+// Preserve explicit bounds (including epoch zero). Studio can pass literal
+// tokens before its time input initializes. Never dispatch those to Splunk.
+const resolveBound = (value, configured, fallback) =>
+    [value, configured].find((candidate) =>
+        (typeof candidate === 'number' && Number.isFinite(candidate)) ||
+        (typeof candidate === 'string' && candidate.trim() && !/\$[^$]+\$/.test(candidate))
+    ) ?? fallback;
+
+const resolveJobTime = (params, content) => ({
+    earliest_time: resolveBound(params.earliest_time, content.dispatch_earliest_time, '-24h@h'),
+    latest_time: resolveBound(params.latest_time, content.dispatch_latest_time, 'now'),
+});
+
+// Adapted from the Insights Suite search runtime policy. Check the job and
+// result envelopes, never field values or event text.
+const warningTexts = (value) => {
+    if (Array.isArray(value)) {
+        return value.flatMap(warningTexts);
+    }
+    if (value && typeof value === 'object') {
+        return warningTexts(value.text || value.message || Object.values(value));
+    }
+    return typeof value === 'string' ? [value] : [];
+};
+
+const warningsIndicateIncompleteOutput = (warnings) => {
+    const partial = /truncat|\bpartial\s+(?:results?|data|output|search)\b|\bincomplete\s+(?:results?|data|output)\b|\b(?:results?|data|output)\s+(?:(?:may\s+be|are|is|were|was)\s+)?(?:partial|incomplete)\b|finali[sz](?:ed|ation)/i;
+    const limits = /timed out|timeout (?:occurred|expired)|limit reached|(?:time|runtime|result|row|memory) limit.{0,60}(?:exceed|reach|expir)|(?:exceed|reach).{0,60}(?:time|runtime|result|row|memory) limit/i;
+    const maxoutExceeded = /\b(?:reach(?:ed|ing)?|exceed(?:ed|ing)?|hit)\b.{0,100}\b(?:subsearch_)?maxout\b|\b(?:subsearch_)?maxout\b.{0,100}\b(?:reach(?:ed|ing)?|exceed(?:ed|ing)?|hit)\b/i;
+    const peers = /peers?.{0,120}(?:unavailable|did not respond|status\s*=\s*down|(?:is|are) (?:down|offline))|unavailable (?:search )?peers?|unable to distribute.{0,80}peer/i;
+    return warnings.some((message) => partial.test(message) || limits.test(message) || maxoutExceeded.test(message) || peers.test(message));
+};
+
+const getStatusMessage = ({ status, isRealTimeSearch, totalCount, emptyResultMessage, incomplete }) => {
     if (status === 'running') {
         if (isRealTimeSearch) {
             return _('Real-time search is running');
@@ -183,7 +216,13 @@ const getStatusMessage = ({ status, isRealTimeSearch, totalCount, emptyResultMes
     if (status === 'parsing') {
         return _('Search is not yet running, queued on server');
     }
-    if (status === 'done' && totalCount === 0) {
+    if (status === 'failed' || status === 'canceled' || status === 'cancelled') {
+        return _('Search did not complete. Review the search job.');
+    }
+    if (status === 'done' && (incomplete || totalCount == null)) {
+        return _('Search results may be incomplete. Review the search job warnings.');
+    }
+    if (status === 'done' && (totalCount === 0 || totalCount === '0')) {
         return emptyResultMessage || _('Search ran successfully, but no results were returned');
     }
 
@@ -223,6 +262,19 @@ const projectFunc = (results, progress, search, emptyResultMessage) => {
         totalCount = resultCount;
     }
     const status = progress.content.dispatchState.toLowerCase();
+    const warnings = [...new Set([results, results.content, progress, progress.content]
+        .flatMap((source) => warningTexts([source?.messages, source?.warnings])))];
+    const incomplete = warningsIndicateIncompleteOutput(warnings) ||
+        [progress.content.isFinalized, progress.content.isFailed, results.isPartial]
+            .some((value) => /^(true|1)$/i.test(String(value)));
+    const serverLog = Array.isArray(messages)
+        ? messages.filter((m) => m?.text).map((m) => ({ level: m.type, message: m.text }))
+        : [];
+    warnings.forEach((message) => {
+        if (warningsIndicateIncompleteOutput([message]) && !serverLog.some((m) => m.message === message)) {
+            serverLog.push({ level: 'WARN', message });
+        }
+    });
 
     return {
         data,
@@ -237,6 +289,7 @@ const projectFunc = (results, progress, search, emptyResultMessage) => {
                 isRealTimeSearch,
                 totalCount,
                 emptyResultMessage,
+                incomplete,
             }),
             // need to manually convert progress from [0, 1] to [0, 100]
             percentComplete:
@@ -246,9 +299,7 @@ const projectFunc = (results, progress, search, emptyResultMessage) => {
                 .add(pick(progress.content, 'runDuration'), 'seconds')
                 .toISOString(),
             search,
-            serverLog: Array.isArray(messages)
-                ? messages.map((m) => ({ level: m.type, message: m.text }))
-                : undefined,
+            serverLog: serverLog.length ? serverLog : undefined,
             highlighted,
             tags,
         },
@@ -271,8 +322,9 @@ class SearchBaseSearch extends DataSource {
         this.dcScope = options.dcScope;
         this.spanOverride = normalizeSpanOverride(span);
         this.context = getEnterpriseSearchContext(this.context);
+        this.requestedTime = parseQueryParameters({ ...searchbaseOptions, queryParameters });
         this.options = {
-            ...parseQueryParameters({ ...searchbaseOptions, queryParameters }),
+            ...this.requestedTime,
             ref: searchbaseOptions.ref,
             check_risky_command: searchbaseOptions.checkRiskyCommand,
             label: this.context.id,
@@ -312,6 +364,7 @@ class SearchBaseSearch extends DataSource {
                 this.emptyResultMessage = getEmptyResultMessage(content, this.options.ref);
                 this.options = {
                     ...this.options,
+                    ...resolveJobTime(this.requestedTime, content),
                     search: applyDcNetworkingScope(applySpanOverride(content.search, this.spanOverride), this.dcScope),
                 };
 
