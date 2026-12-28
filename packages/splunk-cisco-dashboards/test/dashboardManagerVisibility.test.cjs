@@ -146,6 +146,8 @@ for (const source of [dashboardPersistence, editor]) {
   assert.match(source, /"hideEdit": true/);
 }
 assert.match(homePage, /Open and edit saved dashboards in Dashboard Manager/);
+assert.match(homePage, /Dashboard Manager was adapted from[\s\S]*?to="https:\/\/splunkbase\.splunk\.com\/app\/7186"[\s\S]*?openInNewContext[\s\S]*?Insights Suite for Splunk \(IS4S\)/);
+assert.doesNotMatch(homePage, /native-only dashboards remain available there/);
 assert.match(
   homePage,
   /label="Edit"[\s\S]*?handleEditDashboard\(dash\)/,

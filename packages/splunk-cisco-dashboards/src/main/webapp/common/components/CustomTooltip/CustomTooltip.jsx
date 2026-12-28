@@ -19,6 +19,7 @@ const CustomTooltip = ({
     delay = 800,
     placement = 'top',
     persistent = false,
+    focusHelpLink = false,
     children,
     width = 500,
     height = 300,
@@ -79,7 +80,22 @@ const CustomTooltip = ({
         }
 
         const handleKeyDown = (event) => {
+            if (
+                focusHelpLink &&
+                event.key === 'Tab' &&
+                !event.shiftKey &&
+                wrapperRef.current?.contains(event.target)
+            ) {
+                const link = tooltipRef.current?.querySelector('a[href]');
+                if (link) {
+                    event.preventDefault();
+                    link.focus();
+                }
+            }
             if (event.key === 'Escape') {
+                if (focusHelpLink && tooltipRef.current?.contains(document.activeElement)) {
+                    wrapperRef.current?.querySelector('button')?.focus();
+                }
                 clearTimeout(timeoutRef.current);
                 setIsPinned(false);
                 setVisible(false);
@@ -88,7 +104,7 @@ const CustomTooltip = ({
 
         document.addEventListener('keydown', handleKeyDown);
         return () => document.removeEventListener('keydown', handleKeyDown);
-    }, [visible]);
+    }, [visible, focusHelpLink]);
 
     const showTooltip = () => {
         if (isPinned) {
@@ -334,6 +350,20 @@ const CustomTooltip = ({
     const tooltipNode = (
         <div
             ref={tooltipRef}
+            onFocusCapture={() => {
+                if (!focusHelpLink) {
+                    return;
+                }
+                isFocusWithin.current = true;
+                clearTimeout(timeoutRef.current);
+            }}
+            onBlurCapture={() => {
+                if (!focusHelpLink) {
+                    return;
+                }
+                isFocusWithin.current = false;
+                hideTooltip();
+            }}
             onMouseEnter={() => {
                 isHoveringTooltip.current = true;
             }}
@@ -396,6 +426,7 @@ CustomTooltip.propTypes = {
     children: PropTypes.node.isRequired,
     style: PropTypes.object,
     persistent: PropTypes.bool,
+    focusHelpLink: PropTypes.bool,
     width: PropTypes.number,
     height: PropTypes.number,
 };

@@ -7,6 +7,7 @@ import SplunkControlGroup from "@splunk/react-ui/ControlGroup";
 import Text from "@splunk/react-ui/Text";
 import Card from "@splunk/react-ui/Card";
 import CardLayout from "@splunk/react-ui/CardLayout";
+import Link from "@splunk/react-ui/Link";
 import Button from "@splunk/react-ui/Button";
 import Pencil from "@splunk/react-icons/Pencil";
 import MagnifierPlus from "@splunk/react-icons/MagnifierPlus";
@@ -1516,38 +1517,35 @@ export default function DBHomePage() {
                       placement="right"
                       persistent
                       type="card"
+                      focusHelpLink
                       title="Dashboard Manager basics"
                       description={
-                        <span>
+                        <div>
                           <p>
-                            <em>Dashboards in 60 Seconds</em> combines Searchbase
-                            and Dashboard Studio so you can build from reusable
-                            searches without writing SPL or code.
+                            Use <strong>Create New</strong> to build a dashboard
+                            from reusable Searchbase searches and add drilldowns.
                           </p>
                           <ul>
                             <li>
-                              <strong>Yours</strong> shows
-                              managed dashboards owned by you.
-                              <strong> Shared</strong> shows managed dashboards
-                              shared in the app that you can access, including
-                              those created by other users.
+                              <strong>Yours</strong> lists dashboards owned by you.
+                              <strong> Shared</strong> includes dashboards shared by other users.
                             </li>
                             <li>
-                              Use <strong>Create New</strong>, or a dashboard card
-                              action, to open the extended Studio editor, add
-                              Cisco components, and wire drilldowns.
-                            </li>
-                            <li>
-                              Reopen managed dashboards from this library so
-                              their Searchbase and Cisco components load
-                              correctly. Ordinary Studio dashboards are
-                              intentionally not listed here. Manager-dependent
-                              definitions are kept out of Splunk&apos;s standard
-                              Dashboards listing to prevent unsupported opens;
-                              native-only dashboards remain available there.
+                              Ordinary Studio dashboards are intentionally not listed here.
+                              Save older dashboards here to hide them from Splunk&apos;s
+                              standard Dashboards list.
                             </li>
                           </ul>
-                        </span>
+                          <p>
+                            Dashboard Manager was adapted from{" "}
+                            <Link
+                              to="https://splunkbase.splunk.com/app/7186"
+                              openInNewContext
+                            >
+                              Insights Suite for Splunk (IS4S)
+                            </Link>.
+                          </p>
+                        </div>
                       }
                     >
                       <button
