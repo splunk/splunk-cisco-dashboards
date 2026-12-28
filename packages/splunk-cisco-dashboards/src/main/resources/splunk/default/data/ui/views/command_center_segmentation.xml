@@ -2,7 +2,7 @@
 <view
     template="splunk-cisco-dashboards:/templates/workspace_insights.html"
     type="html"
-    isDashboard="False"
+    isDashboard="True"
 >
     <label>Scalable Network Segmentation</label>
 </view>

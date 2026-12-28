@@ -39,6 +39,7 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
+- Open Insights Workspace and the nine command centers from Splunk’s **Dashboards** list. Use **Dashboard Manager** to open and edit dashboards created there. Save older dashboards in Dashboard Manager to remove them from the standard list.
 - **Ask AI setup** lists available model connections, checks role capabilities and verifies sample SPL before you enable a provider. You can skip AI and continue to use Find searches.
 - **Ask AI (Preview)** suggests questions for visible tiles and follow-ups. Review and run historical comparisons, anomaly checks and forecasts for ACI faults, ISE authentication failures and WAN packet loss.
 - In **Add search**, choose **Advanced filters > Entire catalogue** and select **Show table searches** to find new Cisco networking searches such as **SD-WAN - BGP Peer State by Edge** and **Nexus Dashboard - Switch Advisories and Live Protect**. Each search requires its corresponding data feed.
@@ -160,7 +161,7 @@ For upgrade actions and configuration details, see **Install and upgrade** and *
 - Extended finite-axis handling to inherited chart series and empty numeric domains, covering affected NetOps Readiness, Data Center runtime, and Spaces capacity views.
 
 - Fixed focus after leaving a fullscreen visualization opened with the keyboard or mouse: focus returns to that panel's native **Fullscreen** button, keeping keyboard navigation in context even when the toolbar was hidden.
-- Fixed native Studio conversion for older and Searchbase-backed dashboards: copied searches keep their SPL and time range, native time pickers no longer leave unresolved span parameters, and saved conversions appear in Splunk's dashboard list with native editing enabled. Convert remains available for partially converted copies. The dialog explains that Manager-only investigation controls are removed and that required macros, lookups, commands, and data must still exist.
+- Fixed native Studio conversion for older and Searchbase-backed dashboards: copied searches keep their SPL and time range and native time pickers no longer leave unresolved span parameters. Convert remains available for partially converted copies. The dialog explains that Manager-only investigation controls are removed and that required macros, lookups, commands, and data must still exist.
 - Matched the native Dashboard Studio panel toolbar order: **Open in Search**, **Inspect**, **Fullscreen**, **Refresh**, **Add to AI Canvas**, and **Export**. Inspect opens the running search job. On eligible Cisco Cloud Control integrations, AI Canvas supports native and Searchbase-backed panels, carries their resolved search and time range with a bounded result preview, and offers new or existing canvases. Canvas availability and access remain controlled by Splunk and Cisco Cloud Control.
 
 ### Upgrade and integration notes

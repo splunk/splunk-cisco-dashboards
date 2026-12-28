@@ -1453,10 +1453,9 @@ export default function DBHomePage() {
                               <strong>How it works:</strong> Dashboards remain
                               Studio definitions, but opening them here loads the
                               extensions and keeps shared SPL synchronized.
-                              Definitions that need those extensions are hidden
-                              from Splunk&apos;s standard Dashboards listing;
-                              native-only definitions remain available in
-                              regular Dashboard Studio.
+                              Open and edit saved dashboards in Dashboard Manager.
+                              Saving an older dashboard here removes it from
+                              Splunk&apos;s standard Dashboards list.
                             </p>
                           </div>
                         }

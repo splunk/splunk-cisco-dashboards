@@ -104,7 +104,10 @@ test("explicit metadata edits update the existing dashboard without a create req
   assert.equal(api.calls.length, 1);
   assert.match(api.calls[0].url.pathname, /views\/scd_creation_test$/);
   assert.equal(new URLSearchParams(api.calls[0].body).has("name"), false);
-  assert.match(new URLSearchParams(api.calls[0].body).get("eai:data"), /Revised title/);
+  const xml = new URLSearchParams(api.calls[0].body).get("eai:data");
+  assert.match(xml, /Revised title/);
+  assert.match(xml, /isVisible="false"/);
+  assert.match(xml, /"hideEdit": true/);
 });
 
 test("shared metadata edits preserve existing ownership and role permissions", async () => {

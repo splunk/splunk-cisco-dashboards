@@ -120,7 +120,7 @@ test('all five direct Command Center views share the native shell, one bundle an
         const id = alias['@_name'];
         const { view } = read('views/' + id + '.xml');
         assert.equal(view['@_template'], 'splunk-cisco-dashboards:/templates/workspace_insights.html');
-        assert.equal(view['@_isDashboard'], 'False');
+        assert.equal(view['@_isDashboard'], 'True');
         assert.equal(view['@_type'], 'html');
         assert.equal(view.label, alias['@_label']);
         const pathname = '/fr-FR/app/splunk-cisco-dashboards/' + id;

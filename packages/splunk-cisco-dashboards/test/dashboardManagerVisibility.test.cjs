@@ -141,21 +141,11 @@ assert.equal(
   "App-shared Dashboard Manager dashboards must remain discoverable to app users",
 );
 
-assert.match(
-  dashboardPersistence,
-  /requiresDashboardManagerRuntime\(jsonDefinition\)[\s\S]*?\? ' isVisible="false"'[\s\S]*?: ''/,
-  "Create, copy, and metadata paths must derive native visibility from the definition",
-);
-assert.match(
-  editor,
-  /requiresDashboardManagerRuntime\(jsonDefinition\)[\s\S]*?\? ' isVisible="false"'[\s\S]*?: ""/,
-  "Editor saves must derive native visibility from the latest definition",
-);
-assert.match(
-  homePage,
-  /need those extensions are hidden[\s\S]*?native-only definitions remain available/,
-  "Dashboard Manager help must explain conditional native visibility",
-);
+for (const source of [dashboardPersistence, editor]) {
+  assert.match(source, /<dashboard version="2" [^>]*isVisible="false"/);
+  assert.match(source, /"hideEdit": true/);
+}
+assert.match(homePage, /Open and edit saved dashboards in Dashboard Manager/);
 assert.match(
   homePage,
   /label="Edit"[\s\S]*?handleEditDashboard\(dash\)/,

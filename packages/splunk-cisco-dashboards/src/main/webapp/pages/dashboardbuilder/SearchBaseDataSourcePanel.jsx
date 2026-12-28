@@ -257,16 +257,10 @@ export const SearchBaseDataSourcePanel = ({
                                     searchbase.conf, ensuring real-time updates dashboards with no
                                     manual effort.
                                     <br />
-                                    <b>
-                                        However, because it is a custom data source, it will only
-                                        function within the Cisco dashboards application (Dashboard Builder or
-                                        the My Views tab).
-                                    </b>{' '}
-                                    You can convert it to a regular Dashboard Studio definition
-                                    format by clicking the <b>Convert</b> button. The dashboard will
-                                    work in any context, and the selected KPIs will remain
-                                    unchanged, but updates and synchronization will no longer be
-                                    automatic.
+                                    Open and edit this dashboard in Dashboard Manager.
+                                    Choose <b>Convert</b> to replace linked searches with
+                                    standard Studio searches. The saved dashboard stays in
+                                    Dashboard Manager and stops receiving automatic Searchbase updates.
                                 </div>
                             }
                          />

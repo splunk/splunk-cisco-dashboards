@@ -1,6 +1,5 @@
 import { getDefaultFetchInit } from '@splunk/splunk-utils/fetch';
 import { INSIGHTS_APP_ID } from './constants';
-import { requiresDashboardManagerRuntime } from '../config/managedStudioViews';
 import { isAllowedDashboardBackgroundUpload } from './imageSource';
 import { escapeCdata } from './xmlCdata';
 
@@ -234,10 +233,7 @@ export async function addDash(
     }
 
     const dashboardTheme = normalizeDashboardTheme(dashTheme, 'light');
-    const visibilityAttribute = requiresDashboardManagerRuntime(jsonDefinition)
-        ? ' isVisible="false"'
-        : '';
-    const definition = `<dashboard version="2" theme="${dashboardTheme}"${visibilityAttribute}>
+    const definition = `<dashboard version="2" theme="${dashboardTheme}" isVisible="false">
    <label>${escapeXml(dashLabel || dashName)}</label>
    <description>${escapeXml(dashDescription)}</description>
    <definition><![CDATA[${escapeCdata(jsonDefinition)}]]></definition>

@@ -78,7 +78,6 @@ import {
   getDashboardNamespaceApp,
   hasPackagedStudioPalette,
   isDashboardManagerDashboard,
-  requiresDashboardManagerRuntime,
 } from "../../common/config/managedStudioViews";
 import { escapeCdata } from "../../common/lib/xmlCdata";
 import AskAi from "../../common/components/AskAi";
@@ -366,10 +365,7 @@ async function updateDash(
   theme = "light",
 ) {
   const dashboardTheme = normalizeDashboardTheme(theme, "light");
-  const visibilityAttribute = requiresDashboardManagerRuntime(jsonDefinition)
-    ? ' isVisible="false"'
-    : "";
-  const definition = `<dashboard version="2" theme="${dashboardTheme}"${visibilityAttribute}>
+  const definition = `<dashboard version="2" theme="${dashboardTheme}" isVisible="false">
     <label>${escapeXml(label)}</label>
     <description>${escapeXml(description)}</description>
     <tag>${escapeXml(tag)}</tag>
@@ -377,7 +373,7 @@ async function updateDash(
 
    <meta type="hiddenElements"><![CDATA[
         {
-        "hideEdit": ${requiresDashboardManagerRuntime(jsonDefinition)},
+        "hideEdit": true,
         "hideOpenInSearch": false,
         "hideExport": false
         }
@@ -2206,7 +2202,7 @@ const DashboardStudioEditor = ({
                 </span>
                 <span>
                   <b>Convert</b> replaces the custom data sources with native
-                  Studio searches for direct Studio editing. It does not bundle
+                  Studio searches. It does not bundle
                   required apps, macros, lookups, data models, or indexed data,
                   so conversion alone does not make the dashboard
                   deploy-anywhere.
@@ -2346,7 +2342,7 @@ const DashboardStudioEditor = ({
           convertedDataSources === 1 ? "" : "s"
         } and ${convertedInputs} custom time input${
           convertedInputs === 1 ? "" : "s"
-        } to native Studio definitions. Removed ${removedActions} Manager-only investigation controls. Review and save to make this dashboard visible in Splunk's dashboard list.`,
+        } to native Studio definitions. Removed ${removedActions} Manager-only investigation controls. Review and save the converted dashboard in Dashboard Manager.`,
         type: TOAST_TYPES.SUCCESS,
       });
     } catch (error) {
@@ -2469,7 +2465,7 @@ const DashboardStudioEditor = ({
               <b>Convert</b> copies the current Searchbase SPL into native{" "}
               <code>ds.search</code> data sources and converts the custom time
               picker to its native Studio equivalent. The converted definition
-              can then open directly in Dashboard Studio. It no longer
+              uses standard Studio components. It no longer
               receives Searchbase SPL updates automatically. Native time ranges
               use the binning in the copied SPL instead of Manager&apos;s span override.
             </p>
@@ -2478,7 +2474,7 @@ const DashboardStudioEditor = ({
               {" "}controls are removed from this definition. Charts, tables,
               descriptions, and inline searches are retained. Other unsupported
               extensions must be replaced before conversion can finish.
-              Review and save to make the dashboard visible in Splunk&apos;s dashboard list.
+              Open and edit the saved dashboard in Dashboard Manager.
             </p>
             <p>
               Conversion does <b>not</b> package or remove environmental

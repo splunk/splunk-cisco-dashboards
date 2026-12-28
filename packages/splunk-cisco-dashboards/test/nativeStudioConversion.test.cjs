@@ -110,7 +110,7 @@ test('native definitions and span-only partial conversions are detected correctl
     assert.equal(api.needsNativeStudioConversion({ inputs: { time: { type: 'input.timerange', options: { defaultValue: '-7d,now' } } } }), false);
     assert.equal(api.needsNativeStudioConversion({ dataSources: { search: { type: 'ds.search', options: { query: '| makeresults', queryParameters: { span: '$time.span$' } } } } }), true);
 });
-test('saving a completed conversion enables native listing and editing while preserving managed views', async () => {
+test('converted and extension-backed dashboards stay in Dashboard Manager', async () => {
     const api = load();
     const editor = fs.readFileSync(path.join(webapp, 'pages/dashboardbuilder/DashboardStudioEditor.jsx'), 'utf8');
     const saveFunction = editor.slice(editor.indexOf('async function updateDash('), editor.indexOf('const getDefinitionTextValue'));
@@ -125,12 +125,12 @@ test('saving a completed conversion enables native listing and editing while pre
     });
     const original = definition();
     const converted = (await api.resolveSearchbaseDefinitionForNativeStudio(original)).definition;
-    for (const [value, managed] of [[original, true], [converted, false]]) {
+    for (const value of [original, converted]) {
         await save('existing_copy', JSON.stringify(value), 'splunk-cisco-dashboards', 'existing_owner', 'Description', 'Title', 'dashboard_manager', 'dark');
         const request = calls.at(-1);
         const xml = new URLSearchParams(request.init.body).get('eai:data');
-        assert.equal(xml.includes('isVisible="false"'), managed);
-        assert.equal(xml.includes(`"hideEdit": ${managed}`), true);
+        assert.equal(xml.includes('isVisible="false"'), true);
+        assert.equal(xml.includes(`"hideEdit": true`), true);
         assert.ok(xml.includes('<tag>dashboard_manager</tag>'));
         assert.match(request.url, /servicesNS\/existing_owner\/splunk-cisco-dashboards\/data\/ui\/views\/existing_copy\?/);
         assert.equal(request.init.method, 'POST');

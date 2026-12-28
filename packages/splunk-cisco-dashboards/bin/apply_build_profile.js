@@ -474,7 +474,7 @@ function emitCenterBookmarks(directory) {
     const label = source.match(/<label>[^<]+<\/label>/)?.[0];
     if (!label) throw new Error(`Missing bookmark label for ${view}`);
     fs.writeFileSync(target, shell.replace(/<label>[^<]+<\/label>/, () => label)
-      .replace('isDashboard="False"', 'isDashboard="False" isVisible="False"'));
+      .replace('isDashboard="True"', 'isDashboard="False" isVisible="False"'));
   }
 }
 

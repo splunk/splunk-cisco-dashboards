@@ -126,6 +126,13 @@ test('each staged profile has native views, keeps Dashboard Manager and leaves o
         const files = fs.readdirSync(dir).filter(file => file.endsWith('.xml'));
         for (const file of files) {
             const view = fs.readFileSync(path.join(dir, file), 'utf8');
+            if (/^(command_center_.+|workspace_insights)\.xml$/.test(file)) {
+                assert.match(view, /isDashboard="True"/, file);
+                assert.doesNotMatch(view, /isVisible="false"/i, file);
+            }
+            if (['setup.xml', 'user_guide.xml'].includes(file)) {
+                assert.match(view, /isVisible="false"/, file);
+            }
             assert.doesNotMatch(view, studio, file);
             assert.doesNotMatch(view, /<definition>\s*<!\[CDATA\[/, file);
         }
