@@ -10,7 +10,7 @@ import { addLeadingSearchCommand } from '@splunk/splunk-utils/search';
 import { AiCanvasDialog, useAiCanvasEligibility } from '@/common/components/AiCanvasDialog';
 import { SplSyntax } from '@/common/components/SplSyntax';
 import { SearchbaseDrilldownGuidance } from '@/common/components/workspace/SearchbaseDrilldownGuidance';
-import { ArrowDown, ArrowUp, Calendar, ChevronRight, Layers, Search } from '@/common/icons/SuiIcon';
+import { ArrowDown, ArrowUp, Calendar, ChevronRight, ExternalLink, Layers, Search } from '@/common/icons/SuiIcon';
 import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import { CANVAS_PREVIEW_ROWS, prepareWorkspaceTable } from '../dashboardbuilder/aiCanvasIntegration';
 
@@ -199,7 +199,11 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                                     <div className="cc-diagnostic-source">
                                         <h4>Source in Searchbase</h4>
                                         <Clickable className="cc-diag-link" to={splunkSearchbaseUrl(record.id)}
-                                            openInNewContext rel="noopener noreferrer">{sourceName}</Clickable>
+                                            openInNewContext rel="noopener noreferrer">
+                                            <span className="cc-source-name">
+                                                {sourceName}{'\u00a0'}<ExternalLink size={13} aria-hidden="true" />
+                                            </span>
+                                        </Clickable>
                                     </div>
                                 )}
                                 {record && <SearchbaseDrilldownGuidance appearance="inline"

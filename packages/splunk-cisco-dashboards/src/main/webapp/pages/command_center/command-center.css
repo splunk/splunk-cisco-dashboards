@@ -379,7 +379,9 @@
 .cc-diagnostic-meta > section { padding: 14px 16px; border-radius: 6px; overflow-wrap: anywhere; }
 .cc-diagnostic-meta h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .cc-diagnostic-source { margin: 14px 0; }
-.cc-diagnostic-source h4 { margin: 0 0 4px; }
+.cc-diagnostic-meta .cc-diagnostic-source h4 { margin: 0 0 4px; }
+.cc-diagnostic-source .cc-source-name { color: var(--sui-content-link); }
+.cc-source-name svg { vertical-align: -1px; }
 .cc-diagnostic-modal .cc-investigation .cc-diagnostic-source .cc-diag-link {
     display: inline;
     font-size: 14px;
