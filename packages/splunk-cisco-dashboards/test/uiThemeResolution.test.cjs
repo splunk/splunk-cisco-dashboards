@@ -452,3 +452,8 @@ test("the Command Center time range is transient on all 20 original Studio dashb
     }
   }
 });
+
+test("Dashboard Manager leaves the Splunk navigation shell background to the active theme", () => {
+  const css = fs.readFileSync(path.join(appRoot, "src/main/webapp/common/styles/commonstyles.css"), "utf8");
+  assert.doesNotMatch(css, /^div\[role=["']main["']\]\s*\{[^}]*background(?:-color)?\s*:/m);
+});

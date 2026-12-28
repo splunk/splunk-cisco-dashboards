@@ -5184,7 +5184,6 @@ body.dashboardbuilder-navigation-hidden nav[class*='NavPanelStyles__NavPanelWrap
 }
 
 div[role='main'] {
-    background: white;
     min-height: calc(100vh) !important;
 }
 
