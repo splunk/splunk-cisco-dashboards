@@ -131,7 +131,8 @@ test('each staged profile has native views, keeps Dashboard Manager and leaves o
                 assert.doesNotMatch(view, /isVisible="false"/i, file);
             }
             if (['setup.xml', 'user_guide.xml'].includes(file)) {
-                assert.match(view, /isVisible="false"/, file);
+                assert.match(view, /isDashboard="False"/, file);
+                assert.doesNotMatch(view, /isVisible="false"/i, file);
             }
             assert.doesNotMatch(view, studio, file);
             assert.doesNotMatch(view, /<definition>\s*<!\[CDATA\[/, file);

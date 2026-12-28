@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<dashboard version="1.1" isVisible="false" hideEdit="true" hideExport="true" hideTitle="true"
+<dashboard version="1.1" isDashboard="False" hideEdit="true" hideExport="true" hideTitle="true"
            script="start_loader.js" stylesheet="start.css">
     <label>Setup</label>
     <row>

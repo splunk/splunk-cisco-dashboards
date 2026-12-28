@@ -10,7 +10,7 @@
 
     Keep version="1.1" for Splunk 9.x custom-JS dashboard support.
 -->
-<dashboard version="1.1" isVisible="false" hideEdit="true" hideExport="true" hideTitle="true"
+<dashboard version="1.1" isDashboard="False" hideEdit="true" hideExport="true" hideTitle="true"
            script="user_guide_bootstrap.js">
     <label>User Guide</label>
     <description>Setup, operations, macro tuning, and troubleshooting for Splunk Secure Networking Essentials.</description>
