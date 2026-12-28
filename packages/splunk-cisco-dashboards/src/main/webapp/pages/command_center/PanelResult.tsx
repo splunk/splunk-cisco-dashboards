@@ -1,12 +1,12 @@
 import React, { useMemo } from 'react';
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts';
-import { formatCompactMetricNumber } from '@/common/lib/metricValueFormat';
+import { formatCompactMetricNumber, formatByteMetricNumber } from '@/common/lib/metricValueFormat';
 import { useAppThemeControls, type AppColorScheme } from '@/common/theme/AppThemeProvider';
 import { C3_SERIES_PALETTE, resolveSeriesColor, visualizationPalette } from '@/common/theme/c3VisualizationPalette';
 import { AlertTriangle, BarChart3 } from '@/common/icons/SuiIcon';
 import PlotSurface from './PlotSurface';
 import type { CenterPanel } from './catalog';
-import { chartValues, numeric } from './presentation';
+import { chartUnit, chartValues, numeric } from './presentation';
 import type { CenterRow, CenterSearchState } from './search';
 import ResultTable, { type Pivot } from './ResultTable';
 import SpecialtyPlot from './SpecialtyPlot';
@@ -67,7 +67,13 @@ function Plot({ panel, rows, pivot, expand }: { panel: CenterPanel; rows: Center
         dataKey: 'category',
         tickFormatter: (value: string) => value.length > 18 ? `${value.slice(0, 16)}…` : value,
     };
-    const numbers = { type: 'number' as const, tickFormatter: formatCompactMetricNumber };
+    const seriesUnits = fields.map(field => chartUnit(panel, field));
+    const axisUnit = seriesUnits.every(unit => unit === seriesUnits[0]) ? seriesUnits[0] : '';
+    const numbers = {
+        type: 'number' as const,
+        tickFormatter: (value: number) => axisUnit === 'B' ? formatByteMetricNumber(value) : formatCompactMetricNumber(value) + axisUnit,
+    };
+    const axisWidth = axisUnit ? 62 : 46;
     const axis = { axisLine: false, tickLine: false, tick: { fill: 'var(--sui-content-muted)', fontSize: 'var(--sui-font-size-small)' } };
     return (
         <PlotSurface expand={expand} title={panel.title}>
@@ -79,13 +85,18 @@ function Plot({ panel, rows, pivot, expand }: { panel: CenterPanel; rows: Center
                         <CartesianGrid horizontal={!horizontal} vertical={horizontal}
                             stroke="var(--sui-border)" strokeDasharray="3 4" />
                         <XAxis {...axis} {...(horizontal ? numbers : category)} minTickGap={20} tickMargin={8} />
-                        <YAxis {...axis} {...(horizontal ? category : numbers)} width={horizontal ? 114 : 46}
+                        <YAxis {...axis} {...(horizontal ? category : numbers)} width={horizontal ? 114 : axisWidth}
                             tick={horizontal ? <CategoryTick /> : axis.tick}
                             interval={horizontal ? 0 : 'preserveEnd'} />
                         {series.some(item => item.overlay) && (
                             <YAxis {...axis} {...numbers} yAxisId="overlay" orientation="right" width={42} />
                         )}
                         <Tooltip
+                            formatter={(value, _name, item) => {
+                                const unit = seriesUnits[Number(String(item.dataKey).slice(1))];
+                                if (unit === 'B' && typeof value === 'number') {return formatByteMetricNumber(value);}
+                                return unit && value != null ? `${value}${unit}` : String(value);
+                            }}
                             cursor={{ fill: 'var(--sui-interactive-hover)', stroke: 'var(--sui-content-muted)' }}
                             contentStyle={{
                                 background: 'var(--sui-background-popup)', color: 'var(--sui-content-active)',

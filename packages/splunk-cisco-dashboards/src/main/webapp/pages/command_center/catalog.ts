@@ -14,6 +14,7 @@ export interface CenterPanel {
     spl?: string;
     metric?: string;
     suffix?: string;
+    seriesUnit?: string;
     precision?: number;
     sparkline?: string;
     x?: string;

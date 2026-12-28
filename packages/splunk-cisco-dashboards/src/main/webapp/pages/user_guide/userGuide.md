@@ -39,6 +39,7 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
+- Fixed missing measurement units in Insights Workspace and command centers, including the percentage on the ISE authentication failure rate and its severity thresholds.
 - In Insights Workspace and command centers, select a chart to see **Panel results**. Choose **Diagnose** to open the first linked search, then switch searches under **Investigation**. Use **View results** on tables. Hover over the info icon for a summary and select it for more guidance when available.
 - In Diagnostic Deep Dive, expand **View SPL** to read the search one command at a time. Choose **Original** to see the exact query or **Expand** for more room. **Copy SPL** always copies the original query.
 - Command center key metrics count up when data arrives and transition from the previous value when readings change. Turn on Reduce Motion in your system settings to show final values immediately.

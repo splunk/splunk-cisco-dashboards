@@ -1,4 +1,4 @@
-import { formatMetricNumber, toFiniteMetricNumber } from '@/common/lib/metricValueFormat';
+import { metricUnit, formatMetricNumber, toFiniteMetricNumber } from '@/common/lib/metricValueFormat';
 import { PILLAR_CARDS } from '../secure_networking_pillars/config';
 import type { CenterPanel } from './catalog';
 import type { CenterRow } from './search';
@@ -15,6 +15,25 @@ const pillarSignals = Object.values(PILLAR_CARDS).flat();
 
 export const panelThresholds = (panel: CenterPanel) => pillarSignals.find(card =>
     card.searchId === panel.searchId && card.headlineField === panel.metric)?.thresholds;
+
+// Leading spaces on count labels indicate a separate caption, e.g. " devices".
+export function panelUnit(panel: CenterPanel) {
+    const { suffix } = panel;
+    if (suffix === ' bytes out') {return 'B';}
+    if (suffix?.startsWith(' ') && !['ms', '%', '/ 100', '/100'].includes(suffix.trim())) {
+        return suffix;
+    }
+    return metricUnit(panel.metric, suffix);
+}
+
+export function chartUnit(panel: CenterPanel, field: string) {
+    if (panel.seriesUnit) {return panel.seriesUnit;}
+    if (panel.metric === 'WindowRetainability' && ['ise_success', 'ztna_success'].includes(field)) {return '%';}
+    if (panel.metric === 'CurrentHealthScore' && field === 'health_score') {return '%';}
+    // A percentage headline can sit above an outcome chart that plots counts.
+    const unit = field === panel.metric ? panelUnit(panel) : metricUnit(field);
+    return unit.startsWith(' ') ? '' : unit;
+}
 
 // Reuse the reviewed thresholds only for the exact search and rollup field.
 // A search without a threshold is informational, including when it returns zero.
@@ -34,14 +53,13 @@ export function headline(panel: CenterPanel, rows: CenterRow[]) {
         const warn = higher ? value >= rule.warningMin : value <= rule.warningMax;
         if (good) {status = 'Healthy';} else {status = warn ? 'Warning' : 'Critical';}
     }
-    const suffix = panel.suffix ?? '';
+    const suffix = panelUnit(panel);
     const rounded = value === null || panel.precision === undefined ? value : Number(value.toFixed(panel.precision));
     const label = rounded === null ? displayCell(raw) : formatReading(panel, rounded);
     let unit = '';
     if (rounded !== null) {
         if (suffix.startsWith(' ')) {unit = suffix.trim();}
         if (metric === 'WindowFailureRatePct') {unit = 'failure rate';}
-        if (metric === 'DataAgeMinutes') {unit = 'minutes';}
         if (!unit && panel.sourceView && rows.length > 1 && rows[rows.length - 1]._time != null) {
             unit = 'Latest interval';
         }
@@ -50,7 +68,7 @@ export function headline(panel: CenterPanel, rows: CenterRow[]) {
 }
 
 function formatReading(panel: CenterPanel, value: number) {
-    const suffix = panel.suffix ?? '';
+    const suffix = panelUnit(panel);
     const displayUnit = suffix.startsWith(' ') ? '' : suffix;
     return panel.precision && panel.precision > 2
         ? value.toLocaleString(undefined, { maximumFractionDigits: panel.precision }) + displayUnit

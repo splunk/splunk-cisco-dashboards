@@ -20,7 +20,7 @@ function load(relative, dependencies = {}) {
 }
 
 const { readRoute, routeUrl } = load('pages/command_center/route.ts');
-const { chartValues, headline, resultColumns, countUpValue, formatFrame } = load('pages/command_center/presentation.ts', {
+const { chartUnit, chartValues, headline, resultColumns, countUpValue, formatFrame } = load('pages/command_center/presentation.ts', {
     '@/common/lib/metricValueFormat': load('common/lib/metricValueFormat.ts'),
     '../secure_networking_pillars/config': load('pages/secure_networking_pillars/config.ts', {
         '@/common/theme/c3VisualizationPalette': load('common/theme/c3VisualizationPalette.ts'),
@@ -144,7 +144,7 @@ test('animated frames respect metric precision, units and nonnumeric readings', 
     assert.equal(formatFrame({}, 13.45, 100), '13');
     assert.equal(formatFrame({}, 1800, 2500), '1.8K');
     assert.equal(formatFrame({ suffix: '%', precision: 1 }, 12.523, 25.6), '12.5%');
-    assert.equal(formatFrame({ suffix: ' ms' }, 21, 55), '21');
+    assert.equal(formatFrame({ suffix: ' ms' }, 21, 55), '21ms');
     const panel = { metric: 'reading' };
     for (const reading of [null, '', 'unavailable']) {
         assert.equal(headline(panel, [{ reading }]).target, null);
@@ -170,4 +170,66 @@ test('SPL display indents case pairs, aggregates and nested pipelines', () => {
         '| appendpipe [', '    stats count', '    | where count=0', ']'];
     assert.equal(formatSpl(lines.join(' ')), lines.join('\n'));
     assert.equal(formatSpl(lines.join('\n')), lines.join('\n'));
+});
+
+test('workspace and command center measurements keep their unit through animation and diagnosis', () => {
+    const { metricUnit, formatMetricDisplayValue } = load('common/lib/metricValueFormat.ts');
+    for (const [metric, unit] of [
+        ['WindowFailureRatePct', '%'], ['Failure Rate %', '%'], ['HealthyPct', '%'],
+        ['availability_pct', '%'], ['WindowMinAvailabilityPct', '%'], ['AdoptionRate', '%'],
+        ['WindowPeakLatencyMs', 'ms'], ['avg_loss_pct', '%'], ['avg_jitter_ms', 'ms'],
+        ['WindowRiskMultiplier', '×'], ['SNAS', '/100'], ['WindowQuality', '/100'],
+        ['DataAgeMinutes', 'min'], ['WindowAuthentications', ''], ['Items', ''], ['Clients', ''],
+    ]) {
+        const panel = { metric };
+        const reading = headline(panel, [{ [metric]: 4.8 }]);
+        assert.equal(metricUnit(metric), unit);
+        assert.equal(reading.exact, '4.8' + unit);
+        assert.equal(reading.label, formatMetricDisplayValue(4.8, unit));
+        assert.equal(formatFrame(panel, 4.8, 4.8), reading.label);
+        assert.equal(headline(panel, []).label, '—');
+    }
+    assert.equal(metricUnit('WindowFailureRatePct', ' ms '), 'ms');
+    assert.equal(formatMetricDisplayValue('4.8%', '%'), '4.8%');
+    assert.equal(formatMetricDisplayValue('3 of 4 available', '%'), '3 of 4 available');
+    assert.equal(formatMetricDisplayValue(1000, metricUnit('WindowBytesOut')), '1 KB');
+    assert.equal(headline({ metric: 'Total', suffix: ' devices' }, [{ Total: 5 }]).unit, 'devices');
+});
+
+test('all packaged workspace and command center measurement fields have compatible units', () => {
+    const { metricUnit } = load('common/lib/metricValueFormat.ts');
+    const { panelUnit } = load('pages/command_center/presentation.ts', {
+        '@/common/lib/metricValueFormat': load('common/lib/metricValueFormat.ts'),
+        '../secure_networking_pillars/config': { PILLAR_CARDS: {} },
+    });
+    const panels = Object.values(centers).flatMap(center =>
+        center.tabs.flatMap(tab => tab.sections.flatMap(section => section.panels)));
+    const catalogue = fs.readFileSync(path.join(__dirname, '../src/main/resources/splunk/default/searchbase.conf'), 'utf8');
+    let checked = 0;
+    for (const stanza of catalogue.split(/^\[/m)) {
+        const id = stanza.split(']')[0];
+        const options = stanza.match(/^viz_options = (\{.*\})$/m);
+        if (!options) continue;
+        const { overview, mapFooter } = JSON.parse(options[1]);
+        for (const def of [overview, mapFooter].flat().filter(Boolean)) {
+            const unit = metricUnit(def.valueField, def.unit);
+            if (id === 'secure_networking_zta_ise_auth_failure_rate_trend') assert.equal(unit, '%');
+            if (!def.valueField || !unit) continue;
+            for (const panel of panels.filter(p => p.searchId === id && p.metric === def.valueField)) {
+                assert.equal(panelUnit(panel), unit, id);
+                checked++;
+            }
+        }
+    }
+    assert.ok(checked > 0);
+});
+
+test('command center series use the plotted measurement independently from the headline', () => {
+    const rate = { metric: 'WindowFailureRatePct', suffix: '%' };
+    assert.equal(chartUnit(rate, 'Failure Rate %'), '%');
+    assert.equal(chartUnit(rate, 'Connect Failures'), '');
+    assert.equal(chartUnit({ metric: 'HealthyPct', suffix: '%' }, 'Devices'), '');
+    assert.equal(chartUnit({ metric: 'Wireless Health', suffix: '%' }, 'Wireless Health'), '%');
+    assert.equal(chartUnit({ metric: 'WindowRetainability' }, 'ise_success'), '%');
+    assert.equal(chartUnit({ metric: 'WindowPeakLatencyMs' }, 'P95 Latency ms'), 'ms');
 });

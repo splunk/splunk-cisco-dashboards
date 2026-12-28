@@ -23,7 +23,6 @@ import { TileActionMenu, TileDrilldownButton, TilePlot } from './TileActionMenu'
 import { cn } from '@/common/lib/utils';
 import {
     formatCompactMetricNumber,
-    formatMetricNumber,
     formatMetricDisplayValue,
     formatPlainMetricNumber,
 } from '@/common/lib/metricValueFormat';
@@ -69,6 +68,7 @@ interface MetricItemProps {
     infoAnchor?: InfoTooltipAnchor;
     value: string | number;
     unit?: string;
+    trendUnit?: string;
     change?: number;
     sparkData: number[];
     previousData?: number[];
@@ -251,6 +251,7 @@ export const MetricItem: React.FC<MetricItemProps> = ({
     infoAnchor = 'auto',
     value,
     unit = '',
+    trendUnit = unit,
     change,
     sparkData,
     previousData,
@@ -302,13 +303,7 @@ export const MetricItem: React.FC<MetricItemProps> = ({
     const focusChartColor = isMock
         ? MOCK_VIZ_COLOR
         : statusVizColor[status] ?? color;
-    const focusFormatValue = (n: number): string =>
-        abbreviateMajorValue &&
-        unit !== '%' &&
-        unit !== 'ms' &&
-        unit !== 'Mbps'
-            ? formatMetricNumber(n, unit)
-            : `${formatPlainMetricNumber(n)}${unit}`;
+    const focusFormatValue = (n: number) => formatMetricDisplayValue(n, trendUnit, abbreviateMajorValue);
     const hasExpandableChart = vizType !== 'singlevalue' && sparkData.length > 0;
 
     const openDetailFromFocus = React.useCallback(() => {
@@ -576,26 +571,7 @@ export const MetricItem: React.FC<MetricItemProps> = ({
                         previousLabel={previousLabel}
                         timestamps={sparkTimestamps}
                         timeRange={timeRange}
-                        // Build 99: tooltip values follow the same
-                        // compact-vs-locale rule as the headline (see
-                        // `renderedText` above) — abbreviate to K/M/B/T
-                        // for raw counts where the headline already
-                        // does, but keep the full number for unit
-                        // domains where compaction makes no sense
-                        // (`%`, `ms`, `Mbps` — already short, and
-                        // `74Mbps` reads OK as `74Mbps` no matter
-                        // what). Without this, the headline showed
-                        // "74k" while the hover bubbles showed
-                        // "73,537.79" — visually disorienting and
-                        // they look like different metrics.
-                        formatValue={(n) =>
-                            abbreviateMajorValue &&
-                            unit !== '%' &&
-                            unit !== 'ms' &&
-                            unit !== 'Mbps'
-                                ? formatMetricNumber(n, unit)
-                                : `${formatPlainMetricNumber(n)}${unit}`
-                        }
+                        formatValue={focusFormatValue}
                         title={sparkTitle}
                     />
                 </div>

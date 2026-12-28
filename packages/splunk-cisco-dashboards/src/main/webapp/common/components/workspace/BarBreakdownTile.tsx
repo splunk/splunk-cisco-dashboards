@@ -38,7 +38,7 @@ import {
 } from "./InfoTooltip";
 import { TileActionMenu, TileDrilldownButton, TilePlot } from "./TileActionMenu";
 import { cn } from "@/common/lib/utils";
-import { formatCompactMetricNumber } from "@/common/lib/metricValueFormat";
+import { formatMetricNumber } from "@/common/lib/metricValueFormat";
 import type { DataSource, NoDataReason } from "@/common/hooks/useMetric";
 import { tileSourceStatus } from './tileSourceStatus';
 
@@ -154,7 +154,7 @@ const coerceNumber = (raw: unknown): number => {
   return 0;
 };
 
-const formatCount = (n: number): string => formatCompactMetricNumber(n);
+
 
 const NoDataState: React.FC<{
   noDataReason?: NoDataReason;
@@ -270,7 +270,7 @@ export const BarBreakdownTile: React.FC<BarBreakdownTileProps> = ({
   const visibleEntries = aggregated.entries.slice(0, visibleRowCap);
   const fixedScale = typeof maximum === "number" && Number.isFinite(maximum) && maximum > 0;
   const scaleMaximum = fixedScale ? maximum : aggregated.max;
-  const formatMeasurement = (value: number) => `${formatCount(value)}${unit && unit !== "%" ? ` ${unit}` : (unit ?? "")}`;
+  const formatMeasurement = (value: number) => formatMetricNumber(value, unit);
   const valueColumnCharacters = aggregated.entries.reduce(
     (longest, entry) => Math.max(longest, formatMeasurement(entry.value).length + 2), 4,
   );
@@ -368,7 +368,7 @@ export const BarBreakdownTile: React.FC<BarBreakdownTileProps> = ({
         {hasData ? (
         <div
           role="img"
-          aria-label={showTotal ? `${label} bar chart. Total ${formatCount(aggregated.total)}.` : `${label} bar chart. Individual category measurements. ${visibleEntries.map(entry => `${entry.key}: ${formatMeasurement(entry.value)}`).join(", ")}`}
+          aria-label={showTotal ? `${label} bar chart. Total ${formatMeasurement(aggregated.total)}.` : `${label} bar chart. Individual category measurements. ${visibleEntries.map(entry => `${entry.key}: ${formatMeasurement(entry.value)}`).join(", ")}`}
           title="Category values are shown beside each bar"
           data-tile-control="true"
           className="mt-0.5 flex min-h-[116px] max-h-36 flex-1 flex-col p-1"
@@ -381,7 +381,7 @@ export const BarBreakdownTile: React.FC<BarBreakdownTileProps> = ({
                         headline still reflects the full result set. */}
           {showTotal && <div className="flex items-baseline gap-2 mb-1">
             <span className="text-4xl font-black tracking-tighter leading-none  sui-color-active">
-              {formatCount(aggregated.total)}
+              {formatMeasurement(aggregated.total)}
             </span>
           </div>}
 
@@ -452,11 +452,11 @@ export const BarBreakdownTile: React.FC<BarBreakdownTileProps> = ({
       >
         <div
           role="img"
-          aria-label={showTotal ? `Expanded ${label} bar chart. Total ${formatCount(aggregated.total)}.` : `Expanded ${label} bar chart. Individual category measurements. ${focusEntries.map(entry => `${entry.key}: ${formatMeasurement(entry.value)}`).join(", ")}`}
+          aria-label={showTotal ? `Expanded ${label} bar chart. Total ${formatMeasurement(aggregated.total)}.` : `Expanded ${label} bar chart. Individual category measurements. ${focusEntries.map(entry => `${entry.key}: ${formatMeasurement(entry.value)}`).join(", ")}`}
           className="flex h-full min-h-[320px] flex-col rounded-[10px] border sui-border-default sui-bg-section p-5"
         >
           {showTotal && <span className="text-5xl font-black tracking-tighter leading-none sui-color-active">
-            {formatCount(aggregated.total)}
+            {formatMeasurement(aggregated.total)}
           </span>}
           <div className="mt-7 flex flex-1 flex-col gap-4 overflow-y-auto">
             {focusEntries.map((entry) => {

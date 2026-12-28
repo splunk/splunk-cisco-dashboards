@@ -1041,8 +1041,8 @@ assert.match(
 );
 assert.match(
   barBreakdownTile,
-  /formatCompactMetricNumber\(n\)/,
-  "Categorical tile headlines and values must use the shared compact formatter",
+  /formatMetricNumber\(value, unit\)/,
+  "Categorical tiles must use the shared unit-aware formatter for counts and measurements",
 );
 assert.match(
   metricItem,

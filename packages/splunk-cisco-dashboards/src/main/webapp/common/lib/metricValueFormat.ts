@@ -12,7 +12,31 @@ const BYTE_UNITS = [
     { value: 1_000, suffix: 'KB' },
 ] as const;
 
-const NON_COMPACT_UNITS = new Set(['%', 'ms', 'Mbps']);
+const NON_COMPACT_UNITS = new Set(['%', 'ms', 'Mbps', 's', 'min', '×', '/100', '°C', '°F', 'W']);
+
+// Resolve measurements from the output field, never from titles or descriptions.
+// In particular, a "failure rate" panel can plot counts of successes and failures.
+const fieldUnits = new Map<string, string>([
+    ['AdoptionRate', '%'], ['WindowAdoptionRate', '%'], ['WindowAttainability', '%'],
+    ['WindowRetainability', '%'], ['Attainability', '%'], ['Retainability', '%'],
+    ['WindowPeakPortUtilization', '%'], ['peak_port_utilization', '%'],
+    ['WindowRiskMultiplier', '×'], ['D_risk', '×'], ['WindowQuality', '/100'],
+    ['SNAS', '/100'], ['WindowBytesOut', 'B'], ['Bytes Out', 'B'], ['WindowBytes', 'B'],
+    ['Bytes', 'B'], ['DataAgeMinutes', 'min'], ['age_minutes', 'min'],
+]);
+
+export function metricUnit(field?: string, configured?: string): string {
+    const unit = configured?.trim();
+    if (unit) {
+        if (unit === 'x') {return '×';}
+        if (unit === '/ 100') {return '/100';}
+        return unit;
+    }
+    if (!field) {return '';}
+    if (/(?:%|Pct|_pct)(?:_trend)?$/.test(field) || field === 'pct') {return '%';}
+    if (/(?:Ms|_ms| ms)(?:_trend)?$/.test(field)) {return 'ms';}
+    return fieldUnits.get(field) ?? '';
+}
 
 export const toFiniteMetricNumber = (value: string | number): number | null => {
     if (typeof value === 'number') {
@@ -84,7 +108,7 @@ export const formatMetricNumber = (value: number, unit = ''): string => {
 export const formatMetricDisplayValue = (value: string | number, unit = '', abbreviate = true): string => {
     const numeric = toFiniteMetricNumber(value);
     if (numeric === null) {
-        return `${value}${unit}`;
+        return String(value);
     }
     return abbreviate
         ? formatMetricNumber(numeric, unit)

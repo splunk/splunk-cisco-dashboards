@@ -56,6 +56,7 @@ import {
   horizontalListSortingStrategy,
   rectSortingStrategy,
 } from "@dnd-kit/sortable";
+import { metricUnit } from "@/common/lib/metricValueFormat";
 import { buildOverviewInfoSections } from '@/common/components/workspace/DiagnosticInfo';
 import Investigation from "../command_center/Investigation";
 import { useWorkspacePanel } from "../command_center/search";
@@ -602,7 +603,7 @@ const buildOverviewMetricFromDefinition = (
     baselineField: readOverviewString(definition, "baselineField", 160),
     overlayLabel: readOverviewString(definition, "overlayLabel", 80),
     comparePeriod,
-    unit: readOverviewString(definition, "unit", 32),
+    unit: metricUnit(readOverviewString(definition, "valueField", 160), readOverviewString(definition, "unit", 32)),
     color,
     thresholds: parseOverviewThresholds(definition.thresholds),
     thresholdNote: readOverviewString(definition, "thresholdNote", 2000),
@@ -854,7 +855,7 @@ const buildOverviewMapFooterConfig = (
         plainTextFromHtml(record.explanation) ??
         plainTextFromHtml(record.description),
       valueField: readOverviewString(raw, "valueField", 160),
-      unit: readOverviewString(raw, "unit", 32),
+      unit: metricUnit(readOverviewString(raw, "valueField", 160), readOverviewString(raw, "unit", 32)),
       mockValue: readOverviewString(raw, "mockValue", 120) ?? "Loading...",
       thresholdNote: readOverviewString(raw, "thresholdNote", 2000),
       thresholds: parseOverviewThresholds(raw.thresholds),
@@ -1978,6 +1979,7 @@ const MetricCardLeaf: React.FC<MetricCardLeafProps> = ({
           : result.value
       }
       unit={typeof result.displayValue === "string" ? "" : effective.unit}
+      trendUnit={metricUnit(effective.sparkDataField) || effective.unit}
       // `hideDelta` (Build 1202) drops the change pill entirely
       // by omitting the `change` prop. MetricItem's `showChange`
       // guard treats `undefined` as "no pill" — same path as
@@ -2138,7 +2140,7 @@ const BarBreakdownCardLeaf: React.FC<CommonLeafProps> = ({
     <BarBreakdownTile
       unit={effective.unit}
       maximum={typeof sbRecord?.vizOptions?.max === "number" ? sbRecord.vizOptions.max : undefined}
-      showTotal={sbRecord?.vizOptions?.showTotal !== false}
+      showTotal={sbRecord?.vizOptions?.showTotal !== false && !["%", "ms", "/100", "×"].includes(effective.unit || "")}
       label={effective.label}
       subLabel={effective.subLabel}
       description={effective.description}
@@ -7723,6 +7725,7 @@ function WorkspaceDeepDive({ config, range, refreshToken, onBack, returnFocus }:
   const panel: CenterPanel = {
     id: metric.id, title: metric.label, description: metric.description || "",
     kind: trend ? "line" : "table", x: "_time", y: field ? [field] : [],
+    seriesUnit: field ? metricUnit(field) || metric.unit : undefined,
     drilldownIds: targets.map(item => item.searchbaseId),
   };
   const { valueField } = metric;

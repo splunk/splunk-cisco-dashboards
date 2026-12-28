@@ -5,7 +5,7 @@ import Button from '@splunk/react-ui/Button';
 import Clickable from '@splunk/react-ui/Clickable';
 import Heading from '@splunk/react-ui/Heading';
 import Badge from '@splunk/react-ui/Badge';
-import { panelThresholds, countUpDuration, countUpValue, formatFrame, headline } from './presentation';
+import { panelThresholds, panelUnit, countUpDuration, countUpValue, formatFrame, headline } from './presentation';
 import { deriveThresholdLines } from '@/common/hooks/useMetric';
 import { DiagnoseIcon, buildOverviewInfoSections } from '@/common/components/workspace/DiagnosticInfo';
 import { OneCdGlassCard } from '@/common/components/workspace/OneCdPrimitives';
@@ -149,7 +149,7 @@ export default function Overview({ panels, results, range, ask, inspect, pivot }
                                 <Heading level={2} variant="title4" id={`cc-heading-${panel.id}`}>{panel.title}</Heading>
                                 {panel.description && <InfoTooltip title={panel.title} description={panel.description}
                                     detailSections={result.record ? buildOverviewInfoSections(result.record) : undefined}
-                                    thresholdLines={deriveThresholdLines(thresholds, panel.suffix)}
+                                    thresholdLines={deriveThresholdLines(thresholds, panelUnit(panel))}
                                     thresholdNote={rule && typeof definition?.thresholdNote === 'string' ? definition.thresholdNote : undefined}
                                     iconAriaLabel={`What does ${panel.title} measure?`} />}
                             </div>

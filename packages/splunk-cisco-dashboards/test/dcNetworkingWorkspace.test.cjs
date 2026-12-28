@@ -232,7 +232,7 @@ test('non-additive bars omit the summed headline while existing count bars retai
         './ChartFocusDialog': { ChartFocusDialog: () => null },
         './InfoTooltip': { InfoTooltip: () => null },
         './TileActionMenu': { TileActionMenu: () => null, TilePlot: ({ children }) => children, TileDrilldownButton: () => null },
-        '@/common/lib/metricValueFormat': { formatCompactMetricNumber: String },
+        '@/common/lib/metricValueFormat': load('src/main/webapp/common/lib/metricValueFormat.ts'),
         '@/common/lib/utils': { cn: (...values) => values.filter(Boolean).join(' ') },
     });
     const props = { label: 'CPU comparison', rows: [{ Cpu: 'one', Metric: '60' }, { Cpu: 'two', Metric: '90' }], columns: ['Cpu', 'Metric'], source: 'live' };
@@ -613,7 +613,7 @@ test('percentage bars show reported units and fixed scale in normal and expanded
         './ChartFocusDialog':{ChartFocusDialog:({children})=>React.createElement('section',null,children)},
         './InfoTooltip':{InfoTooltip:()=>null},
         './TileActionMenu':{TileActionMenu:()=>null,TilePlot:({children})=>children,TileDrilldownButton:()=>null},
-        '@/common/lib/metricValueFormat':{formatCompactMetricNumber:String},
+        '@/common/lib/metricValueFormat':load('src/main/webapp/common/lib/metricValueFormat.ts'),
         '@/common/lib/utils':{cn:(...values)=>values.filter(Boolean).join(' ')},
     });
     const props={label:'Transmit wait',rows:[{Interface:'A',Metric:50},{Interface:'B',Metric:0}],columns:['Interface','Metric'],source:'live',showTotal:false};
@@ -626,6 +626,8 @@ test('percentage bars show reported units and fixed scale in normal and expanded
     const automatic=renderToStaticMarkup(React.createElement(BarBreakdownTile,{...props,maximum:NaN}));
     assert.match(automatic,/style="width:100%;/);
     assert.match(automatic,/>50<\/span>/);
+    const latency=renderToStaticMarkup(React.createElement(BarBreakdownTile,{...props,unit:'ms'}));
+    assert.equal((latency.match(/>50ms<\/span>/g)||[]).length,2);
     const nearLimit=renderToStaticMarkup(React.createElement(BarBreakdownTile,{...props,rows:[{Interface:'A',Metric:99.99},{Interface:'B',Metric:100}],unit:'%',maximum:100}));
     assert.equal((nearLimit.match(/style="width:8ch"/g)||[]).length,4,'Normal and expanded rows reserve a common numeric column');
     const tied=renderToStaticMarkup(React.createElement(BarBreakdownTile,{...props,rows:[{Interface:'A',Metric:100},{Interface:'B',Metric:100}],unit:'%',maximum:100}));
