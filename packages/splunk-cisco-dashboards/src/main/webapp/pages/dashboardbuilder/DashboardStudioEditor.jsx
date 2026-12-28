@@ -972,7 +972,6 @@ const DashboardStudioEditor = ({
   const dashboardViewportRef = useRef(null);
   const viewportFitKeyRef = useRef("");
   const [apiRef, setApiRef] = useState();
-  const repairedTimeDefinitionRef = useRef();
 
   const [isDashboardMounted, setIsDashboardMounted] = useState(false);
 
@@ -1025,7 +1024,12 @@ const DashboardStudioEditor = ({
     const fromCenter = params.get("cc_view") === currentDashboard?.title &&
       hasPackagedStudioPalette(currentDashboard?.title, currentDashboard?.app) &&
       DASHBOARD_MANAGER_FRAMEWORK_VIEW_NAMES.has(currentDashboard?.title);
-    const source = mountedData ? normalizeDashboardDrilldownIcons(JSON.parse(mountedData)) : undefined;
+    const source = mountedData
+      ? repairSearchbaseTimeQueryParameters(
+          normalizeDashboardDrilldownIcons(JSON.parse(mountedData)),
+          params,
+        )
+      : undefined;
     const presentation = createStudioPresentation(
       source && !fromCenter ? applyDcDashboardHandoff(source, params) : source,
       dashboardColorScheme, currentDashboard?.title, currentDashboard?.app,
@@ -1690,26 +1694,6 @@ const DashboardStudioEditor = ({
     isDashboardMounted,
     routeSearchParams,
   ]);
-
-  useEffect(() => {
-    const dashboardApi = dashboardApiElem.current ?? apiRef;
-    const definition = dashboardApi?.getDefinition?.();
-
-    if (!definition) {
-      return;
-    }
-
-    const repairedDefinition = repairSearchbaseTimeQueryParameters(definition);
-    if (
-      repairedDefinition === definition ||
-      repairedTimeDefinitionRef.current === definition
-    ) {
-      return;
-    }
-
-    repairedTimeDefinitionRef.current = repairedDefinition;
-    dashboardApi.updateDefinition?.(repairedDefinition);
-  }, [apiRef, isDashboardMounted]);
 
   const handleExportDashboardJson = useCallback(() => {
     const dashboardDefinition = authoredDefinition(

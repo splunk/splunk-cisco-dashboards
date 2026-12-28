@@ -29,41 +29,44 @@ export const getDashboardTimeQueryParameters = (definition = {}) => {
     return toQueryParameters(token || 'global_time');
 };
 
-export const repairSearchbaseTimeQueryParameters = (definition = {}) => {
-    const expectedQueryParameters = getDashboardTimeQueryParameters(definition);
+// Studio waits for unresolved tokens before invoking a data source. Repair only
+// orphaned time bounds, never tokens supplied by controls, links or drilldowns.
+export const repairSearchbaseTimeQueryParameters = (definition = {}, params = new URLSearchParams()) => {
+    const inputs = Object.values(definition.inputs || {});
+    const declared = new Set(inputs.map((input) => input?.options?.token));
     const expectedToken = getInputTimeToken(definition);
-
-    // A dashboard without a configured time input legitimately uses global_time.
-    if (!expectedToken || expectedToken === 'global_time') {
-        return definition;
-    }
-
-    let hasChanges = false;
-    const dataSources = Object.fromEntries(
-        Object.entries(definition.dataSources || {}).map(([id, dataSource]) => {
-            const queryParameters = dataSource?.options?.queryParameters;
-            const usesLegacyGlobalTime =
-                dataSource?.type === 'ds.searchbase' &&
-                queryParameters?.earliest === '$global_time.earliest$' &&
-                queryParameters?.latest === '$global_time.latest$';
-
-            if (!usesLegacyGlobalTime) {
-                return [id, dataSource];
+    const hasDynamicTokens = Object.keys(definition.tokens || {}).length > 0 ||
+        Object.values(definition.visualizations || {}).some((viz) => viz?.eventHandlers?.length) ||
+        Object.values(definition.dataSources || {}).some((source) => source?.eventHandlers?.length);
+    let repaired;
+    Object.entries(definition.dataSources || {}).forEach(([id, source]) => {
+        const bounds = source?.options?.queryParameters;
+        if (source?.type !== 'ds.searchbase' || !bounds) {
+            return;
+        }
+        const next = { ...bounds };
+        ['earliest', 'latest'].forEach((part) => {
+            const token = /^\$([\w-]+)\.(earliest|latest)\$$/.exec(bounds[part]);
+            if (!token || token[2] !== part || declared.has(token[1])) {
+                return;
             }
-
-            hasChanges = true;
-            return [
-                id,
-                {
-                    ...dataSource,
-                    options: {
-                        ...dataSource.options,
-                        queryParameters: expectedQueryParameters,
-                    },
-                },
-            ];
-        }),
-    );
-
-    return hasChanges ? { ...definition, dataSources } : definition;
+            const key = token[1];
+            if (params.has(`form.${key}.${part}`) || params.has(`${key}.${part}`) ||
+                params.has(key) || params.has(`form.${key}`)) {
+                return;
+            }
+            if (expectedToken && key === 'global_time') {
+                next[part] = toQueryParameters(expectedToken)[part];
+            } else if (!hasDynamicTokens && !expectedToken && ['time', 'global_time'].includes(key)) {
+                delete next[part];
+            }
+        });
+        if (next.earliest !== bounds.earliest || next.latest !== bounds.latest) {
+            if (!repaired) {
+                repaired = { ...definition.dataSources };
+            }
+            repaired[id] = { ...source, options: { ...source.options, queryParameters: next } };
+        }
+    });
+    return repaired ? { ...definition, dataSources: repaired } : definition;
 };

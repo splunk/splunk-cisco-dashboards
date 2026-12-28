@@ -39,3 +39,22 @@ test('partial results do not claim verified absence and preserve rows and warnin
     assert.equal(project({ warnings: ['Unrelated notice'] }).meta.statusMessage, 'Verified empty');
     assert.equal(project({ columns: [['Partial results']] }, { resultCount: 1 }).meta.statusMessage, '');
 });
+
+test('Studio can dispatch orphaned bounds while preserving picker, URL and event tokens', () => {
+    const utils = fs.readFileSync(require.resolve('../src/main/webapp/pages/dashboardbuilder/dashboardTimeUtils.js'), 'utf8');
+    const repair = vm.runInNewContext(utils.replaceAll('export const', 'const') + '\nrepairSearchbaseTimeQueryParameters', { URLSearchParams });
+    const bounds = { earliest: '$time.earliest$', latest: '$time.latest$', span: '5m' };
+    const ds = { type: 'ds.searchbase', options: { queryParameters: bounds } };
+    const source = { dataSources: { a: ds } };
+    const fixed = repair(source);
+    assert.deepEqual({ ...fixed.dataSources.a.options.queryParameters }, { span: '5m' });
+    assert.equal(repair(fixed), fixed);
+    assert.equal(bounds.earliest, '$time.earliest$');
+    assert.equal(repair(source, new URLSearchParams('form.time=-1d')), source);
+    const dynamic = { ...source, visualizations: { panel: { eventHandlers: [{}] } } };
+    assert.equal(repair(dynamic), dynamic);
+    const picker = { ...source, inputs: { input: { type: 'input.timerange', options: { token: 'time' } } } };
+    assert.equal(repair(picker), picker);
+    const legacy = { ...picker, dataSources: { a: { ...ds, options: { queryParameters: { earliest: '$global_time.earliest$', latest: 'now', span: '1h' } } } } };
+    assert.deepEqual({ ...repair(legacy).dataSources.a.options.queryParameters }, { earliest: '$time.earliest$', latest: 'now', span: '1h' });
+});
