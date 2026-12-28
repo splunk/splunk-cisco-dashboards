@@ -100,6 +100,8 @@
 }
 /* The spotlight is already diffuse. Avoid resampling the backdrop on hover. */
 #scan-root .cc-metric-card {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -116,7 +118,7 @@
     text-align: left;
     white-space: normal;
     width: 100%;
-    height: 100%;
+    flex: 1 1 auto;
     background: transparent;
     border: 0;
     border-radius: inherit;
