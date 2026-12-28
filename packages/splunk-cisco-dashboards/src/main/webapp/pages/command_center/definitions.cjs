@@ -225,6 +225,103 @@ function readTab(id, label, resolve) {
     };
 }
 
+// Display labels only. Preserve catalogue names for source links and investigations.
+const metricTitles = new Map([
+    ['secure_networking_router_segmentation_feature_trend', 'Router Segmentation Events'],
+    ['secure_networking_sgt_assignment_coverage_by_site_device', 'SGT Assignment Coverage by Site and Device'],
+    ['secure_networking_sgacl_policy_matrix', 'SGACL Policy Matrix'],
+    ['secure_networking_sgt_fmc_blocks_by_sgt_summary', 'FMC Blocks by Security Group Tag'],
+    ['secure_networking_zta_ise_auth_failure_rate_trend', 'ISE Authentication Failure Rate'],
+    ['secure_networking_zta_ztna_connection_status_trend', 'ZTNA Connection Status'],
+    ['secure_networking_zta_ravpn_connection_attempts_trend', 'VPN Connection Failure Rate'],
+    ['secure_networking_zta_user_activity_by_source_summary', 'Telemetry Events by Source'],
+    ['secure_networking_zta_ise_policy_family_activity_trend', 'ISE Policy Family Activity'],
+    ['secure_networking_zta_radius_auth_outcomes_trend', 'RADIUS Authentication Outcomes'],
+    ['secure_networking_zta_radsec_activity_trend', 'RadSec Activity'],
+    ['secure_networking_zta_duo_auth_outcomes_trend', 'Duo Authentication Outcomes'],
+    ['secure_networking_infra_ise_device_count', 'ISE Network Devices'],
+    ['secure_networking_zta_risky_mfa_outcomes_by_application_factor', 'Risky MFA Outcomes'],
+    ['secure_networking_zta_blocked_access_reason_summary', 'ZTNA Denial Reasons'],
+    ['network_nvm_top_users_by_egress', 'Egress Volume by User'],
+    ['network_nvm_top_processes_by_flow_volume', 'Egress Volume by Process'],
+    ['secure_networking_zta_user_activity_cross_source', 'Identity Activity by Source'],
+    ['secure_networking_zta_xdr_incident_status_severity_trend', 'XDR Incidents by Severity'],
+    ['secure_networking_zta_xdr_risk_pressure_trend', 'Peak XDR Risk Score'],
+    ['secure_networking_zta_aa_internal_service_pressure_trend', 'Internal Service Flows'],
+    ['secure_networking_zta_aa_external_destination_summary', 'External Destination Flows'],
+    ['secure_networking_zta_aa_file_source_summary', 'Files by Source'],
+    ['secure_networking_zta_aa_detection_severity_trend', 'Attack Analyzer Detections by Severity'],
+    ['secure_networking_zta_ravpn_failure_reason_summary', 'VPN Failure Reasons'],
+    ['secure_networking_zta_ravpn_posture_outcome_trend', 'VPN Posture Issues'],
+    ['secure_networking_dc_health_signals_trend', 'Data Center Anomalies'],
+    ['secure_networking_dc_advisory_count', 'Critical Security Advisories'],
+    ['secure_networking_meraki_ap_count', 'Reporting Meraki APs'],
+    ['secure_networking_meraki_rogue_ap_containment_trend', 'Uncontained Rogue APs'],
+    ['secure_networking_meraki_wireless_client_count', 'Meraki Wireless Clients'],
+    ['secure_networking_infra_secure_endpoint_incident_trend', 'Secure Endpoint Incidents'],
+    ['secure_networking_fmc_activity_trend', 'FMC Firewall Blocks'],
+    ['secure_data_center_secure_firewall_ips_count', 'Critical and High IPS Detections'],
+    ['dc_workspace_coverage_age', 'Latest Data Age by Product'],
+    ['dc_workspace_inventory_products', 'Reporting Products by Switch'],
+    ['monitoring_sdwan_site_state_summary', 'SD-WAN Sites Down'],
+    ['monitoring_sdwan_circuit_state_summary', 'SD-WAN Circuits Down'],
+    ['monitoring_sdwan_tunnel_health_poor_trend', 'High-Latency Tunnels'],
+    ['secure_networking_sdwan_apps_health_breakdown', 'Sites with Degraded Applications'],
+    ['secure_networking_thousandeyes_network_loss_trend', 'Average Packet Loss'],
+    ['secure_networking_thousandeyes_bgp_path_changes_trend', 'BGP Path Changes'],
+    ['mv_dns_nxdomain_clients', 'NXDOMAIN Responses by Client'],
+    ['secure_networking_infra_fmc_firewall_count', 'FMC-Managed Firewalls'],
+    ['secure_networking_hmf_unified_blocks_trend', 'Firewall Blocks by Source'],
+    ['secure_networking_sse_dns_activity_trend', 'Blocked DNS Requests'],
+    ['secure_networking_sgt_palo_alto_policy_effectiveness_trend', 'Palo Alto Blocks by SGT'],
+    ['secure_networking_secure_access_dlp_findings_trend', 'Elevated DLP Findings'],
+    ['security_multicloud_defense_action_breakdown_kpi', 'Multicloud Deny Rate'],
+    ['security_isovalent_alerts_by_severity', 'Isovalent Alerts by Severity'],
+    ['security_resilience_sdwan_utd_ips_trend_by_priority', 'High-Risk SD-WAN IPS Events'],
+    ['security_microseg_tetration_alerts_by_severity_type', 'Secure Workload Alerts'],
+    ['secure_networking_cloud_native_security_activity', 'Cloud Security Events by Provider'],
+    ['security_ai_defense_action_trend', 'AI Defense Policy Blocks'],
+    ['secure_networking_assurance_contextual_risk_summary', 'XDR Risk Multiplier'],
+    ['overview_ap_health', 'Access Point Availability'],
+]);
+
+const inlineTitles = new Map([
+    ['Alert Timeline (hourly, stacked by severity)', 'Hourly Alerts by Severity'],
+    ['Unauth Wireless', 'Unauthorized Wireless Events'],
+    ['Cloud FW Blocked', 'Cloud Firewall Blocks'],
+    ['ISE Auth', 'ISE Authentication Success Rate'],
+    ['ISE Auth Trend', 'ISE Authentication Trend'],
+    ['Web Blocked', 'Blocked Web Events'],
+    ['SD-WAN UTD', 'SD-WAN UTD Drops and Blocks'],
+    ['SD-WAN power', 'SD-WAN Power (W)'],
+    ['Failed (ISE+AD)', 'Failed Logins (ISE + AD)'],
+    ['Lockouts (AD)', 'AD Account Lockouts'],
+    ['Privileged (AD)', 'AD Privileged Events'],
+    ['Syslog Critical', 'Critical Syslog Events'],
+    ['Device Summary - Total', 'Total Devices'],
+    ['Compliance %', 'Device Compliance Rate'],
+    ['Compliance by Status*', 'Compliance by Status'],
+    ['Human config workflows (window)', 'User-Initiated Configuration Workflows'],
+    ['Recent human config changes - who, how, what, where', 'Recent User Configuration Changes'],
+    ['Identity-attested device logins - who authenticated where (cisco:ise:syslog)', 'Device Logins by ISE Identity'],
+    ['Spaces × DNAC - occupancy (columns) + RSSI overlay', 'Occupancy and Wi-Fi Signal Strength'],
+    ['Spaces × DNAC - occupancy (columns) + WiFi onboarding-time overlay', 'Occupancy and Wi-Fi Onboarding Time'],
+    ['DNAC × Spaces - issues by severity (stacked) + occupancy overlay', 'Issues by Severity and Occupancy'],
+    ['NRS per site - where am I weak?', 'Network Readiness by Site'],
+    ['NRS detail per site', 'Network Readiness Details by Site'],
+    ['D_risk - Risk Multiplier', 'Issue Risk Multiplier'],
+    ['Spaces: Per-SSID concurrent associations (top 10, annotation: IT Operations milestones)', 'Concurrent Associations by SSID (Top 10)'],
+    ['DNAC: APs to fix before the surge event', 'Access Points Requiring Attention'],
+    ['Sending Data', 'Devices Sending Data'],
+    ['No Data', 'Devices Without Data'],
+    ['Coverage', 'Device Data Coverage'],
+    ['FW Sending Data', 'Firewalls Sending Data'],
+    ['FW Expected', 'Expected Firewalls'],
+    ['FW Missing', 'Missing Firewalls'],
+    ['Known Serials', 'Known Serial Numbers'],
+    ['Devices NOT Sending Data to Splunk', 'Devices Without Splunk Data'],
+]);
+
 function readCommandCenters() {
     const searchTitles = {};
     const resolve = searchResolver(searchTitles);
@@ -237,6 +334,15 @@ function readCommandCenters() {
         };
     }
     const filters = Object.fromEntries(addOperations(centers, readDefinition, resolve));
+    for (const center of Object.values(centers)) {
+        for (const tab of center.tabs) {
+            for (const section of tab.sections) {
+                for (const panel of section.panels) {
+                    panel.title = (panel.searchId ? metricTitles.get(panel.searchId) : inlineTitles.get(panel.title)) ?? panel.title;
+                }
+            }
+        }
+    }
     return JSON.stringify({ centers, searchTitles, filters });
 }
 

@@ -137,7 +137,8 @@ function diagnosticChart(id: string, title: string, result: CenterSearchState): 
 export default function Investigation({ route, result, rangeLabel, onChange, onBack, returnFocus, pivot }: InvestigationProps) {
     const { section, panel, detail, range } = route;
     const { record, spl, app } = result;
-    const title = (detail && (record?.searchName || searchTitles[detail])) || panel?.title || section.label;
+    const sourceName = record && (record.searchName?.trim() || searchTitles[record.id]);
+    const title = (detail && (sourceName || searchTitles[detail])) || panel?.title || section.label;
     const ids = panel?.drilldownIds ?? section.relatedIds ?? [];
     const body = useRef<HTMLElement>(null);
     const [tableFor, setTableFor] = useState<string>();
@@ -194,6 +195,13 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                         <div className="cc-diagnostic-meta">
                             <section className="cc-diagnostic-card">
                                 <h3>About This Search</h3>
+                                {record && sourceName && (
+                                    <div className="cc-diagnostic-source">
+                                        <h4>Source in Searchbase</h4>
+                                        <Clickable className="cc-diag-link" to={splunkSearchbaseUrl(record.id)}
+                                            openInNewContext rel="noopener noreferrer">{sourceName}</Clickable>
+                                    </div>
+                                )}
                                 {record && <SearchbaseDrilldownGuidance appearance="inline"
                                     metadata={{ ...record, title, solution: '', executionPlan: '' }} />}
                                 {!record?.description && !record?.explanation && (

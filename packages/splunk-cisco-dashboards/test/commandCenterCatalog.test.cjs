@@ -168,3 +168,15 @@ test('DC Networking charts use product, serial and time groupings, never the KPI
     assert.deepEqual(panels[0].y, []);
     assert.deepEqual(panels[0].exclude, ['BucketAuthentications', 'WindowAuthentications']);
 });
+
+test('command centers separate metric labels from full Searchbase source names', () => {
+    const panels = Object.values(centers).flatMap(center =>
+        center.tabs.flatMap(tab => tab.sections.flatMap(section => section.panels)));
+    const source = 'secure_networking_zta_ise_auth_failure_rate_trend';
+    const ise = panels.filter(panel => panel.searchId === source);
+    assert.ok(ise.length >= 3);
+    assert.ok(ise.every(panel => panel.title === 'ISE Authentication Failure Rate'));
+    assert.equal(searchTitles[source], 'Secure Networking - ZTA ISE Authentication Failure Rate Trend');
+    assert.equal(panels.find(panel => panel.metric === 'DownCircuits').title, 'SD-WAN Circuits Down');
+    assert.equal(panels.find(panel => panel.metric === 'WindowUncontainedAPs').title, 'Uncontained Rogue APs');
+});

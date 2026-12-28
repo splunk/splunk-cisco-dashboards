@@ -378,6 +378,16 @@
 }
 .cc-diagnostic-meta > section { padding: 14px 16px; border-radius: 6px; overflow-wrap: anywhere; }
 .cc-diagnostic-meta h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.cc-diagnostic-source { margin: 14px 0; }
+.cc-diagnostic-source h4 { margin: 0 0 4px; }
+.cc-diagnostic-modal .cc-investigation .cc-diagnostic-source .cc-diag-link {
+    display: inline;
+    font-size: 14px;
+    line-height: 1.45;
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
 .cc-diagnostic-meta small { color: var(--sui-content-muted); }
 .cc-diagnostic-status {
     display: inline-block;
