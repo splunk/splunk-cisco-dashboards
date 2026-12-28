@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import SpotLight from '@splunk/react-ui/SpotLight';
+import { TransparencyToggleProvider } from '@splunk/react-ui/TransparencyToggle';
 import Button from '@splunk/react-ui/Button';
 import Clickable from '@splunk/react-ui/Clickable';
 import Heading from '@splunk/react-ui/Heading';
 import Badge from '@splunk/react-ui/Badge';
+import { OneCdGlassCard } from '@/common/components/workspace/OneCdPrimitives';
 import AskAiIcon from '@/common/components/AskAiIcon';
 import { InfoTooltip } from '@/common/components/workspace/InfoTooltip';
 import { ArrowRight, ExternalLink, Maximize2 } from '@/common/icons/SuiIcon';
@@ -10,7 +13,7 @@ import { splunkSearchAppUrl, type SplunkSearchTimeRange } from '@/common/lib/spl
 import type { CenterPanel } from './catalog';
 import type { Pivot } from './ResultTable';
 import type { CenterSearchState } from './search';
-import { headline } from './presentation';
+import { countUpDuration, countUpValue, formatFrame, headline } from './presentation';
 import PanelResult from './PanelResult';
 
 const badges = { Healthy: 'severityNormal', Warning: 'severityNotice', Critical: 'severityAlert' } as const;
@@ -34,37 +37,99 @@ interface OverviewProps {
     ask?: (panel: CenterPanel, trigger: HTMLElement) => void;
 }
 
+// Stay mounted through loading so each metric can resume from its last visible frame.
+function MetricReading({ panel, reading, loading }: {
+    panel: CenterPanel;
+    reading: ReturnType<typeof headline>;
+    loading: boolean;
+}) {
+    const { target, label, exact, status } = reading;
+    const previous = useRef(0);
+    const [shown, setShown] = useState(0);
+    useLayoutEffect(() => {
+        if (loading) {return undefined;}
+        if (target === null || Math.abs(target) > Number.MAX_SAFE_INTEGER) {
+            previous.current = 0;
+            setShown(0);
+            return undefined;
+        }
+        const from = previous.current;
+        const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const draw = (value: number) => {
+            previous.current = value;
+            setShown(value);
+        };
+        if (from === target || motion.matches || document.hidden) {
+            draw(target);
+            return undefined;
+        }
+        const start = performance.now();
+        let frame: number;
+        function stop() {
+            cancelAnimationFrame(frame);
+            document.removeEventListener('visibilitychange', finish);
+            motion.removeEventListener('change', finish);
+        }
+        const finish = () => {
+            stop();
+            draw(target);
+        };
+        const tick = (now: number) => {
+            const elapsed = now - start;
+            if (elapsed >= countUpDuration) {finish(); return;}
+            draw(countUpValue(from, target, elapsed));
+            frame = requestAnimationFrame(tick);
+        };
+        document.addEventListener('visibilitychange', finish);
+        motion.addEventListener('change', finish);
+        frame = requestAnimationFrame(tick);
+        return stop;
+    }, [target, loading]);
+
+    if (loading) {return <span className="cc-kpi-pending" />;}
+    const moving = target !== null && Math.abs(target) <= Number.MAX_SAFE_INTEGER && shown !== target;
+    return (
+        <span className="cc-reading" aria-hidden="true">
+            <strong title={exact}>{moving ? formatFrame(panel, shown, target) : label}</strong>
+            {status && <Badge type={badges[status]} label={status} />}
+        </span>
+    );
+}
+
 function Summary({ panels, results, inspect }: Pick<OverviewProps, 'panels' | 'results' | 'inspect'>) {
     const metrics = panels.filter(panel => panel.metric);
     if (!metrics.length) {return null;}
     return (
-        <div className="cc-glass" role="group" aria-label="Key metrics" data-count={metrics.length}>
-            {metrics.map(panel => {
-                const result = results[panel.id];
-                const { label, status, exact, unit } = headline(panel, result.rows);
-                let note = unit;
-                if (result.error) {note = 'Search unavailable';}
-                else if (!result.rows.length) {note = 'No results';}
-                else if (label === '—') {note = 'No current reading';}
-                const outcome = label === '—' ? note : exact;
-                return (
-                    <Clickable aria-haspopup="dialog" className="cc-kpi" key={panel.id} id={`cc-kpi-${panel.id}`}
-                        onClick={event => inspect(panel, event.currentTarget.id)}
-                        aria-label={`${panel.title}, ${result.loading ? 'Loading' : outcome} ${status ?? ''}. View results`}
-                        data-tone={status}>
-                        <span className="cc-kpi-title">{panel.title}</span>
-                        {result.loading ? <span className="cc-kpi-pending" /> : (
-                            <span className="cc-reading">
-                                <strong title={exact}>{label}</strong>
-                                {status && <Badge type={badges[status]} label={status} />}
-                            </span>
-                        )}
-                        <span className="cc-unit">{!result.loading && note}</span>
-                        <ArrowRight className="cc-kpi-arrow" aria-hidden="true" size={14} />
-                    </Clickable>
-                );
-            })}
-        </div>
+        <TransparencyToggleProvider enabled>
+            <div className="cc-glass" role="group" aria-label="Key metrics" data-count={metrics.length}>
+                <div className="cc-spotlight" aria-hidden="true">
+                    <SpotLight variant="page-top" intensity="low" scale={0.5} />
+                </div>
+                {metrics.map(panel => {
+                    const result = results[panel.id];
+                    const reading = headline(panel, result.rows);
+                    const { label, status, exact, unit } = reading;
+                    let note = unit;
+                    if (result.error) {note = 'Search unavailable';}
+                    else if (!result.rows.length) {note = 'No results';}
+                    else if (label === '—') {note = 'No current reading';}
+                    const outcome = label === '—' ? note : exact;
+                    return (
+                        <OneCdGlassCard key={panel.id} className="cc-metric-card">
+                            <Clickable aria-haspopup="dialog" className="cc-kpi" id={`cc-kpi-${panel.id}`}
+                                onClick={event => inspect(panel, event.currentTarget.id)}
+                                aria-label={`${panel.title}, ${result.loading ? 'Loading' : outcome} ${status ?? ''}. View results`}
+                                data-tone={status}>
+                                <span className="cc-kpi-title">{panel.title}</span>
+                                <MetricReading panel={panel} reading={reading} loading={result.loading} />
+                                <span className="cc-unit">{!result.loading && note}</span>
+                                <ArrowRight className="cc-kpi-arrow" aria-hidden="true" size={14} />
+                            </Clickable>
+                        </OneCdGlassCard>
+                    );
+                })}
+            </div>
+        </TransparencyToggleProvider>
     );
 }
 

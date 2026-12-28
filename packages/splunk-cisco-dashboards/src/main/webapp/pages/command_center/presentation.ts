@@ -21,7 +21,7 @@ export function headline(panel: CenterPanel, rows: CenterRow[]) {
     const value = numeric(raw);
     if (panel.id === 'last_refresh' && raw != null) {
         const stamp = timeLabel(raw);
-        return { label: stamp, unit: '', status: undefined, exact: stamp };
+        return { target: null, label: stamp, unit: '', status: undefined, exact: stamp };
     }
     const rule = pillarSignals.find(card =>
         card.searchId === panel.searchId && card.headlineField === metric)?.thresholds;
@@ -34,13 +34,7 @@ export function headline(panel: CenterPanel, rows: CenterRow[]) {
     }
     const suffix = panel.suffix ?? '';
     const rounded = value === null || panel.precision === undefined ? value : Number(value.toFixed(panel.precision));
-    let label = displayCell(raw);
-    if (rounded !== null) {
-        const displayUnit = suffix.startsWith(' ') ? '' : suffix;
-        label = panel.precision && panel.precision > 2
-            ? rounded.toLocaleString(undefined, { maximumFractionDigits: panel.precision }) + displayUnit
-            : formatMetricNumber(rounded, displayUnit);
-    }
+    const label = rounded === null ? displayCell(raw) : formatReading(panel, rounded);
     let unit = '';
     if (rounded !== null) {
         if (suffix.startsWith(' ')) {unit = suffix.trim();}
@@ -50,7 +44,28 @@ export function headline(panel: CenterPanel, rows: CenterRow[]) {
             unit = 'Latest interval';
         }
     }
-    return { label, unit, status, exact: value === null ? displayCell(raw) : `${value.toLocaleString()}${suffix}` };
+    return { target: rounded, label, unit, status, exact: value === null ? displayCell(raw) : `${value.toLocaleString()}${suffix}` };
+}
+
+function formatReading(panel: CenterPanel, value: number) {
+    const suffix = panel.suffix ?? '';
+    const displayUnit = suffix.startsWith(' ') ? '' : suffix;
+    return panel.precision && panel.precision > 2
+        ? value.toLocaleString(undefined, { maximumFractionDigits: panel.precision }) + displayUnit
+        : formatMetricNumber(value, displayUnit);
+}
+
+// Insights Suite's cubic ease-out. Round only the visible frame, never the search result.
+export const countUpDuration = 900;
+export function countUpValue(from: number, target: number, elapsed: number) {
+    if (elapsed >= countUpDuration) {return target;}
+    const progress = Math.max(0, elapsed / countUpDuration);
+    return from + (target - from) * (1 - (1 - progress) ** 3);
+}
+
+export function formatFrame(panel: CenterPanel, value: number, target: number) {
+    const digits = panel.precision ?? (Number.isInteger(target) ? 0 : 2);
+    return formatReading(panel, Number(value.toFixed(digits)));
 }
 
 export function resultColumns(rows: CenterRow[], panel?: CenterPanel): string[] {

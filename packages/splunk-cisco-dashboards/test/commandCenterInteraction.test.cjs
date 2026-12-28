@@ -20,7 +20,7 @@ function load(relative, dependencies = {}) {
 }
 
 const { readRoute, routeUrl } = load('pages/command_center/route.ts');
-const { chartValues, headline, resultColumns } = load('pages/command_center/presentation.ts', {
+const { chartValues, headline, resultColumns, countUpValue, formatFrame } = load('pages/command_center/presentation.ts', {
     '@/common/lib/metricValueFormat': load('common/lib/metricValueFormat.ts'),
     '../secure_networking_pillars/config': load('pages/secure_networking_pillars/config.ts', {
         '@/common/theme/c3VisualizationPalette': load('common/theme/c3VisualizationPalette.ts'),
@@ -130,4 +130,25 @@ test('compact operational tables keep row actions visible while full results ret
     const score = centers.readiness.tabs[0].sections[0].panels;
     assert.deepEqual(score.filter(item => item.pivot?.[1] === 'readinessSite').map(item => item.id),
         ['score_per_site_nrs_only', 'score_per_site']);
+});
+
+test('metric motion eases from the previous reading to the exact target in 900 ms', () => {
+    assert.equal(countUpValue(0, 80, -1), 0);
+    assert.equal(countUpValue(0, 80, 450), 70);
+    assert.equal(countUpValue(80, 0, 450), 10);
+    assert.equal(countUpValue(5, -3, 900), -3);
+    assert.equal(countUpValue(0, 1.023, 950), 1.023);
+});
+
+test('animated frames respect metric precision, units and nonnumeric readings', () => {
+    assert.equal(formatFrame({}, 13.45, 100), '13');
+    assert.equal(formatFrame({}, 1800, 2500), '1.8K');
+    assert.equal(formatFrame({ suffix: '%', precision: 1 }, 12.523, 25.6), '12.5%');
+    assert.equal(formatFrame({ suffix: ' ms' }, 21, 55), '21');
+    const panel = { metric: 'reading' };
+    for (const reading of [null, '', 'unavailable']) {
+        assert.equal(headline(panel, [{ reading }]).target, null);
+    }
+    assert.equal(headline({ ...panel, id: 'last_refresh' }, [{ reading: 1700000000 }]).target, null);
+    assert.equal(headline(panel, [{ reading: '0' }]).target, 0);
 });

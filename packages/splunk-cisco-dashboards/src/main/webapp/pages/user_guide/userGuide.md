@@ -39,6 +39,7 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
+- Command center key metrics count up when data arrives and transition from the previous value when readings change. Turn on Reduce Motion in your system settings to show final values immediately.
 - Command center titles now identify the metric more precisely. In **Panel results**, look under **About This Search** and select the full name under **Source in Searchbase** to open the search in a new tab. This link appears only for Searchbase searches.
 - Administrators can choose **Hide from library** on shared dashboards. Select **Show hidden** and **Restore to library** to bring one back. Hiding affects the Dashboard Manager list only. Direct links and permissions stay unchanged.
 - **Open in Search** follows chained panels back to the base search and includes each processing step. The action is unavailable if the chain is broken.
