@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Button from '@splunk/react-ui/Button';
 import { ActionButton } from '@splunk/dashboard-action-buttons';
 import Magnifier from '@splunk/react-icons/Magnifier';
 import PropTypes from 'prop-types';
-import { getSearches } from '../../common/lib/searchbase';
+import { applySpanOverride } from './SearchBaseDataSource';
+import { getSearchBaseConfStanza } from '../../common/lib/searchbase';
 import { applyDcNetworkingScope } from '../../common/lib/dcNetworkingScope';
 import {
     resolveOpenSearchQuery,
@@ -23,142 +24,102 @@ const resolveSearchApp = (appName) =>
         ? appName.trim()
         : DEFAULT_SEARCH_APP;
 
+// Post-process searches inherit the root job's dispatch context and time.
+// Never open a fragment if the base was removed or the chain is cyclic.
+export function resolveSearchChain(primary, sources, definition) {
+    const visited = new Set();
+    const steps = [];
+    let key = primary;
+    while (key && !visited.has(key)) {
+        visited.add(key);
+        const source = sources?.[key] ?? definition?.dataSources?.[key];
+        const options = source?.options;
+        if (!options) {
+            return null;
+        }
+        if (source.type === 'ds.searchbase' && options.ref) {
+            return { key, options, ref: options.ref, steps: steps.reverse() };
+        }
+        if (typeof options.query !== 'string' || !options.query.trim()) {
+            return null;
+        }
+        if (source.type === 'ds.search') {
+            return { key, options, steps: steps.reverse() };
+        }
+        if (source.type !== 'ds.chain') {
+            return null;
+        }
+        const step = options.query.trim();
+        steps.push(step.startsWith('|') ? step : `| ${step}`);
+        key = options.extend;
+    }
+    return null;
+}
+
 const CustomOpenSearch = ({ dashboardApi, itemDefinition, dataSources, standalone = false, label = 'Open in Search' }) => {
-    const [disabled, setDisabled] = useState(true);
-    const [splSearch, setSplSearch] = useState();
-    const [searchApp, setSearchApp] = useState(DEFAULT_SEARCH_APP);
-    const [searches, setSearches] = useState([]);
-    const [earliest, setEarliest] = useState('-24h@h');
-    const [latest, setLatest] = useState('now');
-
+    const [saved, setSaved] = useState(null);
+    const getChain = () => resolveSearchChain(
+        itemDefinition.dataSources?.primary, dataSources, dashboardApi.getDefinition?.(),
+    );
+    const chain = getChain();
+    const ref = chain?.ref;
+    const ownerApp = chain?.options.ownerApp;
     useEffect(() => {
-        const getSearchesList = async () => {
-            const data = await getSearches();
-            setSearches(data.entry);
+        let active = true;
+        setSaved(null);
+        if (ref) {
+            getSearchBaseConfStanza(ref, ownerApp).then((result) => {
+                const content = result.entry?.[0]?.content;
+                if (active && result.status === 200 && content?.search?.trim()) {
+                    setSaved({ ref, ownerApp, content });
+                }
+            }).catch(() => {
+                if (active) { setSaved(null); }
+            });
+        }
+        return () => { active = false; };
+    }, [ref, ownerApp]);
+
+    const getTarget = (root) => {
+        if (!root || (root.ref && (saved?.ref !== root.ref || saved.ownerApp !== root.options.ownerApp))) {
+            return null;
+        }
+        const registry = dashboardApi.dataSourceRegistry || dashboardApi.getDataSourceRegistry?.();
+        const live = registry?.getDataSourceController?.(root.key)?.def?.options;
+        const content = root.ref ? saved.content : undefined;
+        const params = new URLSearchParams(window.location.search);
+        const inputs = dashboardApi?.getDefinition?.()?.inputs || {};
+        const bounds = { ...root.options.queryParameters, ...live?.queryParameters };
+        const time = (part, fallback) => {
+            const value = bounds[part];
+            if (value != null && String(value).trim()) {
+                const resolved = resolveOpenSearchQuery(String(value), inputs, params);
+                if (resolved && !/\$[^$]+\$/.test(resolved)) { return resolved; }
+            }
+            return resolveOpenSearchToken(`${GLOBAL_TIME_TOKEN}.${part}`, inputs, params)
+                || content?.[`dispatch_${part}_time`] || fallback;
         };
-        getSearchesList();
-    }, []);
-
-    const resolveTokenValue = useCallback(
-        (value) =>
-            resolveOpenSearchQuery(
-                value,
-                dashboardApi?.getDefinition?.().inputs || {},
-                new URLSearchParams(window.location.search),
-            ),
-        [dashboardApi],
-    );
-
-    const getGlobalTimeValue = useCallback(
-        (timePart) => {
-            const token = `${GLOBAL_TIME_TOKEN}.${timePart}`;
-            const fallback = timePart === 'earliest' ? DEFAULT_EARLIEST : DEFAULT_LATEST;
-            return (
-                resolveOpenSearchToken(
-                    token,
-                    dashboardApi?.getDefinition?.().inputs || {},
-                    new URLSearchParams(window.location.search),
-                ) || fallback
-            );
-        },
-        [dashboardApi],
-    );
-
-    const setResolvedTimeRange = useCallback(
-        (queryParameters) => {
-            setEarliest(
-                resolveTokenValue(queryParameters?.earliest) || getGlobalTimeValue('earliest'),
-            );
-            setLatest(resolveTokenValue(queryParameters?.latest) || getGlobalTimeValue('latest'));
-        },
-        [getGlobalTimeValue, resolveTokenValue],
-    );
-
-    useEffect(() => {
-        if (searches.length > 0) {
-            if (itemDefinition.dataSources) {
-                let spl;
-                let dataSourceRegistry;
-                if (dashboardApi.dataSourceRegistry) {
-                    dataSourceRegistry = dashboardApi.dataSourceRegistry;
-                } else if (dashboardApi.getDataSourceRegistry) {
-                    dataSourceRegistry = dashboardApi.getDataSourceRegistry();
-                }
-
-                if (!dataSourceRegistry) {
-                    return;
-                }
-
-                const primaryDataSourceId = itemDefinition.dataSources.primary;
-                const primaryDataSource = dataSources[primaryDataSourceId];
-
-                if (!primaryDataSource) {
-                    return;
-                }
-
-                if (primaryDataSource.type === 'ds.chain') {
-                    setSearchApp(DEFAULT_SEARCH_APP);
-                    const extendedDataSourceId = primaryDataSource.options.extend;
-                    const extendedDataSource =
-                        dashboardApi.getDefinition().dataSources[extendedDataSourceId];
-                    spl = `${
-                        extendedDataSource?.options?.query || ''
-                    }${primaryDataSource.options.query || ''}`;
-                    setResolvedTimeRange(
-                        dataSourceRegistry.getDataSourceController(extendedDataSourceId)?.def
-                            ?.options?.queryParameters ||
-                            extendedDataSource?.options?.queryParameters ||
-                            primaryDataSource.options?.queryParameters,
-                    );
-                    setDisabled(false);
-                } else if (primaryDataSource.type === 'ds.searchbase') {
-                    if (primaryDataSource.options.ref) {
-                        const search = searches.find(
-                            (s) => s.name === primaryDataSource.options.ref,
-                        );
-                        if (search) {
-                            const resolvedOptions = dataSourceRegistry.getDataSourceController(primaryDataSourceId)?.def?.options || primaryDataSource.options;
-                            try {
-                                spl = applyDcNetworkingScope(search.content.search, resolvedOptions.dcScope);
-                            } catch {
-                                setDisabled(true);
-                                return;
-                            }
-                            setSearchApp(resolveSearchApp(search.content.dispatch_context));
-                            setResolvedTimeRange(
-                                dataSourceRegistry.getDataSourceController(primaryDataSourceId)?.def
-                                    ?.options?.queryParameters ||
-                                    primaryDataSource.options?.queryParameters,
-                            );
-                            setDisabled(false);
-                        }
-                    }
-                } else if (primaryDataSource.type === 'ds.search') {
-                    setSearchApp(DEFAULT_SEARCH_APP);
-                    if (primaryDataSource.options.query) {
-                        spl = primaryDataSource.options.query;
-                        setResolvedTimeRange(
-                            dataSourceRegistry.getDataSourceController(primaryDataSourceId)?.def
-                                ?.options?.queryParameters ||
-                                primaryDataSource.options?.queryParameters,
-                        );
-                        setDisabled(false);
-                    }
-                }
-
-                if (spl) {
-                    setSplSearch(resolveTokenValue(spl));
-                }
+        let base = root.options.query;
+        if (content) {
+            try {
+                base = applyDcNetworkingScope(
+                    applySpanOverride(content.search, bounds.span),
+                    live?.dcScope ?? root.options.dcScope,
+                );
+            } catch {
+                return null;
             }
         }
-    }, [
-        searches,
-        dashboardApi,
-        itemDefinition,
-        dataSources,
-        resolveTokenValue,
-        setResolvedTimeRange,
-    ]);
+        const spl = [base, ...root.steps].join('\n');
+        const query = resolveOpenSearchQuery(spl, inputs, params);
+        if (!query?.trim()) { return null; }
+        const searchApp = resolveSearchApp(content?.dispatch_context);
+        return `/app/${searchApp}/search?${new URLSearchParams({
+            earliest: time('earliest', DEFAULT_EARLIEST),
+            latest: time('latest', DEFAULT_LATEST),
+            q: query,
+        })}`;
+    };
 
     const SearchButton = standalone ? Button : ActionButton;
     return (
@@ -166,21 +127,13 @@ const CustomOpenSearch = ({ dashboardApi, itemDefinition, dataSources, standalon
             title={label}
             aria-label={label}
             {...(standalone ? { appearance: 'subtle', hideLabel: true, label } : {})}
-            data-test="CustomOpenSearchButton" // for testing
+            data-test="CustomOpenSearchButton"
             onClick={() => {
-                const registry = dashboardApi.dataSourceRegistry || dashboardApi.getDataSourceRegistry?.();
-                const currentParameters = registry?.getDataSourceController(itemDefinition.dataSources?.primary)?.def?.options?.queryParameters;
-                const currentEarliest = resolveTokenValue(currentParameters?.earliest) || earliest;
-                const currentLatest = resolveTokenValue(currentParameters?.latest) || latest;
-                window.open(
-                    `/app/${searchApp}/search?earliest=${encodeURIComponent(
-                        currentEarliest,
-                    )}&latest=${encodeURIComponent(currentLatest)}&q=${encodeURIComponent(splSearch)}`,
-                    '_blank',
-                );
+                const target = getTarget(getChain());
+                if (target) { window.open(target, '_blank', 'noopener'); }
             }}
-            icon={ActionButtonIcon} // icon for this button
-            disabled={disabled}
+            icon={ActionButtonIcon}
+            disabled={!getTarget(chain)}
         />
     );
 };

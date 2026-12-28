@@ -77,7 +77,7 @@ const normalizeSpanOverride = (span) => {
         : '';
 };
 
-const applySpanOverride = (search, span) => {
+export const applySpanOverride = (search, span) => {
     const spanOverride = normalizeSpanOverride(span);
     if (!spanOverride || typeof search !== 'string') {
         return search;

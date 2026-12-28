@@ -45,21 +45,22 @@ test('DC search action binds the intended chart and details matches the Zero Tru
     assert.equal(details.props.appearance, 'default');
 });
 test('standalone Search reads the current time range when clicked', () => {
-    let state = 0;
+
     let parameters = { earliest: '-24h', latest: 'now' };
     let opened;
     const Component = load('CustomOpenSearch.jsx', {
-        react: { ...React, useState: () => [[false, 'index=dc', 'splunk-cisco-dashboards', [], '-24h', 'now'][state++], () => {}], useEffect: () => {}, useCallback: (fn) => fn },
+        react: { ...React, useState: () => [null, () => {}], useEffect: () => {}, useCallback: (fn) => fn },
         '@splunk/react-ui/Button': Button,
         '@splunk/react-icons/MagnifierWithPlus': MagnifierWithPlus,
         '@splunk/react-icons/Magnifier': Magnifier,
         '@splunk/dashboard-action-buttons': { ActionButton: () => null },
         '../../common/icons/SuiIcon': { ExternalLink: () => null },
-        '../../common/lib/searchbase': { getSearches: () => {} },
+        './SearchBaseDataSource': { applySpanOverride: (q) => q },
+        '../../common/lib/searchbase': { getSearchBaseConfStanza: () => {} },
         '../../common/lib/dcNetworkingScope': { applyDcNetworkingScope: (q) => q },
         '../../common/lib/openSearchTokenResolution': { resolveOpenSearchQuery: (q) => q, resolveOpenSearchToken: () => null },
     }, { location: { search: '' }, open: (url) => { opened = new URL(url, 'http://localhost'); } });
-    const button = Component({ standalone: true, label: 'Open faults in Search', itemDefinition: { dataSources: { primary: 'source' } }, dataSources: {}, dashboardApi: { dataSourceRegistry: { getDataSourceController: () => ({ def: { options: { queryParameters: parameters } } }) } } });
+    const button = Component({ standalone: true, label: 'Open faults in Search', itemDefinition: { dataSources: { primary: 'source' } }, dataSources: { source: { type: 'ds.search', options: { query: 'index=dc' } } }, dashboardApi: { dataSourceRegistry: { getDataSourceController: () => ({ def: { options: { queryParameters: parameters } } }) } } });
     assert.equal(button.type, Button);
     assert.equal(button.props.icon.type, Magnifier);
     assert.equal(button.props.appearance, 'subtle');
@@ -69,4 +70,46 @@ test('standalone Search reads the current time range when clicked', () => {
     assert.equal(opened.searchParams.get('earliest'), '-7d');
     assert.equal(opened.searchParams.get('latest'), '123456');
     assert.equal(opened.searchParams.get('q'), 'index=dc');
+});
+
+test('Open in Search walks chains, preserves scope, and refuses broken links', () => {
+    let opened;
+    let saved;
+    const Component = load('CustomOpenSearch.jsx', {
+        react: { ...React, useState: () => [saved, () => {}], useEffect: () => {} },
+        '@splunk/react-ui/Button': Button,
+        '@splunk/react-icons/Magnifier': Magnifier,
+        '@splunk/dashboard-action-buttons': { ActionButton: () => null },
+        './SearchBaseDataSource': { applySpanOverride: q => q },
+        '../../common/lib/searchbase': {},
+        '../../common/lib/dcNetworkingScope': { applyDcNetworkingScope: (q, scope) => q + ' ' + scope },
+        '../../common/lib/openSearchTokenResolution': { resolveOpenSearchQuery: q => q, resolveOpenSearchToken: () => null },
+    }, { location: { search: '' }, open: url => { opened = new URL(url, 'http://localhost'); } });
+    const sources = {
+        last: { type: 'ds.chain', options: { extend: 'middle', query: '| head 5' } },
+        middle: { type: 'ds.chain', options: { extend: 'base', query: 'stats count by host' } },
+        base: { type: 'ds.search', options: { query: 'index=dc' } },
+    };
+    const button = () => Component({ itemDefinition: { dataSources: { primary: 'last' } }, dataSources: { last: sources.last }, dashboardApi: {
+        getDefinition: () => ({ dataSources: sources }),
+        getDataSourceRegistry: () => ({ getDataSourceController: key => key === 'base' ?
+            { def: { options: { dcScope: 'site=lab', queryParameters: { earliest: '-2h', latest: 'now' } } } } : undefined }),
+    } }).props;
+    button().onClick();
+    assert.equal(opened.searchParams.get('q'), 'index=dc\n| stats count by host\n| head 5');
+    assert.equal(opened.searchParams.get('earliest'), '-2h');
+    sources.base = { type: 'ds.searchbase', options: { ref: 'test', ownerApp: 'provider' } };
+    assert.equal(button().disabled, true);
+    saved = { ref: 'test', ownerApp: 'provider', content: { search: 'index=aci', dispatch_context: 'network' } };
+    button().onClick();
+    assert.equal(opened.pathname, '/app/network/search');
+    assert.equal(opened.searchParams.get('q'), 'index=aci site=lab\n| stats count by host\n| head 5');
+    const old = button();
+    sources.middle.options.extend = 'last';
+    opened = null;
+    old.onClick();
+    assert.equal(opened, null);
+    assert.equal(button().disabled, true);
+    delete sources.middle;
+    assert.equal(button().disabled, true);
 });

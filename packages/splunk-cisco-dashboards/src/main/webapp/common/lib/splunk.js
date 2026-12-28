@@ -135,6 +135,49 @@ export function getDashboardActions(acl, username) {
     };
 }
 
+const libraryUrl = `/en-US/splunkd/__raw/servicesNS/nobody/${INSIGHTS_APP_ID}/configs/conf-dashboard_library`;
+
+export async function readDashboardLibrary() {
+    const result = await requestJson(`${libraryUrl}?${jsonCountParams}`, { method: 'GET' });
+    const entries = result.entry?.filter((row) => row.acl?.app === INSIGHTS_APP_ID && row.acl.sharing !== 'user');
+    const library = entries?.find((row) => row.name === 'library');
+    if (result.status !== 200 || !library) {
+        throw new Error('Dashboard library visibility is unavailable.');
+    }
+    const settings = new Map();
+    entries.forEach(({ name, content }) => {
+        if (name.startsWith('view.')) {
+            settings.set(name.slice(5), /^(true|1|yes)$/i.test(String(content.hidden)));
+        }
+    });
+    return { canManage: dashboardPermissionEnabled(library.acl.can_write), settings };
+}
+
+export async function setLibraryHidden(dashboard, library, hidden) {
+    const { title, acl } = dashboard;
+    if (!library?.canManage || acl?.app !== INSIGHTS_APP_ID ||
+        !['app', 'global'].includes(acl.sharing) || !/^[a-zA-Z0-9_-]+$/.test(title)) {
+        throw new Error('Only shared dashboards in this app can be hidden.');
+    }
+    const name = `view.${title}`;
+    const exists = library.settings.has(title);
+    const body = new URLSearchParams({ hidden: hidden ? '1' : '0' });
+    if (!exists) {
+        body.set('name', name);
+    }
+    const response = await requestJson(`${libraryUrl}${exists ? `/${name}` : ''}?${jsonParams}`, {
+        method: 'POST', body: body.toString(),
+    });
+    if (response.status < 200 || response.status >= 300) {
+        throw new Error('Could not save dashboard visibility.');
+    }
+    const updated = await readDashboardLibrary();
+    if (updated.settings.get(title) !== hidden) {
+        throw new Error('Could not confirm dashboard visibility.');
+    }
+    return updated;
+}
+
 export const canSetDashboardSharing = (acl, sharing) =>
     ['user', 'app'].includes(sharing) &&
     dashboardPermissionEnabled(acl?.can_change_perms) &&

@@ -119,6 +119,10 @@ export = system
 access = read : [ * ], write : [ admin, power, sc_admin ]
 export = system
 
+[dashboard_library]
+access = read : [ * ], write : [ admin, sc_admin ]
+export = none
+
 [insights_workspaces]
 access = read : [ * ], write : [ admin, sc_admin ]
 export = system

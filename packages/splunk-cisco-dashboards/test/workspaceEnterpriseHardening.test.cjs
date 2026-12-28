@@ -757,7 +757,7 @@ assert.match(
 
 assert.match(
   customOpenSearch,
-  /resolveOpenSearchQuery\([\s\S]*?dashboardApi\?\.getDefinition\?\.\(\)\.inputs \|\| \{\}/,
+  /const inputs = dashboardApi\?\.getDefinition\?\.\(\)\?\.inputs \|\| \{\}[\s\S]*?resolveOpenSearchQuery\(spl, inputs, params\)/,
   "Open in Search must use the policy resolver at the SPL boundary",
 );
 assert.doesNotMatch(
@@ -767,7 +767,7 @@ assert.doesNotMatch(
 );
 assert.match(
   customOpenSearch,
-  /ds\.chain[\s\S]*?ds\.searchbase[\s\S]*?ds\.search[\s\S]*?setSplSearch\(resolveTokenValue\(spl\)\)/,
+  /ds\.searchbase[\s\S]*?ds\.search[\s\S]*?ds\.chain[\s\S]*?resolveOpenSearchQuery\(spl, inputs, params\)/,
   "Every supported data source type must converge through the guarded resolver",
 );
 assert.match(

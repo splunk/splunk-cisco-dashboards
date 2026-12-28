@@ -534,3 +534,21 @@ test("Dashboard actions reflect the signed-in user's effective Splunk rights", (
   check({ ...personal, app: "another" }, false, false, "creator");
   check({ ...personal, sharing: undefined }, false, false, "creator");
 });
+
+test('library visibility only changes shared listing settings, never dashboard data or ACLs', async () => {
+  const acl = { app: 'splunk-cisco-dashboards', sharing: 'app', can_write: true };
+  const dashboard = { title: 'sample', acl };
+  const library = hidden => ({ entry: [{ name: 'library', acl }, ...(hidden == null ? [] :
+    [{ name: 'view.sample', acl, content: { hidden } }])] });
+  const api = persistence([library(), {}, library('1'), {}, library('0')]);
+  const initial = await api.readDashboardLibrary();
+  await assert.rejects(api.setLibraryHidden({ ...dashboard, acl: { ...acl, sharing: 'user' } }, initial, true));
+  await assert.rejects(api.setLibraryHidden(dashboard, { ...initial, canManage: false }, true));
+  const hidden = await api.setLibraryHidden(dashboard, initial, true);
+  assert.equal(hidden.settings.get('sample'), true);
+  assert.equal((await api.setLibraryHidden(dashboard, hidden, false)).settings.get('sample'), false);
+  assert.ok(api.calls.every(call => call.url.pathname.includes('/configs/conf-dashboard_library')));
+  assert.equal(new URLSearchParams(api.calls[1].body).get('name'), 'view.sample');
+  assert.match(api.calls[3].url.pathname, /\/view.sample$/);
+  assert.equal(api.calls[3].body, 'hidden=0');
+});

@@ -42,6 +42,8 @@ import { getNewDashboardId, getDashboardIdError } from "./dashboardCreationId";
 import { addDash ,
   getDashboards,
   getDashboardActions,
+  readDashboardLibrary,
+  setLibraryHidden,
   deleteDashboard,
   updateDashMetadata,
   normalizeDashboardTheme,
@@ -318,19 +320,70 @@ export default function DBHomePage() {
     setPageNum(page);
   };
 
+  const [library, setLibrary] = useState(null);
+  const [showHidden, setShowHidden] = useState(false);
+  const [changingVisibility, setChangingVisibility] = useState(false);
+  const [visibilityStatus, setVisibilityStatus] = useState("");
+  useEffect(() => {
+    let active = true;
+    readDashboardLibrary().then((result) => {
+      if (active) {setLibrary(result);}
+    }).catch(() => {
+      if (active) {
+        setLibrary({ canManage: false, settings: new Map() });
+        setVisibilityStatus("Visibility settings unavailable. Showing all accessible dashboards.");
+      }
+    });
+    return () => { active = false; };
+  }, []);
+
+  const renderVisibility = (dash) => {
+    if (!library?.canManage || !dash.sharedView) {return null;}
+    const action = dash.hidden ? "Restore" : "Hide";
+    return (
+      <Button
+        appearance="subtle"
+        label={dash.hidden ? "Restore to library" : "Hide from library"}
+        aria-label={`${action} ${dash.label || dash.title} in Dashboard Manager`}
+        disabled={changingVisibility}
+        onClick={async (event) => {
+          event.stopPropagation();
+          setChangingVisibility(true);
+          try {
+            const updated = await setLibraryHidden(dash, library, !dash.hidden);
+            setLibrary(updated);
+            setVisibilityStatus(dash.hidden
+              ? `Restored “${dash.label || dash.title}” to the library.`
+              : `Hidden “${dash.label || dash.title}” for everyone. Direct links still work. Use Show hidden to restore it.`);
+          } catch {
+            setVisibilityStatus("Could not confirm visibility. Reload Dashboard Manager and check your permissions.");
+          } finally {
+            setChangingVisibility(false);
+          }
+        }}
+      />
+    );
+  };
+
   const managerDashboards = useMemo(
     () =>
       dashboards
         .filter((ds) => !ds.template)
         .filter((ds) => getDashboardManagerScope(ds, currentSplunkUser))
-        .map((ds) => ({ ...ds, ...getDashboardActions(ds.acl, currentSplunkUser) })),
-    [currentSplunkUser, dashboards],
+        .map((ds) => {
+          const sharedView = ["app", "global"].includes(ds.acl?.sharing);
+          const hidden = sharedView && library?.settings.get(ds.title) === true;
+          return { ...ds, sharedView, hidden, ...getDashboardActions(ds.acl, currentSplunkUser) };
+        }),
+    [currentSplunkUser, dashboards, library],
   );
 
   const filteredDashboards = useMemo(() => {
     const normalizedSearchText = searchText.trim().toLowerCase();
 
+    if (!library) {return [];}
     return managerDashboards
+      .filter((ds) => !ds.hidden || (library.canManage && showHidden))
       .filter(
         (ds) =>
           matchesDashboardManagerScope(ds, currentSplunkUser, dashboardScope),
@@ -344,6 +397,8 @@ export default function DBHomePage() {
     currentSplunkUser,
     dashboardScope,
     managerDashboards,
+    library,
+    showHidden,
     searchText,
   ]);
 
@@ -816,7 +871,8 @@ export default function DBHomePage() {
                         <Card.Body className="dashboard-manager-library-card-body">
                           <b>Author:</b> {dash.author || "Unknown"}
                           <br />
-                          <b>Sharing:</b> {dash.sharingLabel}
+                          <b>Sharing:</b> {dash.sharingLabel}{dash.hidden && " · Hidden"}
+                          {renderVisibility(dash)}
                           <br />
                           <b>Description:</b>{" "}
                           <div
@@ -925,7 +981,7 @@ export default function DBHomePage() {
                         <Table.HeadCell width={180}>Name</Table.HeadCell>
                         <Table.HeadCell width={90}>Author</Table.HeadCell>
                         <Table.HeadCell width={130}>App</Table.HeadCell>
-                        <Table.HeadCell width={90}>Sharing</Table.HeadCell>
+                        <Table.HeadCell width={165}>Sharing</Table.HeadCell>
                         <Table.HeadCell>Description</Table.HeadCell>
                         <Table.HeadCell width={300}>Actions</Table.HeadCell>
                       </Table.Head>
@@ -936,7 +992,7 @@ export default function DBHomePage() {
                             <Table.Cell>{dash.title}</Table.Cell>
                             <Table.Cell>{dash.author}</Table.Cell>
                             <Table.Cell>{dash.app}</Table.Cell>
-                            <Table.Cell>{dash.sharingLabel}</Table.Cell>
+                            <Table.Cell>{dash.sharingLabel}{dash.hidden && " · Hidden"}<div>{renderVisibility(dash)}</div></Table.Cell>
                             <Table.Cell>
                               <span
                                 className="dashboard-manager-library-table-description"
@@ -1618,7 +1674,8 @@ export default function DBHomePage() {
                 className="manager-search-dialog-container"
                 span={12}
               >
-                <div className="dashboard-manager-library-filters">
+                {visibilityStatus && <p role="status">{visibilityStatus}</p>}
+              <div className="dashboard-manager-library-filters">
                   <div
                     className="dashboard-manager-scope-filter"
                     role="tablist"
@@ -1644,6 +1701,14 @@ export default function DBHomePage() {
                       </span>
                     ))}
                   </div>
+                  {library?.canManage && (
+                    <Button
+                      appearance={showHidden ? "primary" : "secondary"}
+                      aria-pressed={showHidden}
+                      label={showHidden ? "Exclude hidden" : "Show hidden"}
+                      onClick={() => { setShowHidden(!showHidden); setPageNum(1); }}
+                    />
+                  )}
                   <div className="dashboard-manager-library-search-field">
                     <Text
                       className="dashboard-manager-library-search"
