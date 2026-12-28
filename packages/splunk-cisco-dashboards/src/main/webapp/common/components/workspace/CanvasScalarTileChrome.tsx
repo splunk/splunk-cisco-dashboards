@@ -20,7 +20,7 @@ import {
     type InfoTooltipAnchor,
     type InfoTooltipDetailSection,
 } from './InfoTooltip';
-import { TileActionMenu, TileDrilldownButton } from './TileActionMenu';
+import { TileActionMenu, TileDrilldownButton, TilePlot } from './TileActionMenu';
 import { cn } from '@/common/lib/utils';
 import type { DataSource } from '@/common/hooks/useMetric';
 
@@ -134,6 +134,6 @@ export const CanvasScalarTileChrome: React.FC<CanvasScalarTileChromeProps> = ({
                 </span>
             )}
         </div>
-        {children}
+        <TilePlot label={label}>{children}</TilePlot>
     </div>
 );

@@ -5,6 +5,9 @@ import Button from '@splunk/react-ui/Button';
 import Clickable from '@splunk/react-ui/Clickable';
 import Heading from '@splunk/react-ui/Heading';
 import Badge from '@splunk/react-ui/Badge';
+import { panelThresholds, countUpDuration, countUpValue, formatFrame, headline } from './presentation';
+import { deriveThresholdLines } from '@/common/hooks/useMetric';
+import { DiagnoseIcon, buildOverviewInfoSections } from '@/common/components/workspace/DiagnosticInfo';
 import { OneCdGlassCard } from '@/common/components/workspace/OneCdPrimitives';
 import AskAiIcon from '@/common/components/AskAiIcon';
 import { InfoTooltip } from '@/common/components/workspace/InfoTooltip';
@@ -13,20 +16,9 @@ import { splunkSearchAppUrl, type SplunkSearchTimeRange } from '@/common/lib/spl
 import type { CenterPanel } from './catalog';
 import type { Pivot } from './ResultTable';
 import type { CenterSearchState } from './search';
-import { countUpDuration, countUpValue, formatFrame, headline } from './presentation';
 import PanelResult from './PanelResult';
 
 const badges = { Healthy: 'severityNormal', Warning: 'severityNotice', Critical: 'severityAlert' } as const;
-
-// Match the Inspect action in Insights Suite without requiring it at runtime.
-function DiagnoseIcon() {
-    return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16" />
-        <path d="M6.5 12s2.1-3.4 5.5-3.4 5.5 3.4 5.5 3.4-2.1 3.4-5.5 3.4S6.5 12 6.5 12Z" />
-        <circle cx="12" cy="12" r="1.2" fill="currentColor" />
-    </svg>;
-}
 
 interface OverviewProps {
     panels: CenterPanel[];
@@ -140,8 +132,15 @@ export default function Overview({ panels, results, range, ask, inspect, pivot }
             {panels.filter(panel => !panel.summaryOnly).map(panel => {
                 const result = results[panel.id];
                 const resultsId = `cc-link-${panel.id}`;
-                const expand = () => inspect(panel, resultsId);
-                const interactive = panel.kind === 'map' || panel.pivot?.[1] === 'readinessSite';
+                const interactive = panel.kind === 'map' || panel.kind === 'table' || panel.pivot?.[1] === 'readinessSite';
+                const expand = () => inspect(panel, `cc-card-${panel.id}`);
+                const rule = panelThresholds(panel);
+                const thresholds = rule && (rule.direction === 'higher-is-better'
+                    ? { direction: 'higher_is_better' as const, warning: rule.healthyMin, critical: rule.warningMin }
+                    : { direction: 'lower_is_better' as const, warning: rule.healthyMax, critical: rule.warningMax });
+                const overview = result.record?.vizOptions?.overview;
+                const definition = (Array.isArray(overview) ? overview : [overview]).find(item =>
+                    item && panel.metric && item.valueField === panel.metric);
                 return (
                     <article id={`cc-card-${panel.id}`} key={panel.id} tabIndex={-1}
                         className="cc-panel" aria-labelledby={`cc-heading-${panel.id}`}>
@@ -149,7 +148,10 @@ export default function Overview({ panels, results, range, ask, inspect, pivot }
                             <div className="cc-panel-title">
                                 <Heading level={2} variant="title4" id={`cc-heading-${panel.id}`}>{panel.title}</Heading>
                                 {panel.description && <InfoTooltip title={panel.title} description={panel.description}
-                                    iconAriaLabel={`About ${panel.title}`} />}
+                                    detailSections={result.record ? buildOverviewInfoSections(result.record) : undefined}
+                                    thresholdLines={deriveThresholdLines(thresholds, panel.suffix)}
+                                    thresholdNote={rule && typeof definition?.thresholdNote === 'string' ? definition.thresholdNote : undefined}
+                                    iconAriaLabel={`What does ${panel.title} measure?`} />}
                             </div>
                             <div className="cc-tools">
                                 {panel.drilldownIds.length > 0 && (
@@ -160,7 +162,7 @@ export default function Overview({ panels, results, range, ask, inspect, pivot }
                                 )}
                                 <Button aria-haspopup="dialog" id={resultsId} appearance="subtle" hideLabel
                                     label={`View results for ${panel.title}`} icon={<Maximize2 size={16} aria-hidden="true" />}
-                                    onClick={expand} />
+                                    onClick={() => inspect(panel, resultsId)} />
                                 {ask && result.spl && (
                                     <Button label={`Ask AI about ${panel.title}`} hideLabel appearance="subtle"
                                         icon={<AskAiIcon size={16} />} onClick={event => ask(panel, event.currentTarget)} />

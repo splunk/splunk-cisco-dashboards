@@ -37,7 +37,6 @@ import ScreenReaderContent from "@splunk/react-ui/ScreenReaderContent";
 import Select from "@splunk/react-ui/Select";
 import SpotLight from "@splunk/react-ui/SpotLight";
 import StaticContent from "@splunk/react-ui/StaticContent";
-import TabBar from "@splunk/react-ui/TabBar";
 import WaitSpinner from "@splunk/react-ui/WaitSpinner";
 import { variables } from "@splunk/themes";
 import useSplunkTheme from "@splunk/themes/useSplunkTheme";
@@ -57,6 +56,12 @@ import {
   horizontalListSortingStrategy,
   rectSortingStrategy,
 } from "@dnd-kit/sortable";
+import { buildOverviewInfoSections } from '@/common/components/workspace/DiagnosticInfo';
+import Investigation from "../command_center/Investigation";
+import { useWorkspacePanel } from "../command_center/search";
+import type { CenterPanel } from "../command_center/catalog";
+import "../command_center/command-center.css";
+import { PanelResultsContext, TileActionMenu } from "@/common/components/workspace/TileActionMenu";
 import { keySearchResults } from '@/common/lib/searchResultKeys';
 import { resolveWorkspaceVisualization } from "@/common/config/workspaceVisualizations";
 import WorkspaceDefaultIcon from "@/common/components/workspace/WorkspaceDefaultIcon";
@@ -72,7 +77,7 @@ import {
 } from "../dashboardbuilder/aiCanvasIntegration";
 import AskAi from "@/common/components/AskAi";
 import { WORKSPACE_ADD_HELP } from "@/common/components/workspace/workspaceAddHelp";
-import { Activity, RefreshCw, Download, Keyboard, RotateCcw, Settings2, Edit3, Upload, X, CheckCircle2, ChevronDown, AlertCircle, ClipboardCheck, ArrowRight, ArrowUp, ArrowDown, ArrowUpDown, Search, Shield, ShieldKeyhole, Plus, Eye, EyeOff, Trash2, PanelBottom, PanelRight, PanelRightClose, PanelTop, Sparkles, Globe, FingerprintNodes, ServerBrackets, GlobeDivision, ColumnArrowsLeftRight, RobotFaceSparkle, Servers, NodeModel, WallBricks, RobotFaceWrench, Building2, Maximize2, Minimize2, type SuiIcon } from "@/common/icons/SuiIcon";
+import { Activity, RefreshCw, Download, Keyboard, RotateCcw, Settings2, Edit3, Upload, CheckCircle2, ChevronDown, AlertCircle, ClipboardCheck, ArrowRight, ArrowUp, ArrowDown, ArrowUpDown, Search, Shield, ShieldKeyhole, Plus, Eye, EyeOff, Trash2, PanelBottom, PanelRight, PanelRightClose, PanelTop, Sparkles, Globe, FingerprintNodes, ServerBrackets, GlobeDivision, ColumnArrowsLeftRight, RobotFaceSparkle, Servers, NodeModel, WallBricks, RobotFaceWrench, Building2, Maximize2, Minimize2, type SuiIcon } from "@/common/icons/SuiIcon";
 import { useAppThemeControls } from "@/common/theme/AppThemeProvider";
 import WorkspaceThemeToggle from "./WorkspaceThemeToggle";
 import { clearThemeReloadSettings, reloadWithTheme, themeReloadSettings } from "./themeReload";
@@ -84,9 +89,8 @@ import { normalizeSharedImageSource } from "@/common/lib/imageSource";
 import { DashboardSection } from "@/common/components/workspace/DashboardSection";
 import { OneCdRadioBar } from "@/common/components/workspace/OneCdPrimitives";
 import { MetricItem } from "@/common/components/workspace/MetricItem";
-import { TileActionMenu } from "@/common/components/workspace/TileActionMenu";
 import { WorkspaceModalShell } from "@/common/components/workspace/WorkspaceModalShell";
-import SearchbaseDrilldownGuidance, {
+import {
   type SearchbaseDrilldownMetadata,
 } from "@/common/components/workspace/SearchbaseDrilldownGuidance";
 import { TableTile } from "@/common/components/workspace/TableTile";
@@ -208,6 +212,7 @@ import { SortableMetricCard } from "@/common/components/workspace/SortableMetric
 import { WorkspaceHelp, EditorHelp } from "@/common/components/workspace/QuickGuide";
 import { WorkspaceManager } from "@/common/components/workspace/WorkspaceManager";
 import {
+  getSearchAppContext,
   INTERACTIVE_DRILLDOWN_PRIORITY,
   runSearch,
   subscribeSearchCapacityFailures,
@@ -556,22 +561,6 @@ const buildOverviewDescription = (
   // the separate detail-table control remains exclusively for drill-downs.
   return summary?.replace(/\s+/g, " ").trim() || undefined;
 };
-
-const buildOverviewInfoSections = (
-  record: SearchbaseRecord,
-): readonly { title: string; content: string }[] =>
-  [
-    { title: "Explanation", content: plainTextFromHtml(record.explanation) },
-    { title: "Operator action", content: plainTextFromHtml(record.solution) },
-    {
-      title: "Related information",
-      content: plainTextFromHtml(record.relatedInfo),
-    },
-    { title: "Execution plan", content: plainTextFromHtml(record.executionPlan) },
-  ].filter(
-    (section): section is { title: string; content: string } =>
-      Boolean(section.content?.trim()),
-  );
 
 const buildOverviewMetricFromDefinition = (
   record: SearchbaseRecord,
@@ -1115,6 +1104,7 @@ interface MetricDetailTableColumn {
 }
 
 interface MetricDetailTableTargetConfig {
+  record: SearchbaseRecord;
   searchbaseId: string;
   label: string;
   defaultViz?: string;
@@ -1356,6 +1346,7 @@ const buildMetricDetailTableConfig = (
         "_",
       );
       return {
+        record: detail,
         searchbaseId: detail.id,
         label: readDetailStringOption(options, "modalTitle") ?? detail.searchName.slice(sharedPrefix.length),
         defaultViz: detail.defaultViz,
@@ -1417,6 +1408,13 @@ const resolveSearchbaseRecordForConfig = (
 // Per-metric component (renders one MetricItem and reports its status up)
 // =============================================================================
 
+interface WorkspaceInvestigation {
+  source: SearchbaseRecord | null;
+  metric: MetricConfig;
+  targets: MetricDetailTableTargetConfig[];
+  selected?: string;
+}
+
 interface MetricCardProps {
   cfg: MetricConfig;
   /** Staged dispatch group: rail=0, then sections=10/20/30/40. */
@@ -1438,7 +1436,7 @@ interface MetricCardProps {
    */
   override?: MetricOverride;
   onConfigure: (returnFocus?: HTMLElement | null) => void;
-  onOpenDetailTable?: (config: MetricDetailTableConfig) => void;
+  onOpenDetailTable?: (config: WorkspaceInvestigation) => void;
   searchbaseDrilldowns: SearchbaseDrilldownMap;
   /**
    * Lookup of `searchbase.conf` entries keyed by `search_name`.
@@ -1640,10 +1638,14 @@ const MetricCard: React.FC<MetricCardProps> = ({
       ),
     [sbRecord, effective.label, searchbaseById, searchbaseByName, searchbaseDrilldowns],
   );
-  const openDetailTable =
-    detailTableConfig && onOpenDetailTable
-      ? () => onOpenDetailTable(detailTableConfig)
-      : undefined;
+  const openInvestigation = useCallback((selected?: string) => onOpenDetailTable?.({
+    source: sbRecord,
+    metric: dispatchedConfig,
+    targets: detailTableConfig?.targets ?? [],
+    selected,
+  }), [sbRecord, dispatchedConfig, detailTableConfig, onOpenDetailTable]);
+  const openDetailTable = detailTableConfig && onOpenDetailTable
+    ? () => openInvestigation(detailTableConfig.targets[0].searchbaseId) : undefined;
 
   // Branch on viz type: structural visualisations get wholly different
   // rendering paths (TableTile / PieTile / gauge tiles + the matching
@@ -1674,78 +1676,97 @@ const MetricCard: React.FC<MetricCardProps> = ({
   const showFillerGauge = isFillerGaugeViz(renderViz);
   const showMarkerGauge = isMarkerGaugeViz(renderViz);
 
-  if (showTable) {
-    return (
-      <TableCardLeaf
-        sbRecord={sbRecord}
-        effective={effective}
-        dispatchedConfig={dispatchedConfig}
-        searchbaseId={sbRecord?.id}
-        range={range}
-        refreshToken={refreshToken}
-        onStatus={onStatus}
-        onConfigure={onConfigure}
-        onOpenDetailTable={openDetailTable}
-        detailTableTitle={detailTableConfig?.buttonTitle}
-        infoAnchor={infoAnchor}
-        isCustomized={Boolean(override)}
-      />
-    );
-  }
-  if (showBarBreakdown) {
-    return (
-      <BarBreakdownCardLeaf
-        sbRecord={sbRecord}
-        effective={effective}
-        dispatchedConfig={dispatchedConfig}
-        searchbaseId={sbRecord?.id}
-        range={range}
-        refreshToken={refreshToken}
-        onStatus={onStatus}
-        onConfigure={onConfigure}
-        onOpenDetailTable={openDetailTable}
-        detailTableTitle={detailTableConfig?.buttonTitle}
-        infoAnchor={infoAnchor}
-        isCustomized={Boolean(override)}
-      />
-    );
-  }
-  if (showPie) {
-    return (
-      <PieCardLeaf
-        effective={effective}
-        dispatchedConfig={dispatchedConfig}
-        sbRecord={sbRecord}
-        searchbaseId={sbRecord?.id}
-        range={range}
-        refreshToken={refreshToken}
-        onStatus={onStatus}
-        onConfigure={onConfigure}
-        onOpenDetailTable={openDetailTable}
-        detailTableTitle={detailTableConfig?.buttonTitle}
-        infoAnchor={infoAnchor}
-        isCustomized={Boolean(override)}
-      />
-    );
-  }
-  if (showSingleValueRadial || showFillerGauge || showMarkerGauge) {
-    let gaugeType: "singlevalueradial" | "fillergauge" | "markergauge";
-    if (showSingleValueRadial) {
-      gaugeType = "singlevalueradial";
-    } else if (showFillerGauge) {
-      gaugeType = "fillergauge";
-    } else {
-      gaugeType = "markergauge";
+  const renderTile = () => {
+    if (showTable) {
+      return (
+        <TableCardLeaf
+          sbRecord={sbRecord}
+          effective={effective}
+          dispatchedConfig={dispatchedConfig}
+          searchbaseId={sbRecord?.id}
+          range={range}
+          refreshToken={refreshToken}
+          onStatus={onStatus}
+          onConfigure={onConfigure}
+          onOpenDetailTable={openDetailTable}
+          detailTableTitle={detailTableConfig?.buttonTitle}
+          infoAnchor={infoAnchor}
+          isCustomized={Boolean(override)}
+        />
+      );
+    }
+    if (showBarBreakdown) {
+      return (
+        <BarBreakdownCardLeaf
+          sbRecord={sbRecord}
+          effective={effective}
+          dispatchedConfig={dispatchedConfig}
+          searchbaseId={sbRecord?.id}
+          range={range}
+          refreshToken={refreshToken}
+          onStatus={onStatus}
+          onConfigure={onConfigure}
+          onOpenDetailTable={openDetailTable}
+          detailTableTitle={detailTableConfig?.buttonTitle}
+          infoAnchor={infoAnchor}
+          isCustomized={Boolean(override)}
+        />
+      );
+    }
+    if (showPie) {
+      return (
+        <PieCardLeaf
+          effective={effective}
+          dispatchedConfig={dispatchedConfig}
+          sbRecord={sbRecord}
+          searchbaseId={sbRecord?.id}
+          range={range}
+          refreshToken={refreshToken}
+          onStatus={onStatus}
+          onConfigure={onConfigure}
+          onOpenDetailTable={openDetailTable}
+          detailTableTitle={detailTableConfig?.buttonTitle}
+          infoAnchor={infoAnchor}
+          isCustomized={Boolean(override)}
+        />
+      );
+    }
+    if (showSingleValueRadial || showFillerGauge || showMarkerGauge) {
+      let gaugeType: "singlevalueradial" | "fillergauge" | "markergauge";
+      if (showSingleValueRadial) {
+        gaugeType = "singlevalueradial";
+      } else if (showFillerGauge) {
+        gaugeType = "fillergauge";
+      } else {
+        gaugeType = "markergauge";
+      }
+      return (
+        <ScalarGaugeCardLeaf
+          effective={effective}
+          dispatchedConfig={dispatchedConfig}
+          sbRecord={sbRecord}
+          searchbaseId={sbRecord?.id}
+          variant={
+            gaugeType
+          }
+          range={range}
+          refreshToken={refreshToken}
+          onStatus={onStatus}
+          onConfigure={onConfigure}
+          onOpenDetailTable={openDetailTable}
+          detailTableTitle={detailTableConfig?.buttonTitle}
+          infoAnchor={infoAnchor}
+          isCustomized={Boolean(override)}
+          hideDelta={override?.hideDelta}
+        />
+      );
     }
     return (
-      <ScalarGaugeCardLeaf
+      <MetricCardLeaf
         effective={effective}
         dispatchedConfig={dispatchedConfig}
         sbRecord={sbRecord}
         searchbaseId={sbRecord?.id}
-        variant={
-          gaugeType
-        }
         range={range}
         refreshToken={refreshToken}
         onStatus={onStatus}
@@ -1754,31 +1775,16 @@ const MetricCard: React.FC<MetricCardProps> = ({
         detailTableTitle={detailTableConfig?.buttonTitle}
         infoAnchor={infoAnchor}
         isCustomized={Boolean(override)}
-        hideDelta={override?.hideDelta}
+        vizOverride={sparklineVizOverride}
+        hidePeak={override?.hidePeak}
+        hideDelta={override?.hideDelta ?? (sbRecord?.vizOptions?.showDelta === false)}
+        hideOverlay={override?.hideOverlay}
+        compactDensity={compactDensity}
       />
     );
-  }
-  return (
-    <MetricCardLeaf
-      effective={effective}
-      dispatchedConfig={dispatchedConfig}
-      sbRecord={sbRecord}
-      searchbaseId={sbRecord?.id}
-      range={range}
-      refreshToken={refreshToken}
-      onStatus={onStatus}
-      onConfigure={onConfigure}
-      onOpenDetailTable={openDetailTable}
-      detailTableTitle={detailTableConfig?.buttonTitle}
-      infoAnchor={infoAnchor}
-      isCustomized={Boolean(override)}
-      vizOverride={sparklineVizOverride}
-      hidePeak={override?.hidePeak}
-      hideDelta={override?.hideDelta ?? (sbRecord?.vizOptions?.showDelta === false)}
-      hideOverlay={override?.hideOverlay}
-      compactDensity={compactDensity}
-    />
-  );
+  };
+  const openPanel = dispatchedConfig.spl && onOpenDetailTable ? openInvestigation : undefined;
+  return <PanelResultsContext.Provider value={openPanel}>{renderTile()}</PanelResultsContext.Provider>;
 };
 
 interface CommonLeafProps {
@@ -3744,30 +3750,25 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
     useState<SectionId | null>(null);
   const addTileReturnFocusRef = useRef<HTMLElement | null>(null);
   const [activeDetailTable, setActiveDetailTable] =
-    useState<MetricDetailTableConfig | null>(null);
+    useState<WorkspaceInvestigation | null>(null);
   const drilldownReturnFocusRef = useRef<HTMLElement | null>(null);
-  const openMetricDrilldown = useCallback((config: MetricDetailTableConfig) => {
+  const openMetricDrilldown = useCallback((config: WorkspaceInvestigation) => {
     const trigger = document.activeElement;
     drilldownReturnFocusRef.current = trigger instanceof HTMLElement ? trigger : null;
     setActiveDetailTable(config);
   }, []);
 
-  const drilldownBackRef = useRef<HTMLButtonElement | HTMLAnchorElement | null>(null);
-  const drilldownWasOpen = useRef(false);
   const isDrilldownOpen = activeDetailTable !== null;
+  const restoreTile = () => {
+    const trigger = drilldownReturnFocusRef.current;
+    const destination = trigger?.isConnected && trigger !== document.body ? trigger : workspaceToggleRef.current;
+    destination?.focus({ preventScroll: true });
+  };
   useLayoutEffect(() => {
-    if (isDrilldownOpen) {
-      drilldownBackRef.current?.focus({ preventScroll: true });
-    } else if (drilldownWasOpen.current) {
-      const trigger = drilldownReturnFocusRef.current;
-      const destination =
-        trigger?.isConnected && trigger !== document.body
-          ? trigger
-          : workspaceToggleRef.current;
-      destination?.focus({ preventScroll: true });
+    if (!isDrilldownOpen && drilldownReturnFocusRef.current) {
+      restoreTile();
       drilldownReturnFocusRef.current = null;
     }
-    drilldownWasOpen.current = isDrilldownOpen;
   }, [isDrilldownOpen]);
 
   const closeAddTilePicker = useCallback(() => setAddTileSection(null), []);
@@ -5509,7 +5510,6 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
                 navigation and the assistant, in the workspace container query. */}
       <main
         className="scd-overview-drilldown-stage w-full flex-1 overflow-hidden"
-        data-workspace-drilldown-open={activeDetailTable !== null}
       >
         <div
           className={cn(
@@ -6067,42 +6067,8 @@ const InsightsWorkspaceRuntime: React.FC<InsightsWorkspaceRuntimeProps> = ({
           </div>
         </div>
         {activeDetailTable && (
-          <section aria-label={activeDetailTable.title} // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- Escape returns focus from a drilldown control to the workspace.
-            className="grid min-h-0 min-w-0 grid-cols-1 grid-rows-1 overflow-hidden px-3 py-2"
-            onKeyDown={(event) => {
-              if (
-                event.key === "Escape" &&
-                !event.defaultPrevented &&
-                event.currentTarget.contains(event.target as Node)
-              ) {
-                event.stopPropagation();
-                setActiveDetailTable(null);
-              }
-            }}
-          >
-            <div className="flex min-h-0 min-w-0 flex-col overflow-hidden sui-bg-popup">
-              <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3">
-                <Button
-                  appearance="secondary"
-                  elementRef={drilldownBackRef}
-                  label="Back to workspace"
-                  onClick={() => setActiveDetailTable(null)}
-                />
-                <Button
-                  appearance="subtle"
-                  hideLabel
-                  icon={<X aria-hidden="true" />}
-                  label="Close drilldown"
-                  onClick={() => setActiveDetailTable(null)}
-                />
-              </div>
-              <MetricDrilldownContent
-                config={activeDetailTable}
-                range={timeRange}
-                refreshToken={refreshToken}
-              />
-            </div>
-          </section>
+          <WorkspaceDeepDive config={activeDetailTable} range={timeRange} refreshToken={refreshToken}
+            onBack={() => setActiveDetailTable(null)} returnFocus={restoreTile} />
         )}
       </main>
 
@@ -7736,8 +7702,48 @@ const RegionalViewToggle: React.FC<RegionalViewToggleProps> = ({
 // Metric drilldown
 // =============================================================================
 
+function WorkspaceDeepDive({ config, range, refreshToken, onBack, returnFocus }: {
+  config: WorkspaceInvestigation;
+  range: TimeRange;
+  refreshToken: number;
+  onBack: () => void;
+  returnFocus: () => void;
+}) {
+  const { source, metric, targets } = config;
+  const [detail, select] = useState(config.selected);
+  const target = targets.find(item => item.searchbaseId === detail);
+  const panelResult = useWorkspacePanel(source, metric.spl ?? "", metric.dispatchContext, range, refreshToken, !target);
+  const result = target ? {
+    record: target.record, spl: target.spl, app: target.dispatchContext || getSearchAppContext(),
+    rows: [], loading: false, error: null, rowLimitReached: false,
+  } : panelResult;
+  const {rows} = result;
+  const field = metric.sparkDataField || metric.valueField;
+  const trend = rows.some(row => row._time != null && (!field || row[field] != null));
+  const panel: CenterPanel = {
+    id: metric.id, title: metric.label, description: metric.description || "",
+    kind: trend ? "line" : "table", x: "_time", y: field ? [field] : [],
+    drilldownIds: targets.map(item => item.searchbaseId),
+  };
+  const { valueField } = metric;
+  const raw = valueField && rows.slice().reverse().find(row =>
+    row[valueField] != null && row[valueField] !== "" && Number.isFinite(Number(row[valueField])))?.[valueField];
+  const value = raw == null || raw === "" ? NaN : Number(raw);
+  const status = computeStatus(value, metric.thresholds);
+  const severity = status === "unknown" ? undefined : {
+    status: status[0].toUpperCase() + status.slice(1), exact: value.toLocaleString() + (metric.unit || ""),
+  };
+  return <Investigation
+    route={{ section: { id: metric.id, label: metric.label, panels: [panel] }, panel, range, detail }}
+    result={result} rangeLabel={range.label} onChange={select} onBack={onBack} returnFocus={returnFocus}
+    severity={severity} names={Object.fromEntries(targets.map(item => [item.searchbaseId, item.metadata.title]))}
+    customResult={target && <MetricDrilldownContent key={target.searchbaseId}
+      activeConfig={target} range={range} refreshToken={refreshToken} />}
+  />;
+}
+
 interface MetricDrilldownContentProps {
-  config: MetricDetailTableConfig;
+  activeConfig: MetricDetailTableTargetConfig;
   range: TimeRange;
   refreshToken: number;
 }
@@ -7917,19 +7923,11 @@ const compareDetailCellValues = (
 };
 
 const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
-  config,
+  activeConfig,
   range,
   refreshToken,
 }) => {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const activeConfig = config.targets[activeIndex] ?? config.targets[0];
-  const [showGuidance, setShowGuidance] = useState(false);
   const drilldownId = useId();
-  const resultsRef = useRef<HTMLDivElement>(null);
-  const resultsScroll = useRef({ top: 0, left: 0 });
-  const targetKey = config.targets
-    .map((target) => target.searchbaseId)
-    .join("\u0000");
   const [rows, setRows] = useState<Array<Record<string, string>>>([]);
   const [tableColumns, setTableColumns] = useState<MetricDetailTableColumn[]>(
     activeConfig.columns,
@@ -7975,20 +7973,6 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
           ),
     [activeConfig, activeIsTable, range],
   );
-
-  useEffect(() => {
-    setActiveIndex(0);
-    setShowGuidance(false);
-    resultsScroll.current = { top: 0, left: 0 };
-  }, [targetKey]);
-
-  useEffect(() => {
-    if (activeIndex >= config.targets.length) {setActiveIndex(0);}
-  }, [activeIndex, config.targets.length]);
-
-  useLayoutEffect(() => {
-    if (!showGuidance) {resultsRef.current?.scrollTo(resultsScroll.current);}
-  }, [showGuidance, activeIndex]);
 
   useEffect(() => {
     if (!activeIsTable) {
@@ -8130,56 +8114,7 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
     ? rows.filter((row) => row[statusField] === availableStatus).length
     : 0;
   const unavailableCount = statusField ? rows.length - availableCount : 0;
-  const searchUrl = splunkSearchAppUrl(
-    activeConfig.spl,
-    range,
-    activeConfig.dispatchContext,
-  );
-  const searchbaseUrl = splunkSearchbaseUrl(activeConfig.searchbaseId);
   const resultTitleId = `${drilldownId}-results-title`;
-  const resultsRegionId = `${drilldownId}-results`;
-  const resultsPanelId = `${drilldownId}-results-panel`;
-  const resultsTabId = `${drilldownId}-results-tab`;
-  const guidanceId = `${drilldownId}-guidance`;
-  const guidanceTabId = `${drilldownId}-guidance-tab`;
-  const tabId = (index: number) => `${resultTitleId}-tab-${index}`;
-  const hasGuidance = [
-    activeConfig.metadata.description,
-    activeConfig.metadata.explanation,
-    activeConfig.metadata.solution,
-    activeConfig.metadata.relatedInfo,
-    activeConfig.metadata.executionPlan,
-  ].some((value) => value?.trim());
-  const selectGuidanceView = (show: boolean) => {
-    if (show && resultsRef.current) {
-      resultsScroll.current = {
-        top: resultsRef.current.scrollTop,
-        left: resultsRef.current.scrollLeft,
-      };
-    }
-    setShowGuidance(show);
-  };
-  const showTarget = (nextIndex: number) => {
-    const boundedIndex = Math.max(
-      0,
-      Math.min(config.targets.length - 1, nextIndex),
-    );
-    const nextConfig = config.targets[boundedIndex];
-    if (!nextConfig || boundedIndex === activeIndex) {
-        return;
-    }
-    // Clear the current result in the same render as the navigation change so
-    // rows from the previous search never flash under the next target's title.
-    setRows([]);
-    setTableColumns(nextConfig.columns);
-    setErrorMessage("");
-    setSortState(null);
-    setLoading(true);
-    resultsScroll.current = { top: 0, left: 0 };
-    setShowGuidance(false);
-    setActiveIndex(boundedIndex);
-  };
-
   const renderDetailRows = () => {
     if (loading) {
       return (
@@ -8269,88 +8204,16 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
   };
   return (
     <>
-      <header className="shrink-0 border-b sui-border-weak px-4 py-3">
-        <Heading level={2} variant="title3">{config.title}</Heading>
-        <p className="text-sm sui-color-muted">{activeConfig.subtitle(range)}</p>
-      </header>
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-drilldown-body>
-        {hasGuidance && (
-          <div className="shrink-0 border-b sui-border-weak px-4">
-            <TabBar
-              aria-label="Drilldown content"
-              activeTabId={showGuidance ? "guidance" : "results"}
-              autoActivate={false}
-              onChange={(_event, { selectedTabId }) =>
-                selectGuidanceView(selectedTabId === "guidance")
-              }
-            >
-              <TabBar.Tab
-                id={resultsTabId}
-                tabId="results"
-                label="Results"
-                ariaControls={resultsPanelId}
-              />
-              <TabBar.Tab
-                id={guidanceTabId}
-                tabId="guidance"
-                label="Search guidance"
-                ariaControls={guidanceId}
-              />
-            </TabBar>
-          </div>
-        )}
-        <div
-          id={resultsPanelId}
-          role={hasGuidance ? "tabpanel" : undefined}
-          aria-labelledby={hasGuidance ? resultsTabId : undefined}
-          hidden={showGuidance}
-          className={cn("min-h-0 flex-1 flex-col", showGuidance ? "hidden" : "flex")}
-        >
+      <p className="sui-color-muted">{activeConfig.subtitle(range)}</p>
           {activeIsTable && statusField && !loading && !errorMessage && rows.length > 0 && (
             <div className="flex shrink-0 flex-wrap gap-2 px-4 py-3">
               <Badge label={`${availableCount} available`} type="notificationPositive" />
               <Badge label={`${unavailableCount} unavailable`} type="notificationNegative" />
             </div>
           )}
-          {config.targets.length > 1 && (
-            <div className="shrink-0 overflow-x-auto border-b sui-border-weak px-4">
-              <TabBar
-                aria-label="Drilldown views"
-                activeTabId={activeConfig.searchbaseId}
-                autoActivate={false}
-                maxTabWidth={280}
-                onChange={(_event, { selectedTabId }) => {
-                  const nextIndex = config.targets.findIndex(
-                    (target) => target.searchbaseId === selectedTabId,
-                  );
-                  if (nextIndex >= 0) {showTarget(nextIndex);}
-                }}
-              >
-                {config.targets.map((target, index) => (
-                  <TabBar.Tab
-                    key={target.searchbaseId}
-                    tabId={target.searchbaseId}
-                    id={tabId(index)}
-                    ariaControls={resultsRegionId}
-                    label={target.label}
-                    tooltip={target.label}
-                  />
-                ))}
-              </TabBar>
-              <ScreenReaderContent aria-live="polite">
-                Showing {activeConfig.metadata.title}
-              </ScreenReaderContent>
-            </div>
-          )}
-          <div
-            id={resultsRegionId}
-            ref={resultsRef}
-            role={config.targets.length > 1 ? "tabpanel" : "region"}
-            aria-labelledby={config.targets.length > 1 ? tabId(activeIndex) : resultTitleId}
-            tabIndex={0}
-            className="min-h-0 flex-1 overflow-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset sui-focus-visible-ring"
-            data-detail-results-region="content-aware"
-          >
+          <div role="region" aria-labelledby={resultTitleId} tabIndex={0}
+            className="min-w-0 overflow-auto focus-visible:ring-2 sui-focus-visible-ring"
+            data-detail-results-region="content-aware">
             <h3 id={resultTitleId} className="sr-only">{activeConfig.metadata.title}</h3>
             {activeIsTable ? (
               <table
@@ -8449,39 +8312,6 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
               )
             )}
           </div>
-        </div>
-        {hasGuidance && (
-          <div
-            id={guidanceId}
-            hidden={!showGuidance}
-            role="tabpanel"
-            aria-labelledby={guidanceTabId}
-            tabIndex={0}
-            className="min-h-0 flex-1 overflow-auto overscroll-contain px-5 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset sui-focus-visible-ring"
-          >
-            {showGuidance && (
-              <SearchbaseDrilldownGuidance
-                metadata={activeConfig.metadata}
-                appearance="inline"
-              />
-            )}
-          </div>
-        )}
-      </div>
-      <div className="shrink-0 border-t sui-border-weak px-4 py-3" data-drilldown-actions>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            appearance="primary"
-            label="Open in Search"
-            openInNewContext
-            to={searchUrl}
-          />
-          <Button
-            appearance="secondary"
-            label="Open in Searchbase"
-            openInNewContext
-            to={searchbaseUrl}
-          />
           {canvasEligible && (
             <Button
               appearance="secondary"
@@ -8491,8 +8321,6 @@ const MetricDrilldownContent: React.FC<MetricDrilldownContentProps> = ({
               disabled={activeIsTable ? !tableReady : !activeDefinition}
             />
           )}
-        </div>
-      </div>
       {canvasEligible && (
         <AiCanvasDialog
           draft={canvasRequest === resultRequest ? {

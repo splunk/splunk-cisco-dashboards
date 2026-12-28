@@ -8,7 +8,7 @@ export default function PlotSurface({ title, expand, children }: {
     if (!expand) {return <div className="cc-plot">{children}</div>;}
     return (
         <div className="cc-plot" role="button" tabIndex={0} aria-haspopup="dialog"
-            aria-label={`Expand chart for ${title}`} onClick={expand}
+            aria-label={`Expand chart for ${title}`} onClick={event => { event.currentTarget.focus({ preventScroll: true }); expand(); }}
             onKeyDown={event => {
                 if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();

@@ -69,17 +69,21 @@ export function InvestigationSelector({ ids, onChange }: SelectorProps) {
 }
 
 interface InvestigationProps {
-    route: CenterRoute;
+    route: Pick<CenterRoute, 'section' | 'panel' | 'range' | 'detail'>;
+    names?: Record<string, string>;
+    customResult?: React.ReactNode;
+    severity?: { status?: string; exact: string };
     rangeLabel: string;
     result: CenterSearchState;
     onChange: (value?: string) => void;
     onBack: () => void;
     returnFocus: () => void;
-    pivot: Pivot;
+    pivot?: Pivot;
 }
 
-function DiagnosticRail({ ids, value, onChange, includePanel }: SelectorProps & {
+function DiagnosticRail({ ids, value, onChange, includePanel, names }: SelectorProps & {
     value?: string;
+    names?: Record<string, string>;
     includePanel: boolean;
 }) {
     const [order, setOrder] = useState(ids);
@@ -99,7 +103,7 @@ function DiagnosticRail({ ids, value, onChange, includePanel }: SelectorProps & 
             </div>
             {editing && <small>Order applies while this window is open.</small>}
             {order.map((id, index) => {
-                const name = searchTitles[id] ?? id;
+                const name = names?.[id] ?? searchTitles[id] ?? id;
                 return (
                     <div key={id} className="cc-rail-item">
                         <Clickable className="cc-investigation-choice" aria-current={value === id ? 'true' : undefined}
@@ -134,7 +138,7 @@ function diagnosticChart(id: string, title: string, result: CenterSearchState): 
     return { id, title, description: '', kind, x: fields.includes('_time') ? '_time' : fields[0], y: [], drilldownIds: [] };
 }
 
-export default function Investigation({ route, result, rangeLabel, onChange, onBack, returnFocus, pivot }: InvestigationProps) {
+export default function Investigation({ route, result, rangeLabel, onChange, onBack, returnFocus, pivot, names, customResult, severity }: InvestigationProps) {
     const { section, panel, detail, range } = route;
     const { record, spl, app } = result;
     const sourceName = record && (record.searchName?.trim() || searchTitles[record.id]);
@@ -147,11 +151,11 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
         setTableFor(undefined);
         onChange(id);
     };
-    const original = panel && panel.kind !== 'table' && !panel.summaryOnly ? panel : undefined;
-    const chart = detail ? diagnosticChart(detail, title, result) : original;
+    const original = !customResult && panel && panel.kind !== 'table' && !panel.summaryOnly ? panel : undefined;
+    const chart = !customResult && detail ? diagnosticChart(detail, title, result) : original;
     const chartId = detail ?? panel?.id;
     const showChart = chart && tableFor !== chartId;
-    const reading = !detail && panel ? headline(panel, result.rows) : undefined;
+    const reading = !detail && panel ? severity ?? headline(panel, result.rows) : undefined;
     const name = panel?.title ?? section.label;
     return (
         <Modal open returnFocus={returnFocus} onRequestClose={onBack} aria-labelledby="cc-diagnostic-name"
@@ -167,7 +171,7 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
             </Modal.Header>
             <Modal.Body style={{ padding: 0 }}>
                 <div className="cc-investigation">
-                    {ids.length > 0 && <DiagnosticRail key={panel?.id ?? section.id} ids={ids}
+                    {ids.length > 0 && <DiagnosticRail key={panel?.id ?? section.id} ids={ids} names={names}
                         value={detail} onChange={select} includePanel={Boolean(panel)} />}
                     <section ref={body} className="cc-detail-body" aria-labelledby="cc-investigation-title">
                         <div className="cc-diagnostic-card">
@@ -175,8 +179,8 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                                 <Layers aria-hidden="true" size={15} /> {title}
                             </Heading>
                             <div className="cc-diagnostic-data" key={detail ?? panel?.id}>
-                                <PanelResult panel={showChart ? chart : undefined} result={result} title={title}
-                                    action={detail ? undefined : panel?.pivot} pivot={pivot} />
+                                {customResult ?? <PanelResult panel={showChart ? chart : undefined} result={result} title={title}
+                                    action={detail ? undefined : panel?.pivot} pivot={pivot} />}
                                 {result.rowLimitReached && <p>Showing up to 1,000 rows. Open in Search for the full results.</p>}
                             </div>
                             <div id="cc-diagnostic-bar" className="cc-diagnostic-bar">

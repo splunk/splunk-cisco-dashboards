@@ -18,7 +18,7 @@ import {
     type InfoTooltipAnchor,
     type InfoTooltipDetailSection,
 } from './InfoTooltip';
-import { TileActionMenu, TileDrilldownButton } from './TileActionMenu';
+import { TileActionMenu, TileDrilldownButton, TilePlot } from './TileActionMenu';
 import { cn } from '@/common/lib/utils';
 import { C3_SERIES_PALETTE } from '@/common/theme/c3VisualizationPalette';
 import type { DataSource, NoDataReason } from '@/common/hooks/useMetric';
@@ -288,6 +288,7 @@ export const PieTile: React.FC<PieTileProps> = ({
                 )}
             </div>
 
+            <TilePlot label={label}>
             {hasData ? (
                 <div
                     role="img"
@@ -321,6 +322,7 @@ export const PieTile: React.FC<PieTileProps> = ({
                 />
             )}
 
+            </TilePlot>
             <ChartFocusDialog
                 isOpen={isFocusOpen && hasData}
                 label={label}

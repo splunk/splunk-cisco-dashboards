@@ -1001,7 +1001,7 @@ assert.doesNotMatch(
   "Workspace hover help must not concatenate the full Searchbase guidance contract",
 );
 assert.match(
-  profile,
+  read("src/main/webapp/common/components/workspace/DiagnosticInfo.tsx"),
   /const buildOverviewInfoSections =[\s\S]*?record\.explanation[\s\S]*?record\.solution[\s\S]*?record\.relatedInfo[\s\S]*?record\.executionPlan/,
   "The parent tile info control must retain every parent Searchbase guidance field",
 );
@@ -1011,8 +1011,8 @@ assert.match(
   "Every workspace tile must receive its own expandable guidance",
 );
 assert.match(
-  profile,
-  /<SearchbaseDrilldownGuidance[\s\S]*?metadata=\{activeConfig\.metadata\}/,
+  read("src/main/webapp/pages/command_center/Investigation.tsx"),
+  /<SearchbaseDrilldownGuidance[\s\S]*?metadata=\{\{ \.\.\.record, title/,
   "The detail modal must continue to render only the active drill-down search metadata",
 );
 assert.match(infoTooltip, /overflowWrap: 'anywhere'/);
@@ -1057,25 +1057,20 @@ assert.match(
 assert.match(helpOverlay, /top-right section link or keyboard shortcuts/);
 assert.match(profile, /aria-live="polite" role="status"/);
 assert.match(profile, /previousAction\?\.isConnected/);
-assert.match(
-  profile,
-  /<TabBar[\s\S]*?aria-label="Drilldown views"[\s\S]*?<TabBar\.Tab[\s\S]*?ariaControls=\{resultsRegionId\}[\s\S]*?label=\{target\.label\}/,
-  "Multi-target drilldowns must name each view and connect the tabs to the results",
-);
-const drilldownContent = profile.slice(
-  profile.indexOf("const MetricDrilldownContent:"),
-  profile.indexOf("interface SectionTitlesEditorModalProps"),
-);
-assert.match(profile, /\{activeDetailTable && \(\s*<section\s+aria-label=\{activeDetailTable.title\}[\s\S]*?<MetricDrilldownContent/);
-assert.match(profile, /label="Back to workspace"\s+onClick=\{\(\) => setActiveDetailTable\(null\)\}/);
-assert.match(profile, /hideLabel\s+icon=\{<X aria-hidden="true" \/>\}\s+label="Close drilldown"\s+onClick=\{\(\) => setActiveDetailTable\(null\)\}/);
-assert.match(globalStyles, /\.scd-overview-drilldown-stage\[data-workspace-drilldown-open="true"\]\s*> \.scd-overview-drilldown-workspace\s*\{[^}]*position: absolute;\s*inset: 0;\s*visibility: hidden;/);
-assert.match(drilldownContent, /<div[^>]*min-h-0 flex-1 flex-col overflow-hidden" data-drilldown-body>/);
-assert.match(drilldownContent, /activeTabId=\{showGuidance \? "guidance" : "results"\}/);
-assert.match(drilldownContent, /id=\{resultsPanelId\}[\s\S]*?hidden=\{showGuidance\}/);
-assert.match(drilldownContent, /data-drilldown-actions[\s\S]*?label="Open in Search"[\s\S]*?to=\{searchUrl\}[\s\S]*?label="Open in Searchbase"[\s\S]*?to=\{searchbaseUrl\}/);
+const deepDive = read("src/main/webapp/pages/command_center/Investigation.tsx");
+assert.match(profile, /<WorkspaceDeepDive config=\{activeDetailTable\}/);
+assert.match(profile, /<Investigation[\s\S]*?customResult=\{target && <MetricDrilldownContent/);
+assert.match(profile, /useState\(config\.selected\)/);
+assert.match(profile, /openInvestigation\(detailTableConfig.targets\[0\].searchbaseId\)/);
+assert.match(profile, /PanelResultsContext.Provider value=\{openPanel\}/);
+assert.match(tileActionMenu, /aria-haspopup="dialog" aria-label=\{\x60View results for/);
+assert.match(tileActionMenu, /<DiagnoseIcon/);
+assert.match(deepDive, /<DiagnosticRail[\s\S]*?names=\{names\}/);
+assert.match(deepDive, /onClick=\{\(\) => onChange\(\)\}[\s\S]*?Panel results/);
+assert.match(deepDive, /Open in Searchbase[\s\S]*?splunkSearchAppUrl\(spl, range, app\)/);
+assert.match(deepDive, /body.current\?\.scrollTo\(0, 0\)/);
+assert.doesNotMatch(globalStyles, /data-workspace-drilldown-open/);
 assert.match(profile, /record\.tags\.filter\([\s\S]*?tag !== record\.catalogueApp && tag !== record\.ownerApp/);
-assert.match(profile, /resultsRef\.current\?\.scrollTo\(resultsScroll\.current\)/);
 const detailOptionsSource = profile.slice(
   profile.indexOf("const readDetailStringOption ="),
   profile.indexOf("const parseDetailTableColumns ="),
@@ -1105,10 +1100,7 @@ relatedTargets.set("second", drilldownRecord("second", "Endpoint - Policy status
 assert.deepEqual(buildDetail(drilldownSource, "Coverage", null, relatedTargets, {}).targets.map((target) => target.label), ["WAN - Tunnel activity", "Endpoint - Policy status"]);
 relatedTargets.set("first", drilldownRecord("first", "Inventory - Device status", { modalTitle: "Device roster" }));
 assert.equal(buildDetail({ ...drilldownSource, drilldownSearchNames: ["first"] }, "Device health", null, relatedTargets, {}).title, "Device roster");
-assert.match(
-  profile,
-  /<ScreenReaderContent aria-live="polite">[\s\S]*?Showing \{activeConfig\.metadata\.title\}/,
-);
+assert.match(deepDive, /<Heading aria-live="polite"/);
 assert.match(
   profile,
   /canManageWorkspace \? \([\s\S]*?<RadioBar[\s\S]*?: \([\s\S]*?<StaticContent>Add for me<\/StaticContent>/,
@@ -1334,11 +1326,7 @@ assert.doesNotMatch(
   /type="range"|Background visibility|backdropOpacity|backgroundVisibility/,
   "Workspace dialogs must not expose ambiguous backdrop or transparency sliders",
 );
-assert.match(
-  profile,
-  /<section\s+aria-label=\{activeDetailTable.title\}[\s\S]*?sui-bg-popup/,
-  "Full-width drilldowns must render on a solid theme surface",
-);
+assert.match(deepDive, /<Modal open returnFocus=\{returnFocus\}/);
 assert.match(
   dashboardBuilderDrilldown,
   /<WorkspaceModalShell[\s\S]*?contentClassName="dashboard-builder-drilldown-shell scd-workspace-modal-content[^\"]*"/,

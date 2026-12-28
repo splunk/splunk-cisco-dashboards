@@ -231,7 +231,7 @@ test('non-additive bars omit the summed headline while existing count bars retai
     const { BarBreakdownTile } = load('src/main/webapp/common/components/workspace/BarBreakdownTile.tsx', {
         './ChartFocusDialog': { ChartFocusDialog: () => null },
         './InfoTooltip': { InfoTooltip: () => null },
-        './TileActionMenu': { TileActionMenu: () => null, TileDrilldownButton: () => null },
+        './TileActionMenu': { TileActionMenu: () => null, TilePlot: ({ children }) => children, TileDrilldownButton: () => null },
         '@/common/lib/metricValueFormat': { formatCompactMetricNumber: String },
         '@/common/lib/utils': { cn: (...values) => values.filter(Boolean).join(' ') },
     });
@@ -255,7 +255,7 @@ test('table results show Splunk sparkline arrays and JSON with readable trends',
         './TableSparkline': sparkline,
         './tableSort': load('src/main/webapp/common/components/workspace/tableSort.ts'),
         './InfoTooltip': { InfoTooltip: () => null },
-        './TileActionMenu': { TileActionMenu: () => null, TileDrilldownButton: () => null },
+        './TileActionMenu': { TileActionMenu: () => null, TilePlot: ({ children }) => children, TileDrilldownButton: () => null },
         '@/common/icons/SuiIcon': { ArrowDown: () => null, ArrowUp: () => null, ArrowUpDown: () => null },
         '@/common/lib/utils': { cn: (...values) => values.filter(Boolean).join(' ') },
     });
@@ -332,7 +332,7 @@ function loadChart(file, extras = {}) {
         './CanvasScalarTileChrome': { CanvasScalarTileChrome: ({ children }) => React.createElement('div', null, children) },
         './ChartFocusDialog': { ChartFocusDialog: () => null },
         './InfoTooltip': { InfoTooltip: () => null },
-        './TileActionMenu': { TileActionMenu: () => null, TileDrilldownButton: () => null },
+        './TileActionMenu': { TileActionMenu: () => null, TilePlot: ({ children }) => children, TileDrilldownButton: () => null },
         '@/common/lib/utils': { cn: (...values) => values.filter(Boolean).join(' ') },
         react: { ...React, lazy: () => props => React.createElement('div', { 'data-native-theme': require('@splunk/visualizations-shared/themeUtils').getChartingThemeKey(React.useContext(require('styled-components').ThemeContext), props.appearance), 'data-native-background': props.options.backgroundColor }) },
         ...extras,
@@ -612,7 +612,7 @@ test('percentage bars show reported units and fixed scale in normal and expanded
     const {BarBreakdownTile}=load('src/main/webapp/common/components/workspace/BarBreakdownTile.tsx',{
         './ChartFocusDialog':{ChartFocusDialog:({children})=>React.createElement('section',null,children)},
         './InfoTooltip':{InfoTooltip:()=>null},
-        './TileActionMenu':{TileActionMenu:()=>null,TileDrilldownButton:()=>null},
+        './TileActionMenu':{TileActionMenu:()=>null,TilePlot:({children})=>children,TileDrilldownButton:()=>null},
         '@/common/lib/metricValueFormat':{formatCompactMetricNumber:String},
         '@/common/lib/utils':{cn:(...values)=>values.filter(Boolean).join(' ')},
     });

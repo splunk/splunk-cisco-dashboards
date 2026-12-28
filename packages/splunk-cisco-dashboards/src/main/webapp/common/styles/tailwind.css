@@ -168,16 +168,10 @@ body.scd-overview-active .panel-body,
   grid-template-rows: minmax(0, 1fr);
 }
 
-.scd-overview-drilldown-stage[data-workspace-drilldown-open="true"] {
-  min-height: 0;
-}
-
-.scd-overview-drilldown-stage[data-workspace-drilldown-open="true"]
-  > .scd-overview-drilldown-workspace {
-  /* Keep mounted charts measurable while the detail view owns the grid. */
-  position: absolute;
-  inset: 0;
-  visibility: hidden;
+.scd-tile-plot { cursor: pointer; }
+.scd-tile-plot:focus-within { outline: 2px solid var(--sui-focus-color); outline-offset: 2px; }
+.scd-tile-plot:hover, .cc-plot[role="button"]:hover {
+  background-color: color-mix(in srgb, var(--sui-content-default) 4%, transparent);
 }
 
 #scan-root[data-app-color-scheme="light"] .scd-c3-atmosphere {

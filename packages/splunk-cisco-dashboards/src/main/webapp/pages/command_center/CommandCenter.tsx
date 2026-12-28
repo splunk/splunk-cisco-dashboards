@@ -139,7 +139,7 @@ export default function CommandCenter({ center }: { center: Center }) {
         if (opener.current) {
             const origin = document.getElementById(opener.current);
             const control = opener.current === 'cc-related' ? origin?.querySelector<HTMLElement>('button') : origin;
-            (control ?? scroller.current)?.focus();
+            (control?.querySelector<HTMLElement>('.cc-plot[role="button"]') ?? control ?? scroller.current)?.focus();
         }
     };
     const inDetail = Boolean(inspecting);

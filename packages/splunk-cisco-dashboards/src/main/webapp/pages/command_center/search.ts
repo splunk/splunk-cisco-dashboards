@@ -17,7 +17,7 @@ import trafficPlan from './trafficPlan.json';
 import type { CenterPanel } from './catalog';
 import type { PrepareSearch } from './scope';
 
-type Source = Pick<CenterPanel, 'id' | 'searchId' | 'spl' | 'summaryOnly' | 'metric'>;
+type Source = Pick<CenterPanel, 'id' | 'searchId' | 'spl' | 'summaryOnly' | 'metric'> & { resolved?: SearchbaseRecord; app?: string };
 type Range = { earliest: string; latest: string };
 export type CenterRow = Record<string, unknown>;
 
@@ -129,12 +129,12 @@ const useSearches = (
             ? getSearchbaseCatalogue({ includeHidden: true }).catch(() => null)
             : null;
 
-        const load = async ({ id, searchId, spl: pipeline, summaryOnly, metric }: Source) => {
+        const load = async ({ id, searchId, spl: pipeline, summaryOnly, metric, resolved, app: context }: Source) => {
             const entries = searchId ? await catalogue : null;
             if (signal.aborted) { return; }
             // Studio references are stanza IDs. Only configured drilldowns may
             // carry a legacy search name, and an exact ID always takes priority.
-            const record = entries?.find((item) => item.id === searchId)
+            const record = resolved ?? entries?.find((item) => item.id === searchId)
                 ?? (request.drilldown ? entries?.find((item) => item.searchName === searchId) : null)
                 ?? null;
             let spl = (searchId ? record?.search : pipeline)?.trim() || '';
@@ -150,7 +150,7 @@ const useSearches = (
                     return;
                 }
             }
-            const app = record?.dispatchContext || getSearchAppContext();
+            const app = context || record?.dispatchContext || getSearchAppContext();
             const panel = { ...pending(), record, spl, app };
             if (!spl) {
                 const error = searchId && !entries
@@ -254,3 +254,12 @@ export const useCenterDrilldown = (
     const detail = useMemo(() => searchId ? [{ id: 'detail', searchId }] : [], [searchId]);
     return useSearches(detail, range, refreshToken, true, prepare).detail ?? null;
 };
+
+// Workspace tiles can belong to another provider or use an inline SPL override.
+// Use the exact resolved pipeline and context, without another catalogue lookup.
+export function useWorkspacePanel(record: SearchbaseRecord | null, spl: string, app: string | undefined,
+    range: Range, refreshToken: number, enabled: boolean) {
+    const sources = useMemo(() => enabled ? [{ id: 'workspace', resolved: record ?? undefined, spl, app }] : [],
+        [enabled, record, spl, app]);
+    return useSearches(sources, range, refreshToken, true).workspace;
+}

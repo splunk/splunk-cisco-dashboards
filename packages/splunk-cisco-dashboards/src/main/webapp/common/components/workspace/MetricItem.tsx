@@ -19,7 +19,7 @@ import {
     type InfoTooltipDetailSection,
 } from './InfoTooltip';
 import { WorkspaceModalShell } from './WorkspaceModalShell';
-import { TileActionMenu, TileDrilldownButton } from './TileActionMenu';
+import { TileActionMenu, TileDrilldownButton, TilePlot } from './TileActionMenu';
 import { cn } from '@/common/lib/utils';
 import {
     formatCompactMetricNumber,
@@ -415,6 +415,7 @@ export const MetricItem: React.FC<MetricItemProps> = ({
                 )}
             </div>
 
+            <TilePlot label={label}>
             {(() => {
                 // NaN is the sentinel `useMetric` emits when an
                 // override-bound tile's search ran successfully but
@@ -607,6 +608,7 @@ export const MetricItem: React.FC<MetricItemProps> = ({
                 <div className="flex-1 min-h-0" aria-hidden="true" />
             )}
 
+            </TilePlot>
             <WorkspaceModalShell
                 isOpen={isFocusOpen && hasExpandableChart}
                 variant="metric"

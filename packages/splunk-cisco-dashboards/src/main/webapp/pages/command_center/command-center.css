@@ -192,6 +192,8 @@
     overflow-wrap: anywhere;
 }
 .cc-tools { gap: 2px; flex-shrink: 0; }
+/* Preserve a keyboard entry point when a plot falls back to a table or empty state. */
+.cc-panel:has(.cc-plot[role="button"]) .cc-tools [id^="cc-link-"] { display: none; }
 .cc-plot[role="button"] { cursor: pointer; }
 .cc-plot[role="button"]:focus-visible { outline: 2px solid var(--sui-focus-color); outline-offset: 2px; }
 .cc-panel .cc-plot-area { flex-basis: 208px; }

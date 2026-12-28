@@ -36,7 +36,7 @@ import {
   type InfoTooltipAnchor,
   type InfoTooltipDetailSection,
 } from "./InfoTooltip";
-import { TileActionMenu, TileDrilldownButton } from "./TileActionMenu";
+import { TileActionMenu, TileDrilldownButton, TilePlot } from "./TileActionMenu";
 import { cn } from "@/common/lib/utils";
 import { formatCompactMetricNumber } from "@/common/lib/metricValueFormat";
 import type { DataSource, NoDataReason } from "@/common/hooks/useMetric";
@@ -364,7 +364,8 @@ export const BarBreakdownTile: React.FC<BarBreakdownTileProps> = ({
         )}
       </div>
 
-      {hasData ? (
+      <TilePlot label={label}>
+        {hasData ? (
         <div
           role="img"
           aria-label={showTotal ? `${label} bar chart. Total ${formatCount(aggregated.total)}.` : `${label} bar chart. Individual category measurements. ${visibleEntries.map(entry => `${entry.key}: ${formatMeasurement(entry.value)}`).join(", ")}`}
@@ -439,6 +440,7 @@ export const BarBreakdownTile: React.FC<BarBreakdownTileProps> = ({
         />
       )}
 
+      </TilePlot>
       <ChartFocusDialog
         isOpen={isFocusOpen && hasData}
         label={label}

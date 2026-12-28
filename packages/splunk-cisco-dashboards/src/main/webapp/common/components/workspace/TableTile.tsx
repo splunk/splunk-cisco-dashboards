@@ -320,7 +320,7 @@ export const TableTile: React.FC<TableTileProps> = ({
                                 iconAriaLabel={`What does ${label} measure?`}
                             />
                         )}
-                        <TileDrilldownButton
+                        <TileDrilldownButton table
                             label={label}
                             onOpenDetailTable={onOpenDetailTable}
                             detailTableTitle={detailTableTitle}

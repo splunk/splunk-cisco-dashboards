@@ -2,12 +2,13 @@ import React, { createContext, useContext } from "react";
 import Button from "@splunk/react-ui/Button";
 import Dropdown from "@splunk/react-ui/Dropdown";
 import Menu from "@splunk/react-ui/Menu";
+import { DiagnoseIcon } from './DiagnosticInfo';
 import {
   Database,
   ExternalLink,
   Maximize2,
   MoreVertical,
-  PanelRightOpen,
+
   Settings2,
   EyeOff,
   Trash2,
@@ -60,25 +61,38 @@ const ActionIcon: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </span>
 );
 
-export const TileDrilldownButton: React.FC<TileDrilldownButtonProps> = ({
-  label,
-  onOpenDetailTable,
-  detailTableTitle,
-}) => {
-  if (!onOpenDetailTable) {
-    return null;
-  }
+export const PanelResultsContext = createContext<(() => void) | undefined>(undefined);
 
+export function TilePlot({ label, children }: { label: string; children: React.ReactNode }) {
+  const open = useContext(PanelResultsContext);
+  const trigger = React.useRef<HTMLButtonElement>(null);
+  if (!open) {return children;}
+  // The keyboard control is a sibling so the chart keeps its accessible summary
+  // and pointer events (including data-point tooltips) reach the visualization.
   return (
-    <Button
-      appearance="subtle"
-      data-tile-control="true"
-      hideLabel
-      icon={<PanelRightOpen aria-hidden="true" />}
-      label={detailTableTitle?.trim() || `View ${label} details`}
-      onClick={onOpenDetailTable}
-    />
+    <div role="presentation" className="scd-tile-plot relative flex flex-1 flex-col min-w-0 min-h-0"
+      onClick={() => {
+        trigger.current?.focus({ preventScroll: true });
+        open();
+      }}>
+      <button type="button" ref={trigger} className="sr-only" data-tile-control="true"
+        aria-haspopup="dialog" aria-label={`View results for ${label}`} />
+      {children}
+    </div>
   );
+}
+
+export const TileDrilldownButton: React.FC<TileDrilldownButtonProps & { table?: boolean }> = ({
+  label, onOpenDetailTable, detailTableTitle, table,
+}) => {
+  const open = useContext(PanelResultsContext);
+  return <>
+    {onOpenDetailTable && <Button appearance="subtle" data-tile-control="true" hideLabel aria-haspopup="dialog"
+      icon={<DiagnoseIcon />} label={`Diagnose ${label} · ${detailTableTitle || 'Open linked searches'}`}
+      onClick={onOpenDetailTable} />}
+    {table && open && <Button appearance="subtle" data-tile-control="true" hideLabel aria-haspopup="dialog"
+      icon={<Maximize2 aria-hidden="true" />} label={`View results for ${label}`} onClick={open} />}
+  </>;
 };
 
 export const TileActionMenu: React.FC<TileActionMenuProps> = ({

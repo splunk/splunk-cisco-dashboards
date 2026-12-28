@@ -13,6 +13,9 @@ export const displayCell = (raw: unknown): string => {
 
 const pillarSignals = Object.values(PILLAR_CARDS).flat();
 
+export const panelThresholds = (panel: CenterPanel) => pillarSignals.find(card =>
+    card.searchId === panel.searchId && card.headlineField === panel.metric)?.thresholds;
+
 // Reuse the reviewed thresholds only for the exact search and rollup field.
 // A search without a threshold is informational, including when it returns zero.
 export function headline(panel: CenterPanel, rows: CenterRow[]) {
@@ -23,8 +26,7 @@ export function headline(panel: CenterPanel, rows: CenterRow[]) {
         const stamp = timeLabel(raw);
         return { target: null, label: stamp, unit: '', status: undefined, exact: stamp };
     }
-    const rule = pillarSignals.find(card =>
-        card.searchId === panel.searchId && card.headlineField === metric)?.thresholds;
+    const rule = panelThresholds(panel);
     let status: 'Healthy' | 'Warning' | 'Critical' | undefined;
     if (rule && value !== null) {
         const higher = rule.direction === 'higher-is-better';
