@@ -20,7 +20,6 @@ import Modal from '@splunk/react-ui/Modal';
 import Multiselect from '@splunk/react-ui/Multiselect';
 import Paragraph from '@splunk/react-ui/Paragraph';
 import Progress from '@splunk/react-ui/Progress';
-import RadioList from '@splunk/react-ui/RadioList';
 import ScreenReaderContent from '@splunk/react-ui/ScreenReaderContent';
 import Select from '@splunk/react-ui/Select';
 import StepBar from '@splunk/react-ui/StepBar';
@@ -29,6 +28,7 @@ import Text from '@splunk/react-ui/Text';
 import Typography from '@splunk/react-ui/Typography';
 import { variables } from '@splunk/themes';
 import styled from 'styled-components';
+import RadioList from '../../common/components/RadioList';
 import { SplSyntax } from '@/common/components/SplSyntax';
 
 import { useAppThemeControls } from '@/common/theme/AppThemeProvider';
@@ -7098,7 +7098,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
                       name="setup-search-performance"
                       checked={!summariesOnlyEnabled}
                       onChange={() => selectSetupPerformanceMode(false)}
-                      className="mt-0.5 h-4 w-4 accent-sky-700"
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-sky-700"
                     />
                     <span>
                       <span className="block text-sm font-bold sui-color-active">
@@ -7120,7 +7120,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
                       name="setup-search-performance"
                       checked={summariesOnlyEnabled}
                       onChange={() => selectSetupPerformanceMode(true)}
-                      className="mt-0.5 h-4 w-4 accent-sky-700"
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-sky-700"
                     />
                     <span>
                       <span className="block text-sm font-bold sui-color-active">

@@ -4,7 +4,7 @@ import Button from '@splunk/react-ui/Button';
 import ControlGroup from '@splunk/react-ui/ControlGroup';
 import Message from '@splunk/react-ui/Message';
 import Modal from '@splunk/react-ui/Modal';
-import RadioList from '@splunk/react-ui/RadioList';
+import RadioList from '../../common/components/RadioList';
 import {
     canSetDashboardSharing,
     getDashboardPermissions,

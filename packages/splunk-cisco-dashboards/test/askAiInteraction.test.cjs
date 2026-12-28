@@ -99,6 +99,7 @@ async function render(t, file, overrides, props = {}, dependenciesForTest = {}) 
     return exports;
   }
   dependencies["@/common/components/SplSyntax"] = component("SplSyntax");
+  dependencies["@/common/components/RadioList"] = component("RadioList");
   dependencies["@/common/components/SplViewer"] = component("SplViewer");
   dependencies["@/common/components/AskAiIcon"] = component("AskAiIcon");
   dependencies["@/common/components/AskAiExplanation"] = component("AskAiExplanation");

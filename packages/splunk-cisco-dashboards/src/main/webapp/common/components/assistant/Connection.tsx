@@ -4,11 +4,13 @@ import RadioList from '@splunk/react-ui/RadioList';
 import Select from '@splunk/react-ui/Select';
 import Cog from '@splunk/react-icons/Cog';
 import styled from 'styled-components';
+import { radioSizing } from '@/common/components/RadioList';
 import type { AskAiSettings, ToolkitConnection } from '@/common/services/askAiToolkit';
 import { Action, Dialog, Row, TextAction } from './surfaces';
 import type { ChatTurn } from './conversation';
 
 export const ChoiceCards = styled(RadioList)`
+    ${radioSizing}
     && {
         gap: 16px;
         min-width: 0;
