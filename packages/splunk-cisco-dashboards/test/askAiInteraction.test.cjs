@@ -99,6 +99,7 @@ async function render(t, file, overrides, props = {}, dependenciesForTest = {}) 
     return exports;
   }
   dependencies["@/common/components/SplSyntax"] = component("SplSyntax");
+  dependencies["@/common/components/SplViewer"] = component("SplViewer");
   dependencies["@/common/components/AskAiIcon"] = component("AskAiIcon");
   dependencies["@/common/components/AskAiExplanation"] = component("AskAiExplanation");
   dependencies["@/common/components/workspace/SearchbaseDrilldownGuidance"] = component("workspace/SearchbaseDrilldownGuidance");
@@ -352,7 +353,7 @@ for (const cited of [false, true]) {
     const [category, subcategory] = panel.querySelectorAll("select");
     assert.equal(category.value, cited ? "Data Center" : "Custom");
     assert.equal(subcategory.value, cited ? "Events" : "Search");
-    assert.equal(Array.from(panel.querySelectorAll("input")).at(-1).value, cited ? "Ask AI, ACI" : "Ask AI");
+    assert.equal(Array.from(panel.querySelectorAll("input")).filter(input => input.type === "text").at(-1).value, cited ? "Ask AI, ACI" : "Ask AI");
     assert.ok(Array.from(category.options).some(option => option.value === "Wireless"));
     await ui.click("Cancel");
     assert.ok(ui.button("Add to Searchbase"));

@@ -25,7 +25,7 @@ import AskAiSetup from './AskAiSetup';
 import { SendButton, type PanelLayout } from './assistant/Chrome';
 import { activeDraft, conversationTurn, currentDraftSpl, draftMetadata, finishTurn, type DraftReview, type ChatTurn } from './assistant/conversation';
 import SearchbaseDrilldownGuidance from '@/common/components/workspace/SearchbaseDrilldownGuidance';
-import { SplSyntax } from '@/common/components/SplSyntax';
+import { copySpl, SplViewer } from '@/common/components/SplViewer';
 import { WORKSPACE_ADD_HELP, type WorkspaceAddScope } from '@/common/components/workspace/workspaceAddHelp';
 import { getCurrentSplunkUsername, userScopedStorageKey } from '@/common/config/insightsWorkspaces';
 import { ArrowUp, Maximize2, Minimize2 } from '@/common/icons/SuiIcon';
@@ -835,26 +835,7 @@ export default function AskAi({
 
     async function copyDraft(turnId: number, spl: string, button: HTMLElement) {
         try {
-            const copied = await navigator.clipboard?.writeText(spl).then(() => true, () => false);
-            if (!copied) {
-                const previousFocus = document.activeElement;
-                const field = document.createElement('textarea');
-                field.value = spl;
-                field.style.position = 'fixed';
-                field.style.opacity = '0';
-                button.parentElement?.appendChild(field);
-                try {
-                    field.select();
-                    if (!document.execCommand('copy')) {
-                        throw new Error('Copy failed');
-                    }
-                } finally {
-                    field.remove();
-                    if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
-                        previousFocus.focus({ preventScroll: true });
-                    }
-                }
-            }
+            await copySpl(spl, button);
             updateDraftReview(turnId, { copyStatus: 'SPL copied.' });
         } catch {
             updateDraftReview(turnId, { copyStatus: 'Select the SPL in the draft and copy it manually.' });
@@ -1246,7 +1227,8 @@ export default function AskAi({
                     </SearchDetailsBody>
                 </CollapsiblePanel>
                 <CollapsiblePanel appearance="subtle" title="View SPL" inset={false}>
-                    <pre tabIndex={0}><code><SplSyntax spl={record.search} /></code></pre>
+                    <SplViewer spl={record.search} label={`SPL for ${record.searchName}`} externalActions
+                        searchUrl={needsInputs ? undefined : splunkSearchAppUrl(addLeadingSearchCommand(record.search), range, record.dispatchContext)} />
                 </CollapsiblePanel>
             </SearchCard>;
         })}

@@ -16,7 +16,7 @@ import { addLeadingSearchCommand } from '@splunk/splunk-utils/search';
 import { splunkSearchAppUrl, splunkSearchbaseUrl } from '@/common/lib/splunkSearchUrl';
 import type { SearchbaseRecord } from '@/common/services/searchbaseCatalogue';
 import AskAiIcon from '@/common/components/AskAiIcon';
-import { SplSyntax } from '@/common/components/SplSyntax';
+import { SplViewer } from '@/common/components/SplViewer';
 import { CardAction, IconAction, Row, Stack, TextAction } from './surfaces';
 import { stages } from './pipeline';
 import { currentDraftSpl, describeTurn, shortTitle, type ChatTurn } from './conversation';
@@ -263,24 +263,25 @@ export function Sources({ turn, tiles, reveal, searchbase, detailed }: SourcesPr
 export function RelatedSearch({ turn, ask, actions }: { turn: ChatTurn; ask: Ask; actions: DraftActions }) {
     const record = turn.recommendation;
     if (record) {
+        const searchUrl = /\$[\w.]+\$/.test(record.search) ? undefined
+            : splunkSearchAppUrl(addLeadingSearchCommand(record.search), actions.range, record.dispatchContext);
         return <>
             <strong>{record.searchName}</strong>
             <Row>
-                {!/\$[\w.]+\$/.test(record.search) && <Link appearance="standalone" openInNewContext
-                    to={splunkSearchAppUrl(addLeadingSearchCommand(record.search), actions.range, record.dispatchContext)}>
+                {searchUrl && <Link appearance="standalone" openInNewContext to={searchUrl}>
                     Open in Search
                 </Link>}
                 <Button appearance="secondary" label="Explain this search" disabled={actions.busy}
                     onClick={() => ask(`Explain the SPL for “${record.searchName}” and list its output fields.`, record.search)} />
             </Row>
             <CollapsiblePanel appearance="subtle" inset={false} title="View SPL">
-                <pre tabIndex={0} aria-label={`SPL for ${record.searchName}`}><code><SplSyntax spl={record.search} /></code></pre>
+                <SplViewer spl={record.search} label={`SPL for ${record.searchName}`} externalActions searchUrl={searchUrl} />
             </CollapsiblePanel>
         </>;
     }
     return turn.panel && !turn.draftNumber && !turn.relatedDraftId ? (
         <CollapsiblePanel appearance="subtle" inset={false} title={`Tile SPL · ${turn.panel.title}`}>
-            <pre tabIndex={0}><code><SplSyntax spl={turn.panel.spl} /></code></pre>
+            <SplViewer spl={turn.panel.spl} label={`SPL for ${turn.panel.title}`} />
         </CollapsiblePanel>
     ) : null;
 }

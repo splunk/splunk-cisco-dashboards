@@ -32,7 +32,7 @@ import { Circle, MapContainer, Marker, Polyline, TileLayer, ZoomControl, useMap,
 import L from "leaflet";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { isolatedFabricLayout } from "@/common/lib/topologyCommandLayout";
-import { SplSyntax } from '@/common/components/SplSyntax';
+import { SplViewer } from '@/common/components/SplViewer';
 import {
   Activity,
   Check,
@@ -8100,6 +8100,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
   onOpenInSearch,
 }) => {
   const dragControls = useDragControls();
+  const [splExpanded, setSplExpanded] = useState(false);
   const [showSpl, setShowSpl] = useState(false);
   // Ref on the popup container so we can register a *document-level*
   // mousedown listener that dismisses when the user clicks outside
@@ -8131,6 +8132,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
 
   useEffect(() => {
     setShowSpl(false);
+    setSplExpanded(false);
   }, [selectedKey, selectedSearchName]);
 
   // Document-level click-outside dismiss. We deliberately skip the
@@ -8140,7 +8142,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
   // inside leaflet popups / tooltips (used by the editor pick
   // mode).
   useEffect(() => {
-    if (!selected) {
+    if (!selected || splExpanded) {
         return undefined;
     }
     const onMouseDown = (event: MouseEvent) => {
@@ -8167,7 +8169,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
     // swallow the dismissal.
     document.addEventListener("mousedown", onMouseDown, true);
     return () => document.removeEventListener("mousedown", onMouseDown, true);
-  }, [selected, onClose]);
+  }, [selected, onClose, splExpanded]);
 
   // Document-level Escape dismiss. Owned by SelectionCard rather
   // than the parent so the dismissal contract sits next to the
@@ -8176,7 +8178,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
   // handler above — we never want a focused editor input or a
   // Leaflet keyboard handler to eat the Escape.
   useEffect(() => {
-    if (!selected) {
+    if (!selected || splExpanded) {
         return undefined;
     }
     const onKey = (event: KeyboardEvent) => {
@@ -8187,7 +8189,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [selected, onClose]);
+  }, [selected, onClose, splExpanded]);
 
   let title;
   if (selected?.kind === "site") {
@@ -8232,43 +8234,8 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
                     </p>
                   );
     }
-    if (selectedSpl && onOpenInSearch) {
-      return (
-                    <button
-                      type="button"
-                      onClick={onOpenInSearch}
-                      title="Click to run this SPL in Search"
-                      className={cn(
-                        "block w-full text-left rounded-md transition-colors focus:outline-none focus:ring-2 sui-focus-ring",
-                        "sui-hover-bg-section",
-                      )}
-                    >
-                      <pre
-                        className={cn(
-                          "m-0 max-h-[28rem] overflow-auto rounded-md px-3 py-3 sui-color-default leading-6 whitespace-pre-wrap break-words select-text ring-1",
-                          isDark
-                            ? "sui-bg-page sui-focus-ring"
-                            : "sui-bg-section sui-focus-ring",
-                        )}
-                      >
-                        <SplSyntax spl={selectedSpl} />
-                      </pre>
-                    </button>
-                  );
-    }
     if (selectedSpl) {
-      return (
-                    <pre
-                      className={cn(
-                        "m-0 max-h-[28rem] overflow-auto rounded-md px-3 py-3 sui-color-default leading-6 whitespace-pre-wrap break-words select-text ring-1",
-                        isDark
-                          ? "sui-bg-page sui-focus-ring"
-                          : "sui-bg-section sui-focus-ring",
-                      )}
-                    >
-                      <SplSyntax spl={selectedSpl} />
-                    </pre>
-                  );
+      return <SplViewer spl={selectedSpl} label="Topology search SPL" onExpandChange={setSplExpanded} onOpen={onOpenInSearch} externalActions />;
     }
     return (
                     <p className="text-xs sui-color-default leading-relaxed">

@@ -4,7 +4,6 @@ import { variables } from '@splunk/themes';
 import BookOpen from '@splunk/react-icons/BookOpen';
 import ChevronsOut from '@splunk/react-icons/ChevronsOut';
 import ChevronRight from '@splunk/react-icons/ChevronRight';
-import Clipboard from '@splunk/react-icons/Clipboard';
 import DotsThreeHorizontal from '@splunk/react-icons/DotsThreeHorizontal';
 import LayersTriple from '@splunk/react-icons/LayersTriple';
 import Pencil from '@splunk/react-icons/Pencil';
@@ -19,6 +18,7 @@ import TabLayout from '@splunk/react-ui/TabLayout';
 import TextArea from '@splunk/react-ui/TextArea';
 import { addLeadingSearchCommand } from '@splunk/splunk-utils/search';
 import { SplSyntax } from '@/common/components/SplSyntax';
+import { SplViewer } from '@/common/components/SplViewer';
 import { canValidateDraft } from '@/common/services/askAiToolkit';
 import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import { currentDraftSpl, draftTitle, type ChatTurn, type DraftReview } from './conversation';
@@ -77,24 +77,12 @@ const CodeBox = styled.div`
         font-size: inherit;
         line-height: inherit;
     }
-    & [data-spl-token="command"] { color: var(--ai-link); }
-    & [data-spl-token="number"], & [data-spl-token="macro"] { color: var(--ai-number); }
-    & [data-spl-token="keyword"], & [data-spl-token="function"] { color: var(--ai-fn); }
-    & [data-spl-token="string"] { color: var(--ai-ok); }
-    & [data-spl-token="operator"] { color: var(--ai-text); }
-    & [data-spl-token="comment"] { color: var(--ai-muted); }
-    & code[data-numbered] {
-        padding-inline-start: 1.8em;
-        position: relative;
-    }
-    & code[data-numbered]::before {
-        position: absolute;
-        left: 0;
-        content: attr(data-numbered);
-        color: var(--ai-subtle);
-        font-size: 12px;
-        user-select: none;
-    }
+    & pre[data-compact] [data-spl-token="command"] { color: var(--ai-link); }
+    & pre[data-compact] [data-spl-token="number"], & pre[data-compact] [data-spl-token="macro"] { color: var(--ai-number); }
+    & pre[data-compact] [data-spl-token="keyword"], & pre[data-compact] [data-spl-token="function"] { color: var(--ai-fn); }
+    & pre[data-compact] [data-spl-token="string"] { color: var(--ai-ok); }
+    & pre[data-compact] [data-spl-token="operator"] { color: var(--ai-text); }
+    & pre[data-compact] [data-spl-token="comment"] { color: var(--ai-muted); }
 `;
 
 const Tag = styled.span`
@@ -238,31 +226,26 @@ export function DraftCode({ turn, actions, expand, edit, editing, onEdit, readOn
     const spl = currentDraftSpl(turn) ?? '';
     const saved = turn.draftReview?.saved;
     const title = draftTitle(turn);
-    const lines = spl.split('\n');
-    let position = 0;
+    const searchUrl = spl.trim() ? splunkSearchAppUrl(addLeadingSearchCommand(spl.trim()),
+        turn.investigation?.range ?? actions.range, saved?.dispatchContext ?? (!canValidateDraft(spl.trim()) ? 'search' : undefined)) : undefined;
+    const preview = expand ? <pre data-compact="" tabIndex={0} aria-label={`Draft SPL for ${title}`}>
+                <code><SplSyntax spl={spl} /></code>
+            </pre> : <SplViewer spl={spl} label={`${saved ? 'Saved search' : 'Draft'} SPL for ${title}`}
+                searchUrl={searchUrl} externalActions />;
     return <CodeBox>
         <Row>
             <TerminalConsole width={15} height={15} />
             <strong>Draft {turn.draftNumber}</strong>
             <Tag>{saved ? 'Saved' : 'Not run'}</Tag>
             <span style={{ flexGrow: 1 }} />
-            {expand ? <IconAction appearance="subtle" label="View SPL" hideLabel icon={<ChevronsOut />} onClick={expand} /> : <>
-                {!readOnly && !saved && !turn.draftReview?.id && edit && <IconAction appearance="subtle" label={editing ? 'Preview SPL' : 'Edit draft'}
+            {expand ? <IconAction appearance="subtle" label="View SPL" hideLabel icon={<ChevronsOut />} onClick={expand} /> :
+                !readOnly && !saved && !turn.draftReview?.id && edit && <IconAction appearance="subtle" label={editing ? 'Preview SPL' : 'Edit draft'}
                     hideLabel icon={editing ? <TerminalConsole /> : <Pencil />} disabled={actions.busy} onClick={edit} />}
-                <IconAction appearance="subtle" label="Copy SPL" hideLabel icon={<Clipboard />}
-                    disabled={!spl.trim()} onClick={event => actions.copy(turn.id, spl, event.currentTarget)} />
-            </>}
         </Row>
         {editing && onEdit ? <TextArea aria-label="Search SPL" value={spl} autoFocus rowsMin={5} rowsMax={14}
             style={{ marginTop: 10 }} spellCheck={false} autoCorrect="off" autoCapitalize="off"
             onChange={(_, { value }) => onEdit(value)} disabled={actions.busy} /> :
-            <pre data-compact={expand ? '' : undefined} tabIndex={0} aria-label={`${saved ? 'Saved search' : 'Draft'} SPL for ${title}`}>
-                {expand ? <code><SplSyntax spl={spl} /></code> : lines.map((line, index) => {
-                    const offset = position;
-                    position += line.length + 1;
-                    return <code key={offset} data-numbered={index + 1}><SplSyntax spl={line} />{index < lines.length - 1 && '\n'}</code>;
-                })}
-            </pre>}
+            preview}
     </CodeBox>;
 }
 

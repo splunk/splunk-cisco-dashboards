@@ -3,7 +3,7 @@ import Button from '@splunk/react-ui/Button';
 import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
 import Link from '@splunk/react-ui/Link';
 import { addLeadingSearchCommand } from '@splunk/splunk-utils/search';
-import { SplSyntax } from '@/common/components/SplSyntax';
+import { SplViewer } from '@/common/components/SplViewer';
 import { splunkSearchAppUrl } from '@/common/lib/splunkSearchUrl';
 import { runSearch } from '@/common/services/splunkSearchService';
 import { Row, Stack } from './surfaces';
@@ -71,8 +71,10 @@ export default function AnalysisCard({ choice }: { choice: Analysis }) {
         {choice.mode === 'anomaly' && <small>Fits a normal distribution without saving a model.</small>}
         {canCompare && <small>Checks coverage first. If unavailable, shows a percentile comparison.</small>}
         <CollapsiblePanel title="Review analysis SPL" appearance="subtle" inset={false}>
-            <pre tabIndex={0}><code><SplSyntax spl={spl} /></code></pre>
-            {fallback && <><strong>Coverage check and fallback</strong><pre tabIndex={0}><code><SplSyntax spl={fallback} /></code></pre></>}
+            <SplViewer label="Analysis SPL" spl={spl} externalActions
+                searchUrl={splunkSearchAppUrl(addLeadingSearchCommand(spl), range, 'splunk-cisco-dashboards')} />
+            {fallback && <><strong>Coverage check and fallback</strong><SplViewer label="Fallback SPL" spl={fallback} externalActions
+                searchUrl={splunkSearchAppUrl(addLeadingSearchCommand(fallback), range, 'splunk-cisco-dashboards')} /></>}
         </CollapsiblePanel>
         <Row>
             <Button appearance="primary" disabled={running} label={result ? 'Run again' : 'Run analysis'} onClick={() => {void run();}} />

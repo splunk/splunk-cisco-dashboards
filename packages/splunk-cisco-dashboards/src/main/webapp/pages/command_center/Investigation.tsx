@@ -8,7 +8,7 @@ import Clickable from '@splunk/react-ui/Clickable';
 import Select from '@splunk/react-ui/Select';
 import { addLeadingSearchCommand } from '@splunk/splunk-utils/search';
 import { AiCanvasDialog, useAiCanvasEligibility } from '@/common/components/AiCanvasDialog';
-import { SplSyntax } from '@/common/components/SplSyntax';
+import { SplViewer } from '@/common/components/SplViewer';
 import { SearchbaseDrilldownGuidance } from '@/common/components/workspace/SearchbaseDrilldownGuidance';
 import { ArrowDown, ArrowUp, Calendar, ChevronRight, ExternalLink, Layers, Search } from '@/common/icons/SuiIcon';
 import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
@@ -211,7 +211,6 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                                 {!record?.description && !record?.explanation && (
                                     <p>{(!detail && panel?.description) || 'No description available.'}</p>
                                 )}
-                                {spl && <CollapsiblePanel appearance="subtle" inset={false} title="View SPL"><SplSyntax spl={spl} /></CollapsiblePanel>}
                             </section>
                             <section className="cc-diagnostic-card">
                                 <div className="cc-row"><h3>Diagnosis by Severity</h3><small>Selected time range</small></div>
@@ -225,6 +224,12 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                                     metadata={{ ...record, title, description: '', explanation: '', relatedInfo: '' }} />}
                             </section>
                         </div>
+                        {spl && (
+                            <CollapsiblePanel appearance="subtle" inset={false} title="View SPL">
+                                <SplViewer key={chartId} spl={spl} label={`SPL for ${title}`}
+                                    searchUrl={splunkSearchAppUrl(spl, range, app)} />
+                            </CollapsiblePanel>
+                        )}
                     </section>
                 </div>
             </Modal.Body>

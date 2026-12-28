@@ -152,3 +152,22 @@ test('animated frames respect metric precision, units and nonnumeric readings', 
     assert.equal(headline({ ...panel, id: 'last_refresh' }, [{ reading: 1700000000 }]).target, null);
     assert.equal(headline(panel, [{ reading: '0' }]).target, 0);
 });
+
+const { formatSpl } = load('common/components/formatSpl.ts');
+
+test('SPL display preserves literals, macros, comments and escaped pipes', () => {
+    const base = '`scope("a|b")` "a\\"|b" field=foo\\|bar ``` note | [ ```';
+    const last = '| where match(\'a|b\', "one|two")';
+    assert.equal(formatSpl(base + ' ' + last), base + '\n' + last);
+    for (const partial of ['index=a | eval x="oops', 'index=a | append [ stats count', 'x | eval a=if(']) {
+        assert.equal(formatSpl(partial), partial);
+    }
+});
+
+test('SPL display indents case pairs, aggregates and nested pipelines', () => {
+    const lines = ['index=a', '| eval x=case(', '    a=1,"yes",', '    true(),"no"', ')',
+        '| timechart bins=60', '    count(eval(x="yes")) as Success', '    count(eval(x="no")) as Failure',
+        '| appendpipe [', '    stats count', '    | where count=0', ']'];
+    assert.equal(formatSpl(lines.join(' ')), lines.join('\n'));
+    assert.equal(formatSpl(lines.join('\n')), lines.join('\n'));
+});
