@@ -1,12 +1,13 @@
 import React, { useMemo } from 'react';
-import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts';
-import { formatCompactMetricNumber, formatByteMetricNumber } from '@/common/lib/metricValueFormat';
+import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { formatCompactMetricNumber, formatByteMetricNumber, formatMetricNumber } from '@/common/lib/metricValueFormat';
 import { useAppThemeControls, type AppColorScheme } from '@/common/theme/AppThemeProvider';
 import { C3_SERIES_PALETTE, resolveSeriesColor, visualizationPalette } from '@/common/theme/c3VisualizationPalette';
 import { AlertTriangle, BarChart3 } from '@/common/icons/SuiIcon';
+import { preview } from './previews';
 import PlotSurface from './PlotSurface';
 import type { CenterPanel } from './catalog';
-import { chartUnit, chartValues, numeric } from './presentation';
+import { chartUnit, chartValues, displayCell } from './presentation';
 import type { CenterRow, CenterSearchState } from './search';
 import ResultTable, { type Pivot } from './ResultTable';
 import SpecialtyPlot from './SpecialtyPlot';
@@ -47,7 +48,19 @@ function CategoryTick({ x = 0, y = 0, payload }: { x?: number; y?: number; paylo
 function Plot({ panel, rows, pivot, expand }: { panel: CenterPanel; rows: CenterRow[]; pivot?: Pivot; expand?: () => void }) {
     const { colorScheme } = useAppThemeControls();
     const { fields, data, truncated } = useMemo(() => chartValues(panel, rows), [panel, rows]);
-    if (!fields.length) {return <ResultTable title={panel.title} rows={rows} compact={panel} action={panel.pivot} pivot={pivot} />;}
+    if (!fields.length) {
+        const message = rows[0]?.message ?? rows[0]?.['Data Status'];
+        return <PlotSurface expand={expand} title={panel.title}>
+            <span className="cc-empty">{message ? displayCell(message) : 'No measured values. See the rows in Panel results.'}</span>
+        </PlotSurface>;
+    }
+    const trend = panel.kind === 'area' || panel.kind === 'line';
+    if (trend && data.length === 1 && fields.length === 1 && typeof data[0].v0 === 'number') {
+        return <PlotSurface expand={expand} title={panel.title}>
+            <div className="cc-reading"><strong>{formatMetricNumber(data[0].v0, chartUnit(panel, fields[0]))}</strong>
+                <span>{fields[0].replace(/_/g, ' ')} · {data[0].category}</span></div>
+        </PlotSurface>;
+    }
     const horizontal = panel.kind === 'bar';
     const paired = horizontal && data.some(row => String(row.category).includes(' • '));
     const minHeight = horizontal ? 40 + data.length * (paired ? 38 : 20) : undefined;
@@ -57,11 +70,15 @@ function Plot({ panel, rows, pivot, expand }: { panel: CenterPanel; rows: Center
             .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2'),
         dataKey: `v${index}`,
         overlay: !horizontal && panel.overlayFields?.includes(name),
-        // A single valid sample surrounded by missing readings has no line segment.
-        dot: data.length === 1 || data.some((row, i) =>
+        // Isolated observations use columns so a single reading remains visible.
+        isolated: data.length === 1 || data.some((row, i) =>
             row[`v${index}`] != null && data[i - 1]?.[`v${index}`] == null && data[i + 1]?.[`v${index}`] == null),
+        bridge: trend && !panel.stacked && data.some((row, i) =>
+            row[`v${index}`] == null && data[i - 1]?.[`v${index}`] != null && data[i + 1]?.[`v${index}`] != null)
+            && !data.some((row, i) => i && row[`v${index}`] == null && data[i - 1][`v${index}`] == null),
         color: seriesColor(panel, name, index, colorScheme),
     }));
+    const gaps = trend && series.some(item => data.some(row => row[item.dataKey] == null));
     const category = {
         type: 'category' as const,
         dataKey: 'category',
@@ -104,21 +121,29 @@ function Plot({ panel, rows, pivot, expand }: { panel: CenterPanel; rows: Center
                             }}
                             itemStyle={{ color: 'var(--sui-content-default)' }}
                         />
-                        {series.map(({ name, dataKey, color, overlay, dot }, index) => {
+                        {series.filter(item => item.bridge && !item.isolated).map(({ dataKey, color, overlay }) =>
+                            <Line key={`bridge-${dataKey}`} dataKey={dataKey} stroke={color} strokeDasharray="3 5"
+                                connectNulls dot={false} activeDot={false} tooltipType="none" legendType="none"
+                                yAxisId={overlay ? 'overlay' : 0} isAnimationActive={false} />)}
+                        {series.map(({ name, dataKey, color, overlay, isolated }, index) => {
                             const props = { name, dataKey, isAnimationActive: false };
                             const stackId = panel.stacked ? 'total' : undefined;
+                            if (isolated && (trend || overlay)) {
+                                return <Bar key={dataKey} {...props} fill={color} maxBarSize={22}
+                                    yAxisId={overlay ? 'overlay' : 0} stackId={stackId} />;
+                            }
                             if (overlay) {
                                 return <Line key={dataKey} {...props} yAxisId="overlay" stroke={color}
-                                    strokeWidth={2} strokeDasharray="5 3" dot={dot} />;
+                                    strokeWidth={2} strokeDasharray="5 3" dot={false} />;
                             }
                             if (panel.kind === 'area') {
                                 return <Area key={dataKey} {...props} stroke={color} strokeWidth={2} fill={color}
-                                    fillOpacity={0.17} stackId={stackId} dot={dot} />;
+                                    fillOpacity={0.17} stackId={stackId} dot={false} />;
                             }
                             if (panel.kind === 'line') {
                                 return <Line key={dataKey} {...props} stroke={color} strokeWidth={2}
                                     strokeDasharray={['', '6 3', '2 3', '8 3 2 3'][index % 4]}
-                                    dot={dot} />;
+                                    dot={false} />;
                             }
                             return <Bar key={dataKey} {...props} fill={color} maxBarSize={22} stackId={stackId}
                                 cursor={canSelectSite ? 'pointer' : undefined}
@@ -134,6 +159,8 @@ function Plot({ panel, rows, pivot, expand }: { panel: CenterPanel; rows: Center
                 {series.map(({ name, dataKey, color, overlay }) => (
                     <span key={dataKey}><i style={{ background: color }} />{name}{overlay && ' (right)'}</span>
                 ))}
+                {gaps && <span>{series.some(item => item.bridge && !item.isolated)
+                    ? 'Dotted bridges span a missing reading' : 'Gaps indicate missing readings'}</span>}
                 {truncated && <span>Preview · Use View table for all results</span>}
             </div>
         </PlotSurface>
@@ -162,37 +189,14 @@ function PanelResult({
             </div>
         );
     }
-    if (!panel || panel.kind === 'table') {
-        return <ResultTable rows={result.rows} compact={panel} title={title} action={action ?? panel?.pivot} pivot={pivot} />;
+    if (!panel) {
+        return <ResultTable rows={result.rows} title={title} action={action} pivot={pivot} />;
     }
     if (['linkgraph', 'sankey', 'map', 'punchcard'].includes(panel.kind)) {
         return <SpecialtyPlot expand={expand} panel={panel} rows={result.rows} />;
     }
-    if (panel.kind === 'scatter') {
-        const x = panel.x || '_time';
-        const y = panel.y[0];
-        const points = result.rows.flatMap(row => {
-            const a = numeric(row[x]);
-            const b = numeric(row[y]);
-            return a === null || b === null ? [] : [{ [x]: a, [y]: b }];
-        });
-        if (!points.length) {return <ResultTable title={title} rows={result.rows} compact={panel} />;}
-        return <PlotSurface expand={expand} title={panel.title}>
-            <div className="cc-plot-area" role="img" aria-label={`${title}. Use View table in Panel results to read the values.`}>
-                <ResponsiveContainer width="100%" height="100%">
-                    <ScatterChart accessibilityLayer={false}>
-                        <CartesianGrid stroke="var(--sui-border)" strokeDasharray="3 4" />
-                        <XAxis type="number" dataKey={panel.x} name={panel.x} stroke="var(--sui-content-muted)" />
-                        <YAxis type="number" dataKey={panel.y[0]} name={panel.y[0]} stroke="var(--sui-content-muted)" />
-                        <Tooltip contentStyle={{ background: 'var(--sui-background-popup)' }} />
-                        <Scatter data={points} fill="var(--cc-accent)" isAnimationActive={false} />
-                    </ScatterChart>
-                </ResponsiveContainer>
-            </div>
-            <div className="cc-legend">{panel.x} × {panel.y[0].replace(/_/g, ' ')}</div>
-        </PlotSurface>;
-    }
-    return <Plot expand={expand} panel={panel} rows={result.rows} pivot={pivot} />;
+    const chart = preview(panel, result.rows);
+    return <Plot expand={expand} panel={chart.panel} rows={chart.rows} pivot={panel.kind === 'table' ? undefined : pivot} />;
 }
 
 export default React.memo(PanelResult);

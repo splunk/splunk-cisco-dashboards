@@ -263,7 +263,7 @@ test('every Command Center drilldown dispatches the bound search in the selected
             }
         }
     }
-    assert.equal(count, 336);
+    assert.equal(count, 339);
 });
 
 test('coverage counters share one aggregate per tab while preserving field-specific results and SPL', async t => {

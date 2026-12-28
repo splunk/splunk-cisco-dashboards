@@ -233,3 +233,58 @@ test('command center series use the plotted measurement independently from the h
     assert.equal(chartUnit({ metric: 'WindowRetainability' }, 'ise_success'), '%');
     assert.equal(chartUnit({ metric: 'WindowPeakLatencyMs' }, 'P95 Latency ms'), 'ms');
 });
+
+const { previews, preview } = load('pages/command_center/previews.ts', {
+    './presentation': { numeric: load('common/lib/metricValueFormat.ts').toFiniteMetricNumber, displayCell: String },
+});
+const allPanels = Object.values(centers).flatMap(center => center.tabs)
+    .flatMap(tab => tab.sections).flatMap(section => section.panels);
+
+test('every table preview has a chart recipe and leaves full results and action fields intact', () => {
+    const panels = allPanels.filter(panel => !panel.summaryOnly && panel.kind === 'table');
+    assert.equal(panels.length, 107);
+    assert.equal(panels.filter(panel => panel.pivot).length, 7);
+    for (const panel of panels) {
+        const key = panel.searchId || panel.id;
+        assert.ok(previews[key], key);
+        const [label, ...fields] = previews[key];
+        const row = Object.freeze(Object.fromEntries([
+            ...label.split('|').map(name => [name, 'Example']), ...fields.map(name => [name, '0']),
+            ['_time', 1700000000], ['extra', 'raw'],
+        ]));
+        const chart = preview(panel, Object.freeze([row]));
+        assert.ok(['bar', 'line'].includes(chart.panel.kind), key);
+        assert.equal(chartValues(chart.panel, chart.rows).data[0].v0, fields.length ? 0 : 1, key);
+        assert.equal(row.extra, 'raw');
+        assert.deepEqual(chart.panel.pivot, panel.pivot);
+        assert.deepEqual(chart.panel.drilldownIds, panel.drilldownIds);
+    }
+});
+
+test('categorical rows count by group and paired measurements use bounded average columns', () => {
+    const detail = allPanels.find(item => item.id === 'config_detail');
+    const chart = preview(detail, [{ Who: 'a' }, { Who: 'b' }, { Who: 'b' }]);
+    assert.deepEqual(chartValues(chart.panel, chart.rows).data, [{ category: 'b', v0: 2 }, { category: 'a', v0: 1 }]);
+    const scatter = allPanels.find(item => item.id === 'env_scatter');
+    const grouped = preview(scatter, [{ users: 0, temp_f: 60 }, { users: 0, temp_f: 70 }, { users: 10, temp_f: 74 }]);
+    assert.equal(grouped.panel.kind, 'column');
+    assert.deepEqual(chartValues(grouped.panel, grouped.rows).data.map(row => row.v0), [65, 74]);
+});
+
+test('regular series expose missing intervals without synthesizing a measurement', () => {
+    const panel = { kind: 'line', y: ['value'] };
+    const series = times => chartValues(panel, times.map(_time => ({ _time, value: 0 }))).data.map(row => row.v0);
+    assert.deepEqual(series([0, 60, 180, 240]), [0, 0, null, 0, 0]);
+    assert.deepEqual(series([0, 60, 3600, 3660]), [0, 0, null, null, 0, 0]);
+    assert.deepEqual(series([0, 60, 180, 360]), [0, 0, 0, 0]);
+});
+
+test('panels without Studio links inherit their packaged Searchbase investigations', () => {
+    for (const [id, target] of [
+        ['secure_networking_site_connectivity_summary', 'it_critical_systems_ds_site_health'],
+        ['secure_networking_sse_cloud_firewall_verdict_split', 'secure_networking_sse_security_event_detail'],
+        ['secure_networking_fmc_top_url_categories_blocked', 'secure_networking_fmc_blocked_connection_detail'],
+    ]) {
+        assert.deepEqual(allPanels.find(item => item.id === id).drilldownIds, [target]);
+    }
+});

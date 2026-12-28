@@ -105,6 +105,7 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
   isCustomized = false,
 }) => {
   const toggleRef = React.useRef<HTMLAnchorElement | HTMLButtonElement>(null);
+  const hasResults = Boolean(useContext(PanelResultsContext));
   const removalAction = useContext(TileRemovalActionContext);
   const actionEnvironment = useContext(TileActionEnvironmentContext);
   if (
@@ -117,11 +118,6 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
   ) {
     return null;
   }
-
-  const openInSearch = () => {
-    onOpenInSearch?.();
-    window.requestAnimationFrame(() => toggleRef.current?.focus());
-  };
 
   const openInSearchbase = () => {
     if (!searchbaseId) {
@@ -147,40 +143,6 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
     window.requestAnimationFrame(() => actionEnvironment?.returnFocus());
   };
 
-  const renderSearchMenuItem = () => {
-    if (openInSearchHref) {
-      return (
-            <Menu.Item
-              description="Opens new window"
-              openInNewContext
-              startAdornment={
-                <ActionIcon>
-                  <ExternalLink />
-                </ActionIcon>
-              }
-              to={openInSearchHref}
-            >
-              Open in Search
-            </Menu.Item>
-          );
-    }
-    if (onOpenInSearch) {
-      return (
-            <Menu.Item
-              description="Opens new window"
-              onClick={openInSearch}
-              startAdornment={
-                <ActionIcon>
-                  <ExternalLink />
-                </ActionIcon>
-              }
-            >
-              Open in Search
-            </Menu.Item>
-          );
-    }
-    return null;
-  };
   const renderSearchButton = () => {
     if (openInSearchHref) {
       return (
@@ -213,7 +175,12 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
   return (
     <>
       {renderSearchButton()}
-      <Dropdown
+      {removalAction?.ask && (
+        <Button appearance="subtle" hideLabel data-tile-control="true"
+          icon={<AskAiIcon size={16} />} label={`Ask AI about this tile: ${label}`}
+          onClick={event => removalAction.ask?.(event.currentTarget)} />
+      )}
+      {(onConfigure || removalAction || (!hasResults && (searchbaseId || onExpand))) && <Dropdown
         focusToggleReasons={["escapeKey", "tabKey", "toggleClick"]}
         toggle={
           <Button
@@ -228,16 +195,7 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
       >
         <Menu>
           <Menu.Heading title>Tile actions</Menu.Heading>
-          {removalAction?.ask && (
-            <Menu.Item
-              onClick={() => removalAction.ask?.(toggleRef.current)}
-              startAdornment={<ActionIcon><AskAiIcon size={16} /></ActionIcon>}
-            >
-              Ask AI about this tile
-            </Menu.Item>
-          )}
-          {renderSearchMenuItem()}
-          {searchbaseId && (
+          {!hasResults && searchbaseId && (
             <Menu.Item
               description="Opens new window"
               onClick={openInSearchbase}
@@ -250,7 +208,7 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
               Open in Searchbase
             </Menu.Item>
           )}
-          {onExpand && (
+          {!hasResults && onExpand && (
             <Menu.Item
               onClick={expand}
               startAdornment={
@@ -288,7 +246,7 @@ export const TileActionMenu: React.FC<TileActionMenuProps> = ({
             </Menu.Item>
           )}
         </Menu>
-      </Dropdown>
+      </Dropdown>}
     </>
   );
 };

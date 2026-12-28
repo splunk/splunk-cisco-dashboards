@@ -132,7 +132,7 @@ export default function Overview({ panels, results, range, ask, inspect, pivot }
             {panels.filter(panel => !panel.summaryOnly).map(panel => {
                 const result = results[panel.id];
                 const resultsId = `cc-link-${panel.id}`;
-                const interactive = panel.kind === 'map' || panel.kind === 'table' || panel.pivot?.[1] === 'readinessSite';
+                const interactive = panel.kind !== 'table' && panel.pivot?.[1] === 'readinessSite';
                 const expand = () => inspect(panel, `cc-card-${panel.id}`);
                 const rule = panelThresholds(panel);
                 const thresholds = rule && (rule.direction === 'higher-is-better'

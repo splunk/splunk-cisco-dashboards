@@ -6,7 +6,7 @@ import { useAppThemeControls } from '@/common/theme/AppThemeProvider';
 import PlotSurface from './PlotSurface';
 import type { CenterPanel } from './catalog';
 import type { CenterRow } from './search';
-import ResultTable from './ResultTable';
+
 import { campuses, days, flowLayout, occupancy } from './specialty';
 
 function FitSites({ points }: { points: [number, number][] }) {
@@ -40,36 +40,38 @@ function CampusMap({ sites }: { sites: ReturnType<typeof campuses> }) {
 
 export default function SpecialtyPlot({ panel, rows, expand }: { expand?: () => void; panel: CenterPanel; rows: CenterRow[] }) {
     const label = `${panel.title}. Use View table in Panel results for all values.`;
-    const table = <ResultTable title={panel.title} rows={rows} compact={panel} />;
+    const unavailable = <PlotSurface expand={expand} title={panel.title}>
+        <span className="cc-empty">No plottable observations. See the rows in Panel results.</span>
+    </PlotSurface>;
     if (panel.kind === 'map') {
         const sites = campuses(rows);
-        if (!sites.length) {return table;}
-        return <div className="cc-plot">
+        if (!sites.length) {return unavailable;}
+        return <PlotSurface expand={expand} title={panel.title}>
             <CampusMap sites={sites} />
             <div className="cc-legend"><span>{sites.map(site => site.labels.join(' · ')).join(' · ')}</span></div>
-        </div>;
+        </PlotSurface>;
     }
     if (panel.kind === 'punchcard') {
         const cells = occupancy(rows);
-        if (!cells.length) {return table;}
+        if (!cells.length) {return unavailable;}
         return <PlotSurface expand={expand} title={panel.title}>
             <svg viewBox="0 0 528 190" className="cc-special" role="img" aria-label={label}>
                 {days.map((day, i) => <text key={day} x={4} y={18 + i * 23}>{day.slice(0, 3)}</text>)}
                 {Array.from({ length: 12 }, (_, i) => <text key={i} x={56 + i * 40} y={181} textAnchor="middle">
                     {String(i * 2).padStart(2, '0')}
                 </text>)}
-                {cells.map(({ day, hour, percent }) => <circle key={`${day}-${hour}`} cx={56 + hour * 20}
-                    cy={13 + day * 23} r={Math.max(2, Math.sqrt(percent) * 0.94)} stroke="var(--cc-accent)"
+                {cells.map(({ day, hour, percent }) => <rect key={`${day}-${hour}`} x={47 + hour * 20}
+                    y={3 + day * 23} width={18} height={20} rx={2} fillOpacity={percent / 100} stroke="var(--cc-accent)"
                     fill={percent ? 'var(--cc-accent)' : 'none'}>
                     <title>{days[day]} {hour}:00 · {percent}%</title>
-                </circle>)}
+                </rect>)}
             </svg>
-            <div className="cc-legend">Larger dots show higher occupancy. Hollow dots show 0%. Blanks have no samples.</div>
+            <div className="cc-legend">Stronger fill indicates higher occupancy. Outlines show 0%. Blanks have no samples.</div>
         </PlotSurface>;
     }
     const roles = panel.kind === 'linkgraph';
     const { starts, ends, links, height, total } = flowLayout(rows, roles);
-    if (!links.length) {return table;}
+    if (!links.length) {return unavailable;}
     return <PlotSurface expand={expand} title={panel.title}>
         <svg viewBox={`0 0 530 ${height}`} className="cc-special" role="img" aria-label={label}>
             {links.map(({ from, to, depth, count, y1, y2 }) =>

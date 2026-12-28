@@ -10,7 +10,7 @@ import { addLeadingSearchCommand } from '@splunk/splunk-utils/search';
 import { AiCanvasDialog, useAiCanvasEligibility } from '@/common/components/AiCanvasDialog';
 import { SplViewer } from '@/common/components/SplViewer';
 import { SearchbaseDrilldownGuidance } from '@/common/components/workspace/SearchbaseDrilldownGuidance';
-import { ArrowDown, ArrowUp, Calendar, ChevronRight, ExternalLink, Layers, Search } from '@/common/icons/SuiIcon';
+import { Calendar, ChevronRight, ExternalLink, Layers, Search } from '@/common/icons/SuiIcon';
 import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import { CANVAS_PREVIEW_ROWS, prepareWorkspaceTable } from '../dashboardbuilder/aiCanvasIntegration';
 
@@ -86,23 +86,12 @@ function DiagnosticRail({ ids, value, onChange, includePanel, names }: SelectorP
     names?: Record<string, string>;
     includePanel: boolean;
 }) {
-    const [order, setOrder] = useState(ids);
-    const [editing, setEditing] = useState(false);
-    const move = (from: number, to: number) => {
-        const next = order.slice();
-        next.splice(to, 0, ...next.splice(from, 1));
-        setOrder(next);
-    };
     return (
         <nav aria-label="Investigation" className="cc-investigation-nav">
             <div className="cc-row">
                 <strong>Investigation · {ids.length}</strong>
-                {ids.length > 1 && <Clickable className="cc-diag-link" onClick={() => setEditing(!editing)}>
-                    {editing ? 'Done' : 'Reorder'}
-                </Clickable>}
             </div>
-            {editing && <small>Order applies while this window is open.</small>}
-            {order.map((id, index) => {
+            {ids.map((id, index) => {
                 const name = names?.[id] ?? searchTitles[id] ?? id;
                 return (
                     <div key={id} className="cc-rail-item">
@@ -113,12 +102,6 @@ function DiagnosticRail({ ids, value, onChange, includePanel, names }: SelectorP
                             {value === id && <ChevronRight size={14} aria-hidden="true" />}
                             <span className="cc-rail-source">Linked</span>
                         </Clickable>
-                        {editing && <div className="cc-actions">
-                            <Button hideLabel label={`Move ${name} up`} icon={<ArrowUp />} disabled={!index}
-                                onClick={() => move(index, index - 1)} />
-                            <Button hideLabel label={`Move ${name} down`} icon={<ArrowDown />} disabled={index === order.length - 1}
-                                onClick={() => move(index, index + 1)} />
-                        </div>}
                     </div>
                 );
             })}
@@ -151,7 +134,9 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
         setTableFor(undefined);
         onChange(id);
     };
-    const original = !customResult && panel && panel.kind !== 'table' && !panel.summaryOnly ? panel : undefined;
+    // Workspace tables without a command-center chart recipe open directly as full results.
+    const original = !customResult && panel && !panel.summaryOnly &&
+        (panel.kind !== 'table' || panel.searchId || panel.spl) ? panel : undefined;
     const chart = !customResult && detail ? diagnosticChart(detail, title, result) : original;
     const chartId = detail ?? panel?.id;
     const showChart = chart && tableFor !== chartId;

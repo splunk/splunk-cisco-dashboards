@@ -64,13 +64,15 @@ const commandCenterFiles = [searchbaseFile, ...[...Object.values(studioViewsByCe
 
 // Some earlier Studio drilldowns referred to display names. Resolve them once
 // to stable IDs, failing the build on a broken or ambiguous reference.
-function searchResolver(searchTitles) {
+function searchResolver(searchTitles, linked) {
     const names = new Map();
     const ids = new Map();
     let stanza;
     for (const line of fs.readFileSync(searchbaseFile, 'utf8').split(/\r?\n/)) {
         const header = line.match(/^\[([^\]]+)\]$/);
         if (header) stanza = header[1];
+        const target = line.match(/^drilldown_stanza_id\s*=\s*([a-z0-9_]+)\s*$/i)?.[1];
+        if (target && stanza) linked.set(stanza, target);
         const name = line.match(/^search_name\s*=\s*(.+)$/)?.[1].trim();
         if (name && stanza) {
             names.set(stanza, name);
@@ -324,7 +326,8 @@ const inlineTitles = new Map([
 
 function readCommandCenters() {
     const searchTitles = {};
-    const resolve = searchResolver(searchTitles);
+    const linked = new Map();
+    const resolve = searchResolver(searchTitles, linked);
     const centers = {};
     for (const [id, { title, tabs }] of Object.entries(pillars)) {
         centers[id] = {
@@ -338,6 +341,10 @@ function readCommandCenters() {
         for (const tab of center.tabs) {
             for (const section of tab.sections) {
                 for (const panel of section.panels) {
+                    const target = linked.get(panel.searchId);
+                    if (target && !panel.summaryOnly && !panel.drilldownIds.length && target !== panel.searchId) {
+                        panel.drilldownIds = [resolve(target)];
+                    }
                     panel.title = (panel.searchId ? metricTitles.get(panel.searchId) : inlineTitles.get(panel.title)) ?? panel.title;
                 }
             }

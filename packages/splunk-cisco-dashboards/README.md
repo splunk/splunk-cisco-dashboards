@@ -7,6 +7,8 @@ Use Dashboard Manager to create and share your own dashboards.
 
 ### 1.1.20 (unreleased)
 
+- Select a command center chart to inspect its results and linked searches. Choose **View table** for the original rows. Ranked charts preview up to eight categories. A dotted bridge marks a missing interval. Longer gaps have a break.
+- In Insights Workspace, select a chart for investigation options. Use the tile menu to configure or hide a tile.
 - Fixed missing measurement units in Insights Workspace and command centers, including the percentage on the ISE authentication failure rate and its severity thresholds.
 - In Insights Workspace and command centers, select a chart to see **Panel results**. Choose **Diagnose** to open the first linked search, then switch searches under **Investigation**. Use **View results** on tables. Hover over the info icon for a summary and select it for more guidance when available.
 - In Diagnostic Deep Dive, expand **View SPL** to read the search one command at a time. Choose **Original** to see the exact query or **Expand** for more room. **Copy SPL** always copies the original query.
@@ -34,7 +36,7 @@ Use Dashboard Manager to create and share your own dashboards.
 - In **Ask AI (Preview)**, select **Expand** to review a numbered draft, its explanation and its sources. Compare revisions, edit SPL and review the search details before saving to Searchbase. Select **Collapse** to continue in the compact chat.
 - In Insights Workspace, **Ask AI** and **Find searches** open beside the dashboard. Keep using the dashboard while the panel is open. Drag the left edge to resize it. The right-side map adjusts to the available space and moves below the tiles in narrow layouts. If you pan or zoom, resizing the panel keeps your chosen view. On smaller screens the panel can overlap part of the dashboard.
 - With Standalone AI and local Ollama GPT-OSS, switch between approved local models in the message box and choose **Low**, **Medium**, or **High** for your next question without losing chat history. AI Toolkit shows the configured level and lets you switch when multiple presets are approved. Switching connections starts a new chat after confirmation.
-- **Ask AI (Preview)** can suggest where to look based on the names of visible tiles and sections. A workspace summary cannot verify current values or how recently data arrived. Select a cited tile to find it on the dashboard and ask about its SPL. Open a tile’s menu and select **Ask AI about this tile** to start there.
+- **Ask AI (Preview)** can suggest where to look based on the names of visible tiles and sections. A workspace summary cannot verify current values or how recently data arrived. Select a cited tile to find it on the dashboard and ask about its SPL. Select the Ask AI icon in a tile header to start there.
 - The app follows your Splunk theme by default. Select **Light** or **Dark** in the Insights Workspace toolbar to switch to the other theme. Switching back to your Splunk theme clears the override.
 - Reduced intermittent shading on **One Cisco Glass** cards when hovering over workspace section titles and charts.
 - Restored the translucent background on **One Cisco Glass** Signal Rail cards when the Splunk navigation bar is opaque. The cards stay solid if you prefer reduced transparency or higher contrast.

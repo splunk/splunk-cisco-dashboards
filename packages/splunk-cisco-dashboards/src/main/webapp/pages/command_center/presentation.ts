@@ -110,6 +110,27 @@ export function timeLabel(raw: unknown) {
         : displayCell(raw);
 }
 
+// Restore omitted time buckets only when a regular sampling interval is evident.
+// Cap long breaks at two empty slots so sparse searches cannot inflate the chart.
+function withTimeGaps(rows: CenterRow[]): CenterRow[] {
+    if (rows.length < 4) {return rows;}
+    const timestamps = rows.map(row => {
+        const seconds = numeric(row._time);
+        if (seconds === null) {return Date.parse(String(row._time));}
+        return seconds < 1e12 ? seconds * 1000 : seconds;
+    });
+    const intervals = timestamps.slice(1).map((stamp, i) => stamp - timestamps[i]);
+    if (intervals.some(step => !Number.isFinite(step) || step <= 0)) {return rows;}
+    const step = Math.min(...intervals);
+    if (intervals.filter(n => n === step).length <= intervals.length / 2) {return rows;}
+    return rows.flatMap((row, index) => {
+        const span = intervals[index] / step;
+        if (span < 2 || !Number.isInteger(span)) {return [row];}
+        return [row, ...Array.from({ length: Math.min(2, span - 1) }, (_, offset) =>
+            ({ _time: new Date(timestamps[index] + (offset + 1) * step).toISOString() }))];
+    });
+}
+
 export function chartValues(panel: CenterPanel, rows: CenterRow[]) {
     const x = panel.x ?? '_time';
     const candidates = panel.y.length ? panel.y : resultColumns(rows)
@@ -119,7 +140,9 @@ export function chartValues(panel: CenterPanel, rows: CenterRow[]) {
     // Bind chart values by ordinal so Recharts reads only the intended fields.
     const plotted = fields.slice(0, 8);
     const ranked = panel.kind === 'bar';
-    const shown = ranked ? rows.slice(0, 8) : rows;
+    const trend = x === '_time' && ['line', 'area'].includes(panel.kind);
+    const limited = ranked ? rows.slice(0, 8) : rows;
+    const shown = trend ? withTimeGaps(limited) : limited;
     const data: Record<string, string | number | null>[] = shown.map(row => ({
         category: x === '_time' ? timeLabel(row[x]) : displayCell(row[x]),
         ...Object.fromEntries(plotted.map((field, i) => [`v${i}`, numeric(row[field])])),

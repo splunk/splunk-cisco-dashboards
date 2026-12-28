@@ -466,3 +466,15 @@
     fill: var(--sui-content-default);
     font-size: var(--sui-font-size-default);
 }
+
+.cc-reading {
+    display: grid;
+    gap: 8px;
+    text-align: center;
+    overflow-wrap: anywhere;
+    color: var(--sui-content-muted);
+}
+.cc-reading strong {
+    font-size: 2rem;
+    color: var(--sui-content-default);
+}
