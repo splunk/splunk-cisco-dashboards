@@ -123,6 +123,18 @@ export async function getDashboard(dashboardID, owner) {
 export const dashboardPermissionEnabled = (value) =>
     value === true || value === 1 || value === '1';
 
+// Splunk evaluates role membership for each object. A shared dashboard can
+// be writable by a non-owner, and permission to remove it is independent.
+export function getDashboardActions(acl, username) {
+    const accessible = acl?.app === INSIGHTS_APP_ID && Boolean(acl.owner) &&
+        (['app', 'global'].includes(acl.sharing) ||
+            (acl.sharing === 'user' && acl.owner !== 'nobody' && acl.owner === username));
+    return {
+        canEdit: accessible && dashboardPermissionEnabled(acl.can_write),
+        canDelete: accessible && dashboardPermissionEnabled(acl.removable),
+    };
+}
+
 export const canSetDashboardSharing = (acl, sharing) =>
     ['user', 'app'].includes(sharing) &&
     dashboardPermissionEnabled(acl?.can_change_perms) &&

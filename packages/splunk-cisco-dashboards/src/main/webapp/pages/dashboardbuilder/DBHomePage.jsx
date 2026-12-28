@@ -41,6 +41,7 @@ import { notifyDashboard, dashboardResponseMessage } from "./dashboardNotificati
 import { getNewDashboardId, getDashboardIdError } from "./dashboardCreationId";
 import { addDash ,
   getDashboards,
+  getDashboardActions,
   deleteDashboard,
   updateDashMetadata,
   normalizeDashboardTheme,
@@ -321,7 +322,8 @@ export default function DBHomePage() {
     () =>
       dashboards
         .filter((ds) => !ds.template)
-        .filter((ds) => getDashboardManagerScope(ds, currentSplunkUser)),
+        .filter((ds) => getDashboardManagerScope(ds, currentSplunkUser))
+        .map((ds) => ({ ...ds, ...getDashboardActions(ds.acl, currentSplunkUser) })),
     [currentSplunkUser, dashboards],
   );
 
@@ -481,6 +483,7 @@ export default function DBHomePage() {
                 contentApp,
                 owner,
                 sharing,
+                acl: r.acl,
                 sharingLabel: DASHBOARD_SHARING_LABELS.get(r.acl?.sharing) || "Unknown",
                 tag,
                 deleteLink: r.links?.remove || r.links?.edit,
@@ -843,38 +846,47 @@ export default function DBHomePage() {
                                     setPermissionsTarget(dash);
                                   }}
                                 />
-                                <Tooltip content="Edit dashboard metadata">
-                                  <Button
-                                    appearance="subtle"
-                                    icon={<FileCharts />}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleOpenDashboardMetadataEditor(dash);
-                                    }}
-                                  />
-                                </Tooltip>
-                                <Tooltip content="Edit dashboard">
-                                  <Button
-                                    appearance="primary"
-                                    icon={<Pencil />}
-                                    label="Edit"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleEditDashboard(dash);
-                                    }}
-                                  />
-                                </Tooltip>
+                                {dash.canEdit && (
+                                  <Tooltip content="Edit dashboard metadata">
+                                    <Button
+                                      aria-label={`Edit dashboard metadata for ${dash.label || dash.title}`}
+                                      appearance="subtle"
+                                      icon={<FileCharts />}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenDashboardMetadataEditor(dash);
+                                      }}
+                                    />
+                                  </Tooltip>
+                                )}
+                                {dash.canEdit && (
+                                  <Tooltip content="Edit dashboard">
+                                    <Button
+                                      aria-label={`Edit dashboard for ${dash.label || dash.title}`}
+                                      appearance="primary"
+                                      icon={<Pencil />}
+                                      label="Edit"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleEditDashboard(dash);
+                                      }}
+                                    />
+                                  </Tooltip>
+                                )}
 
-                                <Tooltip content="Delete dashboard">
-                                  <Button
-                                    appearance="subtle"
-                                    icon={<TrashCanCross />}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleRequestDeleteDashboard(dash);
-                                    }}
-                                  />
-                                </Tooltip>
+                                {dash.canDelete && (
+                                  <Tooltip content="Delete dashboard">
+                                    <Button
+                                      aria-label={`Delete dashboard for ${dash.label || dash.title}`}
+                                      appearance="subtle"
+                                      icon={<TrashCanCross />}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleRequestDeleteDashboard(dash);
+                                      }}
+                                    />
+                                  </Tooltip>
+                                )}
                                 <Tooltip content="Preview Dashboard">
                                   <Button
                                     appearance="subtle"
@@ -960,28 +972,34 @@ export default function DBHomePage() {
                                   label="Preview"
                                   onClick={() => handlePreviewDashboard(dash)}
                                 />
-                                <Button
-                                  appearance="secondary"
-                                  icon={<FileCharts />}
-                                  label="Metadata"
-                                  onClick={() =>
-                                    handleOpenDashboardMetadataEditor(dash)
-                                  }
-                                />
-                                <Button
-                                  appearance="secondary"
-                                  icon={<Pencil />}
-                                  label="Edit"
-                                  to={buildDashboardStudioUrl(dash.title, "edit")}
-                                />
-                                <Button
-                                  appearance="subtle"
-                                  icon={<TrashCanCross />}
-                                  label="Delete"
-                                  onClick={() =>
-                                    handleRequestDeleteDashboard(dash)
-                                  }
-                                />
+                                {dash.canEdit && (
+                                  <Button
+                                    appearance="secondary"
+                                    icon={<FileCharts />}
+                                    label="Metadata"
+                                    onClick={() =>
+                                      handleOpenDashboardMetadataEditor(dash)
+                                    }
+                                  />
+                                )}
+                                {dash.canEdit && (
+                                  <Button
+                                    appearance="secondary"
+                                    icon={<Pencil />}
+                                    label="Edit"
+                                    to={buildDashboardStudioUrl(dash.title, "edit")}
+                                  />
+                                )}
+                                {dash.canDelete && (
+                                  <Button
+                                    appearance="subtle"
+                                    icon={<TrashCanCross />}
+                                    label="Delete"
+                                    onClick={() =>
+                                      handleRequestDeleteDashboard(dash)
+                                    }
+                                  />
+                                )}
                               </div>
                             </Table.Cell>
                           </Table.Row>
@@ -1368,7 +1386,7 @@ export default function DBHomePage() {
                 }}
               />
             )}
-            {selectedDash && (
+            {selectedDash?.canEdit && (
               <Button
                 label="Edit Dashboard"
                 appearance="primary"
@@ -1376,7 +1394,7 @@ export default function DBHomePage() {
                 onClick={() => handleEditDashboard(selectedDash)}
               />
             )}
-            {selectedDash && (
+            {selectedDash?.canEdit && (
               <Button
                 label="Edit Metadata"
                 appearance="secondary"

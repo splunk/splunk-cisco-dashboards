@@ -91,6 +91,7 @@ export default function DashboardPermissionsModal({
     const canShareApp = canSetDashboardSharing(acl, 'app');
     const canShareUser = canSetDashboardSharing(acl, 'user');
     const supported = acl && ['user', 'app'].includes(acl.sharing);
+    const canChange = supported && (acl.sharing === 'user' ? canShareApp : canShareUser);
     const textStyle = { color: 'var(--dashboard-builder-modal-content-default)' };
 
     return (
@@ -101,14 +102,14 @@ export default function DashboardPermissionsModal({
             returnFocus={returnFocus}
             onRequestClose={close}
         >
-            <Modal.Header title="Edit permissions" subtitle={<span style={textStyle}>{dashboard?.label || dashboard?.title}</span>} hideCloseButton={saving} />
+            <Modal.Header title={canChange ? "Edit permissions" : "Permissions"} subtitle={<span style={textStyle}>{dashboard?.label || dashboard?.title}</span>} hideCloseButton={saving} />
             <Modal.Body className="dashboard-builder-modal-body">
                 <div role="status">{loading && 'Loading permissions…'}{saving && 'Saving permissions…'}</div>
                 <div role="alert">{error && <Message type="error">{error}</Message>}</div>
                 {acl && (
                     <>
                         <p><span style={textStyle}>Owner: {acl.owner}</span></p>
-                        {supported ? (
+                        {canChange ? (
                             <ControlGroup
                                 label="Who can see this dashboard?"
                                 labelPosition="top"
@@ -123,9 +124,12 @@ export default function DashboardPermissionsModal({
                                     </RadioList.Option>
                                 </RadioList>
                             </ControlGroup>
-                        ) : <Message type="info">This dashboard is shared across all apps. Use Splunk Dashboards to manage its permissions.</Message>}
-                        {supported && !canShareApp && <Message type="info">Your Splunk permissions do not allow app sharing for this dashboard. Ask the owner or a Splunk administrator to share it.</Message>}
-                        {supported && !canShareUser && <Message type="info">Your Splunk permissions do not allow making this dashboard private.</Message>}
+                        ) : (
+                            <p style={textStyle}>
+                                {{ user: 'Private', app: 'Shared in this app', global: 'Shared across apps' }[acl.sharing] || 'Unknown sharing scope'}
+                                {' · '}You can view these permissions but cannot change them here.
+                            </p>
+                        )}
                         {sharing === 'app' && acl.sharing === 'user' && <Message type="info">Saving will give all app users read access. It will not grant additional edit access.</Message>}
                         {acl.sharing === 'app' && <p><span style={textStyle}>Current read access: {(acl.perms?.read || []).map((role) => (role === '*' ? 'All app users' : role)).filter(Boolean).join(', ') || 'Owner only'}</span></p>}
                         {sharing === 'user' && acl.sharing === 'app' && <Message type="warning">Other app users will lose access to this dashboard. Existing links may stop working for them.</Message>}
@@ -133,13 +137,15 @@ export default function DashboardPermissionsModal({
                 )}
             </Modal.Body>
             <Modal.Footer>
-                <Button label="Cancel" disabled={saving} onClick={close} />
-                <Button
-                    appearance="primary"
-                    label={saving ? 'Saving…' : 'Save permissions'}
-                    disabled={loading || saving || needsReload || !supported || sharing === acl?.sharing || !canSetDashboardSharing(acl, sharing)}
-                    onClick={save}
-                />
+                <Button label={canChange ? 'Cancel' : 'Close'} disabled={saving} onClick={close} />
+                {canChange && (
+                    <Button
+                        appearance="primary"
+                        label={saving ? 'Saving…' : 'Save permissions'}
+                        disabled={loading || saving || needsReload || !supported || sharing === acl?.sharing || !canSetDashboardSharing(acl, sharing)}
+                        onClick={save}
+                    />
+                )}
             </Modal.Footer>
         </Modal>
     );

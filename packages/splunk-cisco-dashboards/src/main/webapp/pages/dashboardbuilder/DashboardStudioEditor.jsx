@@ -67,6 +67,7 @@ import SaveButton from "./SaveButton";
 import InsightKpiButton from "./InsightKpiButton";
 import {
   getDashboards,
+  getDashboardActions,
   verifyDashboardWrite,
   getCurrentSplunkUsername,
   normalizeDashboardTheme,
@@ -225,6 +226,7 @@ const toDashboardRecord = (dashboard) => {
       author: dashboard.author,
       app: dashboard.app,
       owner: dashboard.owner || dashboard.author,
+      canEdit: dashboard.canEdit,
       sharing: dashboard.sharing,
       title: dashboard.title,
       label: dashboard.label,
@@ -246,6 +248,7 @@ const toDashboardRecord = (dashboard) => {
     author: dashboard.author,
     app: dashboard.app,
     owner: dashboard.owner || dashboard.author,
+    canEdit: dashboard.canEdit,
     sharing: dashboard.sharing,
     title: dashboard.title,
     label: dashboard.label,
@@ -965,7 +968,6 @@ const DashboardStudioEditor = ({
 }) => {
   const navigate = useNavigate();
   const { dashboardid, currentmode } = useParams();
-  const requestedRouteMode = currentmode === "edit" ? "edit" : "view";
   const [isCodeEditable, setIsCodeEditable] = useState(false);
 
   const dashboardApiElem = useRef(null);
@@ -1106,6 +1108,9 @@ const DashboardStudioEditor = ({
       editorTheme.interactiveColorOverlaySelected,
   };
   const [dashID, setDashID] = useState(openID);
+  const canEdit = !readOnly && currentDashboard?.canEdit === true &&
+    currentDashboard.title === (openID ?? dashboardid);
+  const requestedRouteMode = canEdit && currentmode === "edit" ? "edit" : "view";
   let initialDashboardMode;
   if (readOnly) {
     initialDashboardMode = "view";
@@ -1114,14 +1119,15 @@ const DashboardStudioEditor = ({
   } else {
     initialDashboardMode = requestedRouteMode;
   }
-  const [dashMode, setDashMode] = useState(
+  const [selectedMode, setDashMode] = useState(
     initialDashboardMode,
   );
+  const dashMode = canEdit ? selectedMode : "view";
   const [showEditContextNotice, setShowEditContextNotice] = useState(false);
   const previousDashModeRef = useRef();
   const [serverInfo, setServerInfo] = useState();
   const hideDashboardEdit =
-    editedDefinition?.applicationProperties?.hideEdit ?? false;
+    !canEdit || (editedDefinition?.applicationProperties?.hideEdit ?? false);
 
   const dashboardUsesSearchbase = useMemo(() => {
     if (editedDefinition) {
@@ -1263,7 +1269,7 @@ const DashboardStudioEditor = ({
     if ((dashID === undefined || dashID === null)) {
       setOpenDashboardModal(true);
     } else {
-      getDashboard(dashID).then((response) => {
+      Promise.all([getDashboard(dashID), getCurrentSplunkUsername()]).then(([response, username]) => {
         if (response.status >= 200 && response.status <= 299) {
 
           const parser = new XMLParser({
@@ -1299,6 +1305,7 @@ const DashboardStudioEditor = ({
               owner:
                 response.entry[0].acl?.owner ||
                 response.entry[0].content["eai:userName"],
+              ...getDashboardActions(response.entry[0].acl, username),
               sharing: response.entry[0].acl?.sharing || "app",
               title: response.entry[0].name,
               label: response.entry[0].content.label,
@@ -1406,7 +1413,7 @@ const DashboardStudioEditor = ({
 
   const handleModeChange = useCallback(
     (newMode) => {
-      if (readOnly) {
+      if (!canEdit) {
         return;
       }
       if (!embededMode) {
@@ -1439,7 +1446,7 @@ const DashboardStudioEditor = ({
         });
       }
     },
-    [dashID, dashboardid, embededMode, handleSaveClick, navigate, openID, readOnly, unsavedDefinition],
+    [canEdit, dashID, dashboardid, embededMode, handleSaveClick, navigate, openID, unsavedDefinition],
   );
 
   const returnToDashboardManager = useCallback(() => {
@@ -2693,7 +2700,7 @@ const DashboardStudioEditor = ({
             mapTileConfig={mapTileConfig}
             initialDefinition={runtimeDashboardDefinition}
             onDefinitionChange={handleDefinitionChange}
-            initialMode={dashMode || "view"}
+            initialMode={openID ? dashMode : requestedRouteMode}
             initialTokenBinding={tokens} // takes initial token
             onModeChange={handleModeChange}
             dashboardPlugin={dashboardCorePlugin}

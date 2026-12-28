@@ -515,3 +515,22 @@ test('lowercase identity is used for collision checks before any create request'
   assert.match(state.errors.at(-1), /portable_fdem-2.*already exists/);
   assert.deepEqual(state.routes, []);
 });
+
+test("Dashboard actions reflect the signed-in user's effective Splunk rights", () => {
+  const { getDashboardActions } = persistence([]);
+  const base = { owner: "creator", app: "splunk-cisco-dashboards", sharing: "app" };
+  const check = (acl, edit, remove, user = "viewer") => {
+    assert.deepEqual({ ...getDashboardActions(acl, user) }, { canEdit: edit, canDelete: remove });
+  };
+  check(undefined, false, false);
+  check(base, false, false);
+  check({ ...base, can_write: "0", removable: "0" }, false, false);
+  check({ ...base, can_write: true, removable: false }, true, false);
+  check({ ...base, can_write: 0, removable: 1 }, false, true);
+  check({ ...base, sharing: "global", can_write: "1", removable: true }, true, true);
+  const personal = { ...base, sharing: "user", can_write: true, removable: true };
+  check(personal, false, false);
+  check(personal, true, true, "creator");
+  check({ ...personal, app: "another" }, false, false, "creator");
+  check({ ...personal, sharing: undefined }, false, false, "creator");
+});

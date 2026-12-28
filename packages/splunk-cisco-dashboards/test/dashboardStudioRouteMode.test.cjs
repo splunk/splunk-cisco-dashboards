@@ -138,8 +138,8 @@ for (const viewName of [
 
 assert.match(
   editor,
-  /const requestedRouteMode = currentmode === "edit" \? "edit" : "view";/,
-  "Dashboard Manager routes must normalize unsupported or missing modes to view",
+  /const requestedRouteMode = canEdit && currentmode === "edit" \? "edit" : "view";/,
+  "Dashboard Manager edit routes require a writable dashboard",
 );
 assert.match(
   editor,
