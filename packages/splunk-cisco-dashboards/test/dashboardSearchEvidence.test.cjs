@@ -58,3 +58,16 @@ test('Studio can dispatch orphaned bounds while preserving picker, URL and event
     const legacy = { ...picker, dataSources: { a: { ...ds, options: { queryParameters: { earliest: '$global_time.earliest$', latest: 'now', span: '1h' } } } } };
     assert.deepEqual({ ...repair(legacy).dataSources.a.options.queryParameters }, { earliest: '$time.earliest$', latest: 'now', span: '1h' });
 });
+
+test('Studio receives a terminal error only for unverified empty results or failed jobs', () => {
+    const callback = source.slice(source.indexOf('    combineResultCallback ='), source.indexOf('    fetchPredicate ='));
+    const combine = vm.runInNewContext('new (class { ' + callback + ' })().combineResultCallback()', {
+        isRealTimeProgress: () => false, projectFunc,
+    });
+    const job = { content: { dispatchState: 'DONE', resultCount: 0, messages: { WARN: ['Partial results'] } } };
+    assert.throws(() => combine({}, job), /incomplete/);
+    assert.throws(() => combine({}, { content: { dispatchState: 'FAILED' } }), /did not complete/);
+    assert.equal(combine({}, { content: { dispatchState: 'DONE', resultCount: 0 } }).meta.incomplete, false);
+    job.content.resultCount = 1;
+    assert.equal(combine({ columns: [[731]] }, job).data[0][0], 731);
+});

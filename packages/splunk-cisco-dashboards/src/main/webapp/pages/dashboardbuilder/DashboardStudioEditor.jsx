@@ -2382,7 +2382,7 @@ const DashboardStudioEditor = ({
         }
 
         element.replaceChildren(
-          "No matching telemetry was found in the selected time range. The condition this panel detects may not have occurred; confirm its data source is onboarded, or widen the time range.",
+          "No rows to display. Check the search job for warnings and verify the data source and time range.",
         );
         element.style.setProperty(
           "color",
@@ -2391,7 +2391,7 @@ const DashboardStudioEditor = ({
         );
         element.style.setProperty("line-height", "1.4");
         element.style.setProperty("max-width", "32rem");
-        element.setAttribute("aria-label", "No matching telemetry was found");
+        element.setAttribute("aria-label", "No rows to display. Check the search job for warnings.");
         element.setAttribute("data-scd-contextual-empty-state", "true");
       });
     };

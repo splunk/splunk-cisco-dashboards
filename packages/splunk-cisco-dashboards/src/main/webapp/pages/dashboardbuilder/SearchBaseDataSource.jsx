@@ -283,6 +283,7 @@ const projectFunc = (results, progress, search, emptyResultMessage) => {
             sid: progress.content.sid,
             app: progress.acl?.app,
             totalCount,
+            incomplete,
             status,
             statusMessage: getStatusMessage({
                 status,
@@ -617,7 +618,15 @@ class SearchBaseSearch extends DataSource {
     combineResultCallback = (search = '') => {
         return (results, progress) => {
             this.isRealTimeSearch = isRealTimeProgress(progress);
-            return projectFunc(results, progress, search, this.emptyResultMessage);
+            const response = projectFunc(results, progress, search, this.emptyResultMessage);
+            const { status, totalCount, incomplete, statusMessage } = response.meta;
+            // Studio replaces statusMessage on empty data. Use its error channel
+            // only for terminal results where absence cannot be established.
+            if (['failed', 'canceled', 'cancelled'].includes(status) ||
+                (status === 'done' && (totalCount == null || (incomplete && Number(totalCount) === 0)))) {
+                throw new Error(statusMessage);
+            }
+            return response;
         };
     };
 
