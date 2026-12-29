@@ -291,7 +291,8 @@ for (const name of new Set([
   ...pickerAdaptiveTimecharts,
 ])) {
   if (pickerAdaptiveBinNames.has(name)) continue;
-  assert.match(stanzaBody(name), /^date_updated = 2026-09-02$/m);
+  const updated = stanzaBody(name).match(/^date_updated = (\d{4}-\d{2}-\d{2})$/m)?.[1];
+  assert.ok(updated >= '2026-09-02', `${name} must retain the adaptive-span revision or a newer update`);
 }
 
 for (const name of pickerAdaptiveBins) {

@@ -456,7 +456,7 @@ body.scd-overview-active .panel-body,
   font-family: inherit;
 }
 
-:is(#scan-root, .scd-insights-layer-content, [data-workspace-modal-portal="document"]) a:where(:not(.scd-ask-ai a, .scd-guide-link)) {
+:is(#scan-root, .scd-insights-layer-content, [data-workspace-modal-portal="document"]) a:where(:not(.scd-ask-ai a, .scd-guide-link, .cc-diagnostic-modal a)) {
   text-decoration: none;
   color: inherit;
 }

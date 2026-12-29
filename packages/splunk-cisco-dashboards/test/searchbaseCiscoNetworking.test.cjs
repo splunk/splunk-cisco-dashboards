@@ -178,3 +178,35 @@ test("Ask AI retrieves networking examples from the shipped catalogue", () => {
     assert.ok(ids.includes("network_cc_" + key), question + " matched " + ids.join(", "));
   }
 });
+
+test("catalog metadata and investigation links resolve across all providers in this app", () => {
+  const field = (block, key) => block.match(new RegExp("^" + key + " = (.+)$", "m"))?.[1].trim();
+  const names = new Map([...blocks].map(([id, block]) => [field(block, "search_name"), id]));
+  assert.equal(names.size, blocks.size, "search names must resolve uniquely");
+  // These counters have no matching route or LSP detail. Churn and SPF are separate signals.
+  const standalone = new Set(["network_iosxr_isis_route_count_rib", "network_iosxr_isis_lsp_refresh_status"]);
+  for (const [id, block] of blocks) {
+    for (const key of ["search_name", "search", "default_viz", "description", "explanation",
+      "solution", "related_info", "category", "sub_category", "tags"]) {
+      assert.ok(field(block, key), id + " missing " + key);
+    }
+    assert.equal(field(block, "dispatch_context"), "splunk-cisco-dashboards", id);
+    assert.equal(field(block, "dispatch_context_force"), "1", id);
+    const legacy = field(block, "drilldown_search_name");
+    const ids = field(block, "drilldown_stanza_ids") || field(block, "drilldown_stanza_id");
+    const targets = legacy ? [names.get(legacy)] : ids?.split(",").map(t => t.trim()) || [];
+    if (field(block, "default_viz") !== "splunk.table" && !standalone.has(id)) {
+      assert.ok(targets.length, id + " needs investigation detail");
+    }
+    assert.equal(new Set(targets).size, targets.length, id);
+    assert.ok(targets.length <= 24, id);
+    for (const target of targets) {
+      assert.ok(target !== id && blocks.has(target), id + " invalid target " + target);
+    }
+  }
+});
+
+test("Meraki ranks before limiting and separates disconnects from failures", () => {
+  assert.match(search("secure_networking_meraki_top_ssids_by_auth_failures"), /by ssid\s*\| sort 15 - failures - affected_clients ssid/);
+  assert.match(search("secure_networking_meraki_wireless_connectivity_outcome_trend"), /result="failure", "failure".*meraki_event_type="disassociation", "disassociation"/);
+});

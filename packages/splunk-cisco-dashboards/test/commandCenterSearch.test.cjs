@@ -250,6 +250,9 @@ test('every Command Center drilldown dispatches the bound search in the selected
     let count = 0;
     for (const section of sections) {
         for (const panel of [...section.panels, undefined]) {
+            if (panel?.searchId && !panel.summaryOnly) {
+                assert.ok(panel.drilldownIds.length, panel.searchId);
+            }
             for (const detail of panel?.drilldownIds ?? section.relatedIds ?? []) {
                 await ui.show(section.panels, { panel, detail, refresh: ++count });
                 assert.equal(ui.calls.length, count);
@@ -263,7 +266,7 @@ test('every Command Center drilldown dispatches the bound search in the selected
             }
         }
     }
-    assert.equal(count, 339);
+    assert.equal(count, 355);
 });
 
 test('coverage counters share one aggregate per tab while preserving field-specific results and SPL', async t => {

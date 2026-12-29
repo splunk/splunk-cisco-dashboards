@@ -41,6 +41,8 @@ Browse the current release and recorded historical versions below. The newest re
 ::: release Unreleased | Version 1.1.20
 - Select a command center chart to inspect its results and linked searches. Choose **View table** for the original rows. Ranked charts preview up to eight categories. A dotted bridge marks a missing interval. Longer gaps have a break.
 - In Insights Workspace, select a chart for investigation options. Use the tile menu to configure or hide a tile.
+- Diagnostic Deep Dive now shows consistent search links in Insights Workspace and command centers. More charts include linked searches to investigate the underlying activity.
+- Meraki wireless trends now distinguish disconnects from reported failures. The SSID failure ranking shows the highest counts first.
 - Fixed missing measurement units in Insights Workspace and command centers, including the percentage on the ISE authentication failure rate and its severity thresholds.
 - In Insights Workspace and command centers, select a chart to see **Panel results**. Choose **Diagnose** to open the first linked search, then switch searches under **Investigation**. Use **View results** on tables. Hover over the info icon for a summary and select it for more guidance when available.
 - In Diagnostic Deep Dive, expand **View SPL** to read the search one command at a time. Choose **Original** to see the exact query or **Expand** for more room. **Copy SPL** always copies the original query.
