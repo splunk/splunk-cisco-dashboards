@@ -453,10 +453,11 @@ function filterConfStanzas(source, excludedIds) {
 
 // The originals remain build inputs and regression fixtures in source control.
 // Transform the private package copy only. Never touch installed or local views.
-function emitCenterBookmarks(directory) {
+function emitCenterBookmarks(directory, reviewNav) {
   if (fs.realpathSync(directory) === fs.realpathSync(SOURCE_VIEWS_DIR)) {
     throw new Error("Bookmark conversion requires a staged copy");
   }
+  const groups = new Map();
   for (const file of fs.readdirSync(directory).filter(name => name.endsWith(".xml"))) {
     const view = path.basename(file, ".xml");
     const target = path.join(directory, file);
@@ -473,8 +474,26 @@ function emitCenterBookmarks(directory) {
     const shell = fs.readFileSync(path.join(directory, `command_center_${center}.xml`), "utf8");
     const label = source.match(/<label>[^<]+<\/label>/)?.[0];
     if (!label) throw new Error(`Missing bookmark label for ${view}`);
+    // Keep production bookmarks intact. Only staged developer builds get
+    // separate native Studio views for migration comparisons.
+    if (reviewNav) {
+      const id = "review_studio_" + view;
+      const title = shell.match(/<label>([^<]+)<\/label>/)?.[1] || center;
+      if (!groups.has(title)) groups.set(title, []);
+      groups.get(title).push(`            <a href="${id}" target="_blank">${label.slice(7, -8)}</a>`);
+      fs.writeFileSync(path.join(directory, id + ".xml"), source);
+    }
     fs.writeFileSync(target, shell.replace(/<label>[^<]+<\/label>/, () => label)
       .replace('isDashboard="True"', 'isDashboard="False" isVisible="False"'));
+  }
+  if (reviewNav && groups.size) {
+    const nav = fs.readFileSync(reviewNav, "utf8");
+    const marker = '<collection label="Visual Labs">';
+    if (!nav.includes(marker)) throw new Error("Missing developer navigation anchor");
+    const links = Array.from(groups, ([title, entries]) =>
+      [`            <collection label="${title}">`, ...entries, "            </collection>"].join("\n"));
+    fs.writeFileSync(reviewNav, nav.replace(marker, () =>
+      ['<collection label="Studio originals (temporary)">', ...links, '        </collection>', '        ' + marker].join("\n")));
   }
 }
 
@@ -556,7 +575,7 @@ function applyBuildProfile(appRoot, profile, options = {}) {
     }
   }
 
-  emitCenterBookmarks(appViewsDir);
+  emitCenterBookmarks(appViewsDir, profile === "developer" ? appNavPath : null);
   // Developer keeps all developing views and the source navigation.
   if (profile === "developer") {
     return {
