@@ -70,7 +70,48 @@ REQUIRED_FOR_GAP_REPORT = (
     "related_info",
 )
 
-UNBOUNDED_SORT_CONTRACT_STANZAS = frozenset(
+# These timelines reduce to one row per 15-minute bucket before ordering.
+# Capping the rows would discard part of the selected range. Sequence searches
+# need the full time order before streamstats calculates intervals or rates.
+DC_BUCKET_ORDER = frozenset({
+    "dc_workspace_aci_critical_history",
+    "dc_workspace_aci_fabric_health_history",
+    "dc_workspace_aci_fault_history",
+    "dc_workspace_aci_tenant_health_history",
+    "dc_workspace_attention_critical_history",
+    "dc_workspace_attention_critical_share",
+    "dc_workspace_attention_history",
+    "dc_workspace_hf_connections_history",
+    "dc_workspace_hf_enabled_history",
+    "dc_workspace_hf_nodes_history",
+    "dc_workspace_hf_ports_history",
+    "dc_workspace_hf_rate_history",
+    "dc_workspace_nd_active_history",
+    "dc_workspace_nd_critical_history",
+    "dc_workspace_nd_reachability_history",
+    "dc_workspace_nexus_cpu_history",
+    "dc_workspace_nexus_cpu_peak_history",
+    "dc_workspace_nexus_hot_sensor_history",
+    "dc_workspace_nexus_temperature_history",
+    "dc_workspace_san_cpu_history",
+    "dc_workspace_san_health_history",
+    "dc_workspace_san_memory_history",
+    "dc_workspace_san_util_history",
+    "dc_workspace_san_wait_history",
+})
+
+SEQUENCE_ORDER = frozenset({
+    "identity_duo_denials_before_success",
+    "mv_arista_interface_discard_rates",
+    "mv_arista_interface_error_rates",
+    "mv_arista_interface_transfer_rates",
+    "mv_interface_error_counter_rates",
+    "network_catalyst_issues_after_device_audit",
+    "network_ios_link_events_after_config",
+    "network_ios_routing_events_after_config",
+})
+
+UNBOUNDED_SORT_CONTRACT_STANZAS = DC_BUCKET_ORDER | SEQUENCE_ORDER | frozenset(
     {
         "building_resilience_webex_devices",
         "client_summary_client_health_by_location",

@@ -15,13 +15,12 @@ def add_charts(searches, base, aci, health):
                             note=note or 'Latest observation per entity in each 15-minute bucket. Missing measurements stay unknown; this is observed history, not a complete snapshot.')
 
     def history(key, title, section, selector, identity, value, aggregate, detail, unit=''):
+        # Compute correlated state (including severity) on one event. latest()
+        # skips nulls, so carry an explicit unknown through the entity reduction.
         query = base(selector) + '''
-| eval Bucket=floor(_time/900)*900
-| eventstats max(_time) as LastObserved by ''' + identity + ''' Bucket
-| where _time=LastObserved
-| dedup ''' + identity + ''' Bucket
-| eval Metric=''' + value + '''
-| where isnotnull(Metric)
+| eval Bucket=floor(_time/900)*900, Reading=coalesce(''' + value + ''',"unknown")
+| stats latest(Reading) as Metric by ''' + identity + ''' Bucket
+| where isnotnull(Metric) AND Metric!="unknown"
 | stats ''' + aggregate + ''' as Metric by Bucket
 | eval _time=Bucket
 | sort 0 _time
@@ -113,20 +112,6 @@ def add_charts(searches, base, aci, health):
         ('hf_connections_history', 'Hyperfabric reported physical connections', 'sourcetype="cisco:dc:hyperfabric:inventory" resource_type=connection', 'Account FabricId vendor.id', 'if(isnotnull(\'vendor.local.portName\') AND isnotnull(\'vendor.remote.portName\'),1,null())'),
     ]:
         history(key, label, 'dc_hyperfabric', selector, identity, value, 'sum(Metric)', ['hf_inventory', 'reported_links', 'hf_measurements'])
-        if key in ('hf_ports_history', 'hf_enabled_history'):
-            # Collapse repeated polls on the indexers instead of retaining full
-            # port events in eventstats' bounded in-memory result buffer.
-            # Encode unknown state before latest(): it skips nulls and would
-            # otherwise resurrect an older enabled/disabled reading.
-            searches[key]['query'] = base(selector) + '''
-| eval Bucket=floor(_time/900)*900, Reading=coalesce(''' + value + ''',-1)
-| fields _time Account FabricId node_id vendor.id Bucket Reading
-| stats latest(Reading) as Metric by Account FabricId node_id vendor.id Bucket
-| where isnotnull(Metric) AND Metric>=0
-| stats sum(Metric) as Metric by Bucket
-| eval _time=Bucket
-| sort 0 _time
-| table _time Metric'''
     history('hf_rate_history', 'Hyperfabric measured port egress rate', 'dc_hyperfabric',
             'sourcetype="cisco:dc:hyperfabric:performance" resource_type=port_counter',
             'Account FabricId node_id vendor.portIndex', "tonumber('vendor.outBitsps')/1000000",
@@ -151,16 +136,27 @@ def add_charts(searches, base, aci, health):
             '| stats count as Metric by Product Account Fabric | eval Scope=Product." / ".Account." / ".Fabric | table Scope Metric', ['attention', 'events'])
     current('attention_devices', 'Which devices have the most attention items?', 'dc_attention', 'attention',
             '| stats count as Metric by Product Account Device | eval Scope=Product." / ".Account." / ".Device | sort 20 - Metric | table Scope Metric', ['attention', 'inventory_matches'])
-    register('attention_critical_history', 'Observed active critical faults and anomalies', 'dc_attention',
-             searches['attention_history']['query'].replace('| stats sum(Metric)',
-                 '| eval Metric=if(Metric=1,if(lower(severity)="critical",1,0),Metric)\n| stats sum(Metric)'),
-             ['attention', 'nd_anomalies', 'aci_faults', 'events'], 'splunk.column')
-    register('attention_critical_share', 'Critical share of classified active faults and anomalies', 'dc_attention',
-             searches['attention_history']['query'].replace('| stats sum(Metric)',
-                 '| eval Metric=if(Metric=1,case(lower(severity)="critical",100,lower(severity) IN ("major","minor","warning","high","medium","low","info","information","error"),0,true(),null()),null())\n| where isnotnull(Metric)\n| stats avg(Metric)'),
-             ['attention', 'nd_anomalies', 'aci_faults', 'events'], 'splunk.line', '%',
-             'Critical share among classified, active ND anomalies and ACI faults observed in each 15-minute bucket. Cleared and unclassified states are excluded; no observations remain unknown.')
-    searches['attention_critical_share']['color'] = '#fa5762'
+    # Classify before reducing so severity always belongs to the latest state.
+    for key, title, critical, aggregate in [
+        ('attention_critical_history', 'Observed active critical faults and anomalies',
+         'if(Metric=1,if(lower(severity)="critical",1,0),Metric)', 'sum(Metric)'),
+        ('attention_critical_share', 'Critical share of classified active faults and anomalies',
+         'if(Metric=1,case(lower(severity)="critical",100,lower(severity) IN ("major","minor","warning","high","medium","low","info","information","error"),0,true(),null()),null())',
+         'avg(Metric)'),
+    ]:
+        share = key == 'attention_critical_share'
+        history(key, title, 'dc_attention', '(' + nd + ' OR (' + aci + '))',
+                'Product Account Controller SignalKey', critical, aggregate,
+                ['attention', 'nd_anomalies', 'aci_faults', 'events'], '%' if share else '')
+        record = searches[key]
+        record['query'] = record['query'].replace('| eval Bucket=',
+            '| eval SignalKey=if(Product="ACI",FaultKey,anomalyId), Metric=if(Product="Nexus Dashboard",'
+            + active + ',' + aci_active + ')\n| eval Bucket=', 1)
+        if share:
+            record['color'] = '#fa5762'
+            record['note'] = 'Critical share among classified, active ND anomalies and ACI faults observed in each 15-minute bucket. Cleared and unclassified states are excluded; no observations remain unknown.'
+        else:
+            record['viz'] = 'splunk.column'
 
     current('nd_types', 'Which anomaly types need investigation?', 'dc_nd', 'nd_anomalies',
             '| stats count as Metric by Signal | sort 20 - Metric', ['nd_anomalies'])
@@ -211,14 +207,32 @@ def add_charts(searches, base, aci, health):
         note='Reported vendor.pTxWait for the latest observed interfaces in the selected window, ranked highest first. Tied values can all be 100%; these are not fleet averages or normalized scores. Missing readings remain unknown.',
         viz_options={'max': 100})
 
-    hf_port = base('sourcetype="cisco:dc:hyperfabric:inventory" resource_type=port') + "\n| eventstats max(_time) as LastObserved by Account FabricId node_id vendor.id | where _time=LastObserved | dedup Account FabricId node_id vendor.id"
-    hf_node = base('sourcetype="cisco:dc:hyperfabric:inventory" resource_type=node') + "\n| eventstats max(_time) as LastObserved by Account FabricId vendor.nodeId | where _time=LastObserved | dedup Account FabricId vendor.nodeId"
+    hf_port = base('sourcetype="cisco:dc:hyperfabric:inventory" resource_type=port')
+    hf_node = base('sourcetype="cisco:dc:hyperfabric:inventory" resource_type=node')
+    hf_connection = base('sourcetype="cisco:dc:hyperfabric:inventory" resource_type=connection')
     for key, title, query in [
-        ('hf_port_states', 'Hyperfabric port administrative states', hf_port + "\n| eval State=case(lower('vendor.enabled')=\"true\",\"Enabled\",lower('vendor.enabled')=\"false\",\"Disabled\",true(),\"Unreported\") | stats count as Metric by State"),
-        ('hf_ports_by_fabric', 'Observed Hyperfabric ports by fabric', hf_port + '\n| stats count as Metric by Account Fabric | eval Scope=Account." / ".Fabric | table Scope Metric'),
-        ('hf_node_roles', 'Observed Hyperfabric node role combinations', hf_node + "\n| eval Roles=coalesce(mvjoin('vendor.roles{}',\", \"),\"Unreported\") | stats count as Metric by Roles"),
-        ('hf_node_enabled_now', 'Hyperfabric nodes administratively enabled', hf_node + "\n| eval Reading=case(lower('vendor.enabled')=\"true\",100,lower('vendor.enabled')=\"false\",0,true(),null()) | stats avg(Reading) as Metric"),
-        ('hf_connections_by_fabric', 'Reported Hyperfabric physical connections by fabric', base('sourcetype="cisco:dc:hyperfabric:inventory" resource_type=connection') + "\n| eventstats max(_time) as LastObserved by Account FabricId vendor.id | where _time=LastObserved | dedup Account FabricId vendor.id | where len('vendor.local.portName')>0 AND len('vendor.remote.portName')>0 | stats count as Metric by Account Fabric | eval Scope=Account.\" / \".Fabric | table Scope Metric"),
+        ('hf_port_states', 'Hyperfabric port administrative states', hf_port + """
+| eval State=case(lower('vendor.enabled')="true","Enabled",lower('vendor.enabled')="false","Disabled",true(),"Unreported")
+| stats latest(State) as State by Account FabricId node_id vendor.id
+| stats count as Metric by State"""),
+        ('hf_ports_by_fabric', 'Observed Hyperfabric ports by fabric', hf_port + """
+| stats latest(Fabric) as Fabric by Account FabricId node_id vendor.id
+| stats count as Metric by Account Fabric | eval Scope=Account." / ".Fabric | table Scope Metric"""),
+        ('hf_node_roles', 'Observed Hyperfabric node role combinations', hf_node + """
+| eval Roles=coalesce(mvjoin('vendor.roles{}',", "),"Unreported")
+| stats latest(Roles) as Roles by Account FabricId vendor.nodeId
+| stats count as Metric by Roles"""),
+        ('hf_node_enabled_now', 'Hyperfabric nodes administratively enabled', hf_node + """
+| eval Reading=case(lower('vendor.enabled')="true",100,lower('vendor.enabled')="false",0,true(),"unknown")
+| stats latest(Reading) as Reading by Account FabricId vendor.nodeId
+| where Reading!="unknown"
+| stats avg(Reading) as Metric"""),
+        ('hf_connections_by_fabric', 'Reported Hyperfabric physical connections by fabric', hf_connection + """
+| eval ConnectedFabric=if(len('vendor.local.portName')>0 AND len('vendor.remote.portName')>0,"1".Fabric,"0")
+| stats latest(ConnectedFabric) as Fabric by Account FabricId vendor.id
+| where Fabric!="0"
+| eval Fabric=substr(Fabric,2)
+| stats count as Metric by Account Fabric | eval Scope=Account." / ".Fabric | table Scope Metric"""),
     ]:
         register(key, title, 'dc_hyperfabric', query + '\n| where isnotnull(Metric)',
                  ['hf_nodes' if key in ('hf_node_roles', 'hf_node_enabled_now') else 'hf_ports' if key in ('hf_port_states', 'hf_ports_by_fabric') else 'reported_links', 'hf_inventory', 'hf_measurements', 'events'],

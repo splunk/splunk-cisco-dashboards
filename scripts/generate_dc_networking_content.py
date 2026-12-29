@@ -281,9 +281,8 @@ add('fabric_map', 'DC fabrics for the standard map', None,
 | eval Active=if(IsFabric=0 AND lower(cleared)="false" AND lower(expired)="false",1,0), Critical=if(Active=1 AND lower(severity)="critical",1,0), InventoryTime=if(IsFabric=1,_time,null()), Connectivity=if(IsFabric=1,coalesce(connectivityStatus,"Unreported"),null())
 | stats max(IsFabric) as HasInventory sum(Active) as ActiveAnomalies sum(Critical) as CriticalAnomalies max(InventoryTime) as InventoryTime max(_time) as LastObserved values(Connectivity) as Connectivity by Account Controller Fabric
 | where HasInventory=1
-| sort 0 - CriticalAnomalies - ActiveAnomalies Fabric Account Controller
 | eventstats count as ObservedFabrics
-| head 3
+| sort 3 - CriticalAnomalies - ActiveAnomalies Fabric Account Controller
 | streamstats count as MapRank
 | eval itemType="site", siteId="dc-".sha256(Account."|".Controller."|".Fabric), siteName=Fabric, role="fabric", shortName=tostring(MapRank), status=case(CriticalAnomalies>0,"critical",ActiveAnomalies>0,"warning",true(),"unknown"), alerts=if(ActiveAnomalies>0,ActiveAnomalies,null()), lastUpdated=strftime(LastObserved,"%Y-%m-%d %H:%M:%S %Z"), telemetrySource="Nexus Dashboard lab data · ".Account." · ".Controller." · ".ActiveAnomalies." observed active anomalies (".CriticalAnomalies." critical). Connectivity: ".Connectivity.". Showing up to 3 of ".ObservedFabrics." named fabrics. Overall health and inter-fabric links unreported."
 | table itemType siteId siteName role shortName status alerts lastUpdated telemetrySource Account Controller Fabric ActiveAnomalies CriticalAnomalies ObservedFabrics Connectivity""",
@@ -300,7 +299,7 @@ def block_file(name, body):
         if BEGIN in existing:
             start = existing.index(BEGIN)
             end = existing.index(END, start) + len(END)
-            existing = existing[:start].rstrip() + '\n' + existing[end:].lstrip('\n')
+            return path, existing[:start] + BEGIN + '\n' + body.strip() + '\n' + END + existing[end:]
         anchor = existing.index('[mv_traffic_application_bytes]')
         return path, existing[:anchor].rstrip() + '\n\n' + BEGIN + '\n' + body.strip() + '\n' + END + '\n\n' + existing[anchor:]
     if BEGIN in existing:
@@ -365,6 +364,10 @@ def generate():
                         explanation='<p>' + escape(explanation) + '</p>',
                         solution='<p>Check the last observation time and compare the affected scope with the source controller. Use related searches to investigate changes in the same time range.</p>',
                         related_info='<p>Filter by account or controller before comparing devices with the same name across fabrics.</p>')
+        if 'latest(Reading) as Metric' in record['query'] or key in {
+                'fabric_map', 'hf_port_states', 'hf_ports_by_fabric', 'hf_node_roles',
+                'hf_node_enabled_now', 'hf_connections_by_fabric'}:
+            metadata.update(version='1.0.1', date_updated='2026-12-29')
         related = ([key] if record['section'] and chart == 'splunk.table' else []) + list(record['related'])
         if related:
             metadata['drilldown_stanza_ids'] = ','.join('dc_workspace_' + ref for ref in dict.fromkeys(related))

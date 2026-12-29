@@ -23,7 +23,7 @@ test("event volume and FTD freshness use index metadata, not raw events or laggi
   assert.match(ftd, /latest\(_time\) as last_ts count as event_count/);
   assert.match(ftd, /BY _time span=1s/);
   assert.match(ftd, /timechart max\(last_ts\) as last_ts sum\(event_count\) as event_count/);
-  assert.match(ftd, /fillnull value=0 event_count\n\| filldown last_ts/);
+  assert.match(ftd, /filldown last_ts\n\| eval event_count=coalesce\(event_count,0\)/);
   assert.match(ftd, /age_minutes<=30/);
   assert.match(ftd, /age_minutes<=90/);
 });
@@ -60,4 +60,11 @@ test("expensive display enrichment follows selection without narrowing the detec
   assert.ok(ftd.indexOf("| where duration_secs") < ftd.indexOf("| sort 30"));
   assert.ok(ftd.indexOf("| sort 30") < ftd.indexOf("| eval source="));
   assert.match(ftd, /bytes_in, bytes_out, InitiatorBytes \+ ResponderBytes/);
+});
+
+test("rankings reduce the full population before returning bounded results", () => {
+  const port = search("secure_networking_intersight_network_port_health");
+  assert.match(port, /CRCRank=coalesce\(MaxCRCErrors,-1\)\n\| sort 200 -CRCRank host_name port role/);
+  assert.match(search("network_akips_interface_error_hotspots"), /sort 20 - error_delta/);
+  assert.match(search("secure_networking_intersight_audit_trail_by_user"), /sort 50 - Events/);
 });

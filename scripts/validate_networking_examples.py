@@ -8,12 +8,24 @@ import argparse
 import json
 import re
 
+from format_searchbase_conf import DC_BUCKET_ORDER, SEQUENCE_ORDER
 from generate_dc_networking_content import DEFAULT, SEARCHES
 from validate_dc_networking_live import LabClient, ephemeral_fixture
 from validate_operational_search_surfaces import UNSAFE_RE, load_conf
 
 
 def check_catalogue(catalogue):
+    # Guard the formatter's named ordering contracts. A second unlimited sort
+    # or a changed consumer must be reviewed instead of inheriting an exception.
+    for key in DC_BUCKET_ORDER | SEQUENCE_ORDER:
+        query = catalogue[key]['search']
+        orders = re.findall(r'\|\s*sort\s+(?![1-9]\d*\s)[^|]+', query, re.I)
+        assert len(orders) == 1, key
+        if key in DC_BUCKET_ORDER:
+            assert query.endswith('as Metric by Bucket\n| eval _time=Bucket\n| sort 0 _time\n| table _time Metric'), key
+        else:
+            assert re.search(r'\| sort 0 _time [^|]+\| streamstats ', query), key
+
     for key, example in catalogue.items():
         if not key.startswith('network_cc_'):
             continue
@@ -71,6 +83,16 @@ def check_live_examples(catalogue, client):
                  [session, up, up, dict(up, state='admin-down', **{'vdevice-dataKey': 'two'})])[0]
     assert (result['site_name'], result['up_sessions'], result['other_sessions'],
             result['non_up_sessions']) == ('Unreported', '1', '1', '0'), result
+
+    # A poll without a session ID still supersedes earlier collections.
+    missing = dict(up, collection_time=102, event_time=102, **{'vdevice-dataKey': None})
+    assert not run('network_sdwan_realtime_bfd_site_health', [session, up, missing])
+    ports = [dict(event_time=100, **{'event.hw.type': 'network', 'event.host.name': 'server',
+             'event.Name': name, 'event.hw.network.port.role': 'data',
+             'event.hw.errors_network_receive_crc-Sum': value})
+             for name, value in [('p1', 'null'), ('p2', 56), ('p3', 0), ('p4', 4), ('p5', None)]]
+    ranked = run('secure_networking_intersight_network_port_health', ports)
+    assert [r['Port'] for r in ranked] == ['p2', 'p4', 'p3', 'p1', 'p5'], ranked
 
     endpoint = dict(event_time=100, index='test', ise_host='one',
                     Calling_Station_ID='00:11:22:33:44:55', log_type='Passed_Authentications')

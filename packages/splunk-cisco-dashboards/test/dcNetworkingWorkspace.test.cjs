@@ -449,15 +449,15 @@ test('display rounding defaults to two decimal places without rounding the searc
 
 }
 
-test('port timelines aggregate narrow latest readings without retaining raw poll events', () => {
-    for (const id of ['dc_workspace_hf_ports_history', 'dc_workspace_hf_enabled_history']) {
+test('all DC timelines aggregate narrow latest readings without retaining raw poll events', () => {
+    for (const id of [...stanzas.keys()].filter(id => id.endsWith('_history') || id.endsWith('_critical_share'))) {
         const query = spl(id);
         assert.doesNotMatch(query, /eventstats|dedup|mvexpand/);
-        assert.match(query, /fields _time Account FabricId node_id vendor.id Bucket Reading/);
-        assert.match(query, /stats latest\(Reading\) as Metric by Account FabricId node_id vendor.id Bucket/);
-        assert.ok(query.indexOf('DCWorkspaceScope=1') < query.indexOf('| fields'));
-        assert.match(query, /Reading=coalesce\([\s\S]*,-1\)/);
-        assert.match(query, /where isnotnull\(Metric\) AND Metric>=0/);
+        assert.doesNotMatch(query, /\| fields /);
+        assert.match(query, /stats latest\(Reading\) as Metric by .+ Bucket/);
+        assert.ok(query.indexOf('DCWorkspaceScope=1') < query.indexOf('| stats latest'));
+        assert.match(query, /Reading=coalesce\([\s\S]*,"unknown"\)/);
+        assert.match(query, /where isnotnull\(Metric\) AND Metric!="unknown"/);
     }
 });
 
@@ -495,7 +495,7 @@ test('DC enables a five-product rail and an inventory-only factory topology', ()
 test('standard map limits attention to three named fabrics without invented geography or health', () => {
     const query=spl('dc_workspace_fabric_map');
     assert.match(query,/sha256/);
-    assert.match(query,/\| head 3/);
+    assert.match(query,/\| eventstats count as ObservedFabrics\s*\| sort 3 - CriticalAnomalies - ActiveAnomalies Fabric Account Controller/);
     assert.match(query,/where HasInventory=1/);
     assert.match(query,/CriticalAnomalies>0,"critical"/);
     assert.match(query,/true\(\),"unknown"/);

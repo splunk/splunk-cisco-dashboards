@@ -41,6 +41,7 @@ Browse the current release and recorded historical versions below. The newest re
 ::: release Unreleased | Version 1.1.20
 - Select a command center chart to inspect its results and linked searches. Choose **View table** for the original rows. Ranked charts preview up to eight categories. A dotted bridge marks a missing interval. Longer gaps have a break.
 - In Insights Workspace, select a chart for investigation options. Use the tile menu to configure or hide a tile.
+- DC Networking history charts use the latest reading per entity in each 15-minute interval. Unknown readings stay unknown. Intersight port rankings now show measured CRC errors before ports without a reported count.
 - Diagnostic Deep Dive now shows consistent search links in Insights Workspace and command centers. More charts include linked searches to investigate the underlying activity.
 - Meraki wireless trends now distinguish disconnects from reported failures. The SSID failure ranking shows the highest counts first.
 - Fixed missing measurement units in Insights Workspace and command centers, including the percentage on the ISE authentication failure rate and its severity thresholds.
