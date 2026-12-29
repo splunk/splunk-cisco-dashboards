@@ -11,7 +11,7 @@
 const SCD_SETUP_APP = "splunk-cisco-dashboards";
 const SCD_SETUP_HOME_VIEW = "workspace_insights";
 const SCD_SETUP_DISCOVERY_SEARCH = [
-  '| tstats count max(_time) AS latest WHERE index=* (sourcetype="cisco:*" OR sourcetype="meraki:*" OR sourcetype="WinEventLog:*" OR sourcetype="XmlWinEventLog:*" OR sourcetype="linux:*" OR sourcetype="nix:*") BY index sourcetype',
+  '| tstats count max(_time) AS latest WHERE index=* (sourcetype="cisco:*" OR sourcetype="meraki:*" OR sourcetype="WinEventLog" OR sourcetype="XmlWinEventLog" OR sourcetype="linux:*" OR sourcetype="nix:*") BY index sourcetype',
   "| sort - count",
 ].join("\n");
 
@@ -149,7 +149,7 @@ const SCD_SETUP_DEPENDENCIES = [
     id: "windows-ta",
     name: "Splunk Add-on for Microsoft Windows",
     appIds: ["Splunk_TA_windows"],
-    pattern: /^(?:WinEventLog|XmlWinEventLog):/i,
+    pattern: /^(?:WinEventLog|XmlWinEventLog)$/i,
     importance: "required",
     splunkbase:
       "https://splunkbase.splunk.com/apps/#/search/Splunk%20Add-on%20for%20Microsoft%20Windows/",

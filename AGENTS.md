@@ -8,6 +8,15 @@
 - Use `~/bin/memguard` for heavy commands. It must monitor only the process group it starts, default to a 4 GB RSS limit, accept a configurable limit, and stop that group if the limit is exceeded.
 
 
+# Windows event searches
+
+Use consolidated `WinEventLog` or `XmlWinEventLog` sourcetypes in Searchbase,
+embedded dashboard SPL and setup checks. Filter channels with the actual
+`source` value, for example `sourcetype=WinEventLog source=WinEventLog:Security`.
+Never append a channel or `:*` to the sourcetype. Preserve intentional
+cross-channel searches. Check matching dashboard queries and run
+`python3 scripts/lint_spl_antipatterns.py` after changing Windows searches.
+
 # Customer documentation
 
 - Keep release notes, including historical entries, focused on customer capabilities, fixes, compatibility, supported runtime configuration and required upgrade actions.

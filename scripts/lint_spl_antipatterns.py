@@ -321,7 +321,16 @@ def _rule_r011_sort_with_stats_or_tstats(search: str) -> Iterator[tuple[str, str
         )
 
 
+def _rule_r013_windows_channel(search: str) -> Iterator[tuple[str, str]]:
+    for match in re.finditer(
+        r"""(?i)\bsourcetype\s*(?:!?==?|\bin\s*\((?:[^)]*,)?)\s*["']?(?:xml)?wineventlog:""",
+        search,
+    ):
+        yield match.group(), "Use a consolidated Windows sourcetype and filter the channel with source."
+
+
 _RULES: list[tuple[str, str, Callable[[str], Iterator[tuple[str, str]]]]] = [
+    ("R013", "windows-channel-in-sourcetype", _rule_r013_windows_channel),
     (
         "R002",
         "dedup-command",
