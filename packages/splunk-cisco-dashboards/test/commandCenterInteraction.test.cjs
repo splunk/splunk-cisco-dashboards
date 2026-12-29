@@ -345,3 +345,18 @@ test('all enabled catalog bands have a measurement, ordered limits and consisten
     }
     assert.ok(checked >= 74);
 });
+
+const { priorWindow, sparkPath } = load('pages/command_center/ztaMetrics.ts');
+
+test('ZTA comparison respects snapped Splunk windows and declines unsupported ranges', () => {
+    assert.deepEqual(priorWindow({ earliest: '-24h@h', latest: 'now' }), { earliest: '-48h@h', latest: '-24h@h' });
+    assert.deepEqual(priorWindow({ earliest: '1000', latest: '1200' }), { earliest: '800', latest: '1000' });
+    assert.equal(priorWindow({ earliest: '-1mon@mon', latest: 'now' }), undefined);
+    assert.equal(priorWindow({ earliest: '-7d@d', latest: '-2d@d' }), undefined);
+});
+
+test('ZTA trends preserve gaps and flat readings without inventing data', () => {
+    assert.equal(sparkPath([null, 1, NaN]), '');
+    assert.equal(sparkPath([0, 0]), 'M0.00 20.00L100.00 20.00');
+    assert.equal(sparkPath([0, 1, null, 2, 1]), 'M0.00 35.00L25.00 20.00M75.00 5.00L100.00 20.00');
+});

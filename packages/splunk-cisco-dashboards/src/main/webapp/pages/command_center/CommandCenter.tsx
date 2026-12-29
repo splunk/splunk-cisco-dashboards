@@ -205,7 +205,7 @@ export default function CommandCenter({ center }: { center: Center }) {
     const changeDetail = (id?: string) => navigate({ ...route, detail: id }, Boolean(inspecting));
     return (
         <div className="scd-assistant-layout" style={{ height: height ?? '100vh' }}>
-            <main className="cc-center" aria-label={`${center.title} Command Center`}>
+            <main className="cc-center" data-center={center.id} aria-label={`${center.title} Command Center`}>
                 <header className="cc-header">
                     <div className="cc-row">
                         <div className="cc-brand">
@@ -275,6 +275,7 @@ export default function CommandCenter({ center }: { center: Center }) {
                                 </div>
                             )}
                             <Overview key={`${tab.id}.${section.id}`} panels={section.panels} results={results} range={timeRange}
+                                zta={center.id === 'zta' ? { revision, prepare } : undefined}
                                 pivot={pivot} inspect={(item, id, target) => {
                                     opener.current = id;
                                     navigate({ ...route, panel: item, detail: target });
