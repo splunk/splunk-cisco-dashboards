@@ -62,9 +62,9 @@ test("state selection precedes ND open-state filtering across KPIs and drilldown
     "secure_networking_dc_security_advisory_detail",
   ]) {
     const spl = search(id);
-    assert.match(spl, /max\(_time\) as last_observed by controller signal_id/, id);
-    assert.match(spl, /\| dedup controller signal_id/, id);
-    assert.ok(spl.indexOf("| dedup") < spl.indexOf('| where lower(cleared)="false"'), id);
+    assert.match(spl, /stats latest\(LatestSample\) as LatestSample .* as ClosedAt max\(_time\) as _time by controller signal_id/, id);
+    assert.match(spl, /LatestSample=json_object\("cleared",.cleared.,"expired",.expired./, id);
+    assert.ok(spl.indexOf("stats latest(LatestSample)") < spl.indexOf('| where lower(cleared)="false"'), id);
     assert.match(spl, /lower\(expired\)="false"/, id);
     assert.doesNotMatch(spl, /coalesce\(cleared,"false"\)/, id);
   }
@@ -74,11 +74,13 @@ test("state selection precedes ND open-state filtering across KPIs and drilldown
 test("ACI detail and rollup use the same latest non-cleared fault population", () => {
   const rollup = search("network_aci_top_fault_codes");
   const detail = search("network_aci_recent_faults_table");
-  const population = (spl) => spl.split("\n").slice(0, 4).join("\n");
+  const population = (spl) => spl.split("\n| eval LatestSample=")[0];
   assert.equal(population(rollup), population(detail));
   assert.match(rollup, /sourcetype="cisco:dc:aci:class" AND component IN \("faultInst","faultDelegate"\)/);
   assert.match(rollup, /vendor_severity/);
-  assert.match(rollup, /\| dedup controller code dn\n\| where severity IN/);
+  for (const query of [rollup, detail]) {
+    assert.match(query, /stats latest\(LatestSample\).* by controller code dn\n\| eval .*?\n\| where severity IN/);
+  }
   assert.match(rollup, /NOT lifecycle IN \("cleared","retaining","soaking-clearing"\)/);
 });
 
@@ -115,7 +117,7 @@ test("heterogeneous datasets and multivalue records remain correctly scoped", ()
   assert.match(search("network_dc_nd_microburst_peaks"), /by nd_host fabricName switch interface queue_name peak_timestamp/);
   assert.match(search("network_dc_nd_microburst_peaks"), /worst_peak_vendor_units/);
   const peers = search("network_dc_nd_protocol_peers");
-  assert.ok(peers.indexOf("| dedup") < peers.indexOf("| mvexpand peer_record"));
+  assert.match(peers, /stats latest\(_raw\) as _raw .* by nd_host fabricName switchName interfaceName\n\| spath .*\n\| mvexpand peer_record/);
   assert.match(peers, /spath input=peer_record path=peerIp output=peer_ip/);
   assert.match(search("network_dc_nd_tcam_utilization"), /if\(capacity>0,.*null\(\)\)/);
   assert.match(search("network_dc_hyperfabric_port_rates"), /isnotnull\(in_bps\) OR isnotnull\(out_bps\)/);

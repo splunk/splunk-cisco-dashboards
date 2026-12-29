@@ -45,8 +45,29 @@ def base(selector):
     return query
 
 
-def latest(keys):
-    return f'\n| eventstats max(_time) as LastObserved by {keys}\n| where _time=LastObserved\n| dedup {keys}'
+def latest(keys, fields):
+    # Select one complete observation. Independent latest(field) aggregations
+    # can resurrect stale values when the newest poll omits a field.
+    names = fields.split()
+    if set(names) & set(keys.split()) or len(names) != len(set(names)):
+        raise ValueError(f'Duplicate poll fields for {keys}')
+    pairs = []
+    restore = []
+    for name in names:
+        value = f"'{name}'"
+        extract = f'json_extract_exact(LatestSample,"{name}")'
+        pairs.append(f'"{name}",{value}')
+        restore.append(f'"{name}"={extract}')
+    # A simultaneous clear or expiration wins over a stale active report.
+    closed = ''
+    if 'cleared' in names and 'expired' in names:
+        closed = (' max(eval(if(lower(cleared)="true" OR lower(expired)="true",'
+                  '_time,null()))) as ClosedAt')
+        restore.append('cleared=if(ClosedAt=_time,"true",cleared)')
+    return (f'\n| eval LatestSample=json_object({",".join(pairs)})'
+            f'\n| stats latest(LatestSample) as LatestSample{closed} max(_time) as _time by {keys}'
+            f'\n| eval {", ".join(restore)}')
+
 
 
 OVERVIEW_COLUMNS = {
@@ -77,7 +98,8 @@ add('nd_anomalies', 'Open Nexus Dashboard anomalies', 'dc_nd',
     'Which reported anomalies still need investigation?',
     base('sourcetype="cisco:dc:nd:anomalies"') + '''
 | eval SignalId=coalesce(anomalyId,compositeKey)
-| where isnotnull(SignalId)''' + latest('Account Controller SignalId') + '''
+| where isnotnull(SignalId)''' + latest('Account Controller SignalId',
+        'Product Fabric Device AgeMinutes Observed cleared expired severity anomalyString anomalyStr anomalyReason anomalyType anomalyScore') + '''
 | where lower(cleared)="false" AND lower(expired)="false"
 | eval Severity=lower(severity), Evidence=coalesce(anomalyString,anomalyStr,anomalyReason,anomalyType), Signal=anomalyType, Score=tonumber(anomalyScore)
 | eval Rank=case(Severity="critical",1,Severity="major",2,Severity="warning" OR Severity="minor",3,true(),4)
@@ -87,7 +109,8 @@ add('nd_anomalies', 'Open Nexus Dashboard anomalies', 'dc_nd',
 
 add('nd_fabrics', 'Fabric availability reported by Nexus Dashboard', 'dc_nd',
     'Which fabrics are reachable and is telemetry enabled?',
-    base('sourcetype="cisco:dc:nd:fabrics"') + latest('Account Controller Fabric') + '''
+    base('sourcetype="cisco:dc:nd:fabrics"') + latest('Account Controller Fabric',
+        'AgeMinutes Observed connectivityStatus telemetryCollection management.displayFabricType management.type') + '''
 | eval Connectivity=coalesce(connectivityStatus,"Unreported"), TelemetryCollection=coalesce(telemetryCollection,"Unreported"), FabricType=coalesce('management.displayFabricType','management.type',"Unreported"), Attention=if(lower(Connectivity)="up",2,1)
 | sort 1000 Attention Fabric
 | table Account Controller Fabric Connectivity TelemetryCollection FabricType AgeMinutes Observed''',
@@ -95,7 +118,8 @@ add('nd_fabrics', 'Fabric availability reported by Nexus Dashboard', 'dc_nd',
 
 add('aci_health', 'ACI fabric and tenant health', 'dc_aci',
     'Which APIC fabric or tenant reports degraded health?',
-    base('sourcetype="cisco:dc:aci:health" component IN (fabricHealthTotal,fvTenant)') + latest('Account Controller component dn') + '''
+    base('sourcetype="cisco:dc:aci:health" component IN (fabricHealthTotal,fvTenant)') + latest('Account Controller component dn',
+        'Fabric AgeMinutes Observed cur name') + '''
 | eval HealthPct=tonumber(cur), Entity=coalesce(name,dn), State=case(isnull(HealthPct),"Unreported",HealthPct<70,"Review",true(),"Reported health")
 | sort 1000 HealthPct
 | table Account Fabric Entity HealthPct State AgeMinutes Observed''',
@@ -103,7 +127,8 @@ add('aci_health', 'ACI fabric and tenant health', 'dc_aci',
 
 add('aci_faults', 'ACI latest active faults', 'dc_aci',
     'Which fault, object and APIC need attention?',
-    base(ACI_FAULTS) + latest('Account Controller FaultKey') + '''
+    base(ACI_FAULTS) + latest('Account Controller FaultKey',
+        'Product Fabric Device AgeMinutes Observed severity lc code descr dn') + '''
 | where severity IN ("critical","major","minor","warning") AND NOT lc IN ("cleared","retaining","soaking-clearing")
 | eval Severity=severity, Signal=code, Evidence=descr, Entity=dn, Rank=case(severity="critical",1,severity="major",2,true(),3)
 | sort 1000 Rank - _time
@@ -113,7 +138,8 @@ add('aci_faults', 'ACI latest active faults', 'dc_aci',
 add('nexus_resources', 'Nexus 9000 CPU headroom', 'dc_nexus',
     'Which device and CPU have the least remaining headroom?',
     base('sourcetype="cisco:dc:nexus9k" component=nxresource') + '''
-| where isnotnull(Cpu)''' + latest('Controller DeviceAddress Cpu') + '''
+| where isnotnull(Cpu)''' + latest('Controller DeviceAddress Cpu',
+        'Account Device AgeMinutes Observed IdlePct') + '''
 | eval BusyPct=if(IdlePct>=0 AND IdlePct<=100,round(100-IdlePct,2),null()), State=case(isnull(BusyPct),"Unreported",BusyPct>=90,"Review",true(),"Measured")
 | sort 1000 - BusyPct
 | table Account Device DeviceAddress Cpu BusyPct IdlePct State AgeMinutes Observed''',
@@ -123,7 +149,8 @@ add('nexus_sensors', 'Nexus 9000 reported sensor thresholds', 'dc_nexus',
     'Are any sensors at or above a reported major threshold?',
     base('sourcetype="cisco:dc:nexus9k:dme" component=eqptSensor') + '''
 | eval Sensor='Row_info.dn'
-| where isnotnull(Sensor)''' + latest('Controller DeviceAddress Sensor') + '''
+| where isnotnull(Sensor)''' + latest('Controller DeviceAddress Sensor',
+        'Account Device AgeMinutes Observed Row_info.tempValue Row_info.majorThresh Row_info.unit') + '''
 | eval Temperature=tonumber('Row_info.tempValue'), MajorThreshold=tonumber('Row_info.majorThresh'), Unit='Row_info.unit', State=case(isnull(Temperature) OR isnull(MajorThreshold),"Unreported",Temperature>=MajorThreshold,"At or above major",true(),"Below reported major")
 | sort 1000 - Temperature
 | table Account Device Sensor Temperature Unit MajorThreshold State AgeMinutes Observed''',
@@ -131,15 +158,17 @@ add('nexus_sensors', 'Nexus 9000 reported sensor thresholds', 'dc_nexus',
 
 add('san_health', 'MDS switch health through NDFC', 'dc_san',
     'Which SAN switches report warnings or resource pressure?',
-    base('sourcetype="cisco:dc:mds:inventory" resource_type=mds_switch') + latest('Account resource_id') + '''
-| eval Device=coalesce(mvindex('vendor.displayValues{}',0),'vendor.switchName',resource_id), HealthPct=''' + HEALTH + ''', CpuPct=tonumber('vendor.cpuUsage'), MemoryPct=tonumber('vendor.memoryUsage'), Status=coalesce(status,"Unreported")
+    base('sourcetype="cisco:dc:mds:inventory" resource_type=mds_switch') + "\n| eval DisplayName=mvindex('vendor.displayValues{}',0)" + latest('Account resource_id',
+        'Fabric AgeMinutes Observed DisplayName vendor.switchName vendor.healthStr vendor.health vendor.cpuUsage vendor.memoryUsage status') + '''
+| eval Device=coalesce(DisplayName,'vendor.switchName',resource_id), HealthPct=''' + HEALTH + ''', CpuPct=tonumber('vendor.cpuUsage'), MemoryPct=tonumber('vendor.memoryUsage'), Status=coalesce(status,"Unreported")
 | sort 1000 HealthPct - CpuPct
 | table Account Fabric Device Status HealthPct CpuPct MemoryPct AgeMinutes Observed''',
     ('san_congestion', 'san_analytics', 'events'), 'network_dc_mds_switch_health')
 
 add('san_congestion', 'MDS SAN transmit wait and utilization', 'dc_san',
     'Where is transmit wait reported and which interface is affected?',
-    base('sourcetype="cisco:dc:mds:congestion" resource_type IN (congested_device,congested_isl)') + latest('Account resource_type SanFabric Switch Interface Peer') + '''
+    base('sourcetype="cisco:dc:mds:congestion" resource_type IN (congested_device,congested_isl)') + latest('Account resource_type SanFabric Switch Interface Peer',
+        'Fabric AgeMinutes Observed vendor.entityName vendor.pTxWait vendor.pTxUtil vendor.pRxUtil') + '''
 | eval Entity=coalesce('vendor.entityName',Switch), TxWaitPct=tonumber('vendor.pTxWait'), TxUtilPct=tonumber('vendor.pTxUtil'), RxUtilPct=tonumber('vendor.pRxUtil')
 | sort 1000 - TxWaitPct
 | table Account Fabric Entity Interface TxWaitPct TxUtilPct RxUtilPct AgeMinutes Observed''',
@@ -147,7 +176,8 @@ add('san_congestion', 'MDS SAN transmit wait and utilization', 'dc_san',
 
 add('san_analytics', 'SAN Analytics evidence and measurement gaps', 'dc_san',
     'What analytics evidence did NDFC actually return?',
-    base('sourcetype="cisco:dc:mds:san_analytics"') + latest('Account resource_type resource_id') + '''
+    base('sourcetype="cisco:dc:mds:san_analytics"') + latest('Account resource_type resource_id',
+        'AgeMinutes Observed vendor.name vendor.base.licensed vendor.sum') + '''
 | eval Entity=coalesce('vendor.name',resource_id), Licensed=coalesce('vendor.base.licensed',"Unreported"), VendorAggregate=tonumber('vendor.sum'), Measurement=case(resource_type="analytics_capable_switch","Capability inventory only",resource_type="san_top_n_sample","Vendor aggregate; units and flow identity unreported",true(),"Inspect vendor payload")
 | sort 1000 Account resource_type
 | table Account resource_type Entity Licensed VendorAggregate Measurement AgeMinutes Observed''',
@@ -157,7 +187,8 @@ add('hf_inventory', 'Nexus Hyperfabric observed ports', 'dc_hyperfabric',
     'Which fabrics and nodes have observed ports and administrative state?',
     base('sourcetype="cisco:dc:hyperfabric:inventory" resource_type=port') + '''
 | eval PortId='vendor.id'
-| where isnotnull(PortId)''' + latest('Account FabricId node_id PortId') + '''
+| where isnotnull(PortId)''' + latest('Account FabricId node_id PortId',
+        'Fabric vendor.enabled') + '''
 | stats count as Ports dc(node_id) as Nodes count(eval(lower('vendor.enabled')="true")) as AdminEnabled count(eval(lower('vendor.enabled')="false")) as AdminDisabled count(eval(isnull('vendor.enabled') OR NOT lower('vendor.enabled') IN ("true","false"))) as AdminUnknown max(_time) as LastObserved by Account Fabric FabricId
 | eval AgeMinutes=round((now()-LastObserved)/60,1), Observed=strftime(LastObserved,"%Y-%m-%d %H:%M:%S %Z")
 | sort 1000 Account Fabric
@@ -178,7 +209,8 @@ add('hf_rates', 'Nexus Hyperfabric measured port rates', None,
     'Which ports have actual reported rate measurements?',
     base('sourcetype="cisco:dc:hyperfabric:performance" resource_type=port_counter') + '''
 | eval Port='vendor.portIndex', InMbps=tonumber('vendor.inBitsps')/1000000, OutMbps=tonumber('vendor.outBitsps')/1000000
-| where isnotnull(InMbps) OR isnotnull(OutMbps)''' + latest('Account FabricId node_id Port') + '''
+| where isnotnull(InMbps) OR isnotnull(OutMbps)''' + latest('Account FabricId node_id Port',
+        'Fabric Device AgeMinutes Observed InMbps OutMbps') + '''
 | sort 1000 - OutMbps - InMbps
 | table Account Fabric Device Port InMbps OutMbps AgeMinutes Observed''',
     ('events',), 'network_dc_hyperfabric_port_rates')
@@ -187,7 +219,8 @@ add('inventory_matches', 'Shared switch inventory by exact serial', None,
     'Which switches are reported by more than one product?',
     base('(sourcetype="cisco:dc:nd:switches" OR (sourcetype IN ("cisco:dc:aci:class","cisco:dc:aci:health") component=fabricNode) OR (sourcetype="cisco:dc:nexus9k" component=nxversion))') + '''
 | eval Serial=upper(trim(coalesce(serialNumber,parent_node_serial,serial,'Row_info.proc_board_id','Row_info{}.proc_board_id')))
-| where isnotnull(Serial) AND NOT Serial IN ("","UNKNOWN","NULL","N/A")''' + latest('Product Account Controller Serial') + '''
+| where isnotnull(Serial) AND NOT Serial IN ("","UNKNOWN","NULL","N/A")''' + latest('Product Account Controller Serial',
+        'Fabric Device') + '''
 | stats dc(Product) as ProductCount values(Product) as Products values(Account) as Accounts values(Controller) as Controllers values(Fabric) as Fabrics values(Device) as Devices max(_time) as LastObserved by Serial
 | where ProductCount>1
 | eval Relationship="Inventory match: exact serial; no physical or traffic path implied", AgeMinutes=round((now()-LastObserved)/60,1)
@@ -199,7 +232,8 @@ add('reported_links', 'Reported topology and physical connection evidence', None
     'Which relationships include ports, and which are logical topology?',
     base('((sourcetype="cisco:dc:hyperfabric:inventory" resource_type=connection) OR (sourcetype="cisco:dc:nd:operational" dataset=topology topology_kind=link))') + '''
 | eval LinkId=coalesce(topology_id,'vendor.id'), Local=coalesce(source_name,'vendor.local.nodeName'), LocalPort=coalesce(source_port,'vendor.local.portName'), Remote=coalesce(destination_name,'vendor.remote.nodeName'), RemotePort=coalesce(destination_port,'vendor.remote.portName')
-| where isnotnull(LinkId)''' + latest('Product Account Controller Fabric LinkId') + '''
+| where isnotnull(LinkId)''' + latest('Product Account Controller Fabric LinkId',
+        'FabricId Local LocalPort Remote RemotePort AgeMinutes') + '''
 | eval EvidenceType=case(Product="Nexus Hyperfabric" AND len(LocalPort)>0 AND len(RemotePort)>0,"Reported physical connection",true(),"Reported topology; not classified as a physical connection"), TrafficPath="Not established by this record"
 | sort 1000 Product Fabric Local
 | table Product Account Fabric Local LocalPort Remote RemotePort EvidenceType TrafficPath AgeMinutes''',
@@ -217,11 +251,12 @@ add('attention', 'What needs my attention?', 'dc_attention',
     'Which explicit faults or measured pressures should I investigate first?',
     base('(sourcetype="cisco:dc:nd:anomalies" OR (' + ACI_FAULTS + ') OR (sourcetype="cisco:dc:mds:congestion" resource_type IN (congested_device,congested_isl)) OR (sourcetype="cisco:dc:mds:inventory" resource_type=mds_switch) OR (sourcetype="cisco:dc:nexus9k:dme" component=eqptSensor))') + '''
 | eval SignalId=case(Product="Nexus Dashboard",coalesce(anomalyId,compositeKey),Product="ACI",FaultKey,sourcetype="cisco:dc:mds:congestion",SanFabric."|".Switch."|".Interface."|".Peer,Product="Nexus 9000",'Row_info.dn',true(),resource_id), SignalKind=if(Product="ACI","fault",coalesce(resource_type,component,sourcetype))
-| where isnotnull(SignalId)''' + latest('Product Account Controller SignalKind SignalId') + '''
+| where isnotnull(SignalId)''' + "\n| eval DisplayName=mvindex('vendor.displayValues{}',0)" + latest('Product Account Controller SignalKind SignalId',
+        'Fabric Device AgeMinutes Observed vendor.pTxWait Row_info.tempValue Row_info.majorThresh cleared expired severity lc resource_type status anomalyType code component anomalyString anomalyStr descr vendor.entityName vendor.swIfName DisplayName') + '''
 | eval TxWaitPct=tonumber('vendor.pTxWait'), Temperature=tonumber('Row_info.tempValue'), MajorThreshold=tonumber('Row_info.majorThresh')
 | eval NeedsAttention=case(Product="Nexus Dashboard" AND lower(cleared)="false" AND lower(expired)="false",1,Product="ACI" AND severity IN ("critical","major","minor","warning") AND NOT lc IN ("cleared","retaining","soaking-clearing"),1,resource_type="mds_switch" AND isnotnull(status) AND NOT lower(status) IN ("ok","healthy","normal","null","unknown"),1,Product="MDS / NDFC" AND TxWaitPct>0,1,Product="Nexus 9000" AND isnotnull(Temperature) AND isnotnull(MajorThreshold) AND Temperature>=MajorThreshold,1,true(),0)
 | where NeedsAttention=1
-| eval Severity=coalesce(severity,if(resource_type="mds_switch",status,null()),"Review"), Signal=coalesce(anomalyType,code,resource_type,component), Evidence=coalesce(anomalyString,anomalyStr,descr,if(isnotnull(TxWaitPct),"Reported transmit wait ".TxWaitPct."%",null()),status,"Reported sensor threshold reached"), Device=if(Product="MDS / NDFC",coalesce('vendor.entityName','vendor.swIfName',mvindex('vendor.displayValues{}',0),Device),Device), Rank=case(Severity="critical",1,Severity="major",2,TxWaitPct>=50,2,true(),3)
+| eval Severity=coalesce(severity,if(resource_type="mds_switch",status,null()),"Review"), Signal=coalesce(anomalyType,code,resource_type,component), Evidence=coalesce(anomalyString,anomalyStr,descr,if(isnotnull(TxWaitPct),"Reported transmit wait ".TxWaitPct."%",null()),status,"Reported sensor threshold reached"), Device=if(Product="MDS / NDFC",coalesce('vendor.entityName','vendor.swIfName',DisplayName,Device),Device), Rank=case(Severity="critical",1,Severity="major",2,TxWaitPct>=50,2,true(),3)
 | sort 1000 Rank - _time
 | table Product Account Fabric Device Severity Signal Evidence AgeMinutes Observed''',
     ('nd_anomalies', 'aci_faults', 'san_congestion', 'nexus_sensors', 'events'))
@@ -244,13 +279,15 @@ add('relationships', 'What relationships can I verify?', 'dc_attention',
 
 add('hf_nodes', 'Hyperfabric node inventory and administrative state', None,
     'Which node, role and administrative setting support the summary?',
-    base('sourcetype="cisco:dc:hyperfabric:inventory" resource_type=node') + "\n| eval NodeId='vendor.nodeId' | where isnotnull(NodeId)" + latest('Account FabricId NodeId') + """
-| eval Node=coalesce('vendor.name',NodeId), Roles=coalesce(mvjoin('vendor.roles{}',", "),"Unreported"), AdminEnabled=coalesce('vendor.enabled',"Unreported"), Model=coalesce('vendor.modelName',"Unreported")
+    base('sourcetype="cisco:dc:hyperfabric:inventory" resource_type=node') + "\n| eval NodeId='vendor.nodeId' | where isnotnull(NodeId)" + "\n| eval Roles=mvjoin('vendor.roles{}',\", \")" + latest('Account FabricId NodeId',
+        'Fabric AgeMinutes Observed vendor.name Roles vendor.enabled vendor.modelName') + """
+| eval Node=coalesce('vendor.name',NodeId), Roles=coalesce(Roles,"Unreported"), AdminEnabled=coalesce('vendor.enabled',"Unreported"), Model=coalesce('vendor.modelName',"Unreported")
 | table Account Fabric Node NodeId Roles AdminEnabled Model AgeMinutes Observed""",
     ('reported_links', 'hf_measurements', 'events'))
 add('hf_ports', 'Hyperfabric port inventory and administrative state', None,
     'Which reported port has this administrative setting?',
-    base('sourcetype="cisco:dc:hyperfabric:inventory" resource_type=port') + "\n| eval PortId='vendor.id' | where isnotnull(PortId)" + latest('Account FabricId node_id PortId') + """
+    base('sourcetype="cisco:dc:hyperfabric:inventory" resource_type=port') + "\n| eval PortId='vendor.id' | where isnotnull(PortId)" + latest('Account FabricId node_id PortId',
+        'Fabric AgeMinutes Observed vendor.name vendor.enabled vendor.maxSpeed') + """
 | eval Port=coalesce('vendor.name',PortId), AdminEnabled=coalesce('vendor.enabled',"Unreported"), ReportedMaxSpeed='vendor.maxSpeed'
 | table Account Fabric node_id Port PortId AdminEnabled ReportedMaxSpeed AgeMinutes Observed""",
     ('reported_links', 'hf_measurements', 'events'))
@@ -277,7 +314,8 @@ add('fabric_map', 'DC fabrics for the standard map', None,
 | eval Account=trim(Account), Controller=trim(nd_host), Fabric=trim(Fabric)
 | where len(Account)>0 AND NOT lower(Account) IN ("unreported","null","unknown") AND len(Controller)>0 AND NOT lower(Controller) IN ("unreported","null","unknown") AND len(Fabric)>0 AND NOT lower(Fabric) IN ("unreported","null","unknown")
 | eval IsFabric=if(sourcetype="cisco:dc:nd:fabrics",1,0), EntityKey=if(IsFabric=1,"fabric:".Fabric,coalesce(anomalyId,compositeKey))
-| where len(trim(EntityKey))>0""" + latest('Account Controller sourcetype EntityKey') + """
+| where len(trim(EntityKey))>0""" + latest('Account Controller sourcetype EntityKey',
+        'Fabric IsFabric cleared expired severity connectivityStatus') + """
 | eval Active=if(IsFabric=0 AND lower(cleared)="false" AND lower(expired)="false",1,0), Critical=if(Active=1 AND lower(severity)="critical",1,0), InventoryTime=if(IsFabric=1,_time,null()), Connectivity=if(IsFabric=1,coalesce(connectivityStatus,"Unreported"),null())
 | stats max(IsFabric) as HasInventory sum(Active) as ActiveAnomalies sum(Critical) as CriticalAnomalies max(InventoryTime) as InventoryTime max(_time) as LastObserved values(Connectivity) as Connectivity by Account Controller Fabric
 | where HasInventory=1
@@ -368,6 +406,8 @@ def generate():
                 'fabric_map', 'hf_port_states', 'hf_ports_by_fabric', 'hf_node_roles',
                 'hf_node_enabled_now', 'hf_connections_by_fabric'}:
             metadata.update(version='1.0.1', date_updated='2026-12-29')
+        if 'latest(LatestSample)' in record['query']:
+            metadata.update(version='1.0.2', date_updated='2026-12-29')
         related = ([key] if record['section'] and chart == 'splunk.table' else []) + list(record['related'])
         if related:
             metadata['drilldown_stanza_ids'] = ','.join('dc_workspace_' + ref for ref in dict.fromkeys(related))

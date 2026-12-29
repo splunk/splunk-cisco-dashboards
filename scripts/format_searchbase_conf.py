@@ -111,7 +111,31 @@ SEQUENCE_ORDER = frozenset({
     "network_ios_routing_events_after_config",
 })
 
-UNBOUNDED_SORT_CONTRACT_STANZAS = DC_BUCKET_ORDER | SEQUENCE_ORDER | frozenset(
+# Full rankings, location inventories and quota history must include the
+# long tail. A default sort cap can silently omit whole devices or sites.
+# validate_networking_examples checks the exact order for each result.
+COMPLETE_RESULT_ORDER = {
+    "dc_networking_fabric_details_top_tcam_usage_by_node": '| sort 0 - Usage',
+    "network_aci_top_fault_codes": '| sort 0 - Faults "Fault Code"',
+    "network_akips_device_inventory_by_location": '| sort 0 location device',
+    "network_akips_interface_saturation_hotspots": '| sort 0 - utilization',
+    "network_akips_low_availability_by_location": '| sort 0 availability',
+    "network_cisco_iq_high_risk_findings_by_device": '| sort 0 - high_risk_findings',
+    "network_intelligence_ftd_advanced_logging_coverage_dm": '| sort 0 - Events',
+    "network_intelligence_ftd_dns_query_type_volume_dm": '| sort 0 - Queries',
+    "network_unified_device_inventory_criticality": '| sort 0 location - criticality device_name',
+    "secure_networking_casb_shadow_it_app_discovery_by_risk": '| sort 0 - "App Instances"',
+    "secure_networking_fmc_connection_application_inventory_dm": '| sort 0 - "Connection Count"',
+    "secure_networking_ftd_per_device_reporting_status": '| sort 0 - age_min',
+    "secure_networking_intersight_eol_field_notice_milestones": '| sort 0 label',
+    "secure_networking_intersight_hcl_validation_status": '| sort 0 - Servers',
+    "secure_networking_intersight_memory_ecc_errors": '| sort 0 - "Uncorrectable ECC Errors", - "Correctable ECC Errors"',
+    "secure_networking_intersight_profile_deployment_state": '| sort 0 "Profile Type", - Profiles',
+    "secure_networking_meraki_api_response_code_health": '| sort 0 - total_calls',
+    "splunk_search_quota_impact": '| sort 0 - _time label - limit_log_events',
+}
+
+UNBOUNDED_SORT_CONTRACT_STANZAS = frozenset(COMPLETE_RESULT_ORDER) | DC_BUCKET_ORDER | SEQUENCE_ORDER | frozenset(
     {
         "building_resilience_webex_devices",
         "client_summary_client_health_by_location",

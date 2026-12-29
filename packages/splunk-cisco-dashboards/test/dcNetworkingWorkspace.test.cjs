@@ -51,7 +51,7 @@ test('DC scope is exact, bounded, injected before aggregation, and rejects SPL/m
     assert.match(scoped, /lower\(Account\)="javi_nd"/);
     assert.match(scoped, /lower\(Fabric\)="krk-css-emea-fab1"/);
     assert.match(scoped, /lower\(Device\)="leaf-1111"/);
-    assert.ok(scoped.indexOf('lower(Account)') < scoped.indexOf('eventstats'));
+    assert.ok(scoped.indexOf('lower(Account)') < scoped.indexOf('| stats latest(LatestSample)'));
     for (const value of ['x" | collect index=main', '`macro`', '$token$', 'x\\y', 'x\ny', 'x'.repeat(129)]) {
         assert.throws(() => scope.applyDcNetworkingScope(query, { device: value }));
     }
@@ -150,7 +150,7 @@ test('Searchbase runtime scopes actual SPL and fails before dispatch on invalid 
 
 test('fault state, counter gaps and relationship types remain distinct in SPL', () => {
     assert.match(spl('dc_workspace_nd_anomalies'), /lower\(cleared\)="false" AND lower\(expired\)="false"/);
-    assert.ok(spl('dc_workspace_nd_anomalies').indexOf('dedup') < spl('dc_workspace_nd_anomalies').indexOf('lower(cleared)'));
+    assert.match(spl('dc_workspace_nd_anomalies'), /stats latest\(LatestSample\).* by Account Controller SignalId\n\| eval .*\n\| where lower\(cleared\)/);
     assert.match(spl('dc_workspace_coverage'), /isnull\(LastObserved\),"No observations/);
     assert.doesNotMatch(spl('dc_workspace_coverage'), /fillnull|coalesce\((?:LastObserved|HealthPct|AgeMinutes),0\)/);
     assert.match(spl('dc_workspace_hf_measurements'), /Rates not reported; throughput unknown/);

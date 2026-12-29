@@ -8,7 +8,7 @@ import argparse
 import json
 import re
 
-from format_searchbase_conf import DC_BUCKET_ORDER, SEQUENCE_ORDER
+from format_searchbase_conf import COMPLETE_RESULT_ORDER, DC_BUCKET_ORDER, SEQUENCE_ORDER
 from generate_dc_networking_content import DEFAULT, SEARCHES
 from validate_dc_networking_live import LabClient, ephemeral_fixture
 from validate_operational_search_surfaces import UNSAFE_RE, load_conf
@@ -17,11 +17,13 @@ from validate_operational_search_surfaces import UNSAFE_RE, load_conf
 def check_catalogue(catalogue):
     # Guard the formatter's named ordering contracts. A second unlimited sort
     # or a changed consumer must be reviewed instead of inheriting an exception.
-    for key in DC_BUCKET_ORDER | SEQUENCE_ORDER:
+    for key in DC_BUCKET_ORDER | SEQUENCE_ORDER | COMPLETE_RESULT_ORDER.keys():
         query = catalogue[key]['search']
         orders = re.findall(r'\|\s*sort\s+(?![1-9]\d*\s)[^|]+', query, re.I)
         assert len(orders) == 1, key
-        if key in DC_BUCKET_ORDER:
+        if key in COMPLETE_RESULT_ORDER:
+            assert orders[0].strip() == COMPLETE_RESULT_ORDER[key], key
+        elif key in DC_BUCKET_ORDER:
             assert query.endswith('as Metric by Bucket\n| eval _time=Bucket\n| sort 0 _time\n| table _time Metric'), key
         else:
             assert re.search(r'\| sort 0 _time [^|]+\| streamstats ', query), key
@@ -47,7 +49,7 @@ def check_live_examples(catalogue, client):
     def run(key, rows):
         query = catalogue[key]['search']
         assert not UNSAFE_RE.search(query)
-        # Historical Splunk jobs deliver newest events first, including to dedup.
+        # Use the same newest-first order as historical searches.
         ordered = sorted(rows, key=lambda row: row['event_time'], reverse=True)
         fixture = ephemeral_fixture(query, ordered)
         if any('payload_json' in row for row in rows):
@@ -56,6 +58,30 @@ def check_live_examples(catalogue, client):
         assert not [m for m in messages if m.get('type') in ('WARN', 'ERROR', 'FATAL')], (key, messages)
         print(key, len(results), flush=True)
         return results
+
+    # Keep array values, omit missing measurements, and never mix tied polls.
+    node = dict(event_time=100, sourcetype='cisco:dc:hyperfabric:inventory',
+                account='test', fabric_id='a', vendor=dict(nodeId='n', roles=['LEAF', 'SERVER']))
+    assert run('dc_workspace_hf_nodes', [node])[0]['Roles'] == 'LEAF, SERVER'
+    app = dict(event_time=100, cisco_catalyst_host='a', id='app', name='example',
+               networkApplications=[dict(trafficClass='DATA'), dict(trafficClass='VOICE')])
+    assert run('network_catalyst_application_inventory', [app])[0]['traffic_classes'] == 'DATA, VOICE'
+    switch = dict(event_time=100, account='test', resource_id='s',
+                  vendor=dict(displayValues=['switch', 'ignored'], cpuUsage=40))
+    newer = dict(switch, event_time=101, vendor=dict(displayValues=['new'], memoryUsage=60))
+    result = run('dc_workspace_san_health', [switch, newer])[0]
+    assert result['Device'] == 'new' and result['MemoryPct'] == '60' and not result.get('CpuPct'), result
+    result = run('dc_workspace_san_health', [switch, dict(newer, event_time=100)])[0]
+    assert (result['Device'], result.get('CpuPct'), result.get('MemoryPct')) in {
+        ('switch', '40', None), ('new', None, '60')}, result
+
+    signal = dict(event_time=100, nd_host='one', anomalyId='a', fabricName='a',
+                  severity='major', expired='false', cleared='false')
+    for flag in ('cleared', 'expired'):
+        closed = dict(signal, **{flag: 'true'})
+        for pair in ([signal, closed], [closed, signal]):
+            assert not run('dc_workspace_nd_anomalies', pair)
+        assert len(run('dc_workspace_nd_anomalies', [closed, dict(signal, event_time=101)])) == 1
 
     fault = dict(event_time=100, sourcetype='cisco:dc:aci:class', component='faultInst',
                  apic_host='a', dn='uni/tn-demo', code='F1', severity='critical', vendor_severity='major')
@@ -111,6 +137,12 @@ def check_live_examples(catalogue, client):
     result = run('network_cc_nd_device_security',
                  [payload(switch), payload({'devices': [dict(switch, switchName='leaf-2')]})])
     assert sorted(r['Switch'] for r in result) == ['leaf-1', 'leaf-2'], result
+
+    incomplete = payload(dict(switchName='leaf-1'))
+    for pair in ([incomplete, payload(switch)], [payload(switch), incomplete]):
+        assert run('network_cc_nd_device_security', pair)[0]['Advisories'] == '3'
+    missing = run('network_cc_nd_device_security', [payload(switch), dict(incomplete, event_time=101)])
+    assert len(missing) == 1 and not missing[0].get('Advisories'), missing
 
     change = {'details': {'new': [{'name': 'other', 'value': 'ignored'}, {'name': 'status', 'value': 'offline'}]}}
     result = run('secure_networking_meraki_availability_change_history',
