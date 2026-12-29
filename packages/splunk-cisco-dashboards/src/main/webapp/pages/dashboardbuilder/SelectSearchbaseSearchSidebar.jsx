@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types';
 import { useDashboardApi } from '@splunk/dashboard-context';
+import { SearchbaseModelNotice, useModelCheck } from './SearchbaseModelNotice';
 import Button from '@splunk/react-ui/Button';
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -16,6 +17,7 @@ const SelectSearchbaseSearchSidebar = ({ dataSourceTemplate, from, dataSourceBin
     const [selectedSearch, setSelectedSearch] = useState();
     const [searchValue, setSearchValue] = useState('');
 
+    const modelCheck = useModelCheck(selectedSearch ? [selectedSearch] : []);
     const dashboardApi = useDashboardApi();
 
     useEffect(() => {
@@ -94,13 +96,10 @@ const SelectSearchbaseSearchSidebar = ({ dataSourceTemplate, from, dataSourceBin
                             )
                             .map((search) => (
                                 <Menu.Item
+                                    key={search.name}
                                     selectable
                                     selected={search.name === selectedSearch?.name}
-                                    onClick={() =>
-                                        setSelectedSearch({
-                                            name: search.name,
-                                        })
-                                    }
+                                    onClick={() => setSelectedSearch(search)}
                                     description={search.name}
                                     style={
                                         search.name === selectedSearch?.name
@@ -116,12 +115,13 @@ const SelectSearchbaseSearchSidebar = ({ dataSourceTemplate, from, dataSourceBin
                     </Menu>
                 </>
             )}
+            <SearchbaseModelNotice {...modelCheck} />
             <div style={{ display: 'flex', alignContent: 'space-between', margin: 15 }}>
                 <Button
-                    disabled={!selectedSearch}
+                    disabled={!selectedSearch || modelCheck.pending}
                     appearance="primary"
-                    label="Add searchbase search"
-                    onClick={() => updateSelectedSBSearch({ ...selectedSearch, metaData: '' })}
+                    label={modelCheck.issues.length ? 'Add anyway' : 'Add searchbase search'}
+                    onClick={() => updateSelectedSBSearch({ name: selectedSearch.name, metaData: '' })}
                 />
                 <Button label="Cancel" onClick={handleRequestClose} />
             </div>

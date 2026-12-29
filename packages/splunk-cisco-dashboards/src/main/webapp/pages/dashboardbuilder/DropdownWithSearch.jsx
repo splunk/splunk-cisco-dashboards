@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import '../../common/styles/commonstyles.css';
+import { SearchbaseModelNotice, useModelCheck } from './SearchbaseModelNotice';
 import Button from '@splunk/react-ui/Button';
 import Select from '@splunk/react-ui/Select';
 import Multiselect from '@splunk/react-ui/Multiselect';
@@ -145,6 +146,8 @@ export default function DropdownWithSearch({
     const [isOpen, setIsOpen] = useState(false);
     const [menuPosition, setMenuPosition] = useState(undefined);
     const [selection, setSelection] = useState([]);
+    const modelCheck = useModelCheck(isOpen && selection.length
+        ? searches.filter(search => selection.includes(search.id)) : []);
     const [confirmationOpen, setConfirmationOpen] = useState(false);
 
     const updateMenuPosition = useCallback(() => {
@@ -657,6 +660,7 @@ export default function DropdownWithSearch({
                             </div>
                         )}
 
+                        <SearchbaseModelNotice {...modelCheck} />
                         <div className="dropdown-kpi-selection-bar">
                             <span className="dropdown-kpi-selection-count">
                                 {selection.length === 0
@@ -673,9 +677,9 @@ export default function DropdownWithSearch({
                                     onClick={clearSelectionAndClose}
                                 />
                                 <Button
-                                    disabled={selection.length === 0}
+                                    disabled={selection.length === 0 || modelCheck.pending}
                                     style={{ minWidth: 112 }}
-                                    label="Add selected"
+                                    label={modelCheck.issues.length ? 'Add anyway' : 'Add selected'}
                                     appearance="primary"
                                     onClick={commitSelection}
                                 />
