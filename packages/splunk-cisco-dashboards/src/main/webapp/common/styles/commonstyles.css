@@ -5671,7 +5671,7 @@ div[class^='adv-form-inputs-r'] div[class^='ColumnStyles__Styled'] {
     height: 30px;
 }
 .dashboard-builder-modal-body {
-    background-image: url('../../../resources/splunk/appserver/static/bkd-sei-generic-12.svg') !important;
+    background-image: url('/static/app/splunk-cisco-dashboards/bkd-sei-generic-12.svg') !important;
     background-position: top center !important;
     background-repeat: no-repeat !important;
     background-size: cover !important;
@@ -6008,6 +6008,22 @@ body.dashboard-builder-modal-portal-dark
     font-weight: 700;
     line-height: 1;
     cursor: help;
+}
+.dashboard-builder-choice-group {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+.dashboard-builder-choice-group legend {
+    padding: 0;
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: inherit;
+}
+#dashboard-sharing-help {
+    margin-top: 6px;
+    font-size: var(--sui-font-size-small);
 }
 .dashboard-builder-mode-group {
     margin-top: 24px;
@@ -7268,7 +7284,7 @@ body.dashboard-builder-modal-portal-dark
     height: 30px;
 }
 .template-builder-modal-body {
-    background-image: url('../../../resources/splunk/appserver/static/bkd-sei-generic-12.svg') !important;
+    background-image: url('/static/app/splunk-cisco-dashboards/bkd-sei-generic-12.svg') !important;
     background-position: top center !important;
     background-repeat: no-repeat !important;
     background-size: cover !important;

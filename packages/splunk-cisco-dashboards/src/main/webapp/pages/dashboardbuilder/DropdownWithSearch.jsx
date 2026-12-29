@@ -1,7 +1,6 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import '../../common/styles/commonstyles.css';
-import { SearchbaseModelNotice, useModelCheck } from './SearchbaseModelNotice';
 import Button from '@splunk/react-ui/Button';
 import Select from '@splunk/react-ui/Select';
 import Multiselect from '@splunk/react-ui/Multiselect';
@@ -19,6 +18,7 @@ import ChartSingleValueRadial from '@splunk/react-icons/ChartSingleValueRadial';
 import ChartColumn from '@splunk/react-icons/ChartColumn';
 import Modal from '@splunk/react-ui/Modal';
 import useSplunkTheme from '@splunk/themes/useSplunkTheme';
+import { SearchbaseModelNotice, useModelCheck } from './SearchbaseModelNotice';
 import { plainTextFromHtml } from '../../common/services/searchbaseCatalogue';
 import { splunkSearchbaseUrl } from '../../common/lib/splunkSearchUrl';
 
@@ -438,6 +438,7 @@ export default function DropdownWithSearch({
                     >
                         <div className="dropdown-kpi-filter-shell">
                             <Text
+                                name="searchbase-filter"
                                 className="dropdown-search dropdown-kpi-search"
                                 placeholder={`Search ${searches.length} KPIs by name, category, sub-category, app, or tag...`}
                                 value={searchTerm}
@@ -495,6 +496,7 @@ export default function DropdownWithSearch({
                                             <label className="dropdown-kpi-visibility-option">
                                                 <input
                                                     type="checkbox"
+                                                    name="includeHiddenSearches"
                                                     checked={includeHiddenSearches}
                                                     onChange={(e) => {
                                                         setIncludeHiddenSearches(e.target.checked);
@@ -506,6 +508,7 @@ export default function DropdownWithSearch({
                                             <label className="dropdown-kpi-visibility-option">
                                                 <input
                                                     type="checkbox"
+                                                    name="includeDrilldownSearches"
                                                     checked={includeDrilldownSearches}
                                                     onChange={(e) => {
                                                         setIncludeDrilldownSearches(
@@ -519,6 +522,7 @@ export default function DropdownWithSearch({
                                             <label className="dropdown-kpi-visibility-option">
                                                 <input
                                                     type="checkbox"
+                                                    name="includeTableSearches"
                                                     checked={includeTableSearches}
                                                     onChange={(e) => {
                                                         setIncludeTableSearches(e.target.checked);

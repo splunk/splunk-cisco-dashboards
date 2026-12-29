@@ -110,6 +110,7 @@ import {
   parseDashboardDrilldownUrl,
   parseDashboardMetricInfoUrl,
 } from "../../common/lib/dashboardDrilldown";
+import { bindStudioContent } from "./studioContent";
 import { bindPanelFullscreenFocus } from "./fullscreenFocus";
 import "../../common/styles/commonstyles.css";
 
@@ -2346,7 +2347,7 @@ const DashboardStudioEditor = ({
     }
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const usesDarkSurface = (element) => {
       let ancestor = element.parentElement;
 
@@ -2373,53 +2374,21 @@ const DashboardStudioEditor = ({
       return false;
     };
 
-    const replaceGenericEmptyState = (root = document) => {
-      const elements = [
-        ...(root instanceof Element ? [root] : []),
-        ...root.querySelectorAll("*"),
-      ];
-
-      elements.forEach((element) => {
-        if (
-          element.children.length > 0 ||
-          element.dataset.scdContextualEmptyState === "true" ||
-          element.textContent?.trim() !== "No search results returned"
-        ) {
-          return;
-        }
-
-        element.replaceChildren(
-          "No rows to display. Check the search job for warnings and verify the data source and time range.",
-        );
-        element.style.setProperty(
-          "color",
-          usesDarkSurface(element) ? "#e2e8f0" : "#334155",
-          "important",
-        );
-        element.style.setProperty("line-height", "1.4");
-        element.style.setProperty("max-width", "32rem");
-        element.setAttribute("aria-label", "No rows to display. Check the search job for warnings.");
-        element.setAttribute("data-scd-contextual-empty-state", "true");
-      });
-    };
-
-    replaceGenericEmptyState();
-    const observer = new MutationObserver((mutations) => {
-      mutations.forEach((mutation) => {
-        if (mutation.target instanceof Element) {
-          replaceGenericEmptyState(mutation.target);
-        }
-        mutation.addedNodes.forEach((node) => {
-          if (node.nodeType === Node.ELEMENT_NODE) {
-            replaceGenericEmptyState(node);
-          }
-        });
-      });
+    return bindStudioContent(dashboardViewportRef.current, (element) => {
+      element.replaceChildren(
+        "No rows to display. Check the search job for warnings and verify the data source and time range.",
+      );
+      element.style.setProperty(
+        "color",
+        usesDarkSurface(element) ? "#e2e8f0" : "#334155",
+        "important",
+      );
+      element.style.setProperty("line-height", "1.4");
+      element.style.setProperty("max-width", "32rem");
+      element.setAttribute("aria-label", "No rows to display. Check the search job for warnings.");
+      element.setAttribute("data-scd-contextual-empty-state", "true");
     });
-    observer.observe(document.body, { childList: true, subtree: true });
-
-    return () => observer.disconnect();
-  }, []);
+  }, [currentDashboard?.app, currentDashboard?.title, isCodeEditable]);
 
   return (
     <>
@@ -2535,6 +2504,7 @@ const DashboardStudioEditor = ({
             >
               <SplunkControlGroup label="Dashboard Title">
                 <Text
+                  name="new-dashboard-title"
                   value={dashboardTitle}
                   error={dashboardTitle === ""}
                   onChange={(e, { value }) => {

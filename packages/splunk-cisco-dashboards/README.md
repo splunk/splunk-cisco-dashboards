@@ -9,6 +9,7 @@ Use Dashboard Manager to create and share your own dashboards.
 
 - Select a command center chart to inspect its results and linked searches. Choose **View table** for the original rows. Ranked charts preview up to eight categories. A dotted bridge marks a missing interval. Longer gaps have a break.
 - In Insights Workspace, select a chart for investigation options. Use the tile menu to configure or hide a tile.
+- Dashboard Manager avoids repeated page scans while charts draw and improves how editor labels identify their controls.
 - Network inventory and fault searches keep readings from the same observation together, including when the latest poll omits a value.
 - DC Networking history charts use the latest reading per entity in each 15-minute interval. Unknown readings stay unknown. Intersight port rankings now show measured CRC errors before ports without a reported count.
 - Diagnostic Deep Dive now shows consistent search links in Insights Workspace and command centers. More charts include linked searches to investigate the underlying activity.

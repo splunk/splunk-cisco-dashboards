@@ -67,6 +67,15 @@ import {
   getDashboardNamespaceApp,
 } from "../../common/config/managedStudioViews";
 
+// SUI renders a second textarea to measure the description height.
+const identifyDescriptionMeasure = (box) => {
+  const input = box?.querySelector("textarea[name]");
+  const measure = box?.querySelector('textarea[aria-hidden="true"]');
+  if (input?.name && measure) {
+    measure.id = `${input.name}-measure`;
+  }
+};
+
 const featureFlags = {
   enableCollapsibleToolbar: true,
   enableGridLayoutCssScaling: false,
@@ -1113,6 +1122,7 @@ export default function DBHomePage() {
                   labelPosition="top"
                 >
                   <Text
+                    name="create-dashboard-title"
                     aria-label="Dashboard title"
                     value={dashboardTitle}
                     disabled={isCreatingDashboard || Boolean(createdDashboardId)}
@@ -1127,11 +1137,20 @@ export default function DBHomePage() {
             <div className="dashboard-builder-id-group">
               <SplunkControlGroup
                 label="Dashboard ID"
+                labelFor="dashboard-manager-create-id"
                 labelPosition="top"
                 help="Used in the dashboard URL. Choose a stable ID when moving dashboards between stacks. IDs are saved in lowercase. Use letters, numbers, hyphens, and underscores. The ID cannot be changed after creation."
               >
-                <div className="dashboard-builder-id-row">
+                <div
+                  className="dashboard-builder-id-row"
+                  ref={(row) => {
+                    // SUI omits inputId and name on its dimmed, read-only input.
+                    row?.querySelector("input[readonly]")?.setAttribute("id", "dashboard-manager-create-id");
+                  }}
+                >
                   <Text
+                    name="create-dashboard-id"
+                    inputId="dashboard-manager-create-id"
                     className="dashboard-builder-id-input"
                     aria-label="Dashboard ID"
                     value={dashboardId}
@@ -1172,6 +1191,8 @@ export default function DBHomePage() {
                 labelPosition="top"
               >
                 <TextArea
+                  name="create-dashboard-description"
+                  elementRef={identifyDescriptionMeasure}
                   aria-label="Dashboard description"
                   value={dashboardDescription}
                   disabled={isCreatingDashboard || Boolean(createdDashboardId)}
@@ -1181,13 +1202,11 @@ export default function DBHomePage() {
                  />
               </SplunkControlGroup>
             </div>
-            <SplunkControlGroup
-              label={<span className="dashboard-builder-field-label">Who can see this dashboard?</span>}
-              labelPosition="top"
-              help="Share in the app when your dashboard is ready so colleagues can benefit. You can also start privately and use Permissions in Dashboard Manager later, if your role allows app sharing."
-            >
+            <fieldset className="dashboard-builder-choice-group">
+              <legend>Who can see this dashboard?</legend>
               <RadioList
                 aria-label="Dashboard sharing"
+                aria-describedby="dashboard-sharing-help"
                 value={dashboardSharing}
                 disabled={isCreatingDashboard || Boolean(createdDashboardId)}
                 onChange={(event, { value }) => setDashboardSharing(value)}
@@ -1199,10 +1218,10 @@ export default function DBHomePage() {
                   Shared in App — Let other app users view and benefit from it
                 </RadioList.Option>
               </RadioList>
-            </SplunkControlGroup>
-            <SplunkControlGroup
-              className="dashboard-builder-mode-group"
-              label={
+              <div id="dashboard-sharing-help">Share in the app when your dashboard is ready so colleagues can benefit. You can also start privately and use Permissions in Dashboard Manager later, if your role allows app sharing.</div>
+            </fieldset>
+            <fieldset className="dashboard-builder-choice-group dashboard-builder-mode-group">
+              <legend>
                 <span className="dashboard-builder-field-label">
                   <span>Layout Mode</span>
                   <Tooltip content="Choose the starting layout for the new dashboard.">
@@ -1211,9 +1230,7 @@ export default function DBHomePage() {
                     </span>
                   </Tooltip>
                 </span>
-              }
-              labelPosition="top"
-            >
+              </legend>
               <div className="dashboard-builder-layout-options">
                 <Card
                   className="dashboard-builder-layout-card"
@@ -1254,7 +1271,7 @@ export default function DBHomePage() {
                   </Card.Body>
                 </Card>
               </div>
-            </SplunkControlGroup>
+            </fieldset>
           </div>
         </Modal.Body>
         <Modal.Footer>
@@ -1371,6 +1388,7 @@ export default function DBHomePage() {
                   labelPosition="top"
                 >
                   <Text
+                    name="edit-dashboard-title"
                     value={dashboardMetadataTitle}
                     onChange={(e, { value }) => {
                       setDashboardMetadataTitle(value);
@@ -1394,6 +1412,8 @@ export default function DBHomePage() {
                 labelPosition="top"
               >
                 <TextArea
+                  name="edit-dashboard-description"
+                  elementRef={identifyDescriptionMeasure}
                   value={dashboardMetadataDescription}
                   onChange={(e, { value }) => {
                     setDashboardMetadataDescription(value);
@@ -1711,6 +1731,7 @@ export default function DBHomePage() {
                   )}
                   <div className="dashboard-manager-library-search-field">
                     <Text
+                      name="dashboard-library-filter"
                       className="dashboard-manager-library-search"
                       canClear
                       aria-label="Filter Dashboard Manager library"

@@ -112,3 +112,4 @@ pip-delete-this-directory.txt
 /splunk-user-guide-builder
 
 !packages/splunk-cisco-dashboards/test/studioExpandableSearchExample.test.cjs
+!packages/splunk-cisco-dashboards/test/studioContent.test.cjs
