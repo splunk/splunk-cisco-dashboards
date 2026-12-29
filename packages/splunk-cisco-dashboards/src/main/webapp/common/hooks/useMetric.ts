@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { computeStatus, metricBands } from '../lib/metricSeverity';
 /**
  * useMetric — single source of truth for an executive metric.
  *
@@ -16,7 +18,6 @@
  * threshold logic.
  */
 
-import { useEffect, useState } from "react";
 import {
   classifySearchDispatchError,
   isAbortError,
@@ -34,6 +35,8 @@ export type MetricStatus = "healthy" | "warning" | "critical" | "unknown";
 export type DataSource = "live" | "mock" | "loading";
 
 export interface MetricThresholds {
+  sampleField?: string;
+  minimumSamples?: number;
   /** Explicitly disables threshold-derived status while preserving the configured bands. */
   enabled?: boolean;
   /** Headline value at which the metric flips to warning. */
@@ -97,7 +100,7 @@ export const deriveThresholdLines = (
   thresholds?: MetricThresholds,
   unit?: string,
 ): ThresholdLine[] | undefined => {
-  if (!thresholds || thresholds.enabled === false) {
+  if (!thresholds || !metricBands(thresholds)) {
     return undefined;
   }
   const { warning, critical, direction } = thresholds;
@@ -482,31 +485,7 @@ const resolveMetricSpl = (cfg: {
   return "";
 };
 
-export const computeStatus = (
-  value: number,
-  thresholds?: MetricThresholds,
-): MetricStatus => {
-  if (!thresholds || thresholds.enabled === false || !Number.isFinite(value)) {
-    return "unknown";
-  }
-  const { warning, critical, direction } = thresholds;
-  if (direction === "higher_is_better") {
-    if (critical !== undefined && value < critical) {
-        return "critical";
-    }
-    if (warning !== undefined && value < warning) {
-        return "warning";
-    }
-    return "healthy";
-  }
-  if (critical !== undefined && value > critical) {
-    return "critical";
-  }
-  if (warning !== undefined && value > warning) {
-    return "warning";
-  }
-  return "healthy";
-};
+export { computeStatus };
 
 const buildMockSparkline = (cfg: MetricConfig): number[] =>
   generateMockSparkline(
@@ -1103,7 +1082,7 @@ export const useMetric = (
           previousSparkData,
           availableOverlayFields,
           source: "live",
-          status: computeStatus(value, cfg.thresholds),
+          status: computeStatus(value, cfg.thresholds, latestValueRow),
           spl,
           resolvedSavedSearch: savedSearchName,
         });

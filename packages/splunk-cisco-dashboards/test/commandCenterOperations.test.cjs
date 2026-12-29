@@ -134,6 +134,13 @@ test('each staged profile has native views, keeps Dashboard Manager and leaves o
                 assert.match(view, /isDashboard="False"/, file);
                 assert.doesNotMatch(view, /isVisible="false"/i, file);
             }
+            if (file.startsWith('review_studio_')) {
+                assert.equal(profile, 'developer', file);
+                const original = file.slice('review_studio_'.length, -4);
+                assert.ok(Object.hasOwn(destinations, original), file);
+                assert.equal(view, definition(original), file);
+                continue;
+            }
             assert.doesNotMatch(view, studio, file);
             assert.doesNotMatch(view, /<definition>\s*<!\[CDATA\[/, file);
         }

@@ -6,7 +6,6 @@ import React, {
     useRef,
     useState,
 } from 'react';
-import PageThemeToggle from '@/common/components/PageThemeToggle';
 import TimeRangeDropdown from '@splunk/react-time-range/Dropdown';
 import Badge from '@splunk/react-ui/Badge';
 import Button from '@splunk/react-ui/Button';
@@ -19,6 +18,8 @@ import Select from '@splunk/react-ui/Select';
 import SpotLight from '@splunk/react-ui/SpotLight';
 import TabLayout from '@splunk/react-ui/TabLayout';
 import { variables } from '@splunk/themes';
+import PageThemeToggle from '@/common/components/PageThemeToggle';
+import { metricDefinition, metricBands, computeStatus } from '@/common/lib/metricSeverity';
 import { keySearchResults } from '@/common/lib/searchResultKeys';
 
 import {
@@ -305,37 +306,9 @@ const compareDetailValues = (left: unknown, right: unknown): number => {
     });
 };
 
-const resolveHealthTone = (
-    card: PillarCardDefinition,
-    value: number | null
-): HealthTone => {
-    if (value === null) {
-        return 'unknown';
-    }
-    if (!card.thresholds) {
-        return 'informational';
-    }
-    if (card.thresholds.direction === 'lower-is-better') {
-        if (value <= card.thresholds.healthyMax) {
-            return 'healthy';
-        }
-        if (value <= card.thresholds.warningMax) {
-            return 'warning';
-        }
-        return 'critical';
-    }
-    if (value >= card.thresholds.healthyMin) {
-        return 'healthy';
-    }
-    if (value >= card.thresholds.warningMin) {
-        return 'warning';
-    }
-    return 'critical';
-};
-
 const HEALTH_LABELS: Record<HealthTone, string> = {
     healthy: 'Healthy',
-    warning: 'Attention',
+    warning: 'Warning',
     critical: 'Critical',
     informational: 'Observed',
     unknown: 'No signal',
@@ -371,7 +344,11 @@ const PillarCard = ({
         ? lastTwoFiniteValues(rows, card.deltaField)
         : null;
     const delta = deltaPair ? deltaPair[0] - deltaPair[1] : null;
-    const tone = error ? 'unknown' : resolveHealthTone(card, headline);
+    const rule = metricBands(metricDefinition(catalogue?.get(card.searchId)?.vizOptions, card.headlineField)?.thresholds);
+    let tone: HealthTone = 'unknown';
+    if (!error && headline !== null) {
+        tone = rule ? computeStatus(headline, rule, rows[rows.length - 1]) : 'informational';
+    }
     let DeltaIcon;
     if (delta === 0) {
         DeltaIcon = ArrowUpDown;

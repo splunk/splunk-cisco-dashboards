@@ -858,7 +858,8 @@ test("aliased charts discard pre-chart fields and track subsequent calculations 
   assert.equal(reply.chart.narrative, "Counts failed attempts.");
   assert.match(output, /Output fields: _time, Bucket Authentications, Bucket Failures, Failure Rate %, WindowAuths, WindowFailures, WindowFailureRatePct\./);
   assert.doesNotMatch(output, /is_failed/);
-  assert.match(output, /empty result can also include internal count fields \(_empty\)/);
+  assert.doesNotMatch(output, /empty result can also include internal count fields/);
+  assert.match(await explain(ise + " | appendpipe [ stats count as _empty | where _empty=0 | eval _time=now(), \"Bucket Authentications\"=0, \"Bucket Failures\"=0, \"Failure Rate %\"=0, WindowAuths=0, WindowFailures=0, WindowFailureRatePct=0 | fields _time \"Bucket Authentications\" \"Bucket Failures\" \"Failure Rate %\" WindowAuths WindowFailures WindowFailureRatePct ]"), /empty result can also include internal count fields/);
   const chart = "index=net | eval flag=1 | timechart bins=12 sum(flag) as total";
   assert.match(await explain(chart + " | eval average=total/2 | fields - total"), /Output fields: _time, average\./);
   for (const tail of [" by site", " | rename total as other", " | appendpipe [ stats count ]", " | stats sum(total)"]) {

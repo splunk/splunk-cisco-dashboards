@@ -591,6 +591,8 @@ const dnsFailureOverview = JSON.parse(
 assert.equal(dnsFailureOverview.valueField, "WindowFailureRatePct");
 assert.equal(dnsFailureOverview.unit, "%");
 assert.deepEqual(dnsFailureOverview.thresholds, {
+  sampleField: "WindowRequests",
+  minimumSamples: 20,
   warning: 5,
   critical: 15,
   direction: "lower_is_better",
@@ -961,12 +963,7 @@ assert.equal(
   field(dnsFailureRailItem, "value_field"),
   "WindowFailureRatePct",
 );
-assert.equal(field(dnsFailureRailItem, "threshold_warning"), "5");
-assert.equal(field(dnsFailureRailItem, "threshold_critical"), "15");
-assert.equal(
-  field(dnsFailureRailItem, "threshold_direction"),
-  "lower_is_better",
-);
+assert.doesNotMatch(dnsFailureRailItem, /threshold_(warning|critical|direction) =/);
 assert.equal(field(dnsFailureRailItem, "threshold_unit"), "%");
 
 for (const searchId of [

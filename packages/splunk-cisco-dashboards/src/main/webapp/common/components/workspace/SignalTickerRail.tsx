@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Button from '@splunk/react-ui/Button';
 import Slider from '@splunk/react-ui/Slider';
+import { metricBands, metricDefinition } from '../../lib/metricSeverity';
 import {
     ArrowDown,
     ArrowUp,
@@ -119,7 +120,7 @@ const STATUS_LABEL: Record<MetricStatus, string> = {
     healthy: 'Healthy',
     warning: 'Warning',
     critical: 'Critical',
-    unknown: 'Watching',
+    unknown: 'Unscored',
 };
 
 export interface SignalTickerMetricDefaults {
@@ -188,6 +189,8 @@ const resolveThresholds = (
         return undefined;
     }
     return {
+        sampleField: metricDefault?.thresholds?.sampleField,
+        minimumSamples: metricDefault?.thresholds?.minimumSamples,
         warning,
         critical,
         direction:
@@ -400,8 +403,13 @@ const SignalTickerTile: React.FC<SignalTickerTileProps> = ({
 }) => {
     const label = labelForRecord(item, record, metricDefault);
     const thresholds = useMemo(
-        () => resolveThresholds(item, metricDefault),
-        [item, metricDefault]
+        () => {
+            const field = item.valueField ?? metricDefault?.valueField ?? record?.vizOptions?.valueField;
+            const definition = metricDefinition(record?.vizOptions, typeof field === 'string' ? field : undefined);
+            const factory = field === metricDefault?.valueField ? metricDefault?.thresholds : undefined;
+            return resolveThresholds(item, { ...metricDefault, thresholds: factory ?? metricBands(definition?.thresholds) });
+        },
+        [item, metricDefault, record]
     );
     const unit = resolveUnit(item, metricDefault);
     const cfg = useMemo<MetricConfig>(
@@ -414,7 +422,8 @@ const SignalTickerTile: React.FC<SignalTickerTileProps> = ({
             spl: record?.search,
             dispatchContext: record?.dispatchContext,
             dispatchPriority: 0,
-            valueField: item.valueField ?? metricDefault?.valueField,
+            valueField: item.valueField ?? metricDefault?.valueField ??
+                (typeof record?.vizOptions?.valueField === 'string' ? record.vizOptions.valueField : undefined),
             displayField: metricDefault?.displayField,
             sparkDataField: metricDefault?.sparkDataField,
             baselineField: metricDefault?.baselineField,
@@ -582,14 +591,19 @@ export const SignalTickerRail: React.FC<SignalTickerRailProps> = ({
         <>
             {config.items.map((item, index) => {
                 const record = catalogueByName?.get(item.searchName);
+                // The DNS rail shares one job for volume and failures. Resolve
+                // the rate's policy separately without dispatching another job.
+                const policyName = item.searchName === 'Agentic SOC - Umbrella DNS Request Trend' &&
+                    item.valueField === 'WindowFailureRatePct'
+                    ? 'Agentic SOC - DNS Failure Response Trend' : item.searchName;
+                const defaults = metricDefaultsBySearchName?.get(policyName);
+                const policy = metricDefinition(catalogueByName?.get(policyName)?.vizOptions, item.valueField);
                 return (
                     <SignalTickerTile
                         key={item.id}
                         item={item}
                         record={record}
-                        metricDefault={metricDefaultsBySearchName?.get(
-                            item.searchName
-                        )}
+                        metricDefault={defaults ?? (policy && { valueField: item.valueField, thresholds: metricBands(policy.thresholds) })}
                         catalogueLoading={catalogueByName === null}
                         density={density}
                         range={range}

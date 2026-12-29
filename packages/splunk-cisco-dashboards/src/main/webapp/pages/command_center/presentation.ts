@@ -1,5 +1,5 @@
 import { metricUnit, formatMetricNumber, toFiniteMetricNumber } from '@/common/lib/metricValueFormat';
-import { PILLAR_CARDS } from '../secure_networking_pillars/config';
+import { metricDefinition, metricBands, computeStatus } from '@/common/lib/metricSeverity';
 import type { CenterPanel } from './catalog';
 import type { CenterRow } from './search';
 
@@ -10,11 +10,6 @@ export const displayCell = (raw: unknown): string => {
     if (raw == null || raw === '') {return '—';}
     return Array.isArray(raw) ? raw.join(', ') : String(raw);
 };
-
-const pillarSignals = Object.values(PILLAR_CARDS).flat();
-
-export const panelThresholds = (panel: CenterPanel) => pillarSignals.find(card =>
-    card.searchId === panel.searchId && card.headlineField === panel.metric)?.thresholds;
 
 // Leading spaces on count labels indicate a separate caption, e.g. " devices".
 export function panelUnit(panel: CenterPanel) {
@@ -37,22 +32,18 @@ export function chartUnit(panel: CenterPanel, field: string) {
 
 // Reuse the reviewed thresholds only for the exact search and rollup field.
 // A search without a threshold is informational, including when it returns zero.
-export function headline(panel: CenterPanel, rows: CenterRow[]) {
+export function headline(panel: CenterPanel, rows: CenterRow[], options?: Record<string, unknown>) {
     const { metric } = panel;
-    const raw = metric ? rows[rows.length - 1]?.[metric] : undefined;
+    const row = metric ? [...rows].reverse().find(item => numeric(item[metric]) !== null) : undefined;
+    const raw = metric ? (row ?? rows[rows.length - 1])?.[metric] : undefined;
     const value = numeric(raw);
     if (panel.id === 'last_refresh' && raw != null) {
         const stamp = timeLabel(raw);
         return { target: null, label: stamp, unit: '', status: undefined, exact: stamp };
     }
-    const rule = panelThresholds(panel);
-    let status: 'Healthy' | 'Warning' | 'Critical' | undefined;
-    if (rule && value !== null) {
-        const higher = rule.direction === 'higher-is-better';
-        const good = higher ? value >= rule.healthyMin : value <= rule.healthyMax;
-        const warn = higher ? value >= rule.warningMin : value <= rule.warningMax;
-        if (good) {status = 'Healthy';} else {status = warn ? 'Warning' : 'Critical';}
-    }
+    const rule = metricBands(metricDefinition(options, metric)?.thresholds);
+    const score = computeStatus(value ?? NaN, rule, row);
+    const status = score === 'unknown' ? undefined : ({ healthy: 'Healthy', warning: 'Warning', critical: 'Critical' } as const)[score];
     const suffix = panelUnit(panel);
     const rounded = value === null || panel.precision === undefined ? value : Number(value.toFixed(panel.precision));
     const label = rounded === null ? displayCell(raw) : formatReading(panel, rounded);
@@ -64,7 +55,7 @@ export function headline(panel: CenterPanel, rows: CenterRow[]) {
             unit = 'Latest interval';
         }
     }
-    return { target: rounded, label, unit, status, exact: value === null ? displayCell(raw) : `${value.toLocaleString()}${suffix}` };
+    return { target: rounded, label, unit, status, insufficient: Boolean(rule && score === 'unknown'), exact: value === null ? displayCell(raw) : `${value.toLocaleString()}${suffix}` };
 }
 
 function formatReading(panel: CenterPanel, value: number) {

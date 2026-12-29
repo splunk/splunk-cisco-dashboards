@@ -20,7 +20,30 @@ function load(relative, dependencies = {}) {
 }
 
 const { readRoute, routeUrl } = load('pages/command_center/route.ts');
+const severity = load('common/lib/metricSeverity.ts');
+const catalog = fs.readFileSync(path.join(__dirname, '../src/main/resources/splunk/default/searchbase.conf'), 'utf8');
+function optionsFor(id) {
+    return JSON.parse(catalog.split('[' + id + ']')[1].split('\n[')[0].match(/^viz_options = (.*)$/m)[1]);
+}
+test('catalog severity is field-specific, volume-aware and honors disabled rules', () => {
+    const { metricDefinition, computeStatus } = severity;
+    const rule = metricDefinition(optionsFor('secure_networking_zta_ise_auth_failure_rate_trend'), 'WindowFailureRatePct').thresholds;
+    assert.equal(computeStatus(100, rule, {WindowAuths: 19}), 'unknown');
+    assert.equal(computeStatus(15, rule, {WindowAuths: 20}), 'warning');
+    assert.equal(computeStatus(0, rule), 'unknown');
+    const advisory = optionsFor('secure_networking_dc_advisory_count');
+    assert.equal(headline({metric:'critical_count'}, [{critical_count:1}], advisory).status, 'Warning');
+    assert.equal(headline({metric:'critical_count'}, [{critical_count:2}], advisory).status, 'Critical');
+    assert.equal(metricDefinition(advisory, 'unrelated'), undefined);
+    const higher = {direction:'higher_is_better',warning:99,critical:95};
+    assert.equal(computeStatus(95, higher), 'warning');
+    assert.equal(computeStatus(99, higher), 'healthy');
+    assert.equal(computeStatus(0, higher), 'critical');
+    assert.equal(computeStatus(0, {...higher,enabled:false}), 'unknown');
+    assert.equal(computeStatus(NaN, higher), 'unknown');
+});
 const { chartUnit, chartValues, headline, resultColumns, countUpValue, formatFrame } = load('pages/command_center/presentation.ts', {
+    '@/common/lib/metricSeverity': severity,
     '@/common/lib/metricValueFormat': load('common/lib/metricValueFormat.ts'),
     '../secure_networking_pillars/config': load('pages/secure_networking_pillars/config.ts', {
         '@/common/theme/c3VisualizationPalette': load('common/theme/c3VisualizationPalette.ts'),
@@ -72,7 +95,7 @@ test('unknown or out-of-scope search IDs and unsafe time arguments are ignored',
 
 test('KPI labels use the rollup, preserve zeros and precision, and apply thresholds only to reviewed fields', () => {
     const friction = centers.zta.tabs[0].sections[0].panels[1];
-    const result = value => headline(friction, [{ WindowFailureRatePct: value, 'Failure Rate %': 98 }]);
+    const result = value => headline(friction, [{ WindowFailureRatePct: value, 'Failure Rate %': 98, WindowAuths: 100 }], optionsFor(friction.searchId));
     assert.equal(result('0').label, '0%');
     assert.equal(result(5).status, 'Healthy');
     assert.equal(result(5.1).status, 'Warning');
@@ -200,7 +223,7 @@ test('all packaged workspace and command center measurement fields have compatib
     const { metricUnit } = load('common/lib/metricValueFormat.ts');
     const { panelUnit } = load('pages/command_center/presentation.ts', {
         '@/common/lib/metricValueFormat': load('common/lib/metricValueFormat.ts'),
-        '../secure_networking_pillars/config': { PILLAR_CARDS: {} },
+        '@/common/lib/metricSeverity': severity,
     });
     const panels = Object.values(centers).flatMap(center =>
         center.tabs.flatMap(tab => tab.sections.flatMap(section => section.panels)));
@@ -287,4 +310,38 @@ test('panels without Studio links inherit their packaged Searchbase investigatio
     ]) {
         assert.deepEqual(allPanels.find(item => item.id === id).drilldownIds, [target]);
     }
+});
+
+test('all enabled catalog bands have a measurement, ordered limits and consistent boundaries', () => {
+    const { metricBands, computeStatus } = severity;
+    let checked = 0;
+    for (const stanza of catalog.split(/^\[/m)) {
+        const raw = stanza.match(/^viz_options = (.*)$/m);
+        if (!raw) continue;
+        const opts = JSON.parse(raw[1]);
+        const seen = new Map();
+        for (const item of [opts, opts.mapFooter, ...[opts.overview].flat()]) {
+            if (!item?.thresholds?.enabled) continue;
+            const id = stanza.split(']')[0];
+            const rule = metricBands(item.thresholds);
+            assert.ok(rule && item.valueField, id);
+            const spl = stanza.split('\nsearch = ')[1];
+            assert.ok(spl.includes(item.valueField), id);
+            if (seen.has(item.valueField)) assert.deepEqual(rule, seen.get(item.valueField), id);
+            seen.set(item.valueField, rule);
+            const sample = {};
+            if (rule.minimumSamples !== undefined) {
+                assert.ok(rule.minimumSamples > 0 && spl.includes(rule.sampleField), id);
+                assert.equal(computeStatus(0, rule, {}), 'unknown', id);
+                sample[rule.sampleField] = rule.minimumSamples;
+            }
+            assert.equal(computeStatus(rule.warning ?? rule.critical, rule, sample), 'healthy', id);
+            if (rule.critical !== undefined) {
+                const step = rule.direction === 'lower_is_better' ? 1 : -1;
+                assert.equal(computeStatus(rule.critical + step, rule, sample), 'critical', id);
+            }
+            checked++;
+        }
+    }
+    assert.ok(checked >= 74);
 });

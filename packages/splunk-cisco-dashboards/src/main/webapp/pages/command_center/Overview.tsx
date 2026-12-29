@@ -5,7 +5,8 @@ import Button from '@splunk/react-ui/Button';
 import Clickable from '@splunk/react-ui/Clickable';
 import Heading from '@splunk/react-ui/Heading';
 import Badge from '@splunk/react-ui/Badge';
-import { panelThresholds, panelUnit, countUpDuration, countUpValue, formatFrame, headline } from './presentation';
+import { metricDefinition, metricBands } from '@/common/lib/metricSeverity';
+import { panelUnit, countUpDuration, countUpValue, formatFrame, headline } from './presentation';
 import { deriveThresholdLines } from '@/common/hooks/useMetric';
 import { DiagnoseIcon, buildOverviewInfoSections } from '@/common/components/workspace/DiagnosticInfo';
 import { OneCdGlassCard } from '@/common/components/workspace/OneCdPrimitives';
@@ -99,7 +100,7 @@ function Summary({ panels, results, inspect }: Pick<OverviewProps, 'panels' | 'r
                 </div>
                 {metrics.map(panel => {
                     const result = results[panel.id];
-                    const reading = headline(panel, result.rows);
+                    const reading = headline(panel, result.rows, result.record?.vizOptions);
                     const { label, status, exact, unit } = reading;
                     let note = unit;
                     if (result.error) {note = 'Search unavailable';}
@@ -134,13 +135,8 @@ export default function Overview({ panels, results, range, ask, inspect, pivot }
                 const resultsId = `cc-link-${panel.id}`;
                 const interactive = panel.kind !== 'table' && panel.pivot?.[1] === 'readinessSite';
                 const expand = () => inspect(panel, `cc-card-${panel.id}`);
-                const rule = panelThresholds(panel);
-                const thresholds = rule && (rule.direction === 'higher-is-better'
-                    ? { direction: 'higher_is_better' as const, warning: rule.healthyMin, critical: rule.warningMin }
-                    : { direction: 'lower_is_better' as const, warning: rule.healthyMax, critical: rule.warningMax });
-                const overview = result.record?.vizOptions?.overview;
-                const definition = (Array.isArray(overview) ? overview : [overview]).find(item =>
-                    item && panel.metric && item.valueField === panel.metric);
+                const definition = metricDefinition(result.record?.vizOptions, panel.metric);
+                const thresholds = metricBands(definition?.thresholds);
                 return (
                     <article id={`cc-card-${panel.id}`} key={panel.id} tabIndex={-1}
                         className="cc-panel" aria-labelledby={`cc-heading-${panel.id}`}>
@@ -150,7 +146,7 @@ export default function Overview({ panels, results, range, ask, inspect, pivot }
                                 {panel.description && <InfoTooltip title={panel.title} description={panel.description}
                                     detailSections={result.record ? buildOverviewInfoSections(result.record) : undefined}
                                     thresholdLines={deriveThresholdLines(thresholds, panelUnit(panel))}
-                                    thresholdNote={rule && typeof definition?.thresholdNote === 'string' ? definition.thresholdNote : undefined}
+                                    thresholdNote={typeof definition?.thresholdNote === 'string' ? definition.thresholdNote : undefined}
                                     iconAriaLabel={`What does ${panel.title} measure?`} />}
                             </div>
                             <div className="cc-tools">

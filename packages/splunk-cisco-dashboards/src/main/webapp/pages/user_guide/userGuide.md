@@ -41,6 +41,7 @@ Browse the current release and recorded historical versions below. The newest re
 ::: release Unreleased | Version 1.1.20
 - Select a command center chart to inspect its results and linked searches. Choose **View table** for the original rows. Ranked charts preview up to eight categories. A dotted bridge marks a missing interval. Longer gaps have a break.
 - In Insights Workspace, select a chart for investigation options. Use the tile menu to configure or hide a tile.
+- Insights Workspace and command centers use Searchbase thresholds for matching metrics. ISE and remote access VPN failure rates require at least 20 attempts for a severity rating. Review the configured bands against your service targets.
 - Dashboard Manager avoids repeated page scans while charts draw and improves how editor labels identify their controls.
 - Network inventory and fault searches keep readings from the same observation together, including when the latest poll omits a value.
 - DC Networking history charts use the latest reading per entity in each 15-minute interval. Unknown readings stay unknown. Intersight port rankings now show measured CRC errors before ports without a reported count.

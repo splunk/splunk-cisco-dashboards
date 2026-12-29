@@ -450,6 +450,8 @@ const parseOverviewThresholds = (
   )
     {return fallback;}
   return {
+    sampleField: readOverviewString(raw, "sampleField", 128),
+    minimumSamples: readOverviewNumber(raw, "minimumSamples"),
     enabled: enabled ?? fallback?.enabled,
     warning: warning ?? fallback?.warning,
     critical: critical ?? fallback?.critical,
@@ -772,7 +774,8 @@ const buildAddedOverviewMetricConfig = (
         definitions.length === 0
           ? discoverProfileDefinitionFromRecord(record, profile)
           : null;
-      const definition = definitions[0] ?? autoDefinition ?? {};
+      const fallback = record.vizOptions?.thresholds ? record.vizOptions : {};
+      const definition = definitions[0] ?? autoDefinition ?? fallback;
       const metric = buildOverviewMetricFromDefinition(
         record,
         definition,
@@ -7729,11 +7732,12 @@ function WorkspaceDeepDive({ config, range, refreshToken, onBack, returnFocus }:
     drilldownIds: targets.map(item => item.searchbaseId),
   };
   const { valueField } = metric;
-  const raw = valueField && rows.slice().reverse().find(row =>
-    row[valueField] != null && row[valueField] !== "" && Number.isFinite(Number(row[valueField])))?.[valueField];
+  const sample = valueField && rows.slice().reverse().find(row =>
+    row[valueField] != null && row[valueField] !== "" && Number.isFinite(Number(row[valueField])));
+  const raw = sample && sample[valueField!];
   const value = raw == null || raw === "" ? NaN : Number(raw);
-  const status = computeStatus(value, metric.thresholds);
-  const severity = status === "unknown" ? undefined : {
+  const status = computeStatus(value, metric.thresholds, sample || undefined);
+  const severity = status === "unknown" ? { status: metric.thresholds?.minimumSamples ? "Unknown" : undefined, exact: "" } : {
     status: status[0].toUpperCase() + status.slice(1), exact: value.toLocaleString() + (metric.unit || ""),
   };
   return <Investigation

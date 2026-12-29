@@ -140,7 +140,15 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
     const chart = !customResult && detail ? diagnosticChart(detail, title, result) : original;
     const chartId = detail ?? panel?.id;
     const showChart = chart && tableFor !== chartId;
-    const reading = !detail && panel ? severity ?? headline(panel, result.rows) : undefined;
+    const reading = !detail && panel ? severity ?? headline(panel, result.rows, result.record?.vizOptions) : undefined;
+    const insufficient = reading && (reading.status === 'Unknown' || ('insufficient' in reading && reading.insufficient));
+    const diagnosis = insufficient ? 'Unknown' : reading?.status ?? 'Unscored';
+    let guidance = 'No severity score is available for this search.';
+    if (insufficient) {
+        guidance = 'Insufficient observations to assign severity for this time range.';
+    } else if (reading?.status) {
+        guidance = `${reading.exact} falls in the ${reading.status} range for this metric.`;
+    }
     const name = panel?.title ?? section.label;
     return (
         <Modal open returnFocus={returnFocus} onRequestClose={onBack} aria-labelledby="cc-diagnostic-name"
@@ -204,11 +212,9 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                             <section className="cc-diagnostic-card">
                                 <div className="cc-row"><h3>Diagnosis by Severity</h3><small>Selected time range</small></div>
                                 <span className="cc-diagnostic-status" data-tone={reading?.status}>
-                                    {result.loading ? 'Checking…' : reading?.status ?? 'Unscored'}
+                                    {result.loading ? 'Checking…' : diagnosis}
                                 </span>
-                                {!result.loading && <p>{reading?.status
-                                    ? `${reading.exact} falls in the ${reading.status} range for this metric.`
-                                    : 'No severity score is available for this search.'}</p>}
+                                {!result.loading && <p>{guidance}</p>}
                                 {record && <SearchbaseDrilldownGuidance appearance="inline"
                                     metadata={{ ...record, title, description: '', explanation: '', relatedInfo: '' }} />}
                             </section>

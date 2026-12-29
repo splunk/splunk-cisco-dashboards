@@ -38,18 +38,6 @@ export interface PillarSeriesDefinition {
     color: string;
 }
 
-export type PillarThresholds =
-    | {
-          direction: 'lower-is-better';
-          healthyMax: number;
-          warningMax: number;
-      }
-    | {
-          direction: 'higher-is-better';
-          healthyMin: number;
-          warningMin: number;
-      };
-
 export interface PillarCardDefinition {
     id: string;
     title: string;
@@ -73,7 +61,6 @@ export interface PillarCardDefinition {
     excludedSeriesFields?: readonly string[];
     connectNulls?: boolean;
     zeroOnlyIsEmpty?: boolean;
-    thresholds?: PillarThresholds;
     drilldownIds: readonly string[];
     featured?: boolean;
 }
@@ -218,11 +205,6 @@ export const ZERO_TRUST_CARDS: readonly PillarCardDefinition[] = [
             },
         ],
         zeroOnlyIsEmpty: true,
-        thresholds: {
-            direction: 'lower-is-better',
-            healthyMax: 5,
-            warningMax: 15,
-        },
         drilldownIds: [
             'secure_networking_zta_ise_auth_by_device_fail_rate',
             'mv_authentication_application_outcomes',
@@ -385,11 +367,6 @@ export const SECURE_INFRASTRUCTURE_CARDS: readonly PillarCardDefinition[] = [
             },
         ],
         zeroOnlyIsEmpty: true,
-        thresholds: {
-            direction: 'lower-is-better',
-            healthyMax: 0,
-            warningMax: 0,
-        },
         drilldownIds: [
             'secure_networking_dc_security_advisory_detail',
             'secure_networking_psirt_exposure_by_site_family',
@@ -858,11 +835,6 @@ export const AGENTIC_OPS_CARDS: readonly PillarCardDefinition[] = [
             },
         ],
         connectNulls: true,
-        thresholds: {
-            direction: 'lower-is-better',
-            healthyMax: 1,
-            warningMax: 3,
-        },
         drilldownIds: [
             'secure_networking_thousandeyes_latency_by_agent',
             'secure_networking_thousandeyes_http_trace_log',
