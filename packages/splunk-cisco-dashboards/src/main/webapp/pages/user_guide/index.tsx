@@ -1,4 +1,5 @@
 /* eslint-disable react/jsx-filename-extension */
+import PageThemeToggle from '@/common/components/PageThemeToggle';
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@splunk/react-ui/Button";
 import {
@@ -681,6 +682,7 @@ export default function UserGuidePage(): JSX.Element {
                 </h1>
               </div>
               <div className="scd-guide-hero-actions scd-guide-no-print">
+                  <PageThemeToggle />
                 <Button
                   appearance="secondary"
                   icon={<Download size={17} />}

@@ -23,6 +23,7 @@
  *     name yet) or when the diagram doesn't exist server-side.
  */
 
+import PageThemeToggle from '@/common/components/PageThemeToggle';
 import React, { useEffect, useRef, useState } from 'react';
 import Button from '@splunk/react-ui/Button';
 import {
@@ -860,6 +861,7 @@ export const DiagramHeader: React.FC<DiagramHeaderProps> = ({
                     })()}
                 </div>
             )}
+            <PageThemeToggle confirmReload={dirty} />
         </header>
 
         {/* Build 115.20 — error banner with full wrapped text +

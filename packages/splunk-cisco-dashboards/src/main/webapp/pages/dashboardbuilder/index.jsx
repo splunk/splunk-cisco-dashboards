@@ -1,4 +1,5 @@
 import React from 'react';
+import AssistantLayout from '../../common/components/AssistantLayout';
 import 'monaco-editor/esm/vs/editor/contrib/find/browser/findController.js';
 
 import {
@@ -37,7 +38,7 @@ function CustomDSEditorPage() {
     return (
         <>
             <DashboardManagerNotifications />
-            <RouterProvider router={router} />
+            <AssistantLayout><RouterProvider router={router} /></AssistantLayout>
         </>
     );
 }

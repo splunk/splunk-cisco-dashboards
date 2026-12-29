@@ -6,6 +6,7 @@ import React, {
     useRef,
     useState,
 } from 'react';
+import PageThemeToggle from '@/common/components/PageThemeToggle';
 import TimeRangeDropdown from '@splunk/react-time-range/Dropdown';
 import Badge from '@splunk/react-ui/Badge';
 import Button from '@splunk/react-ui/Button';
@@ -1077,6 +1078,7 @@ const SecureNetworkingPillarsPage = (): JSX.Element => {
                             realTimeDisabled
                         />
                     </div>
+                    <PageThemeToggle />
                     <Button
                         appearance="subtle"
                         hideLabel

@@ -1,4 +1,5 @@
 import React from 'react';
+import PageThemeToggle from '@/common/components/PageThemeToggle';
 import Button from '@splunk/react-ui/Button';
 import useSplunkTheme from '@splunk/themes/useSplunkTheme';
 import {
@@ -306,6 +307,7 @@ const AppHeader: React.FC = () => (
             </div>
         </div>
         <div className="flex items-center gap-4 sui-color-default">
+            <PageThemeToggle />
             <div className="inline-flex items-center gap-2 text-sm font-semibold">
                 <span className="h-2 w-2 rounded-full sui-bg-status-info sui-shadow-overlay" />
                 Bundled sample data

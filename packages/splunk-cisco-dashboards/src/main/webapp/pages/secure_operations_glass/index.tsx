@@ -5,6 +5,7 @@ import React, {
     useRef,
     useState,
 } from 'react';
+import PageThemeToggle from '@/common/components/PageThemeToggle';
 import Button from '@splunk/react-ui/Button';
 import Modal from '@splunk/react-ui/Modal';
 import Select from '@splunk/react-ui/Select';
@@ -2594,6 +2595,7 @@ const SecureOperationsGlassPage = (): JSX.Element => {
                     </div>
                 </div>
                 <div className="scd-glass-header-actions">
+                    <PageThemeToggle />
                     <Button
                         appearance="subtle"
                         className="scd-glass-icon-button"

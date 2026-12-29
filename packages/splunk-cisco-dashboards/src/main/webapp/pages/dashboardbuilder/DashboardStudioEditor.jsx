@@ -82,7 +82,7 @@ import {
   isDashboardManagerDashboard,
 } from "../../common/config/managedStudioViews";
 import { escapeCdata } from "../../common/lib/xmlCdata";
-import AskAi from "../../common/components/AskAi";
+import { AssistantActions } from "../../common/components/AssistantLayout";
 
 import SelectSearchbaseSearchSidebar from "./SelectSearchbaseSearchSidebar";
 import { splunkSearchbaseUrl } from "../../common/lib/splunkSearchUrl";
@@ -1776,12 +1776,12 @@ const DashboardStudioEditor = ({
     () => ({
       viewReadOnly: [
         <ItemGroup key="askAi" align="right" borders={false}>
-          <AskAi context={currentDashboard?.label || "Dashboard Manager"} contextId={dashID} />
+          <AssistantActions dirty={Boolean(hasPendingDashboardChanges)} context={currentDashboard?.label || "Dashboard Manager"} contextId={dashID} />
         </ItemGroup>,
       ],
       view: [
         <ItemGroup key="sideToolbar" align="right" borders={false}>
-          <AskAi key="askAi" context={currentDashboard?.label || "Dashboard Manager"} contextId={dashID} />
+          <AssistantActions dirty={Boolean(hasPendingDashboardChanges)} key="askAi" context={currentDashboard?.label || "Dashboard Manager"} contextId={dashID} />
           <ExportDashboardButton key="export-dashboard" />
           <ViewDisplayMenu key="display" />
           <Zoom key="zoom" mode="view" showSeparator={false} />
@@ -1816,7 +1816,7 @@ const DashboardStudioEditor = ({
           )}
         </ItemGroup>,
         <ItemGroup key="sideToolbar" align="right" borders={false}>
-          <AskAi key="askAi" context={currentDashboard?.label || "Dashboard Manager"} contextId={dashID} />
+          <AssistantActions dirty={Boolean(hasPendingDashboardChanges)} key="askAi" context={currentDashboard?.label || "Dashboard Manager"} contextId={dashID} />
           <ModeSwitch key="modeSwitch" />
           <SaveButton key="save" onClick={handleSaveClick} isDirty={isDirty} />
           {showClose && (
@@ -1858,7 +1858,7 @@ const DashboardStudioEditor = ({
           )}
         </ItemGroup>,
         <ItemGroup key="sideToolbar" align="right" borders={false}>
-          <AskAi key="askAi" context={currentDashboard?.label || "Dashboard Manager"} contextId={dashID} />
+          <AssistantActions dirty={Boolean(hasPendingDashboardChanges)} key="askAi" context={currentDashboard?.label || "Dashboard Manager"} contextId={dashID} />
           <Button
             style={{ marginRight: 10 }}
             label="Convert"
@@ -1881,7 +1881,7 @@ const DashboardStudioEditor = ({
         </ItemGroup>,
       ],
     }),
-    [currentDashboard, dashboardColorScheme, dashID, handleBackToManagerClick, handleEnterSourceMode, handleCloneDashboard, handleExportDashboardJson, handleSaveClick, hideDashboardEdit, isDirty, showClose],
+    [currentDashboard, dashboardColorScheme, dashID, handleBackToManagerClick, handleEnterSourceMode, handleCloneDashboard, handleExportDashboardJson, handleSaveClick, hideDashboardEdit, hasPendingDashboardChanges, isDirty, showClose],
   );
 
   /*

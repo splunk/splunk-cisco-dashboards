@@ -6,6 +6,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import PageThemeToggle from '@/common/components/PageThemeToggle';
 import { createPortal } from "react-dom";
 import { getDefaultFetchInit } from "@splunk/splunk-utils/fetch";
 import { versionLabel } from "@splunk/splunk-utils/config";
@@ -2605,6 +2606,7 @@ function SetupFlowShell({
                 </p>
               </div>
               <SetupHeaderTools className="scd-setup__header-tools">
+                  <PageThemeToggle confirmReload />
                 {typeof pendingChangeCount === "number" ? (
                   <SetupDraftSummary
                     className="scd-setup__draft-summary"
@@ -6428,6 +6430,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
                 routing macros remain safe if you leave or interrupt this page.
               </p>
             </div>
+            <PageThemeToggle confirmReload />
             <Button
               appearance="secondary"
               icon={<ArrowLeft aria-hidden="true" size={16} />}
@@ -6748,6 +6751,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
                 and return to the dashboards.
               </p>
             </div>
+            <PageThemeToggle confirmReload />
             <ol className="grid grid-cols-3 overflow-hidden rounded-md sui-bg-section text-xs font-bold">
               <li className="flex min-h-10 items-center gap-2 border sui-border-positive sui-bg-section px-3 sui-color-positive">
                 <ScreenReaderContent>Completed: </ScreenReaderContent>
@@ -7774,6 +7778,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <PageThemeToggle confirmReload />
             <div className="flex h-10 items-center gap-3 text-sm font-semibold sui-color-default">
               <span>Range</span>
               <TimeRangeDropdown

@@ -19,6 +19,7 @@
  * overview page).
  */
 
+import PageThemeToggle from '@/common/components/PageThemeToggle';
 import React from 'react';
 import { Layers, Sparkles } from '@/common/icons/SuiIcon';
 import { TopologyCanvas } from '@/common/components/topology/TopologyCanvas';
@@ -52,6 +53,7 @@ const TopologyCanvasPage: React.FC = () => {
                     </p>
                 </div>
             </div>
+            <PageThemeToggle />
         </header>
         <main className="flex-1 min-h-0 p-4">
             <TopologyCanvas fetchEdges={fetchAllEdges} className="h-full" />

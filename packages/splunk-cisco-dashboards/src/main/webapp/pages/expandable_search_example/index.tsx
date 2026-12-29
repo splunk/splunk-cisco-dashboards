@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useState} from 'react';
+import PageThemeToggle from '@/common/components/PageThemeToggle';
 import { keySearchResults } from '@/common/lib/searchResultKeys';
 import {runManagedSearch} from '@/common/services/splunkSearchService';
 import {EXAMPLE_TABS, type ExampleSection} from './config';
@@ -60,7 +61,10 @@ export default function ExpandableSearchExample() {
     const onStart = useCallback(() => setRequested((count) => count + 1), []);
     const active = EXAMPLE_TABS.find((item) => item.id === tab)!;
     return <main className="min-h-screen sui-bg-page sui-color-active p-6"><div className="mx-auto max-w-6xl">
-        <h1 className="text-2xl font-bold">Expandable Search Example (Under Dev)</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-2xl font-bold">Expandable Search Example (Under Dev)</h1>
+            <PageThemeToggle />
+        </div>
         <p className="my-3">Try opening a section below. Its search runs only while that section is open.</p>
         <p className="mb-4 text-sm">Closing requests cancellation of an active search. Reopening requests fresh results. Changing tabs closes sections; changing the time range reruns only open sections. These are live Catalyst observations, not sample values.</p>
         <div className="mb-5 flex flex-wrap items-center gap-2"><span>Time range</span>{ranges.map(([label, value]) => <button type="button" key={value} className={buttonClass} aria-pressed={earliest === value} style={earliest === value ? {backgroundColor: '#049fd9', color: '#ecf0f5'} : undefined} onClick={() => setEarliest(value)}>{label}</button>)}</div>

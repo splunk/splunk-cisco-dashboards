@@ -13,13 +13,14 @@ import {
 } from '@/common/theme/userTheme';
 
 interface ThemeToggleProps {
+    pageMode?: boolean;
     assistantActive: boolean;
     reload: () => void;
     restoreFocus: boolean;
     onError: (message: string) => void;
 }
 
-export default function WorkspaceThemeToggle({ assistantActive, reload, restoreFocus, onError }: ThemeToggleProps) {
+export default function WorkspaceThemeToggle({ assistantActive, reload, restoreFocus, onError, pageMode }: ThemeToggleProps) {
     const { colorScheme } = useAppThemeControls();
     const next = colorScheme === 'dark' ? 'light' : 'dark';
     const [confirm, setConfirm] = useState<AppThemeChoice>();
@@ -99,13 +100,17 @@ export default function WorkspaceThemeToggle({ assistantActive, reload, restoreF
                 aria-modal="true"
                 aria-describedby={instructions}
             >
-                <Modal.Header title="Reload the workspace to change theme?" />
+                <Modal.Header title={pageMode ? "Reload the page to change theme?" : "Reload the workspace to change theme?"} />
                 <Modal.Body>
-                    <p id={instructions}>Reloading clears your Ask AI conversation and any unsaved drafts. Your time range and refresh rate stay the same.</p>
+                    {pageMode ? (
+                        <p id={instructions}>Reloading clears unsaved changes and any Ask AI conversation. Save your work first.</p>
+                    ) : (
+                        <p id={instructions}>Reloading clears your Ask AI conversation and any unsaved drafts. Your time range and refresh rate stay the same.</p>
+                    )}
                 </Modal.Body>
                 <Modal.Footer>
                     <Button appearance="secondary" label="Cancel" onClick={() => setConfirm(undefined)} />
-                    <Button appearance="destructive" label="Reload workspace" onClick={() => confirm && apply(confirm)} />
+                    <Button appearance="destructive" label={pageMode ? "Reload page" : "Reload workspace"} onClick={() => confirm && apply(confirm)} />
                 </Modal.Footer>
             </Modal>
         </>

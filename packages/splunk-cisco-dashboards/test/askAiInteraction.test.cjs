@@ -95,7 +95,7 @@ async function render(t, file, overrides, props = {}, dependenciesForTest = {}) 
     const exports = {};
     components.set(name, exports);
     new Function("require", "exports", output)((id) => dependencies[id] ??
-      (id.startsWith("./") ? component(path.join(path.dirname(name), id)) : require(id)), exports);
+      (id.startsWith(".") ? component(path.join(path.dirname(name), id)) : require(id)), exports);
     return exports;
   }
   dependencies["@/common/components/SplSyntax"] = component("SplSyntax");
@@ -108,7 +108,9 @@ async function render(t, file, overrides, props = {}, dependenciesForTest = {}) 
   const exports = component(file);
   const { SplunkThemeProvider } = require("@splunk/themes");
   const mount = (extra) => act(async () => root.render(h(SplunkThemeProvider, { family: "prisma", density: "comfortable", colorScheme: "dark" },
-    h(exports.default, { dock, ...props, ...extra }))));
+    overrides.managerToolbar
+      ? h(exports.default, null, h(exports.AssistantActions, { ...props, ...extra }))
+      : h(exports.default, { dock, ...props, ...extra }))));
   await mount();
   const get = (q) => container.querySelector(q);
   const button = (label) => Array.from(container.querySelectorAll("button")).find((el) =>
@@ -1645,3 +1647,26 @@ test("first run recommends available local AI, inspects a role and previews SPL 
   await ui.click("Back");
   assert.doesNotMatch(ui.text(), /SPL sample passed/);
 });
+
+for (const enabled of [false, true]) {
+  const label = enabled ? "Ask AI" : "Find searches";
+  test(`Dashboard Manager docks ${label} and protects unsaved edits on theme changes`, async t => {
+    const ui = await render(t, "AssistantLayout", {
+      managerToolbar: true,
+      ...(!enabled && { getAskAiSettings: async () => ({ enabled: false }) }),
+    }, { context: "Dashboard Manager", dirty: true }, {
+      "../hooks/useAvailableDashboardHeight": { useAvailableDashboardHeight: () => 800 },
+      "@/common/theme/AppThemeProvider": { useAppThemeControls: () => ({ colorScheme: "dark" }) },
+      "@/common/theme/userTheme": { readAppThemeChoice: () => "splunk", saveAppThemeChoice: assert.fail },
+      "@splunk/react-ui/Drawer": require("@splunk/react-ui/Drawer"),
+    });
+    await ui.click(label);
+    assert.equal(ui.get("aside").getAttribute("aria-label"), label);
+    assert.equal(ui.get('[role="dialog"]'), null);
+    assert.equal(ui.button(label).getAttribute("aria-controls"), ui.get("aside").id);
+    await ui.click("Dark");
+    assert.match(ui.get('[role="dialog"]').textContent, /unsaved changes/);
+    await ui.click("Cancel");
+    assert.equal(ui.get('[role="dialog"]'), null);
+  });
+}

@@ -40,7 +40,7 @@ import {
     sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import { keySearchResults } from '@/common/lib/searchResultKeys';
-import AskAi from '@/common/components/AskAi';
+import AssistantLayout, { AssistantActions } from '@/common/components/AssistantLayout';
 import {
     AlertCircle,
     Check,
@@ -5384,7 +5384,7 @@ const SearchbaseCanvasPage: React.FC = () => {
                                   (canvasDirty ? 'Unsaved changes' : ''))}
                         </span>
                         <div className="flex flex-wrap items-center justify-end gap-2">
-                            <AskAi context={canvasNameDisplay} range={range} />
+                            <AssistantActions dirty={canvasDirty || hasUnsavedCurrentCanvas} context={canvasNameDisplay} range={range} />
                             <Button
                                 appearance="secondary"
                                 disabled={savingCanvas || tiles.length === 0}
@@ -5863,4 +5863,6 @@ const SearchbaseCanvasPage: React.FC = () => {
     );
 };
 
-export default SearchbaseCanvasPage;
+export default function CanvasWithAssistant() {
+    return <AssistantLayout><SearchbaseCanvasPage /></AssistantLayout>;
+}

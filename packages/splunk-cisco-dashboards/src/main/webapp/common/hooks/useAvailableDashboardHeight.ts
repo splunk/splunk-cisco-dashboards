@@ -1,8 +1,8 @@
-import { useLayoutEffect, useState } from "react";
+import { type RefObject, useLayoutEffect, useState } from "react";
 
 const MIN_DASHBOARD_HEIGHT_PX = 520;
 
-export const useAvailableDashboardHeight = (): number | null => {
+export const useAvailableDashboardHeight = (root?: RefObject<HTMLElement | null>): number | null => {
   const [height, setHeight] = useState<number | null>(null);
 
   useLayoutEffect(() => {
@@ -19,7 +19,7 @@ export const useAvailableDashboardHeight = (): number | null => {
         if (cancelled) {
             return;
         }
-        const mount = document.getElementById("scan-root");
+        const mount = root?.current ?? document.getElementById("scan-root");
         const top = mount?.getBoundingClientRect().top ?? 0;
         const next = Math.max(
           MIN_DASHBOARD_HEIGHT_PX,
@@ -60,7 +60,7 @@ export const useAvailableDashboardHeight = (): number | null => {
       window.removeEventListener("resize", measure);
       window.removeEventListener("orientationchange", measure);
     };
-  }, []);
+  }, [root]);
 
   return height;
 };

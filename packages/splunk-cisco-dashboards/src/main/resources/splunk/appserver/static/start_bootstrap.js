@@ -2226,6 +2226,8 @@ function scdSetupRenderPackageReviewStep(root) {
   );
 }
 
+const scdSetupControlsUrl = `/static/app/${SCD_SETUP_APP}/pages/ask_ai_setup.js?v=${Date.now()}`;
+
 function scdSetupRenderAskAiScreen(root, direct = false) {
   if (!direct) {
     window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=4`);
@@ -2286,7 +2288,7 @@ function scdSetupRenderAskAiScreen(root, direct = false) {
     mountPanel();
   } else if (typeof window.require === "function") {
     window.require(
-      [`/static/app/${SCD_SETUP_APP}/pages/ask_ai_setup.js?v=${Date.now()}`],
+      [scdSetupControlsUrl],
       mountPanel,
       loadFailed,
     );
@@ -2504,6 +2506,13 @@ function scdSetupRender(root, configured) {
     ),
   );
   brand.appendChild(brandCopy);
+  const theme = scdSetupElement("scd-setup-theme", "");
+  theme.dataset.colorScheme = mountRoot.dataset.colorScheme;
+  brand.appendChild(theme);
+  // Load the shared controls independently so setup can proceed even if unavailable.
+  if (typeof window.require === "function" && !window.customElements?.get("scd-setup-theme")) {
+    window.require([scdSetupControlsUrl], () => {}, () => theme.remove());
+  }
   header.appendChild(brand);
   stage.appendChild(header);
   stage.appendChild(scdSetupElement("div", "scd-setup__content"));

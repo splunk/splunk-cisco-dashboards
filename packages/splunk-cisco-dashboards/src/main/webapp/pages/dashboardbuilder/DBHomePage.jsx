@@ -56,7 +56,7 @@ import VizKpi from "../../common/components/templatewizard/viz-kpi/VizKpi";
 import SimpleTimePicker from "./custominput/SimpleTimePicker";
 import SearchBaseDataSource from "./SearchBaseDataSource";
 import EnterprisePreset from "./dashboardPreset";
-import AskAi from "../../common/components/AskAi";
+import { AssistantActions } from "../../common/components/AssistantLayout";
 import DashboardPermissionsModal from "./DashboardPermissionsModal";
 import DrilldownActionViz from "./DrilldownActionViz";
 import { INSIGHTS_APP_ID } from "../../common/lib/constants";
@@ -1555,7 +1555,7 @@ export default function DBHomePage() {
                   />
                 </div>
                 <div className="manager-header-actions">
-                  <AskAi context="Dashboard Manager" />
+                  <AssistantActions context="Dashboard Manager" />
                   <Button
                     className="manager-header-primary-button"
                     label="Create New"

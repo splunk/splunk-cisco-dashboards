@@ -5,6 +5,7 @@ import React, {
     useRef,
     useState,
 } from 'react';
+import PageThemeToggle from '@/common/components/PageThemeToggle';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import {
@@ -400,6 +401,7 @@ const DashboardContent: React.FC = () => {
                         </p>
                     </div>
                     <div className="flex flex-shrink-0 items-center gap-3">
+                        <PageThemeToggle />
                         <GlobalKPISearch
                             value={searchTerm}
                             resultCount={searchMatchCount}
