@@ -844,3 +844,26 @@ test("only configured installs offer immediate AI setup during package discovery
   assert.match(loading, /if \(configured\) \{\s*scdSetupRenderActions\(root, \[scdSetupAiShortcut\(\)\]/);
   assert.ok(loading.indexOf("scdSetupAiShortcut()") < loading.indexOf("scdSetupDiscoverCiscoData()"));
 });
+
+test("Setup and setup_v1 retain separate routes through the shared tuner", () => {
+  const { tuningUrl } = require("../src/main/resources/splunk/appserver/static/start_bootstrap.js");
+  const views = path.join(packageRoot, "src/main/resources/splunk/default/data/ui/views");
+  for (const name of ["setup", "setup_v1"]) {
+    const route = "/en-US/app/splunk-cisco-dashboards/" + name;
+    assert.equal(tuningUrl(route), route + "?setup=1#tune-indexes");
+    const xml = fs.readFileSync(path.join(views, name + ".xml"), "utf8");
+    assert.match(xml, /start_loader.js/);
+    assert.match(xml, /id="scan-root"/);
+  }
+});
+
+test("readiness blocks missing or disabled foundational dependencies only", () => {
+  const { blockingPackages, resolvePrerequisites } = require("../src/main/resources/splunk/appserver/static/start_bootstrap.js");
+  const missing = resolvePrerequisites([], []);
+  assert.deepEqual(blockingPackages(missing, {}).map(item => item.id).sort(),
+    missing.filter(item => item.always && item.importance !== "recommended").map(item => item.id).sort());
+  assert.equal(blockingPackages(missing, {}).length, 2);
+  assert.equal(blockingPackages(missing.map(item => ({ ...item, status: "disabled" })), {}).length, 2);
+  assert.equal(blockingPackages(missing.map(item => ({ ...item, status: "installed" })), {}).length, 0);
+  assert.equal(blockingPackages(missing, { apps: true }).length, 0);
+});

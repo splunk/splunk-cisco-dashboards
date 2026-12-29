@@ -79,7 +79,7 @@ Browse the current release and recorded historical versions below. The newest re
 - Reduced intermittent shading on **One Cisco Glass** cards when hovering over workspace section titles and charts.
 - Restored the translucent background on **One Cisco Glass** Signal Rail cards when the Splunk navigation bar is opaque. The cards stay solid if you prefer reduced transparency or higher contrast.
 - In Insights Workspace, open **Dashboard actions → KPI glow** to enable the glow separately for Signal Rail glass cards and section KPI tiles. Both start off. Your choices are saved for your account and workspace in this browser.
-- Ask AI setup is optional. Step 4 shows your saved connections and access status. You can keep the current settings, test a new connection, or select **Set up Ask AI** from the workspace later. Administrators can review saved connections and access requirements. Select the model name in chat to change the model or reasoning level to switch between approved AI Toolkit presets.
+- Ask AI setup is optional. Select **Set up Ask AI** during readiness checks or after setup to review your saved connections and access status. You can keep the current settings, test a new connection, or select **Set up Ask AI** from the workspace later. Administrators can review saved connections and access requirements. Select the model name in chat to change the model or reasoning level to switch between approved AI Toolkit presets.
 - Improved text and input contrast in Ask AI setup when switching between light and dark mode.
 - Ask AI (Preview) can check shared saved searches, dashboards and populated field names for investigations. Expand **Sources and checks** to review the evidence. A supported calendar day in your request takes precedence over the workspace time picker for that draft.
 - Follow-ups for the same day can reuse recent source checks. Ask AI drafts handle the latest state per object, rankings within groups and follow-up limits more consistently.
@@ -644,15 +644,17 @@ Distributed and Splunk Cloud deployments must use their normal app-management pr
 
 ### Complete initial Setup
 
-Setup contains seven stages:
+Setup has five stages.
 
-1. **Welcome:** review what Setup changes and start the guided flow.
-2. **Verify readiness:** check the Splunk environment and required capabilities.
-3. **Review packages:** confirm which supporting apps and add-ons are installed and enabled.
-4. **Set up Ask AI (optional)** shows your current settings. To keep them or skip AI, select **Continue to Configure data**. To make changes, select **Connect Ask AI** or **Change connection**, choose a provider and model together, then select **Review and test**. After a successful test, select **Finish setup** to enable Ask AI for all workspaces.
-5. **Configure data:** scan a bounded time range, review routing macro proposals, and choose the search-performance mode.
-6. **Tune CIM models:** run one bounded discovery search per CIM data model. Models backed by matching data are selected automatically; clear any allow list that you want to leave unchanged. You can select **Skip CIM tuning** when no model remains selected.
-7. **Review & finish:** compare current and proposed values, then select **Save changes and finish**. Setup persists every reviewed user-tunable app routing macro and matched CIM allow list to the owning app's local configuration, including definitions that currently match a shipped default. TA-owned Cisco DC Networking macros and the Cisco Enterprise Networking sourcetype allow-list macro remain outside this user-driven save path.
+1. **Verify readiness** checks Cisco data coverage, freshness and packages. Expand **Apps and add-ons** to inspect installed versions. Resolve required dependencies in Manage Apps and refresh status. Package changes take effect separately.
+2. **Configure data** scans a bounded time range. Select an application and route to compare definitions, select indexes and choose a search performance mode. Expand the routing table for all proposals.
+3. **Optimize searches** checks each supported CIM model. Clear any matched allow list you want to leave unchanged. You can skip tuning when no model remains selected.
+4. **Review & apply** compares the current and proposed settings. Confirm the changes to save them.
+5. **Ready to explore** summarizes saved changes and initial data coverage. Open your workspace or set up Ask AI.
+
+**Set up Ask AI** is also available during readiness checks. Choose a provider and model, review access, test the connection and finish AI setup. These changes save independently of the routing draft.
+
+Setup persists every reviewed user-tunable app routing macro and matched CIM allow list to the owning app's local configuration, including definitions that currently match a shipped default. TA-owned Cisco DC Networking macros and the Cisco Enterprise Networking sourcetype allow-list macro remain outside this user-driven save path.
 
 Routing and CIM changes are saved at final confirmation. Canceling Setup discards that draft.
 
@@ -728,7 +730,7 @@ Primary app macros use definitions such as `index IN (network, security)`. CIM a
 
 CIM discovery is separate from source-type discovery because it evaluates each model's root CIM tags against the configured indexes before reading or changing saved allowlists. It runs one search per data model, allows two searches in flight, preserves completed results, reports progress, and allows cancellation. A slow or unavailable model therefore does not block all other models.
 
-Every model backed by matching data enters the Step 7 draft automatically. Clear a model only when you want its saved allow list to remain unchanged. Use a short range first; expand the range only when representative tagged data is missing.
+Every model backed by matching data enters the final review draft automatically. Clear a model only when you want its saved allow list to remain unchanged. Use a short range first; expand the range only when representative tagged data is missing.
 
 ### Review acceleration
 
@@ -941,9 +943,9 @@ Select **Ask AI** or **Find searches** in the workspace toolbar. The workspace s
 
 In **Ask AI**, select **Expand** to review the current draft or **Collapse** to return to the compact chat. Drag the left edge of either panel to resize it. With a keyboard, tab to the resize handle and press the left arrow to widen the panel or the right arrow to narrow it. In **Find searches**, use **Widen** and **Reset width** to switch sizes. The panel fits smaller windows automatically and restores your preferred width when space allows. Ask AI and Find searches share your preferred workspace panel width in this browser.
 
-Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. Administrators can open **Set up Ask AI** from the workspace panel or use step 4 during installation. In Ask AI, select the settings icon to choose a provider, select one or more connections and test them. For advanced settings, open **Set up Ask AI** on the setup welcome page. To skip it during installation, select **Continue to Configure data**.
+Use **Find searches** to browse Searchbase by product, metric, or monitoring goal. Administrators can open **Set up Ask AI** from the workspace panel or select it under **Verify readiness** during installation. In Ask AI, select the settings icon to choose a provider, select one or more connections and test them. For advanced settings, open **Set up Ask AI** after setup completes. To skip it during installation, select **Continue to Configure data**.
 
-1. In step 4, select **Connect Ask AI** or **Change connection**. In the separate Ask AI wizard, select **Get started** or **Add a connection**. Choose a provider and a model. Only one provider is active at a time.
+1. In guided setup, select **Connect Ask AI** or **Change connection**. In the separate Ask AI wizard, select **Get started** or **Add a connection**. Choose a provider and a model. Only one provider is active at a time.
 2. Review the available AI Toolkit connections and Standalone AI models. On first setup, **Use suggestion** selects a visible Toolkit connection if you have command access, otherwise an available local or configured HTTPS model. Check the destination with your administrator. **Check again** refreshes the lists. If no model appears, follow the provider requirements below or skip AI.
 3. Under **Check a user role (optional)**, enter a role name and select **Check role** to check direct and inherited capabilities. Verify Toolkit connection sharing separately. **Optional analytics** checks whether Splunk lists the `fit` and `apply` commands. The check does not run a model or verify data coverage. You can still draft searches without those commands.
 4. Choose a sample question about events by host, source or sourcetype. Confirm organizational approval and select **Run first test**. Each selected model must generate a simple count grouped by the requested field in a fictional demo index. Check the displayed SPL. No events are read and no generated search is run. If the sample fails, check access and retry or select another model. Changing the question requires fresh approval.
@@ -955,7 +957,7 @@ Use **Find searches** to browse Searchbase by product, metric, or monitoring goa
 - **Standalone AI** uses the app’s own connection. Select a model from the list. Administrators can test a connection. Other users need the `search` and `ssne_use_ask_ai` capabilities. No AI Toolkit installation is needed for this option.
   - **Local Ollama** requires a running Ollama service on the Splunk Enterprise search head at `127.0.0.1:11434` with the chosen local model installed. In a cluster, provision each search head. A laptop running Ollama cannot serve a remote search head through this address.
   - **OpenAI-compatible** requires a service supporting bearer authentication and HTTPS chat completions at `/v1/chat/completions` on port 443. Over HTTPS, choose **OpenAI-compatible API** in the wizard, enter a public hostname, model ID and new provider key. Finishing verifies the endpoint again and creates a key in Splunk credential storage before enabling the connection. If saving the settings fails, check for the stored key before retrying. Existing keys cannot be overwritten here. For manual setup, an administrator sets `api_host` (lowercase public DNS hostname only) and `api_model` under `[model]` in the app’s local `ask_ai.conf`. In Splunk secure credential storage for this app, create an app-shared password with realm `ssne_ask_ai`, the hostname as username and the API token as password. Restrict credential access to administrators. Never put tokens in configuration files. Confirm outbound access and provider approval before testing. Direct connections are in Preview and have not been qualified on Splunk Cloud.
-  - If Splunk cannot find the Standalone AI endpoint after an install or upgrade, ask your administrator to check whether the search head needs a restart to load the new routes. Retry Step 4 after the routes are active.
+  - If Splunk cannot find the Standalone AI endpoint after an install or upgrade, ask your administrator to check whether the search head needs a restart to load the new routes. Retry Ask AI setup after the routes are active.
   - If a prior preview connection is unavailable, select and test an available provider. If the model stops responding, check the service and access, then retry. No automatic switch occurs.
 
 ### Using Ask AI

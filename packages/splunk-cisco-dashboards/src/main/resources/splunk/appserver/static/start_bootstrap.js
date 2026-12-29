@@ -254,6 +254,7 @@ function scdSetupHomeUrl(pathname) {
 }
 
 function scdSetupTuningUrl(pathname) {
+  if (/\/setup_v1\/?$/.test(pathname)) return pathname + "?setup=1#tune-indexes";
   return `${scdSetupLocalePrefix(pathname)}/app/${encodeURIComponent(
     SCD_SETUP_APP,
   )}/setup?setup=1#tune-indexes`;
@@ -1021,7 +1022,45 @@ function scdSetupRenderStepper(parent, activeStep) {
   parent.appendChild(steps);
 }
 
+// Keep the existing controller routes and draft lifecycle behind both layouts.
+const setupStages = [
+  [2, "Verify readiness"], [5, "Configure data"], [6, "Optimize searches"],
+  [7, "Review & apply"], [8, "Ready to explore"],
+];
+
+function renderSetupProgress(root, step) {
+  const stage = Math.max(0, setupStages.filter(([start]) => step >= start).length - 1);
+  root.dataset.stage = String(stage + 1);
+  root.querySelector(".scd-setup__header .scd-setup__step-kicker").textContent =
+    step === 4 ? "Optional • Ask AI" : "Step " + (stage + 1) + " of " + setupStages.length;
+  const nav = root.querySelector(".scd-setup__sidebar");
+  if (!nav) return;
+  const list = scdSetupElement("ol", "setup-progress");
+  setupStages.forEach(([route, label], index) => {
+    const item = scdSetupElement("li", index < stage ? "done" : "");
+    const selectable = index < stage && step < 8;
+    const control = scdSetupElement(selectable ? "button" : "span", "setup-stop");
+    control.title = label;
+    control.setAttribute("aria-label", label);
+    if (index === stage) control.setAttribute("aria-current", "step");
+    if (selectable) {
+      control.type = "button";
+      control.addEventListener("click", () => scdSetupNavigateToStep(root, route));
+    }
+    control.append(scdSetupElement("b", "", index < stage ? "✓" : String(index + 1)),
+      scdSetupElement("span", "", label));
+    item.appendChild(control);
+    list.appendChild(item);
+  });
+  nav.querySelector("ol")?.remove();
+  nav.appendChild(list);
+}
+
 function scdSetupSetActiveStep(root, activeStep) {
+  if (root.dataset.layout === "v2") {
+    renderSetupProgress(root, activeStep);
+    return;
+  }
   const sidebar = root.querySelector(".scd-setup__sidebar");
   const current = sidebar && sidebar.querySelector(".scd-setup__steps");
   if (!sidebar) {
@@ -1449,6 +1488,7 @@ function scdSetupRenderActions(root, buttons, message, direct = false) {
     buttonGroup.appendChild(button);
   });
   actions.appendChild(buttonGroup);
+  if (root.dataset.layout === "v2") return;
   const activeStep = root.querySelector("[aria-current='step']");
   const stepNumber = Number(
     activeStep?.querySelector(".scd-setup__step-marker")?.textContent,
@@ -1560,7 +1600,10 @@ function scdSetupRenderDiscoveryStep(root) {
     ["missing", "disabled", "update", "verify"].includes(item.status),
   ).length;
   const dataReady = !errors.data && dataRows.length > 0;
-  const overallReady = dataReady && detectedCapabilities > 0;
+  const modern = root.dataset.layout === "v2";
+  content.scrollTop = 0;
+  const blocked = modern && scdSetupBlockingPackages(prerequisites, errors).length > 0;
+  const overallReady = dataReady && detectedCapabilities > 0 && !blocked && !(modern && errors.apps);
 
   const main = scdSetupElement(
     "main",
@@ -1644,7 +1687,7 @@ function scdSetupRenderDiscoveryStep(root) {
       packagesNeedingAttention === 1 ? "" : "s"
     } recommended`;
   }
-  reviewList.appendChild(
+  if (!modern) reviewList.appendChild(
     scdSetupRenderReviewRow({
       label: "Package health",
       value: packageHealthValue,
@@ -1677,6 +1720,19 @@ function scdSetupRenderDiscoveryStep(root) {
   );
   main.appendChild(reviewList);
   content.appendChild(main);
+  if (modern) {
+    scdSetupSetHeaderCopy(root, "Verify readiness",
+      "Check Cisco data and supporting apps. Routing and CIM changes wait for final approval.");
+    scdSetupRenderPackageReviewStep(root, main);
+    scdSetupRenderActions(root, [
+      { label: "Set up Ask AI (optional)", secondary: true,
+        onClick: () => scdSetupTransition(root, scdSetupRenderAskAiScreen) },
+      { label: "Next: Configure data", disabled: blocked,
+        onClick: () => scdSetupShowTuningStep(root) },
+    ], blocked ? "Install and enable required apps, then refresh status." :
+      "Manage Apps and Ask AI save independently of the routing draft.");
+    return;
+  }
 
   scdSetupRenderActions(
     root,
@@ -1909,17 +1965,20 @@ function scdSetupBlockingPackages(prerequisites, errors) {
       );
 }
 
-function scdSetupRenderPackageReviewStep(root) {
+function scdSetupRenderPackageReviewStep(root, parent) {
+  if (!parent && root.dataset.layout === "v2") {
+    scdSetupRenderDiscoveryStep(root);
+    return;
+  }
   const state = root.scdSetupState;
   const { appEntries, dataRows, errors } = state;
-  scdSetupSetActiveStep(root, 3);
-  scdSetupSetHeaderCopy(
-    root,
-    "Review packages",
-    "Only packages that need your attention are shown first.",
-  );
   const content = root.querySelector(".scd-setup__content");
-  content.textContent = "";
+  if (!parent) {
+    scdSetupSetActiveStep(root, 3);
+    scdSetupSetHeaderCopy(root, "Review packages",
+      "Only packages that need your attention are shown first.");
+    content.textContent = "";
+  }
   const prerequisites = scdSetupResolvePrerequisites(dataRows, appEntries);
   const skippedPackages = scdSetupResolveSkippedPackages(dataRows);
   const attentionPrerequisites = prerequisites.filter((item) =>
@@ -2002,6 +2061,11 @@ function scdSetupRenderPackageReviewStep(root) {
   refreshApps.dataset.scdSetupAction = "refresh-app-status";
   refreshApps.addEventListener("click", () => {
     refreshApps.disabled = true;
+    if (root.dataset.layout === "v2") {
+      root.querySelectorAll(".scd-setup__actions button:not(:first-child)").forEach((button) => {
+        button.setAttribute("disabled", "");
+      });
+    }
     refreshApps.textContent = "Checking…";
     refreshApps.setAttribute("aria-busy", "true");
     scdSetupLoadApps()
@@ -2020,6 +2084,7 @@ function scdSetupRenderPackageReviewStep(root) {
           "Package status could not be refreshed. Try again or contact a Splunk administrator.";
       })
       .then(() => {
+        if (!root.contains(refreshApps)) return;
         scdSetupRenderPackageReviewStep(root);
         root
           .querySelector('[data-scd-setup-action="refresh-app-status"]')
@@ -2195,6 +2260,17 @@ function scdSetupRenderPackageReviewStep(root) {
     skippedDetails.appendChild(skippedList);
     main.appendChild(skippedDetails);
   }
+  if (parent) {
+    readiness.remove();
+    packagesHeader.querySelector("h2").textContent = "Package management";
+    if (!attentionPrerequisites.length) actionList.remove();
+    const packages = scdSetupElement("details", "scd-setup__compact-disclosure setup-packages");
+    packages.open = Boolean(errors.apps || attentionPrerequisites.length || state.packageRefreshMessage);
+    packages.append(scdSetupElement("summary", "", errors.apps ? "Apps and add-ons · Inventory unavailable" :
+      "Apps and add-ons · " + readyCount + " of " + prerequisites.length + " ready"), ...main.children);
+    parent.insertBefore(packages, parent.querySelector(".scd-setup__review-list"));
+    return;
+  }
   content.appendChild(main);
 
   let packageActionMessage =
@@ -2261,7 +2337,7 @@ function scdSetupRenderAskAiScreen(root, direct = false) {
     const { dataRows, appEntries, errors } = root.scdSetupState;
     const blocked = scdSetupBlockingPackages(scdSetupResolvePrerequisites(dataRows, appEntries), errors).length > 0;
     scdSetupRenderActions(root, [{
-      label: "Back to Review packages",
+      label: root.dataset.layout === "v2" ? "Back to readiness" : "Back to Review packages",
       secondary: true,
       onClick: () => {
         window.history.replaceState(null, "", `${window.location.pathname}?setup=1&step=3`);
@@ -2271,7 +2347,7 @@ function scdSetupRenderAskAiScreen(root, direct = false) {
       label: "Continue to Configure data",
       disabled: blocked,
       onClick: () => scdSetupShowTuningStep(root),
-    }], blocked ? "Return to Review packages to resolve required packages before configuring data." : "You can continue without configuring Ask AI.");
+    }], blocked ? "Resolve required packages before configuring data." : "You can continue without configuring Ask AI.");
   }
 
   const mountPanel = () => {
@@ -2282,7 +2358,7 @@ function scdSetupRenderAskAiScreen(root, direct = false) {
     screen.replaceChildren(panel);
   };
   const loadFailed = () => {
-    status.textContent = "Ask AI settings could not be loaded. Return to Review packages and try again.";
+    status.textContent = "Ask AI settings could not be loaded. Go back and try again.";
   };
   if (window.customElements.get("scd-ask-ai-setup")) {
     mountPanel();
@@ -2391,12 +2467,24 @@ function scdSetupRenderResults(root, dataRows, appEntries, errors, configured) {
   setupRoot.dataset.scdSetupDiscoveryState = errors.data ? "error" : "ready";
   setupRoot.dataset.scdSetupDetectedCapabilities =
     detectedCapabilityIds.join(",");
+  if (root.dataset.layout === "v2") {
+    setupRoot.dataset.coverage = errors.data ? "" : JSON.stringify(
+      scdSetupResolveCapabilities(dataRows).map(({ name, detected }) => ({ name, detected })),
+    );
+  }
   setupRoot.scdSetupState = {
     appEntries,
     configured,
     dataRows,
     errors,
   };
+  if (root.dataset.layout === "v2" && !scdSetupIsAskAiLink() &&
+      new URLSearchParams(window.location.search).get("step") !== "4" &&
+      (!scdSetupIsTuningHash(window.location.hash) ||
+        scdSetupBlockingPackages(scdSetupResolvePrerequisites(dataRows, appEntries), errors).length)) {
+    scdSetupRenderDiscoveryStep(root);
+    return;
+  }
   if (scdSetupIsTuningHash(window.location.hash)) {
     scdSetupShowTuningStep(setupRoot);
     return;
@@ -2462,6 +2550,9 @@ function scdSetupLoad(root, configured) {
 
 function scdSetupRender(root, configured) {
   const mountRoot = root;
+  if (!/\/setup_v1\/?$/.test(window.location.pathname) && !(configured && scdSetupIsAskAiLink())) {
+    mountRoot.dataset.layout = "v2";
+  }
   mountRoot.textContent = "";
   scdSetupApplyColorScheme(mountRoot, scdSetupReadColorScheme());
   const shell = scdSetupElement("section", "scd-setup__shell");
@@ -2535,7 +2626,7 @@ function scdSetupStart() {
 
   scdSetupRequest("GET")
     .then((payload) => {
-      if (!scdSetupShouldRender(payload, window.location.search)) {
+      if (!/\/setup_v1\/?$/.test(window.location.pathname) && !scdSetupShouldRender(payload, window.location.search)) {
         window.location.replace(scdSetupHomeUrl(window.location.pathname));
         return;
       }
@@ -2597,6 +2688,7 @@ if (typeof module !== "undefined" && module.exports) {
     openManageApps: scdSetupOpenManageApps,
     parseExportRows: scdSetupParseExportRows,
     resolveCapabilities: scdSetupResolveCapabilities,
+    blockingPackages: scdSetupBlockingPackages,
     resolvePrerequisites: scdSetupResolvePrerequisites,
     resolveSkippedPackages: scdSetupResolveSkippedPackages,
     shouldRender: scdSetupShouldRender,

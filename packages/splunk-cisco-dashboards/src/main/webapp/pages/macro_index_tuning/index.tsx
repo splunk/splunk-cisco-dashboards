@@ -1083,7 +1083,7 @@ const isInitialSetupMode = (): boolean =>
   new URLSearchParams(window.location.search).get("setup") === "1";
 
 const isIntegratedSetupView = (): boolean =>
-  typeof window !== "undefined" && /\/setup\/?$/.test(window.location.pathname);
+  typeof window !== "undefined" && /\/setup(?:_v1)?\/?$/.test(window.location.pathname);
 
 const readDetectedSetupCapabilityIds = (): ReadonlySet<string> | null => {
   if (typeof document === "undefined") {
@@ -2696,6 +2696,8 @@ function SetupFlowShell({
 export default function MacroIndexTuningPage(): JSX.Element {
   const setupMode = isInitialSetupMode();
   const integratedSetupView = isIntegratedSetupView();
+  const modernSetup = integratedSetupView && document.getElementById("scd-setup-root")?.dataset.layout === "v2";
+  const [routingFocus, setRoutingFocus] = useState("");
   const { colorScheme } = useAppThemeControls();
   const [setupRoute, setSetupRoute] = useState(() =>
     typeof window === "undefined"
@@ -3200,7 +3202,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
       shouldSaveAdhocDefinition ? "1 performance" : "",
     ].filter(Boolean);
     return parts.length
-      ? `${parts.join(" · ")} · Not saved until Step 7 confirmation.`
+      ? `${parts.join(" · ")} · Not saved until final confirmation.`
       : "Nothing is queued to save.";
   }, [
     setupCimRowsToSave.length,
@@ -3640,7 +3642,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
       );
       if (!discoveryIndexes.length) {
         throw new Error(
-          "No concrete indexes are available from Configure data. Return to Step 5, run the routing scan, and retry CIM discovery.",
+          "No concrete indexes are available from Configure data. Return to Configure data, run the routing scan, and retry CIM discovery.",
         );
       }
 
@@ -4878,6 +4880,19 @@ export default function MacroIndexTuningPage(): JSX.Element {
     );
   };
 
+  const inspectRoute = (row: EditableMacroRow) => (
+    <Button
+      appearance="secondary"
+      disabled={scanState === "loading" ? "dimmed" : false}
+      label={row.macro === "unknown" ? "Edit definition" : "Select indexes"}
+      onClick={(event) => {
+        setupEditButtonRef.current = event.currentTarget as HTMLButtonElement;
+        setupEditButtonKeyRef.current = "";
+        setSetupEditor({ kind: "routing", rowKey: macroStatusKey(row), originalDraft: row.draftDefinition });
+      }}
+    />
+  );
+
   const renderSetupRoutingRow = (row: EditableMacroRow) => {
     const rowKey = macroStatusKey(row);
     const changed = definitionChanged(row.definition, row.draftDefinition);
@@ -5251,6 +5266,9 @@ export default function MacroIndexTuningPage(): JSX.Element {
       performanceSaved: false,
       optionalFailures: [],
     };
+    const coverage: { name: string; detected: boolean }[] = modernSetup
+      ? JSON.parse(document.getElementById("scd-setup-root")?.dataset.coverage || "[]")
+      : [];
     let completionPerformanceStatus = "No change";
     if (completion.performanceSaved) {
       completionPerformanceStatus = summariesOnlyEnabled
@@ -5292,7 +5310,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
             <Check size={30} />
           </div>
           <h2 className="mt-5 text-2xl font-bold sui-color-active">
-            You crossed the finish line
+            {modernSetup ? "Ready to explore" : "You crossed the finish line"}
           </h2>
           <p className="mt-2 max-w-xl text-sm leading-6 sui-color-default">
             Setup saved the reviewed macro definitions and marked initial setup
@@ -5330,6 +5348,14 @@ export default function MacroIndexTuningPage(): JSX.Element {
               </div>
             ))}
           </dl>
+          {modernSetup && <div className="mt-5 grid w-full gap-3 text-left">
+            <h3 className="font-bold">Initial data coverage · Last 30 days</h3>
+            {!coverage.length && <p>Discovery unavailable. Check data coverage in your workspace.</p>}
+            {coverage.map(area => <div key={area.name} className="flex justify-between gap-3">
+              <span>{area.name}</span><strong>{area.detected ? "Data detected" : "No data detected"}</strong>
+            </div>)}
+            <Button appearance="secondary" to={splunkAppViewUrl(APP_SETUP_VIEW) + "?setup=1&tool=ask-ai#ask-ai"} label="Set up Ask AI (optional)" />
+          </div>}
           {completion.optionalFailures.length ? (
             <div className="mt-5 w-full text-left">
               <Message appearance="fill" type="warning" role="status">
@@ -5352,6 +5378,8 @@ export default function MacroIndexTuningPage(): JSX.Element {
   }
 
   if (setupMode && setupRoute === "tune-indexes") {
+    const focusRow = setupRowsToSave.find(row => macroStatusKey(row) === routingFocus) || setupRowsToSave[0];
+    const apps = Array.from(new Set(setupRowsToSave.map(row => row.targetApp)));
     const setupScanPreparing =
       appInventoryState === "loading" && scanState === "idle";
     const setupScanInProgress = setupScanPreparing || scanState === "loading";
@@ -5466,10 +5494,10 @@ export default function MacroIndexTuningPage(): JSX.Element {
         actions={(
           <>
             <Button
-              onClick={() => returnToSetupStep(4)}
+              onClick={() => returnToSetupStep(modernSetup ? 2 : 4)}
               appearance="secondary"
               icon={<ArrowLeft aria-hidden="true" size={16} />}
-              label="Back to Set up Ask AI"
+              label={modernSetup ? "Back to readiness" : "Back to Set up Ask AI"}
             />
             <Button
               onClick={continueToCim}
@@ -5554,7 +5582,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
           <div>
             <Message type={routingMessageType}>{routingMessage}</Message>
             <div className="mt-1 text-xs leading-5 sui-color-default">
-              {error || "Open the detailed table only if you need to change a proposed definition."}
+              {error || (modernSetup ? "Choose an application below to review routes, or expand the full table." : "Open the detailed table only if you need to change a proposed definition.")}
             </div>
           </div>
           {[
@@ -5689,6 +5717,41 @@ export default function MacroIndexTuningPage(): JSX.Element {
             </div>
           </div>
         </section>
+
+        {modernSetup && setupScanReady && focusRow && (
+          <section className="setup-routing" aria-label="Routing explorer">
+            <div>
+              <h2 className="text-base font-bold">Applications</h2>
+              {apps.map(app => {
+                const matches = setupRowsToSave.filter(row => row.targetApp === app);
+                return <button type="button" key={app} data-choice="app"
+                  aria-pressed={app === focusRow.targetApp}
+                  onClick={() => setRoutingFocus(macroStatusKey(matches[0]))}>
+                  {getTargetAppLabel(app)}<small>{matches.length} routing definitions</small>
+                </button>;
+              })}
+            </div>
+            <div>
+              <h2 className="text-base font-bold">Detected routes</h2>
+              {setupRowsToSave.filter(row => row.targetApp === focusRow.targetApp).map(row =>
+                <button type="button" data-choice="route" key={macroStatusKey(row)}
+                  aria-pressed={focusRow === row} onClick={() => setRoutingFocus(macroStatusKey(row))}>
+                  <strong>{row.macro}</strong>
+                  <small>{formatNumber(row.events)} events · {definitionChanged(row.definition, row.draftDefinition) ? "Will change" : "Unchanged"}</small>
+                  <small>{row.sourcetypes.join(", ")}</small>
+                </button>)}
+            </div>
+            <div className="grid content-start gap-3 rounded-md border sui-border-weak sui-bg-section p-4">
+              <h2 className="text-base font-bold">{focusRow.macro}</h2>
+              <strong>Current definition</strong>
+              <SetupDefinitionPreview>{focusRow.definition || "—"}</SetupDefinitionPreview>
+              <strong>Proposed definition</strong>
+              <SetupDefinitionPreview>{focusRow.draftDefinition || "—"}</SetupDefinitionPreview>
+              {inspectRoute(focusRow)}
+              {openSearchUrl && <a href={openSearchUrl} target="_blank" rel="noopener noreferrer">Open discovery in Search ↗</a>}
+            </div>
+          </section>
+        )}
 
         <CollapsiblePanel
           appearance="subtle"
@@ -5857,8 +5920,8 @@ export default function MacroIndexTuningPage(): JSX.Element {
     return (
       <SetupFlowShell
         activeStep={6}
-        title="Review CIM data models to tune"
-        description="Discovery checks which configured indexes contain events mapped into each CIM data model and automatically selects every match. Clear any allowlist you want to leave unchanged. Nothing is saved until Step 7."
+        title={modernSetup ? "Optimize searches" : "Review CIM data models to tune"}
+        description="Discovery checks which configured indexes contain events mapped into each CIM data model and automatically selects every match. Clear any allowlist you want to leave unchanged. Nothing is saved until final confirmation."
         status={cimStatus}
         pendingChangeCount={setupChanges.length}
         pendingChangeDetail={setupPendingChangeDetail}
@@ -6159,7 +6222,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
       <>
         <SetupFlowShell
         activeStep={7}
-        title="Review & finish"
+        title={modernSetup ? "Review & apply" : "Review & finish"}
         description="Confirm the choices below. Nothing is saved until you finish setup."
         status={reviewStatus}
         pendingChangeCount={setupChanges.length}

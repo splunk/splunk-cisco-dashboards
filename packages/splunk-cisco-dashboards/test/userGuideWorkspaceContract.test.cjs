@@ -66,7 +66,7 @@ test("keeps accessible release history in Markdown", () => {
 });
 
 test("documents the full setup, dashboard, and workspace operating model", () => {
-  assert.match(markdown, /Setup contains seven stages[\s\S]*?Welcome[\s\S]*?Verify readiness[\s\S]*?Review packages[\s\S]*?Set up Ask AI[\s\S]*?Configure data[\s\S]*?Tune CIM models[\s\S]*?Review & finish/);
+  assert.match(markdown, /Setup has five stages[\s\S]*?Verify readiness[\s\S]*?Apps and add-ons[\s\S]*?Configure data[\s\S]*?Optimize searches[\s\S]*?Review & apply[\s\S]*?Ready to explore[\s\S]*?Set up Ask AI/);
   const centers = markdown.split("### Command Centers")[1]?.split("\n### ")[0];
   assert.ok(centers, "Document the pillar navigation");
   const { readCommandCenters } = require("../src/main/webapp/pages/command_center/definitions.cjs");
