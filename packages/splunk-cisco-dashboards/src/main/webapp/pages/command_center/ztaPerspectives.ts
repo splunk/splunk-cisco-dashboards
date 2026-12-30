@@ -4,12 +4,15 @@ import { chartValues, numeric } from './presentation';
 
 export const auth = 'secure_networking_zta_auth_outcome_trend';
 const connections = 'secure_networking_zta_ztna_connection_status_trend';
+const radius = 'secure_networking_zta_radius_auth_outcomes_trend';
 const risky = 'secure_networking_zta_risky_mfa_outcomes_by_application_factor';
 
 export function perspectives(p: CenterPanel): string[] {
     if (p.searchId === auth && p.sparkline) {return ['Attempts', 'By outcome', 'Access flow'];}
-    if (p.searchId === connections) {return ['Breakdown', 'Trend'];}
+    if (p.searchId === connections || p.searchId === radius) {return ['Breakdown', 'Trend'];}
     if (p.searchId === risky && p.columns?.includes('Risky Outcomes')) {return ['Table', 'Ranked'];}
+    if (p.searchId === 'secure_networking_zta_ise_auth_failure_rate_trend') {return ['Heatmap', 'Trend'];}
+    if (p.searchId === 'secure_networking_zta_ise_policy_family_activity_trend') {return ['Trend', 'Heatmap'];}
     if (p.sparkline === 'Failure Rate %') {return ['Trend', 'Heatmap'];}
     if (p.kind === 'bar' && p.y.length === 1) {return ['Ranked', 'Table'];}
     if (p.x === '_time' && p.y.length === 1 && p.kind === 'line') {return ['Trend', 'Heatmap'];}
@@ -29,7 +32,7 @@ export function recipe(p: CenterPanel, mode: string): CenterPanel {
 // Only add mutually exclusive counts, and check every bucket against the search total.
 // Missing series are zero only when the remaining counts account for the entire bucket.
 export function distribution(p: CenterPanel, rows: CenterRow[]) {
-    if (!p.sparkline || !rows.length || ![auth, connections].includes(p.searchId ?? '')) {return undefined;}
+    if (!p.sparkline || !rows.length || ![auth, connections, radius].includes(p.searchId ?? '')) {return undefined;}
     const { fields, data, truncated } = chartValues(p, rows);
     if (truncated || !fields.length || fields.length > 6) {return undefined;}
     const totals = fields.map(() => 0);

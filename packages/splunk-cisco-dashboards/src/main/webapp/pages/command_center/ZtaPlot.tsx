@@ -73,15 +73,16 @@ function Mix({ model, flow }: { model: NonNullable<ReturnType<typeof distributio
     </>;
 }
 
-export default function ZtaPlot({ panel, result, views, expand }: {
-    panel: CenterPanel; result: CenterSearchState; views: Views; expand?: () => void;
+export default function ZtaPlot({ panel, result, views, expand, byDevice }: {
+    panel: CenterPanel; result: CenterSearchState; views: Views; expand?: () => void; byDevice?: () => void;
 }) {
     const mode = views.get(panel);
     const options = perspectives(panel);
+    if (byDevice) {options.push('By device');}
     const ready = !result.loading && !result.error && !result.rowLimitReached && result.rows.length > 0;
     const mix = ready && (mode === 'Access flow' || mode === 'Breakdown') && distribution(panel, result.rows);
     const heat = mode === 'Heatmap' && ready;
-    const field = panel.sparkline === 'Failure Rate %' ? panel.sparkline : panel.y[0];
+    const field = panel.sparkline ?? panel.y[0];
     const rows = heat ? withTimeGaps(result.rows) : [];
     const values = rows.map(row => numeric(row[field]));
     const peak = Math.max(...values.filter((v): v is number => v !== null));
@@ -89,7 +90,7 @@ export default function ZtaPlot({ panel, result, views, expand }: {
     const canPlot = Number.isFinite(peak) && rows.length <= 168 && values.every(v => v === null || v >= 0);
     const controls = options.length > 1 && <div className="zta-lenses">
             <OneCdRadioBar ariaLabel={`${panel.title} perspective`} value={mode}
-                options={options.map(label => ({ label, value: label }))} onChange={value => views.set(panel, value)} />
+                options={options.map(label => ({ label, value: label }))} onChange={value => value === 'By device' ? byDevice?.() : views.set(panel, value)} />
         </div>;
     if (mix) {return <>{controls}<PlotSurface title={panel.title} expand={expand}><Mix model={mix} flow={mode === 'Access flow'} /></PlotSurface></>;}
     if (heat && canPlot) {return <>{controls}
@@ -99,12 +100,14 @@ export default function ZtaPlot({ panel, result, views, expand }: {
                     const start = epoch(row._time);
                     const end = epoch(rows[i + 1]?._time);
                     const zoom = Boolean(expand && v !== null && start > 0 && end > start);
+                    const high = suffix && v !== null && v === peak && v > 0;
+                    const tint = high ? 'var(--zta-peak, #de7e42)' : 'var(--sui-content-link)';
+                    const strength = v === null ? 0 : 6 + 24 * v / (peak || 1);
                     const text = v === null ? 'No reading' : number(v) + suffix;
                     return <button key={String(row._time)} type="button" disabled={!expand || v === null}
                         title={`${label} · ${text}${zoom ? ' · Investigate this interval' : ''}`}
                         onClick={() => zoom ? views.focus(panel, start, end) : expand?.()}
-                        style={{ background: `color-mix(in srgb,var(--sui-content-link) ${
-                            v === null ? 0 : 6 + 24 * v / (peak || 1)  }%,var(--sui-background-section))` }}>
+                        style={{ background: `color-mix(in srgb, ${tint} ${high ? 65 : strength}%, var(--sui-background-section))` }}>
                         <small>{label}</small><strong>{v === null ? '—' : text}</strong>
                     </button>;
                 })}</div>

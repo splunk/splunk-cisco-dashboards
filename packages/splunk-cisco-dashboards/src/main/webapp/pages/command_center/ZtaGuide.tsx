@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import BookOpen from '@splunk/react-icons/BookOpen';
 import Button from '@splunk/react-ui/Button';
 import Modal from '@splunk/react-ui/Modal';
 import type { Center, CenterTab, CenterSection } from './catalog';
@@ -79,7 +80,7 @@ export default function ZtaGuide({ center, tab, section, visit }: {
     const target = center.tabs.find(item => item.id === nextTab);
     const related = target?.sections.find(item => item.id === nextSection);
     return <>
-        <Button appearance="subtle" elementRef={trigger} label="About this view" onClick={() => setOpen(true)} />
+        <Button className="zta-about" icon={<BookOpen aria-hidden="true" />} appearance="subtle" elementRef={trigger} label="About this view" onClick={() => setOpen(true)} />
         {open && <Modal open returnFocus={trigger} onRequestClose={() => setOpen(false)} aria-labelledby="zta-guide-name"
             className="scd-insights-layer-content zta-guide" style={{ width: 'min(460px, 96vw)', marginLeft: 'auto' }}>
             <Modal.Header><h2 id="zta-guide-name">{section.id === 'overview' ? tab.label : section.label}</h2></Modal.Header>

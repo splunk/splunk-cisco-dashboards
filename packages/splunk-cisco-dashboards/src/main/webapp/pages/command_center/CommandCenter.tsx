@@ -347,7 +347,7 @@ export default function CommandCenter({ center: original }: { center: Center }) 
                                 </Dropdown>}
                             </div>
                         )}
-                        {tab.sections.length === 1 && <p>{tab.description}</p>}
+                        {tab.sections.length === 1 && center.id !== 'zta' && <p>{tab.description}</p>}
                         {center.id === 'zta' && <ZtaGuide center={center} tab={tab} section={section}
                             visit={(target, view) => navigate({ tab: target, section: view, range: timeRange })} />}
                         <RelatedViews center={center} route={route} />

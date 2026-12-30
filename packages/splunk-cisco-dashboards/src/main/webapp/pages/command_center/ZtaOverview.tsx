@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import Sliders from '@splunk/react-icons/SlidersTripleHorizontal';
 import Button from '@splunk/react-ui/Button';
 import ControlGroup from '@splunk/react-ui/ControlGroup';
 import Checkbox from '@splunk/react-ui/Checkbox';
@@ -16,7 +17,7 @@ interface Props extends ZtaOptions {
     panels: CenterPanel[];
     range: SplunkSearchTimeRange;
     results: Record<string, CenterSearchState>;
-    inspect: (panel: CenterPanel, opener: string) => void;
+    inspect: (panel: CenterPanel, opener: string, detail?: string) => void;
     renderInfo: (panel: CenterPanel) => React.ReactNode;
     renderPanel: (panel: CenterPanel) => React.ReactNode;
 }
@@ -76,7 +77,7 @@ function MetricCard({ panel, result, previous, range, inspect, info }: {
         return () => document.removeEventListener('keydown', dismiss);
     }, [visible]);
     return <div className="zta-metric" onPointerLeave={() => setCursor(undefined)}>
-        <button id={id} className="zta-card" data-status={value.status}
+        <button id={id} type="button" title={value.context || undefined} className="zta-card" data-status={value.status}
         onClick={() => {setCursor(undefined); inspect(panel, id);}} aria-haspopup="dialog"
         aria-label={[panel.title, value.exact, value.label !== '—' && !value.exact.endsWith(value.unit) && value.unit, value.status, value.context,
             priorText, comparison].filter(Boolean).join(', ')}
@@ -95,7 +96,7 @@ function MetricCard({ panel, result, previous, range, inspect, info }: {
             }
         }}>
         <span className="zta-kpi-title">{panel.title} <span aria-hidden="true">↗</span></span>
-        <span><AnimatedMetric panel={panel} reading={value} loading={result.loading} />
+        <span className="zta-reading"><AnimatedMetric panel={panel} reading={value} loading={result.loading} />
             {result.loading && <strong aria-hidden="true">—</strong>}
             {path && <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" className="zta-trend"
                 onPointerMove={event => {
@@ -120,7 +121,7 @@ function MetricCard({ panel, result, previous, range, inspect, info }: {
             <span className="zta-compare" aria-hidden="true">
                 <i style={{ width: `${100 * value.target / Math.max(value.target, before.target, 1)}%` }} />
                 <i style={{ width: `${100 * before.target / Math.max(value.target, before.target, 1)}%` }} /></span>}
-        {value.context && <small>{value.context}</small>}
+        {value.context && !value.context.startsWith('Latest bucket') && <small>{value.context}</small>}
         </button>
         {info && <div className="zta-kpi-info" onPointerEnter={() => setCursor(undefined)}>
             {info}
@@ -173,6 +174,7 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
     const available = readings.filter(item => item.label !== '—' && !results[item.panel.id].rowLimitReached).length;
     const limited = readings.filter(item => results[item.panel.id].rowLimitReached).length;
     const missing = readings.filter(item => item.label === '—' && !results[item.panel.id].loading && !results[item.panel.id].error).length;
+    const statusCount = metrics.length - scored;
     const open = (panel: CenterPanel, id: string) => () => inspect(panel, id);
     return <>
         {!!metrics.length && <>
@@ -194,7 +196,7 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
                         event.currentTarget.open = false;
                     }
                 }}>
-                    <summary>Customize</summary>
+                    <summary><Sliders aria-hidden="true" /> Customize</summary>
                     <div className="zta-menu sui-shadow-overlay">
                         <ControlGroup label={`Choose metrics · ${chosen.length} of 4 selected`}
                             labelPosition="top" controlsLayout="stack" help="Select one to four metrics.">
@@ -222,14 +224,20 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
                 <h2>Needs attention <span>{flagged.length}</span></h2>
                 {flagged.map(({ panel, status, label }) => {
                     const id = 'zta-alert-' + panel.id;
-                    return <button key={id} id={id} data-status={status} aria-haspopup="dialog" onClick={open(panel, id)}>
+                    const row = results[panel.id].rows[0];
+                    const attempts = numeric(row?.WindowAuths);
+                    const failures = numeric(row?.WindowFailures);
+                    const device = panel.drilldownIds.find(item => item === 'secure_networking_zta_ise_auth_by_device_fail_rate');
+                    return <button type="button" key={id} id={id} data-status={status} aria-haspopup="dialog" onClick={device ? () => inspect(panel, id, device) : open(panel, id)}>
                         <span><b>{status}</b> {label}</span>{panel.title}
-                        <small className="zta-action">Investigate →</small>
+                        {device && attempts !== null && failures !== null &&
+                            <small className="zta-evidence">{failures.toLocaleString()} of {attempts.toLocaleString()} attempts failed. Check whether failures cluster on one device.</small>}
+                        <small className="zta-action">{device ? 'Investigate devices' : 'Investigate'} →</small>
                     </button>;
                 })}
                 {!flagged.length && <p>{pending ? 'Checking metrics…' : scored
                     ? 'No warnings or critical readings among scored metrics.' : 'No scored readings available.'}</p>}
-                <small>{scored} of {metrics.length} metrics scored</small>
+                <small className="zta-counts"><strong>{metrics.length} metrics</strong> · {scored} scored · {statusCount} unscored</small>
             </aside>
         </div>}
         <div className="cc-panels">{rest.map(panel => renderPanel(panel))}</div>

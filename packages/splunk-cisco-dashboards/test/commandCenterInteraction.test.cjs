@@ -444,3 +444,16 @@ test('ZTA links retain a perspective only in a valid investigation', () => {
     assert.equal(readRoute(center, url.search).perspective, 'Access flow');
     assert.equal(readRoute(center, '?perspective=Heatmap').perspective, undefined);
 });
+
+test('Authentication opens the failure heatmap and reconciles RADIUS outcomes against BucketTotal', () => {
+    const { distribution, perspectives } = load('pages/command_center/ztaPerspectives.ts', {
+        './presentation': { chartValues, numeric: value => value == null ? null : Number(value) },
+    });
+    const [failure, policy, radius] = centers.zta.tabs[1].sections[0].panels;
+    assert.deepEqual(perspectives(failure), ['Heatmap', 'Trend']);
+    assert.deepEqual(perspectives(policy), ['Trend', 'Heatmap']);
+    assert.deepEqual(perspectives(radius), ['Breakdown', 'Trend']);
+    const row = { _time: 1700000000, Success: 18, Failure: 2, BucketTotal: 20, WindowFailures: 2, WindowAuths: 20 };
+    assert.deepEqual(distribution(radius, [row]).totals, [18, 2]);
+    assert.equal(distribution(radius, [{ ...row, BucketTotal: 21 }]), undefined);
+});

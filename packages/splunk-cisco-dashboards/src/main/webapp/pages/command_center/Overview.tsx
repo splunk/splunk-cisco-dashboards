@@ -151,11 +151,10 @@ export default function Overview({ panels, results, range, ask, inspect, pivot, 
                 {panel.spl?.includes('$site_tok$') && <span className="cc-scope-note">
                     {panel.spl.includes('$client_type_tok$') ? 'Site and client type filters' : 'Site filter'}
                 </span>}
-                {zta && panel.drilldownIds.includes('secure_networking_zta_ise_auth_by_device_fail_rate') &&
-                    <Clickable className="cc-diag-link" onClick={() => inspect(panel, resultsId,
-                        'secure_networking_zta_ise_auth_by_device_fail_rate')}>Investigate by network device →</Clickable>}
                 {result.rowLimitReached && <small>First 1,000 results</small>}
-                {zta && !interactive ? <ZtaPlot panel={panel} result={result} views={zta.views} expand={expand} />
+                {zta && !interactive ? <ZtaPlot panel={panel} result={result} views={zta.views} expand={expand}
+                    byDevice={panel.drilldownIds.includes('secure_networking_zta_ise_auth_by_device_fail_rate')
+                        ? () => inspect(panel, resultsId, 'secure_networking_zta_ise_auth_by_device_fail_rate') : undefined} />
                     : <PanelResult expand={interactive ? undefined : expand} title={panel.title} panel={panel} result={result} pivot={pivot} />}
             </article>
         );
