@@ -77,7 +77,7 @@
 .zta-card { display: grid; grid-template-rows: 1fr auto auto; gap: 14px; }
 .zta-card:hover { border-color: var(--cc-accent); }
 .zta-card > span, .zta-attention button span { justify-content: space-between; }
-.zta-card > span:first-child { align-items: flex-start; }
+.zta-card > .zta-kpi-title { align-items: flex-start; gap: 40px; }
 .zta-card > span:first-child span { color: var(--sui-content-muted); }
 .zta-card strong { font-size: clamp(26px, 2.4cqi, 38px); line-height: 1.16; letter-spacing: -1px; }
 .zta-trend { width: 39%; height: 44px; color: var(--tone); flex: none; }
@@ -133,6 +133,13 @@
 }
 .zta-done { margin-top: 12px; }
 .zta-metric { position: relative; display: grid; min-width: 0; }
+.zta-kpi-info {
+    position: absolute;
+    top: calc(clamp(14px, 1.4cqi, 22px) + 1px);
+    right: calc(clamp(14px, 1.4cqi, 22px) + 26px);
+    display: flex;
+    align-items: center;
+}
 .zta-trend { cursor: crosshair; overflow: visible; }
 .zta-help, .zta-popover:empty {
     position: absolute;

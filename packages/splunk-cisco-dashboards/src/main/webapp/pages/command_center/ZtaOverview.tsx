@@ -13,6 +13,7 @@ interface Props extends ZtaOptions {
     range: SplunkSearchTimeRange;
     results: Record<string, CenterSearchState>;
     inspect: (panel: CenterPanel, opener: string) => void;
+    renderInfo: (panel: CenterPanel) => React.ReactNode;
     renderPanel: (panel: CenterPanel, plot?: CenterPanel, controls?: React.ReactNode) => React.ReactNode;
 }
 
@@ -21,11 +22,12 @@ function seconds(raw: unknown) {
     return n === null ? Date.parse(String(raw)) / 1000 : n >= 1e12 ? n / 1000 : n;
 }
 
-function MetricCard({ panel, result, previous, range, inspect }: {
+function MetricCard({ panel, result, previous, range, inspect, info }: {
     panel: CenterPanel;
     result: CenterSearchState;
     previous?: CenterSearchState;
     range: SplunkSearchTimeRange;
+    info: React.ReactNode;
     inspect: Props['inspect'];
 }) {
     const value = reading(panel, result);
@@ -76,7 +78,7 @@ function MetricCard({ panel, result, previous, range, inspect }: {
                 if (points[i]) {move(i); break;}
             }
         }}>
-        <span>{panel.title} <span aria-hidden="true">↗</span></span>
+        <span className="zta-kpi-title">{panel.title} <span aria-hidden="true">↗</span></span>
         <span><strong title={value.exact}>{value.label}</strong>
             {path && <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" className="zta-trend"
                 onPointerMove={event => {
@@ -98,6 +100,9 @@ function MetricCard({ panel, result, previous, range, inspect }: {
             : value.unit || 'Selected period'}</small>
             {value.status && <b>{value.status}</b>}</span>
         </button>
+        {info && <div className="zta-kpi-info" onPointerEnter={() => setCursor(undefined)}>
+            {info}
+        </div>}
         {path && <span id={id + '-help'} className="zta-help">Use left and right arrows to explore readings. Escape closes the tooltip.</span>}
         <span role="status" aria-atomic="true" className="zta-popover">{point && <>
             <span>{timeLabel(row._time)}</span>
@@ -119,7 +124,7 @@ function reading(panel: CenterPanel, result: CenterSearchState) {
     return value;
 }
 
-export default function ZtaOverview({ panels, results, range, revision, prepare, inspect, renderPanel }: Props) {
+export default function ZtaOverview({ panels, results, range, revision, prepare, inspect, renderInfo, renderPanel }: Props) {
     const metrics = useMemo(() => panels.filter(p => p.metric), [panels]);
     const [chosen, setChosen] = useState(() => metrics.slice(0, 4));
     const [compare, setCompare] = useState(false);
@@ -173,7 +178,7 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
                 </details>}
             </div>
             <div className="zta-cards" role="group" aria-label="Key metrics">
-                {chosen.map(panel => <MetricCard key={panel.id} panel={panel} result={results[panel.id]}
+                {chosen.map(panel => <MetricCard info={renderInfo(panel)} key={panel.id} panel={panel} result={results[panel.id]}
                     previous={comparing ? previous[panel.id] : undefined} range={range} inspect={inspect} />)}
             </div>
         </>}

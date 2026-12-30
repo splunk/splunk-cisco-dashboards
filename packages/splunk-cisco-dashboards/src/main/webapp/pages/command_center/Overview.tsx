@@ -130,24 +130,28 @@ function Summary({ panels, results, inspect }: Pick<OverviewProps, 'panels' | 'r
 
 export default function Overview({ panels, results, range, ask, inspect, pivot, zta }: OverviewProps) {
     const visible = panels.filter(panel => !panel.summaryOnly);
+    const renderInfo = (panel: CenterPanel) => {
+        const result = results[panel.id];
+        const definition = metricDefinition(result.record?.vizOptions, panel.metric);
+        const thresholds = metricBands(definition?.thresholds);
+        return panel.description && <InfoTooltip title={panel.title} description={panel.description}
+            detailSections={result.record ? buildOverviewInfoSections(result.record) : undefined}
+            thresholdLines={deriveThresholdLines(thresholds, panelUnit(panel))}
+            thresholdNote={typeof definition?.thresholdNote === 'string' ? definition.thresholdNote : undefined}
+            iconAriaLabel={`What does ${panel.title} measure?`} />;
+    };
     const renderPanel = (panel: CenterPanel, plot = panel, controls?: React.ReactNode) => {
         const result = results[panel.id];
         const resultsId = `cc-link-${panel.id}`;
         const interactive = panel.kind !== 'table' && panel.pivot?.[1] === 'readinessSite';
         const expand = () => inspect(panel, `cc-card-${panel.id}`);
-        const definition = metricDefinition(result.record?.vizOptions, panel.metric);
-        const thresholds = metricBands(definition?.thresholds);
         return (
             <article id={`cc-card-${panel.id}`} key={panel.id} tabIndex={-1}
                 className="cc-panel" aria-labelledby={`cc-heading-${panel.id}`}>
                 <header>
                     <div className="cc-panel-title">
                         <Heading level={2} variant="title4" id={`cc-heading-${panel.id}`}>{panel.title}</Heading>
-                        {panel.description && <InfoTooltip title={panel.title} description={panel.description}
-                            detailSections={result.record ? buildOverviewInfoSections(result.record) : undefined}
-                            thresholdLines={deriveThresholdLines(thresholds, panelUnit(panel))}
-                            thresholdNote={typeof definition?.thresholdNote === 'string' ? definition.thresholdNote : undefined}
-                            iconAriaLabel={`What does ${panel.title} measure?`} />}
+                        {renderInfo(panel)}
                     </div>
                     <div className="cc-tools">
                         {panel.drilldownIds.length > 0 && (
@@ -181,7 +185,7 @@ export default function Overview({ panels, results, range, ask, inspect, pivot, 
     };
     if (zta) {
         return <ZtaOverview {...zta} panels={panels} results={results} range={range}
-            inspect={inspect} renderPanel={renderPanel} />;
+            inspect={inspect} renderInfo={renderInfo} renderPanel={renderPanel} />;
     }
     return <>
         <Summary panels={panels} results={results} inspect={inspect} />
