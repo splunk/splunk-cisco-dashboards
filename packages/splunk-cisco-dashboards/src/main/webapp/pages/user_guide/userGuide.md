@@ -39,6 +39,7 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
+- In Ask AI (Preview), review and run supported read-only SPL drafts directly in the conversation. Expand the result table or review a numeric summary before sharing it with the model for follow-up questions.
 - Select a command center chart to inspect its results and linked searches. Choose **View table** for the original rows. Ranked charts preview up to eight categories. A dotted bridge marks a missing interval. Longer gaps have a break.
 - In Insights Workspace, select a chart for investigation options. Use the tile menu to configure or hide a tile.
 - Insights Workspace and command centers use Searchbase thresholds for matching metrics. ISE and remote access VPN failure rates require at least 20 attempts for a severity rating. Review the configured bands against your service targets.
@@ -594,8 +595,10 @@ If you have multiple approved local GPT-OSS models, select the model beside the 
 
 ### Check, save and reuse the search
 
+Inline previews show up to 100 rows, 20 columns and 512 characters per cell. **Explain results** lets you review the SPL, time range and numeric summary before sending them to the selected model. Sensitive values can appear in SPL. Follow-up questions include part of the previous answer. Use **Open in AI Canvas** on eligible systems to share the search and preview rows separately.
+
 1. Select **Expand** to review the SPL, sources and explanation. Check the index, time range, filters and grouping. A draft can pass syntax checks and still answer the wrong question.
-2. Choose **Open in Search** to run the SPL and verify the results. A draft alone does not show live event counts.
+2. For supported read-only drafts, select **Run search**, review the SPL and time range, then select **Confirm and run**. Splunk uses your permissions. Select **Cancel search** to stop waiting. **Expand results** shows the preview in a larger table. Use **Open in Search** for full results.
 3. With write access, select **Add to Searchbase**. Review the name, description, SPL, category, sub-category and tags. Select **Save to Searchbase** and look for the confirmation with the saved name.
 4. To add it to the home page, open the section’s **⋮ > Add search > Advanced filters**. Select **User-created**, then **Created by > Me**. Search for the saved name, check **Visibility** and add the tile. If it is already in the section, select **Show added searches** to find it.
 

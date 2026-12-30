@@ -1329,6 +1329,7 @@ export default function AskAi({
                         </CollapsiblePanel>
                     )}
                     actions={{ busy, writable: settings.writable, searchbase: searchbaseInstalled === true,
+                        target: canAskAi && !needsChoice ? { ...settings, connection, reasoning } : undefined,
                         range, update: updateDraftReview, review: reviewDraft, copy: copyDraft }}
                 />
             ) : undefined}>

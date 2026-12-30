@@ -26,6 +26,7 @@ import { CardAction, Action, Ellipsis, IconAction, Row, Stack } from './surfaces
 import { explanationSteps, outputFields, stages } from './pipeline';
 
 export interface DraftActions {
+    target?: import('@/common/services/askAiToolkit').ModelTarget;
     writable: boolean;
     busy: boolean;
     searchbase: boolean;
@@ -184,7 +185,7 @@ export function DraftSummary({ turn, expand }: { turn: ChatTurn; expand: () => v
     return <SummaryCard onClick={expand} aria-describedby={status} aria-label={`View SPL for draft ${turn.draftNumber}, ${draftTitle(turn)}`}>
         <TerminalConsole width={19} height={19} />
         <span><Ellipsis title={draftTitle(turn)}>{draftTitle(turn)}</Ellipsis>
-            <small id={status}>Draft {turn.draftNumber} · {count} {count === 1 ? 'line' : 'lines'} of SPL · {turn.draftReview?.saved ? 'Saved' : 'Not run'}</small>
+            <small id={status}>Draft {turn.draftNumber} · {count} {count === 1 ? 'line' : 'lines'} of SPL · {turn.draftReview?.saved ? 'Saved' : 'Unsaved'}</small>
         </span>
         <b>View SPL</b><ChevronRight width={14} height={14} />
     </SummaryCard>;
@@ -236,7 +237,7 @@ export function DraftCode({ turn, actions, expand, edit, editing, onEdit, readOn
         <Row>
             <TerminalConsole width={15} height={15} />
             <strong>Draft {turn.draftNumber}</strong>
-            <Tag>{saved ? 'Saved' : 'Not run'}</Tag>
+            <Tag>{saved ? 'Saved' : 'Unsaved'}</Tag>
             <span style={{ flexGrow: 1 }} />
             {expand ? <IconAction appearance="subtle" label="View SPL" hideLabel icon={<ChevronsOut />} onClick={expand} /> :
                 !readOnly && !saved && !turn.draftReview?.id && edit && <IconAction appearance="subtle" label={editing ? 'Preview SPL' : 'Edit draft'}
@@ -331,7 +332,7 @@ export function InvestigationInfo({ investigation }: Pick<ChatTurn, 'investigati
     if (!investigation) {return null;}
     return <CollapsiblePanel appearance="subtle" inset={false} title={investigation.sourceHints?.length
         ? 'Sources and checks · MCP sourcetypes used' : 'Sources and checks'}>
-        <p>Shared definitions suggest possible sources. Field names come from a sample of up to 100 events. The draft has not run.</p>
+        <p>Shared definitions suggest possible sources. Field names come from a sample of up to 100 events.</p>
         {investigation.sources.map(name => <p key={name}>{name}</p>)}
         <p>Indexes · {investigation.indexes.join(', ') || 'Unconfirmed'}</p>
         <p>Sourcetypes · {investigation.types.join(', ') || 'Unconfirmed'}</p>

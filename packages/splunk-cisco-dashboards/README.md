@@ -7,6 +7,7 @@ Use Dashboard Manager to create and share your own dashboards.
 
 ### 1.1.20 (unreleased)
 
+- In Ask AI (Preview), review and run supported read-only SPL drafts directly in the conversation. Expand the result table or review a numeric summary before sharing it with the model for follow-up questions.
 - Select a command center chart to inspect its results and linked searches. Choose **View table** for the original rows. Ranked charts preview up to eight categories. A dotted bridge marks a missing interval. Longer gaps have a break.
 - In Insights Workspace, select a chart for investigation options. Use the tile menu to configure or hide a tile.
 - Insights Workspace and command centers use Searchbase thresholds for matching metrics. ISE and remote access VPN failure rates require at least 20 attempts for a severity rating. Review the configured bands against your service targets.

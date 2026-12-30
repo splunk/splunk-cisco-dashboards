@@ -23,6 +23,7 @@ import { Action, CardAction, Dialog, Ellipsis, Frame, Row, Stack, TextAction } f
 import { Composer, Header, type PanelLayout } from './Chrome';
 import { ConnectionDialog, ScopeDialog } from './Connection';
 import { DraftButtons, DraftCode, DraftNotice, DraftSummary, DraftTabs, InvestigationInfo, type DraftActions } from './Draft';
+import InlineSearch from './InlineSearch';
 import { CompareDialog, DraftDialog } from './DraftDialogs';
 import AnalysisCard from './AnalysisCard';
 import { suggestion, topic } from './behavior';
@@ -341,6 +342,10 @@ export default function Assistant({
                                 {buttons}
                                 {turns.length === 1 ? sources(draft) : <InvestigationInfo investigation={draft.investigation} />}
                             </>}
+                        <InlineSearch onEdit={() => setOverlay({ kind: 'edit', turn: draft })}
+                            key={JSON.stringify([draft.id, currentDraftSpl(draft), draft.investigation?.range, actions.range])}
+                            spl={currentDraftSpl(draft)?.trim() ?? ''} title={draftTitle(draft)} disabled={actions.busy}
+                            range={draft.investigation?.range ?? actions.range} target={actions.target} />
                     </>}
                     {!draft && catalog}
                     {canSuggest && !follow && citedTile && !panel && <Suggestion onClick={() => ask(

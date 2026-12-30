@@ -75,6 +75,8 @@ async function render(t, file, overrides, props = {}, dependenciesForTest = {}) 
     "@/common/lib/searchbase": { isSearchBaseInstalled: async () => true },
     "@/common/lib/splunkSearchUrl": { splunkSearchAppUrl: (q, range) => "/search?" + new URLSearchParams({ q, ...range }),
       splunkSearchbaseUrl: (id) => "/searchbase/" + id },
+    "@/common/components/AiCanvasDialog": { useAiCanvasEligibility: () => false },
+    "@/pages/dashboardbuilder/aiCanvasIntegration": {},
     "@/common/services/splunkSearchService": { runSearch: overrides.runSearch ?? assert.fail },
     "@/common/services/searchbaseCatalogue": { getSearchbaseCatalogue: overrides.getSearchbaseCatalogue ?? (async () => overrides.catalogue || []) },
     "@/common/services/askSearchbase": { ASK_SEARCHBASE_QUESTION_LIMIT: 500, rankSearchbaseMatches: (rows) => rows,
@@ -1670,3 +1672,55 @@ for (const enabled of [false, true]) {
     assert.equal(ui.get('[role="dialog"]'), null);
   });
 }
+
+test("inline draft preview requires confirmation and separate consent for numeric evidence", async t => {
+  const runs = [], prompts = [];
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    askModel: async () => ({ explanation: "Count events", search: { title: "Events", spl: "index=lab | stats count by host" } }),
+    validateDraft: async spl => spl,
+    runSearch: async options => { runs.push(options); return { results: [{host:"private-host", count:"42"}] }; },
+    invokeModel: async prompt => { prompts.push(prompt); return "The preview shows 42 events."; },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.send("Draft a search for events by host");
+  await ui.click("Run search");
+  assert.equal(runs.length, 0);
+  await ui.click("Confirm and run");
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].earliestTime, "-2h");
+  assert.equal(runs[0].count, 101);
+  assert.match(ui.text(), /private-host/);
+  await ui.click("Expand results");
+  assert.ok(ui.get('[role="dialog"] table'));
+  await ui.click("Close dialog");
+  await ui.click("Explain results");
+  assert.equal(prompts.length, 0);
+  await ui.click("Send to Ask AI");
+  assert.match(prompts[0], /42/);
+  assert.doesNotMatch(prompts[0], /private-host/);
+  assert.match(ui.text(), /The preview shows 42 events/);
+});
+
+test("inline draft blocks unsafe commands and cancels a pending search", async t => {
+  let signal;
+  const ui = await render(t, "AskAi", {
+    withDock: true,
+    askModel: async question => ({ explanation: "Draft", search: { title: "Events",
+      spl: question.includes("unsafe") ? "index=lab | outputlookup test.csv" : "index=lab | stats count" } }),
+    validateDraft: async spl => spl,
+    runSearch: async options => {
+      signal = options.signal;
+      return new Promise((resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    },
+  }, workspace);
+  await ui.click("Ask AI");
+  await ui.send("Draft an unsafe search");
+  assert.equal(ui.button("Run search"), undefined);
+  await ui.send("Draft a search for event counts");
+  await ui.click("Run search");
+  await ui.click("Confirm and run");
+  await ui.click("Cancel search");
+  assert.ok(signal.aborted);
+  assert.match(ui.text(), /Search cancelled/);
+});
