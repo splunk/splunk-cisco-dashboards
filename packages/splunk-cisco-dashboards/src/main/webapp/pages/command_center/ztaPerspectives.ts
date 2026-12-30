@@ -7,7 +7,15 @@ const connections = 'secure_networking_zta_ztna_connection_status_trend';
 const radius = 'secure_networking_zta_radius_auth_outcomes_trend';
 const risky = 'secure_networking_zta_risky_mfa_outcomes_by_application_factor';
 
+export const deviceSearch = 'secure_networking_zta_ise_auth_by_device_fail_rate';
+
 export function perspectives(p: CenterPanel): string[] {
+    const modes = basePerspectives(p);
+    if (modes.length && p.drilldownIds.includes(deviceSearch)) {modes.push('By device');}
+    return modes;
+}
+
+function basePerspectives(p: CenterPanel): string[] {
     if (p.searchId === auth && p.sparkline) {return ['Attempts', 'By outcome', 'Access flow'];}
     if (p.searchId === connections || p.searchId === radius) {return ['Breakdown', 'Trend'];}
     if (p.searchId === risky && p.columns?.includes('Risky Outcomes')) {return ['Table', 'Ranked'];}
@@ -19,14 +27,20 @@ export function perspectives(p: CenterPanel): string[] {
     return [];
 }
 
-export function recipe(p: CenterPanel, mode: string): CenterPanel {
+export function recipe(p: CenterPanel, mode: string): CenterPanel | undefined {
     if (mode === 'Attempts' && p.sparkline) {
         return { ...p, kind: 'area', y: [p.sparkline], stacked: false, colors: { [p.sparkline]: '#3abdfa' } };
     }
     if (mode === 'Ranked' && p.searchId === risky) {
         return { ...p, kind: 'bar', x: 'Application / Factor', y: ['Risky Outcomes'] };
     }
-    return mode === 'Table' ? { ...p, kind: 'table' } : p;
+    if (mode === 'By device') {
+        return { id: p.id, title: 'ISE authentication failure rate by device', description: p.description,
+            kind: 'bar', searchId: deviceSearch, x: 'Network Device', y: ['Fail Rate %'], seriesUnit: '%', drilldownIds: [] };
+    }
+    // An undefined recipe requests the actual results table. A table-kind panel
+    // instead asks PanelResult for an automatic chart preview.
+    return mode === 'Table' ? undefined : p;
 }
 
 // Only add mutually exclusive counts, and check every bucket against the search total.

@@ -161,7 +161,8 @@ export default function Investigation({ views, route, result, rangeLabel, onChan
     const chart = !customResult && detail ? diagnosticChart(detail, title, result) : original;
     const chartId = detail ?? panel?.id;
     const showChart = chart && tableFor !== chartId;
-    const reading = !detail && panel ? severity ?? headline(panel, result.rows, result.record?.vizOptions) : undefined;
+    const deviceView = panel && views?.get(panel) === 'By device';
+    const reading = !detail && panel && !deviceView ? severity ?? headline(panel, result.rows, result.record?.vizOptions) : undefined;
     const insufficient = reading && (reading.status === 'Unknown' || ('insufficient' in reading && reading.insufficient));
     const diagnosis = insufficient ? 'Unknown' : reading?.status ?? 'Unscored';
     let guidance = 'No severity score is available for this search.';
@@ -226,7 +227,7 @@ export default function Investigation({ views, route, result, rangeLabel, onChan
                             <div id="cc-diagnostic-bar" className="cc-diagnostic-bar">
                                 {record && <Clickable className="cc-diag-link" to={splunkSearchbaseUrl(record.id)}
                                     openInNewContext rel="noopener noreferrer">Open in Searchbase</Clickable>}
-                                {chart && result.rows.length > 0 && <Clickable className="cc-diag-link"
+                                {chart && !(panel && !detail && views?.get(panel) === 'Table') && result.rows.length > 0 && <Clickable className="cc-diag-link"
                                     onClick={() => setTableFor(showChart ? chartId : undefined)}>
                                     {showChart ? 'View table' : 'View chart'}
                                 </Clickable>}

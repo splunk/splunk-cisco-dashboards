@@ -450,10 +450,41 @@ test('Authentication opens the failure heatmap and reconciles RADIUS outcomes ag
         './presentation': { chartValues, numeric: value => value == null ? null : Number(value) },
     });
     const [failure, policy, radius] = centers.zta.tabs[1].sections[0].panels;
-    assert.deepEqual(perspectives(failure), ['Heatmap', 'Trend']);
+    assert.deepEqual(perspectives(failure), ['Heatmap', 'Trend', 'By device']);
     assert.deepEqual(perspectives(policy), ['Trend', 'Heatmap']);
     assert.deepEqual(perspectives(radius), ['Breakdown', 'Trend']);
     const row = { _time: 1700000000, Success: 18, Failure: 2, BucketTotal: 20, WindowFailures: 2, WindowAuths: 20 };
     assert.deepEqual(distribution(radius, [row]).totals, [18, 2]);
     assert.equal(distribution(radius, [{ ...row, BucketTotal: 21 }]), undefined);
+});
+
+test('all ZTA device lenses use the linked device search and table lenses bypass chart previews', () => {
+    const { perspectives, recipe, deviceSearch } = load('pages/command_center/ztaPerspectives.ts', {
+        './presentation': { chartValues },
+    });
+    let devices = 0;
+    let tables = 0;
+    for (const tab of centers.zta.tabs) {
+        for (const section of tab.sections) {
+            for (const panel of section.panels) {
+                const modes = perspectives(panel);
+                if (modes.includes('By device')) {
+                    devices += 1;
+                    const plot = recipe(panel, 'By device');
+                    assert.ok(panel.drilldownIds.includes(deviceSearch));
+                    assert.equal(plot.searchId, deviceSearch);
+                    assert.equal(plot.x, 'Network Device');
+                    assert.deepEqual(plot.y, ['Fail Rate %']);
+                    assert.ok(!perspectives({ ...panel, drilldownIds: [] }).includes('By device'));
+                }
+                if (modes.includes('Table')) {
+                    tables += 1;
+                    assert.equal(recipe(panel, 'Table'), undefined);
+                    assert.equal(recipe(panel, 'Ranked').kind, 'bar');
+                }
+            }
+        }
+    }
+    assert.ok(devices >= 4);
+    assert.ok(tables >= 2);
 });

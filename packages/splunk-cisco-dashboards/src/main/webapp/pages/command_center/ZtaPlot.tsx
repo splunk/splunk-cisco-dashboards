@@ -10,6 +10,7 @@ import PlotSurface from './PlotSurface';
 import PanelResult from './PanelResult';
 
 export interface Views {
+    device?: CenterSearchState | null;
     get: (panel: CenterPanel) => string;
     set: (panel: CenterPanel, value: string) => void;
     focus: (panel: CenterPanel, start: number, end: number) => void;
@@ -73,12 +74,11 @@ function Mix({ model, flow }: { model: NonNullable<ReturnType<typeof distributio
     </>;
 }
 
-export default function ZtaPlot({ panel, result, views, expand, byDevice }: {
-    panel: CenterPanel; result: CenterSearchState; views: Views; expand?: () => void; byDevice?: () => void;
+export default function ZtaPlot({ panel, result, views, expand }: {
+    panel: CenterPanel; result: CenterSearchState; views: Views; expand?: () => void;
 }) {
     const mode = views.get(panel);
     const options = perspectives(panel);
-    if (byDevice) {options.push('By device');}
     const ready = !result.loading && !result.error && !result.rowLimitReached && result.rows.length > 0;
     const mix = ready && (mode === 'Access flow' || mode === 'Breakdown') && distribution(panel, result.rows);
     const heat = mode === 'Heatmap' && ready;
@@ -90,8 +90,15 @@ export default function ZtaPlot({ panel, result, views, expand, byDevice }: {
     const canPlot = Number.isFinite(peak) && rows.length <= 168 && values.every(v => v === null || v >= 0);
     const controls = options.length > 1 && <div className="zta-lenses">
             <OneCdRadioBar ariaLabel={`${panel.title} perspective`} value={mode}
-                options={options.map(label => ({ label, value: label }))} onChange={value => value === 'By device' ? byDevice?.() : views.set(panel, value)} />
+                options={options.map(label => ({ label, value: label }))} onChange={value => views.set(panel, value)} />
         </div>;
+    if (mode === 'By device') {
+        const ranked = [...result.rows].sort((a, b) =>
+            (numeric(b['Fail Rate %']) ?? -1) - (numeric(a['Fail Rate %']) ?? -1));
+        return <>{controls}<small>ISE authentication failure rate by network device</small>
+            <PanelResult title={panel.title} panel={recipe(panel, mode)} result={{ ...result, rows: ranked }} expand={expand} />
+        </>;
+    }
     if (mix) {return <>{controls}<PlotSurface title={panel.title} expand={expand}><Mix model={mix} flow={mode === 'Access flow'} /></PlotSurface></>;}
     if (heat && canPlot) {return <>{controls}
                 <div className="zta-heat">{rows.map((row, i) => {

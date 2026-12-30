@@ -8,7 +8,7 @@ import Heading from '@splunk/react-ui/Heading';
 import Message from '@splunk/react-ui/Message';
 import TabBar from '@splunk/react-ui/TabBar';
 
-import { perspectives } from './ztaPerspectives';
+import { deviceSearch, perspectives } from './ztaPerspectives';
 import type { Views } from './ZtaPlot';
 import AskAi from '@/common/components/AskAi';
 import { TIME_RANGE_OPTIONS, TimeRangeControl, timeRangeFromChange } from '@/common/components/TimeRangeControl';
@@ -173,7 +173,42 @@ export default function CommandCenter({ center: original }: { center: Center }) 
     const sourcePanel = sourceSection.panels.find(p => p.id === panel?.id);
     const results = useCommandCenterSearch(sourceSection.panels, timeRange, revision, sourcePanel, detail, prepare);
     const drilldown = useCenterDrilldown(detail, timeRange, revision, prepare);
-    const inspecting = drilldown ?? (panel && results[panel.id]);
+    const [selected, setSelected] = useState<Record<string, string>>({});
+    const views: Views = {
+        get(item) {
+            const availableViews = perspectives(item);
+            if (!availableViews.length) {return '';}
+            const id = panelKey(route, item);
+            let saved = selected[id];
+            if (!saved && getCurrentSplunkUsername()) {
+                try {saved = localStorage.getItem(userScopedStorageKey(`zta.view.${id}`)) ?? '';} catch { /* Session only. */ }
+            }
+            const candidate = item === panel && route.perspective ? route.perspective : saved;
+            return availableViews.includes(candidate) ? candidate : availableViews[0];
+        },
+        set(item, value) {
+            const id = panelKey(route, item);
+            setSelected(current => ({ ...current, [id]: value }));
+            if (getCurrentSplunkUsername()) {
+                try {localStorage.setItem(userScopedStorageKey(`zta.view.${id}`), value);} catch { /* Session only. */ }
+            }
+            if (panel === item) {navigate({ ...route, perspective: value }, true);}
+        },
+        focus(item, start, end) {
+            opener.current = `cc-card-${item.id}`;
+            navigate({ ...route, panel: item, detail: undefined, perspective: views.get(item),
+                range: { earliest: String(Math.floor(start)), latest: String(Math.floor(end)) } });
+            window.history.replaceState({ ...window.history.state, ccInterval: true }, '');
+        },
+    };
+    // Share one scoped drilldown across visible device charts. KPI readings
+    // continue to use the parent results, even when the lens changes.
+    const showDevices = center.id === 'zta' && !detail && (panel ? [panel] : section.panels)
+        .some(item => !item.summaryOnly && views.get(item) === 'By device');
+    views.device = useCenterDrilldown(showDevices ? deviceSearch : undefined, timeRange, revision, prepare);
+    const panelResult = (item: CenterPanel) =>
+        views.device && views.get(item) === 'By device' ? views.device : results[item.id];
+    const inspecting = drilldown ?? (panel && panelResult(panel));
     const visible = inspecting ? [inspecting] : Object.values(results);
     const Icon = pillarIcons[center.id];
 
@@ -203,40 +238,12 @@ export default function CommandCenter({ center: original }: { center: Center }) 
         }
     }, [tab.id, section.id, panel?.id, inDetail]);
 
-    const [selected, setSelected] = useState<Record<string, string>>({});
-    const views: Views = {
-        get(item) {
-            const availableViews = perspectives(item);
-            if (!availableViews.length) {return '';}
-            const id = panelKey(route, item);
-            let saved = selected[id];
-            if (!saved && getCurrentSplunkUsername()) {
-                try {saved = localStorage.getItem(userScopedStorageKey(`zta.view.${id}`)) ?? '';} catch { /* Session only. */ }
-            }
-            const candidate = item === panel && route.perspective ? route.perspective : saved;
-            return availableViews.includes(candidate) ? candidate : availableViews[0];
-        },
-        set(item, value) {
-            const id = panelKey(route, item);
-            setSelected(current => ({ ...current, [id]: value }));
-            if (getCurrentSplunkUsername()) {
-                try {localStorage.setItem(userScopedStorageKey(`zta.view.${id}`), value);} catch { /* Session only. */ }
-            }
-            if (panel === item) {navigate({ ...route, perspective: value }, true);}
-        },
-        focus(item, start, end) {
-            opener.current = `cc-card-${item.id}`;
-            navigate({ ...route, panel: item, detail: undefined, perspective: views.get(item),
-                range: { earliest: String(Math.floor(start)), latest: String(Math.floor(end)) } });
-            window.history.replaceState({ ...window.history.state, ccInterval: true }, '');
-        },
-    };
     const contextualTitle = (item: CenterPanel) => {
         const mode = center.id === 'zta' && views.get(item);
         return mode ? [item.title, mode, timeRange.label].join(' · ') : item.title;
     };
     const assistantPanels = section.panels.flatMap(item => {
-        const spl = results[item.id]?.spl;
+        const spl = panelResult(item)?.spl;
         return spl && !detail && (!panel || panel === item)
             ? [{ id: panelKey(route, item), title: contextualTitle(item), section: tab.title, spl }] : [];
     });

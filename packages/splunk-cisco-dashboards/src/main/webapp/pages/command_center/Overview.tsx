@@ -100,7 +100,7 @@ export default function Overview({ panels, results, range, ask, inspect, pivot, 
             iconAriaLabel={`What does ${panel.title} measure?`} />;
     };
     const renderPanel = (panel: CenterPanel) => {
-        const result = results[panel.id];
+        const result = zta?.views.get(panel) === 'By device' && zta.views.device ? zta.views.device : results[panel.id];
         const resultsId = zta ? `cc-actions-${panel.id}` : `cc-link-${panel.id}`;
         const interactive = panel.kind !== 'table' && panel.pivot?.[1] === 'readinessSite';
         const expand = () => inspect(panel, `cc-card-${panel.id}`);
@@ -152,9 +152,7 @@ export default function Overview({ panels, results, range, ask, inspect, pivot, 
                     {panel.spl.includes('$client_type_tok$') ? 'Site and client type filters' : 'Site filter'}
                 </span>}
                 {result.rowLimitReached && <small>First 1,000 results</small>}
-                {zta && !interactive ? <ZtaPlot panel={panel} result={result} views={zta.views} expand={expand}
-                    byDevice={panel.drilldownIds.includes('secure_networking_zta_ise_auth_by_device_fail_rate')
-                        ? () => inspect(panel, resultsId, 'secure_networking_zta_ise_auth_by_device_fail_rate') : undefined} />
+                {zta && !interactive ? <ZtaPlot panel={panel} result={result} views={zta.views} expand={expand} />
                     : <PanelResult expand={interactive ? undefined : expand} title={panel.title} panel={panel} result={result} pivot={pivot} />}
             </article>
         );
