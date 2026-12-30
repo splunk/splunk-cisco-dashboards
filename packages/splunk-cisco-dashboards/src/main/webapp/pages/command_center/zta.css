@@ -80,13 +80,13 @@
 [data-center="zta"] [data-status="Critical"] { --tone: var(--sui-content-negative); }
 [data-center="zta"] [data-status="Warning"] { --tone: var(--sui-content-warning); }
 .zta-card b, .zta-attention b, .zta-attention h2 span {
-    color: var(--tone,var(--cc-accent));
-    background: color-mix(in srgb,currentColor 10%,var(--cc-paper));
+    color: var(--sui-content-default);
+    background: color-mix(in srgb, var(--tone, var(--cc-accent)) 12%, var(--cc-paper));
     border-radius: 18px;
     padding: 4px 10px;
     font-size: var(--sui-font-size-small);
 }
-.zta-card b::before, .zta-attention b::before { content: '● '; }
+.zta-card b::before, .zta-attention b::before { content: '● '; color: var(--tone); }
 .zta-attention h2 { font-size: 17px; margin: 0 0 14px; }
 .zta-attention button {
     width: 100%;

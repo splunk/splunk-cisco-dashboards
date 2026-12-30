@@ -7,7 +7,7 @@ import type { SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import type { CenterPanel } from './catalog';
 import type { PrepareSearch } from './scope';
 import { useCommandCenterSearch, type CenterSearchState } from './search';
-import { headline, numeric, timeLabel, withTimeGaps } from './presentation';
+import { headline, numeric, panelUnit, timeLabel, withTimeGaps } from './presentation';
 import { readingNote, nearestReading, priorOffset, priorWindow, sparkPath, sparkPoints } from './ztaMetrics';
 import AnimatedMetric from './AnimatedMetric';
 import './zta.css';
@@ -42,9 +42,11 @@ function MetricCard({ panel, result, previous, range, inspect, info }: {
         : '';
     const delta = before && before.target !== null && value.target !== null && !previous?.rowLimitReached &&
         !result.rowLimitReached ? value.target - before.target : null;
+    const unit = panelUnit(panel);
+    const deltaUnit = unit === '%' ? ' pp' : unit.startsWith(' ') ? '' : unit;
     const comparison = delta === null ? '' : delta === 0 ? 'Unchanged' :
         (delta > 0 ? '+' : '') + delta.toLocaleString(undefined, { maximumFractionDigits: 6 }) +
-        (panel.suffix === '%' ? ' pp' : panel.suffix ?? '');
+        deltaUnit;
     const id = 'cc-kpi-' + panel.id;
     const field = panel.sparkline;
     const [cursor, setCursor] = useState<{ result: CenterSearchState; index: number }>();
@@ -77,7 +79,7 @@ function MetricCard({ panel, result, previous, range, inspect, info }: {
     return <div className="zta-metric" onPointerLeave={() => setCursor(undefined)}>
         <button id={id} className="zta-card" data-status={value.status}
         onClick={() => {setCursor(undefined); inspect(panel, id);}} aria-haspopup="dialog"
-        aria-label={[panel.title, value.exact, value.label !== '—' && value.unit, value.status, value.context,
+        aria-label={[panel.title, value.exact, value.label !== '—' && !value.exact.endsWith(value.unit) && value.unit, value.status, value.context,
             priorText, comparison].filter(Boolean).join(', ')}
         aria-describedby={path ? id + '-help' : undefined}
         onBlur={() => setCursor(undefined)}
