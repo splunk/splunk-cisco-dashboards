@@ -232,6 +232,8 @@
 [data-center="zta"] .cc-subtabs { padding: 0; }
 #scan-root [data-center="zta"] :is(.cc-subtabs, .zta-lenses) [role="menubar"] {
     display: flex;
+    height: auto;
+    min-height: 38px;
     background: var(--zta-track);
     padding: 3px;
     gap: 2px;
@@ -262,7 +264,12 @@
     outline: 2px solid var(--cc-accent);
     outline-offset: -2px;
 }
-.zta-feature .zta-heat { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+[data-center="zta"] .zta-heat button { padding: 5px 3px; line-height: 1.3; }
+[data-center="zta"] .zta-heat button small { font-size: 11px; color: inherit; }
+.zta-feature .zta-heat { grid-template-columns: repeat(6, minmax(0, 1fr)); max-height: 360px; }
+@container center (min-width: 1320px) {
+    .zta-feature .zta-heat:has(button:nth-child(37)) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
 @container center (max-width: 720px) {
     .zta-feature .zta-heat { grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); }
     [data-center="zta"] .cc-intro { gap: 10px; }
