@@ -1680,7 +1680,7 @@ test("inline draft preview requires confirmation and separate consent for numeri
     askModel: async () => ({ explanation: "Count events", search: { title: "Events", spl: "index=lab | stats count by host" } }),
     validateDraft: async spl => spl,
     runSearch: async options => { runs.push(options); return { results: [{host:"private-host", count:"42"}] }; },
-    invokeModel: async prompt => { prompts.push(prompt); return "The preview shows 42 events."; },
+    invokeModel: async prompt => { prompts.push(prompt); return JSON.stringify({ response: "The preview shows 42 events." }); },
   }, workspace);
   await ui.click("Ask AI");
   await ui.send("Draft a search for events by host");
@@ -1700,6 +1700,7 @@ test("inline draft preview requires confirmation and separate consent for numeri
   assert.match(prompts[0], /42/);
   assert.doesNotMatch(prompts[0], /private-host/);
   assert.match(ui.text(), /The preview shows 42 events/);
+  assert.doesNotMatch(ui.text(), /"response":/);
 });
 
 test("inline draft blocks unsafe commands and cancels a pending search", async t => {

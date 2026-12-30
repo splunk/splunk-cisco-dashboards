@@ -29,3 +29,15 @@ export function preview(results: object[]) {
     });
     return { rows, columns, clipped, summary };
 }
+
+// Standalone models can return a JSON envelope even for a plain-text answer.
+// Accept narrative text only, never draft actions from a result explanation.
+export function resultExplanation(reply: string) {
+    const text = reply.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1');
+    if (!text) {throw new Error('Empty result explanation');}
+    if (!text.startsWith('{')) {return text;}
+    const body = JSON.parse(text);
+    const explanation = body.explanation ?? body.response ?? body.answer;
+    if (typeof explanation !== 'string' || !explanation.trim()) {throw new Error('Missing result explanation');}
+    return explanation.trim();
+}
