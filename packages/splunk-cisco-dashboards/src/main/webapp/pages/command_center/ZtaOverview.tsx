@@ -5,6 +5,7 @@ import type { PrepareSearch } from './scope';
 import { useCommandCenterSearch, type CenterSearchState } from './search';
 import { headline, numeric, timeLabel, withTimeGaps } from './presentation';
 import { nearestReading, priorOffset, priorWindow, sparkPath, sparkPoints } from './ztaMetrics';
+import AnimatedMetric from './AnimatedMetric';
 import './zta.css';
 
 export interface ZtaOptions { revision: number; prepare: PrepareSearch }
@@ -64,6 +65,8 @@ function MetricCard({ panel, result, previous, range, inspect, info }: {
     return <div className="zta-metric" onPointerLeave={() => setCursor(undefined)}>
         <button id={id} className="zta-card" data-status={value.status}
         onClick={() => {setCursor(undefined); inspect(panel, id);}} aria-haspopup="dialog"
+        aria-label={[panel.title, value.exact, value.label !== '—' && value.unit, value.status,
+            before && value.label !== '—' && 'Prior ' + before.exact].filter(Boolean).join(', ')}
         aria-describedby={path ? id + '-help' : undefined}
         onBlur={() => setCursor(undefined)}
         onKeyDown={event => {
@@ -79,7 +82,8 @@ function MetricCard({ panel, result, previous, range, inspect, info }: {
             }
         }}>
         <span className="zta-kpi-title">{panel.title} <span aria-hidden="true">↗</span></span>
-        <span><strong title={value.exact}>{value.label}</strong>
+        <span><AnimatedMetric panel={panel} reading={value} loading={result.loading} />
+            {result.loading && <strong aria-hidden="true">—</strong>}
             {path && <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" className="zta-trend"
                 onPointerMove={event => {
                     const box = event.currentTarget.getBoundingClientRect();
@@ -119,7 +123,7 @@ function reading(panel: CenterPanel, result: CenterSearchState) {
     const value = headline(panel, result.rows, result.record?.vizOptions);
     if (result.loading || result.error || !result.rows.length || value.label === '—') {
         const unit = result.loading ? 'Loading…' : result.error ? 'Search unavailable' : 'No reading';
-        return { label: '—', unit, status: undefined, exact: unit };
+        return { target: null, label: '—', unit, status: undefined, exact: unit };
     }
     return value;
 }

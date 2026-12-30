@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React from 'react';
 import SpotLight from '@splunk/react-ui/SpotLight';
 import { TransparencyToggleProvider } from '@splunk/react-ui/TransparencyToggle';
 import Button from '@splunk/react-ui/Button';
@@ -6,7 +6,7 @@ import Clickable from '@splunk/react-ui/Clickable';
 import Heading from '@splunk/react-ui/Heading';
 import Badge from '@splunk/react-ui/Badge';
 import { metricDefinition, metricBands } from '@/common/lib/metricSeverity';
-import { panelUnit, countUpDuration, countUpValue, formatFrame, headline } from './presentation';
+import { panelUnit, headline } from './presentation';
 import { deriveThresholdLines } from '@/common/hooks/useMetric';
 import { DiagnoseIcon, buildOverviewInfoSections } from '@/common/components/workspace/DiagnosticInfo';
 import { OneCdGlassCard } from '@/common/components/workspace/OneCdPrimitives';
@@ -17,6 +17,7 @@ import { splunkSearchAppUrl, type SplunkSearchTimeRange } from '@/common/lib/spl
 import type { CenterPanel } from './catalog';
 import type { Pivot } from './ResultTable';
 import type { CenterSearchState } from './search';
+import AnimatedMetric from './AnimatedMetric';
 import ZtaOverview, { type ZtaOptions } from './ZtaOverview';
 import PanelResult from './PanelResult';
 
@@ -32,61 +33,16 @@ interface OverviewProps {
     ask?: (panel: CenterPanel, trigger: HTMLElement) => void;
 }
 
-// Stay mounted through loading so each metric can resume from its last visible frame.
 function MetricReading({ panel, reading, loading }: {
     panel: CenterPanel;
     reading: ReturnType<typeof headline>;
     loading: boolean;
 }) {
-    const { target, label, exact, status } = reading;
-    const previous = useRef(0);
-    const [shown, setShown] = useState(0);
-    useLayoutEffect(() => {
-        if (loading) {return undefined;}
-        if (target === null || Math.abs(target) > Number.MAX_SAFE_INTEGER) {
-            previous.current = 0;
-            setShown(0);
-            return undefined;
-        }
-        const from = previous.current;
-        const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-        const draw = (value: number) => {
-            previous.current = value;
-            setShown(value);
-        };
-        if (from === target || motion.matches || document.hidden) {
-            draw(target);
-            return undefined;
-        }
-        const start = performance.now();
-        let frame: number;
-        function stop() {
-            cancelAnimationFrame(frame);
-            document.removeEventListener('visibilitychange', finish);
-            motion.removeEventListener('change', finish);
-        }
-        const finish = () => {
-            stop();
-            draw(target);
-        };
-        const tick = (now: number) => {
-            const elapsed = now - start;
-            if (elapsed >= countUpDuration) {finish(); return;}
-            draw(countUpValue(from, target, elapsed));
-            frame = requestAnimationFrame(tick);
-        };
-        document.addEventListener('visibilitychange', finish);
-        motion.addEventListener('change', finish);
-        frame = requestAnimationFrame(tick);
-        return stop;
-    }, [target, loading]);
-
-    if (loading) {return <span className="cc-kpi-pending" />;}
-    const moving = target !== null && Math.abs(target) <= Number.MAX_SAFE_INTEGER && shown !== target;
+    const { status } = reading;
     return (
-        <span className="cc-reading" aria-hidden="true">
-            <strong title={exact}>{moving ? formatFrame(panel, shown, target) : label}</strong>
-            {status && <Badge type={badges[status]} label={status} />}
+        <span className={loading ? "cc-kpi-pending" : "cc-reading"} aria-hidden="true">
+            <AnimatedMetric panel={panel} reading={reading} loading={loading} />
+            {!loading && status && <Badge type={badges[status]} label={status} />}
         </span>
     );
 }
