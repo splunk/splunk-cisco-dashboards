@@ -8,6 +8,8 @@ import Heading from '@splunk/react-ui/Heading';
 import Message from '@splunk/react-ui/Message';
 import TabBar from '@splunk/react-ui/TabBar';
 
+import { perspectives } from './ztaPerspectives';
+import type { Views } from './ZtaPlot';
 import AskAi from '@/common/components/AskAi';
 import { TIME_RANGE_OPTIONS, TimeRangeControl, timeRangeFromChange } from '@/common/components/TimeRangeControl';
 import { OneCdRadioBar } from '@/common/components/workspace/OneCdPrimitives';
@@ -81,7 +83,7 @@ function useCenterRoute(center: Center) {
         const previous = window.history.state?.ccOverview;
         const origin = previous && readRoute(center, previous);
         if (origin && origin.tab === route.tab && origin.section === route.section &&
-            origin.range.earliest === route.range.earliest && origin.range.latest === route.range.latest) {
+            (window.history.state?.ccInterval || (origin.range.earliest === route.range.earliest && origin.range.latest === route.range.latest))) {
             window.history.back();
         } else {
             navigate(overview, true);
@@ -201,14 +203,47 @@ export default function CommandCenter({ center: original }: { center: Center }) 
         }
     }, [tab.id, section.id, panel?.id, inDetail]);
 
+    const [selected, setSelected] = useState<Record<string, string>>({});
+    const views: Views = {
+        get(item) {
+            const availableViews = perspectives(item);
+            if (!availableViews.length) {return '';}
+            const id = panelKey(route, item);
+            let saved = selected[id];
+            if (!saved && getCurrentSplunkUsername()) {
+                try {saved = localStorage.getItem(userScopedStorageKey(`zta.view.${id}`)) ?? '';} catch { /* Session only. */ }
+            }
+            const candidate = item === panel && route.perspective ? route.perspective : saved;
+            return availableViews.includes(candidate) ? candidate : availableViews[0];
+        },
+        set(item, value) {
+            const id = panelKey(route, item);
+            setSelected(current => ({ ...current, [id]: value }));
+            if (getCurrentSplunkUsername()) {
+                try {localStorage.setItem(userScopedStorageKey(`zta.view.${id}`), value);} catch { /* Session only. */ }
+            }
+            if (panel === item) {navigate({ ...route, perspective: value }, true);}
+        },
+        focus(item, start, end) {
+            opener.current = `cc-card-${item.id}`;
+            navigate({ ...route, panel: item, detail: undefined, perspective: views.get(item),
+                range: { earliest: String(Math.floor(start)), latest: String(Math.floor(end)) } });
+            window.history.replaceState({ ...window.history.state, ccInterval: true }, '');
+        },
+    };
+    const contextualTitle = (item: CenterPanel) => {
+        const mode = center.id === 'zta' && views.get(item);
+        return mode ? [item.title, mode, timeRange.label].join(' · ') : item.title;
+    };
     const assistantPanels = section.panels.flatMap(item => {
         const spl = results[item.id]?.spl;
         return spl && !detail && (!panel || panel === item)
-            ? [{ id: panelKey(route, item), title: item.title, section: tab.title, spl }] : [];
+            ? [{ id: panelKey(route, item), title: contextualTitle(item), section: tab.title, spl }] : [];
     });
     if (detail && drilldown?.spl) {
         assistantPanels.push({
-            id: detail, title: drilldown.record?.searchName ?? tab.title,
+            id: detail, title: [drilldown.record?.searchName ?? tab.title,
+                panel && center.id === 'zta' ? views.get(panel) : ''].filter(Boolean).join(' · '),
             section: tab.title, spl: drilldown.spl,
         });
     }
@@ -329,16 +364,17 @@ export default function CommandCenter({ center: original }: { center: Center }) 
                                 </div>
                             )}
                             <Overview key={`${tab.id}.${section.id}`} panels={section.panels} results={results} range={timeRange}
-                                zta={center.id === 'zta' ? { revision, prepare } : undefined}
+                                zta={center.id === 'zta' ? { revision, prepare, views } : undefined}
                                 pivot={pivot} inspect={(item, id, target) => {
                                     opener.current = id;
-                                    navigate({ ...route, panel: item, detail: target });
+                                    navigate({ ...route, panel: item, detail: target,
+                                        perspective: center.id === 'zta' ? views.get(item) : undefined });
                                 }}
                                 ask={assistantReady ? (item, trigger) => setAskRequest({ id: panelKey(route, item), trigger }) : undefined} />
                         </>
                     )}
                     {inspecting && (
-                        <Investigation route={route} result={inspecting} rangeLabel={timeRange.label}
+                        <Investigation views={center.id === 'zta' ? views : undefined} route={route} result={inspecting} rangeLabel={timeRange.label}
                             zta={center.id === 'zta' ? {
                                 parent: detail && panel?.metric && results[panel.id] ? reading(panel, results[panel.id]) : undefined,
                                 choices, setDock: setInvestigationDock, updateLinks: panel ? updateLinks : undefined,

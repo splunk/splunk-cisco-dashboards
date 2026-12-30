@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import Button from '@splunk/react-ui/Button';
 import ControlGroup from '@splunk/react-ui/ControlGroup';
 import Checkbox from '@splunk/react-ui/Checkbox';
-import { OneCdRadioBar } from '@/common/components/workspace/OneCdPrimitives';
 import type { SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import type { CenterPanel } from './catalog';
 import type { PrepareSearch } from './scope';
@@ -19,7 +18,7 @@ interface Props extends ZtaOptions {
     results: Record<string, CenterSearchState>;
     inspect: (panel: CenterPanel, opener: string) => void;
     renderInfo: (panel: CenterPanel) => React.ReactNode;
-    renderPanel: (panel: CenterPanel, plot?: CenterPanel, controls?: React.ReactNode) => React.ReactNode;
+    renderPanel: (panel: CenterPanel) => React.ReactNode;
 }
 
 function seconds(raw: unknown) {
@@ -117,6 +116,10 @@ function MetricCard({ panel, result, previous, range, inspect, info }: {
             ? [comparison, priorText].filter(Boolean).join(' · ')
             : value.unit || 'Selected period'}</small>
             {value.status && <b>{value.status}</b>}</span>
+        {delta !== null && before?.target != null && value.target !== null && Math.min(value.target, before.target) >= 0 &&
+            <span className="zta-compare" aria-hidden="true">
+                <i style={{ width: `${100 * value.target / Math.max(value.target, before.target, 1)}%` }} />
+                <i style={{ width: `${100 * before.target / Math.max(value.target, before.target, 1)}%` }} /></span>}
         {value.context && <small>{value.context}</small>}
         </button>
         {info && <div className="zta-kpi-info" onPointerEnter={() => setCursor(undefined)}>
@@ -161,11 +164,6 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
     const previous = useCommandCenterSearch(sources, prior ?? range, revision, undefined, undefined, prepare);
     const visible = panels.filter(p => !p.summaryOnly);
     const [lead, ...rest] = visible;
-    const [outcomes, setOutcomes] = useState(false);
-    const attempts = lead?.searchId === 'secure_networking_zta_auth_outcome_trend' && lead.sparkline;
-    const plot: CenterPanel = attempts && !outcomes ? {
-        ...lead, kind: 'area', y: [attempts], stacked: false, colors: { [attempts]: '#3abdfa' },
-    } : lead;
     const readings = metrics.map(panel => ({ panel, ...reading(panel, results[panel.id]) }));
     const flagged = readings.filter(v => v.status === 'Critical' || v.status === 'Warning')
         .sort((a, b) => Number(b.status === 'Critical') - Number(a.status === 'Critical'));
@@ -219,10 +217,7 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
             </div>
         </>}
         {lead && <div className="zta-feature">
-            {renderPanel(lead, plot, attempts && <OneCdRadioBar
-                ariaLabel="Authentication chart" value={outcomes ? 'outcomes' : 'attempts'}
-                options={[{ label: 'Attempts', value: 'attempts' }, { label: 'By outcome', value: 'outcomes' }]}
-                onChange={next => setOutcomes(next === 'outcomes')} />)}
+            {renderPanel(lead)}
             <aside className="zta-attention">
                 <h2>Needs attention <span>{flagged.length}</span></h2>
                 {flagged.map(({ panel, status, label }) => {

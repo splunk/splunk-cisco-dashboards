@@ -7,6 +7,7 @@ import Button from '@splunk/react-ui/Button';
 import Clickable from '@splunk/react-ui/Clickable';
 import Heading from '@splunk/react-ui/Heading';
 import Badge from '@splunk/react-ui/Badge';
+import ZtaPlot, { type Views } from './ZtaPlot';
 import { metricDefinition, metricBands } from '@/common/lib/metricSeverity';
 import { panelUnit, headline } from './presentation';
 import { deriveThresholdLines } from '@/common/hooks/useMetric';
@@ -26,7 +27,7 @@ import PanelResult from './PanelResult';
 const badges = { Healthy: 'severityNormal', Warning: 'severityNotice', Critical: 'severityAlert' } as const;
 
 interface OverviewProps {
-    zta?: ZtaOptions;
+    zta?: ZtaOptions & { views: Views };
     panels: CenterPanel[];
     results: Record<string, CenterSearchState>;
     range: SplunkSearchTimeRange;
@@ -98,7 +99,7 @@ export default function Overview({ panels, results, range, ask, inspect, pivot, 
             thresholdNote={typeof definition?.thresholdNote === 'string' ? definition.thresholdNote : undefined}
             iconAriaLabel={`What does ${panel.title} measure?`} />;
     };
-    const renderPanel = (panel: CenterPanel, plot = panel, controls?: React.ReactNode) => {
+    const renderPanel = (panel: CenterPanel) => {
         const result = results[panel.id];
         const resultsId = zta ? `cc-actions-${panel.id}` : `cc-link-${panel.id}`;
         const interactive = panel.kind !== 'table' && panel.pivot?.[1] === 'readinessSite';
@@ -150,9 +151,12 @@ export default function Overview({ panels, results, range, ask, inspect, pivot, 
                 {panel.spl?.includes('$site_tok$') && <span className="cc-scope-note">
                     {panel.spl.includes('$client_type_tok$') ? 'Site and client type filters' : 'Site filter'}
                 </span>}
+                {zta && panel.drilldownIds.includes('secure_networking_zta_ise_auth_by_device_fail_rate') &&
+                    <Clickable className="cc-diag-link" onClick={() => inspect(panel, resultsId,
+                        'secure_networking_zta_ise_auth_by_device_fail_rate')}>Investigate by network device →</Clickable>}
                 {result.rowLimitReached && <small>First 1,000 results</small>}
-                {controls}
-                <PanelResult expand={interactive ? undefined : expand} title={panel.title} panel={plot} result={result} pivot={pivot} />
+                {zta && !interactive ? <ZtaPlot panel={panel} result={result} views={zta.views} expand={expand} />
+                    : <PanelResult expand={interactive ? undefined : expand} title={panel.title} panel={panel} result={result} pivot={pivot} />}
             </article>
         );
     };

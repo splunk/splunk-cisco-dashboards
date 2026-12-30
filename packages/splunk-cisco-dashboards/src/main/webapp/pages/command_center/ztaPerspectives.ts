@@ -1,0 +1,53 @@
+import type { CenterPanel } from './catalog';
+import type { CenterRow } from './search';
+import { chartValues, numeric } from './presentation';
+
+export const auth = 'secure_networking_zta_auth_outcome_trend';
+const connections = 'secure_networking_zta_ztna_connection_status_trend';
+const risky = 'secure_networking_zta_risky_mfa_outcomes_by_application_factor';
+
+export function perspectives(p: CenterPanel): string[] {
+    if (p.searchId === auth && p.sparkline) {return ['Attempts', 'By outcome', 'Access flow'];}
+    if (p.searchId === connections) {return ['Breakdown', 'Trend'];}
+    if (p.searchId === risky && p.columns?.includes('Risky Outcomes')) {return ['Table', 'Ranked'];}
+    if (p.sparkline === 'Failure Rate %') {return ['Trend', 'Heatmap'];}
+    if (p.kind === 'bar' && p.y.length === 1) {return ['Ranked', 'Table'];}
+    if (p.x === '_time' && p.y.length === 1 && p.kind === 'line') {return ['Trend', 'Heatmap'];}
+    return [];
+}
+
+export function recipe(p: CenterPanel, mode: string): CenterPanel {
+    if (mode === 'Attempts' && p.sparkline) {
+        return { ...p, kind: 'area', y: [p.sparkline], stacked: false, colors: { [p.sparkline]: '#3abdfa' } };
+    }
+    if (mode === 'Ranked' && p.searchId === risky) {
+        return { ...p, kind: 'bar', x: 'Application / Factor', y: ['Risky Outcomes'] };
+    }
+    return mode === 'Table' ? { ...p, kind: 'table' } : p;
+}
+
+// Only add mutually exclusive counts, and check every bucket against the search total.
+// Missing series are zero only when the remaining counts account for the entire bucket.
+export function distribution(p: CenterPanel, rows: CenterRow[]) {
+    if (!p.sparkline || !rows.length || ![auth, connections].includes(p.searchId ?? '')) {return undefined;}
+    const { fields, data, truncated } = chartValues(p, rows);
+    if (truncated || !fields.length || fields.length > 6) {return undefined;}
+    const totals = fields.map(() => 0);
+    const groups = [];
+    const step = Math.ceil(rows.length / 3);
+    for (let start = 0; start < data.length; start += step) {
+        const counts = fields.map(() => 0);
+        const end = Math.min(start + step, data.length);
+        for (let j = start; j < end; j += 1) {
+            const expected = numeric(rows[j][p.sparkline]);
+            const values = fields.map((_, k) => Number(data[j][`v${  k}`] ?? 0));
+            if (expected === null || values.some(v => v < 0 || !Number.isSafeInteger(v))
+                || values.reduce((a, b) => a + b, 0) !== expected) {return undefined;}
+            values.forEach((v, k) => { counts[k] += v; totals[k] += v; });
+        }
+        groups.push({ counts, label: String(data[start].category), end: String(data[end - 1].category) });
+    }
+    const total = totals.reduce((a, b) => a + b, 0);
+    if (!total) {return undefined;}
+    return { fields, groups, total, totals };
+}

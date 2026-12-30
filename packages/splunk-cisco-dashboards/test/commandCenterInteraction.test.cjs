@@ -414,3 +414,33 @@ test('ZTA result exports escape formulas, quotes, commas and missing columns', (
     const csv = resultsCsv([{ a: ' =SUM(A2)', b: 'a,"b"' }, { a: -2, c: '@a' }]);
     assert.equal(csv, '"a","b","c"\r\n"\' =SUM(A2)","a,""b""",""\r\n"-2","","\'@a"');
 });
+
+test('ZTA perspectives reconcile buckets and reject partial or empty distributions', () => {
+    const { distribution, recipe, perspectives } = load('pages/command_center/ztaPerspectives.ts', {
+        './presentation': { chartValues, numeric: value => value == null ? null : Number(value) },
+    });
+    const [auth, ise, status] = centers.zta.tabs[0].sections[0].panels;
+    assert.deepEqual(recipe(auth, 'Attempts').y, ['BucketAuthentications']);
+    assert.ok(perspectives(ise).includes('Heatmap'));
+    assert.equal(perspectives(status)[0], 'Breakdown');
+    const rows = [0, 1, 2, 3, 4].map(i => ({
+        _time: 1700000000 + i * 3600, Success: i, Failure: 1, BucketAuthentications: i + 1, WindowAuthentications: 15,
+    }));
+    const model = distribution(auth, rows);
+    assert.equal(model.total, 15);
+    assert.deepEqual(model.totals, [10, 5]);
+    assert.deepEqual(model.groups.map(g => g.counts), [[1, 2], [5, 2], [4, 1]]);
+    assert.equal(distribution(auth, [{ ...rows[1], Failure: null }]), undefined);
+    assert.equal(distribution(auth, [{ ...rows[1], Failure: -1, Success: 3 }]), undefined);
+    assert.equal(distribution(status, [{ Connected: 0, Denied: 0, BucketConnections: 0 }]), undefined);
+    assert.equal(distribution(status, [{ Connected: 9, Denied: 1, BucketConnections: 10 }]).total, 10);
+});
+
+test('ZTA links retain a perspective only in a valid investigation', () => {
+    const center = centers.zta;
+    const route = readRoute(center, '');
+    const panel = route.section.panels[0];
+    const url = routeUrl('https://host/app', { ...route, panel, perspective: 'Access flow' });
+    assert.equal(readRoute(center, url.search).perspective, 'Access flow');
+    assert.equal(readRoute(center, '?perspective=Heatmap').perspective, undefined);
+});

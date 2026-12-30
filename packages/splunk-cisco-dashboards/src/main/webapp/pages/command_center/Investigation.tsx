@@ -7,6 +7,7 @@ import Modal from '@splunk/react-ui/Modal';
 import Clickable from '@splunk/react-ui/Clickable';
 import Select from '@splunk/react-ui/Select';
 import { addLeadingSearchCommand } from '@splunk/splunk-utils/search';
+import ZtaPlot, { type Views } from './ZtaPlot';
 import { AiCanvasDialog, useAiCanvasEligibility } from '@/common/components/AiCanvasDialog';
 import ZtaLinkEditor, { type ZtaControls } from './ZtaLinkEditor';
 import { resultsCsv } from './ztaLinks';
@@ -72,6 +73,7 @@ export function InvestigationSelector({ ids, onChange }: SelectorProps) {
 }
 
 interface InvestigationProps {
+    views?: Views;
     zta?: ZtaControls;
     route: Pick<CenterRoute, 'section' | 'panel' | 'range' | 'detail'>;
     names?: Record<string, string>;
@@ -127,7 +129,7 @@ function diagnosticChart(id: string, title: string, result: CenterSearchState): 
     return { id, title, description: '', kind, x: fields.includes('_time') ? '_time' : fields[0], y: [], drilldownIds: [] };
 }
 
-export default function Investigation({ route, result, rangeLabel, onChange, onBack, returnFocus, pivot, names, customResult, severity, zta }: InvestigationProps) {
+export default function Investigation({ views, route, result, rangeLabel, onChange, onBack, returnFocus, pivot, names, customResult, severity, zta }: InvestigationProps) {
     const { section, panel, detail, range } = route;
     const { record, spl, app } = result;
     const sourceName = record && (record.searchName?.trim() || searchTitles[record.id]);
@@ -215,7 +217,9 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                             </Heading>
                             {zta?.parent && <div className="zta-parent">Parent KPI · {zta.parent.label} {zta.parent.status}</div>}
                             <div className="cc-diagnostic-data" key={detail ?? panel?.id}>
-                                {customResult ?? <PanelResult panel={showChart ? chart : undefined} result={result} title={title}
+                                {views && panel && !detail && showChart && !customResult
+                                    ? <ZtaPlot panel={panel} result={result} views={views} />
+                                    : customResult ?? <PanelResult panel={showChart ? chart : undefined} result={result} title={title}
                                     action={detail ? undefined : panel?.pivot} pivot={pivot} />}
                                 {result.rowLimitReached && <p>Showing up to 1,000 rows. Open in Search for the full results.</p>}
                             </div>
@@ -226,6 +230,11 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                                     onClick={() => setTableFor(showChart ? chartId : undefined)}>
                                     {showChart ? 'View table' : 'View chart'}
                                 </Clickable>}
+                                {views && <Button appearance="subtle" label="Copy link" onClick={event =>
+                                    copySpl(window.location.href, event.currentTarget).then(() => setCopied('Link copied'),
+                                        () => setCopied('Copy failed. Copy the browser address.'))} />}
+                                {views && result.rows.length > 0 && <Button appearance="subtle" label="Print / PDF"
+                                    onClick={() => window.print()} />}
                                 {zta && spl && <Button appearance="subtle" label="Copy SPL"
                                     onClick={event => copySpl(spl, event.currentTarget).then(
                                         () => setCopied('Copied'), () => setCopied('Copy failed. Select the text in View SPL.'))} />}

@@ -10,6 +10,7 @@ export interface CenterRoute {
     section: CenterSection;
     panel?: CenterPanel;
     detail?: string;
+    perspective?: string;
     range: SplunkSearchTimeRange;
 }
 
@@ -48,10 +49,12 @@ export function readRoute(center: Center, query: string): CenterRoute {
         const value = params.get(key);
         if (value && value !== '*') {route.scope = { ...route.scope, [key]: value };}
     }
+    const lens = params.get('perspective');
+    if (center.id === 'zta' && panel && lens && /^[A-Za-z ]{1,24}$/.test(lens)) {route.perspective = lens;}
     return route;
 }
 
-export function routeUrl(current: string, { tab, section, panel, detail, range, scope }: CenterRoute) {
+export function routeUrl(current: string, { tab, section, panel, detail, range, scope, perspective }: CenterRoute) {
     const url = new URL(current);
     const params = url.searchParams;
     const theme = params.get('theme');
@@ -70,5 +73,6 @@ export function routeUrl(current: string, { tab, section, panel, detail, range, 
     if (tab.sections.length > 1) {params.set('section', section.id);}
     if (panel) {params.set('panel', panel.id);}
     if (detail) {params.set('detail', detail);}
+    if (panel && perspective) {params.set('perspective', perspective);}
     return url;
 }
