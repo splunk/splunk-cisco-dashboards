@@ -158,7 +158,11 @@ export default function Overview({ panels, results, range, ask, inspect, pivot, 
     };
     if (zta) {
         return <ZtaOverview {...zta} panels={panels} results={results} range={range}
-            inspect={inspect} renderInfo={renderInfo} renderPanel={renderPanel} />;
+            inspect={inspect} renderInfo={item => <>
+                {renderInfo(item)}
+                {ask && results[item.id].spl && <Button label={`Ask AI about KPI ${item.title}`} hideLabel
+                    appearance="subtle" icon={<AskAiIcon size={16} />} onClick={event => ask(item, event.currentTarget)} />}
+            </>} renderPanel={renderPanel} />;
     }
     return <>
         <Summary panels={panels} results={results} inspect={inspect} />

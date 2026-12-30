@@ -396,3 +396,21 @@ test('coverage distinguishes measured zero, insufficient samples and missing res
     assert.equal(readingNote({ error: 'failed' }, zero), 'Search unavailable');
     assert.equal(readingNote({ rowLimitReached: true }, zero), 'Result limit reached');
 });
+
+const { linkedChoices, resolveLinks, resultsCsv } = load('pages/command_center/ztaLinks.ts');
+test('ZTA personal investigations only resolve packaged diagnostic IDs', () => {
+    const allowed = linkedChoices(centers.zta);
+    const defaults = allowed.slice(0, 2);
+    assert.ok(allowed.length >= 4);
+    assert.equal(allowed.length, new Set(allowed).size);
+    for (const saved of [null, 'bad json', '{}', '["| makeresults"]', '[null]']) {
+        assert.deepEqual(resolveLinks(saved, defaults, allowed), defaults);
+    }
+    const custom = [allowed[3], allowed[1], allowed[3]];
+    assert.deepEqual(resolveLinks(JSON.stringify(custom), defaults, allowed), custom.slice(0, 2));
+    assert.deepEqual(resolveLinks('[]', defaults, allowed), []);
+});
+test('ZTA result exports escape formulas, quotes, commas and missing columns', () => {
+    const csv = resultsCsv([{ a: ' =SUM(A2)', b: 'a,"b"' }, { a: -2, c: '@a' }]);
+    assert.equal(csv, '"a","b","c"\r\n"\' =SUM(A2)","a,""b""",""\r\n"-2","","\'@a"');
+});

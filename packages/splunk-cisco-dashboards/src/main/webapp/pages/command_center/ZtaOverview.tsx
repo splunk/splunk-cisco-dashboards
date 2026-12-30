@@ -134,7 +134,7 @@ function MetricCard({ panel, result, previous, range, inspect, info }: {
     </div>;
 }
 
-function reading(panel: CenterPanel, result: CenterSearchState) {
+export function reading(panel: CenterPanel, result: CenterSearchState) {
     const value = headline(panel, result.rows, result.record?.vizOptions);
     if (result.loading || result.error || !result.rows.length || value.label === '—') {
         const unit = result.loading ? 'Loading…' : result.error ? 'Search unavailable' : 'No reading';
@@ -152,7 +152,8 @@ function reading(panel: CenterPanel, result: CenterSearchState) {
 
 export default function ZtaOverview({ panels, results, range, revision, prepare, inspect, renderInfo, renderPanel }: Props) {
     const metrics = useMemo(() => panels.filter(p => p.metric), [panels]);
-    const [chosen, setChosen] = useState(() => metrics.slice(0, 4));
+    const [chosenIds, setChosenIds] = useState(() => metrics.slice(0, 4).map(p => p.id));
+    const chosen = useMemo(() => chosenIds.flatMap(id => panels.filter(p => p.id === id)), [chosenIds, panels]);
     const [compare, setCompare] = useState(false);
     const prior = priorWindow(range);
     const comparing = Boolean(compare && prior);
@@ -201,7 +202,7 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
                             labelPosition="top" controlsLayout="stack" help="Select one to four metrics.">
                             {metrics.map(p => <Checkbox key={p.id} checked={chosen.includes(p)}
                                 disabled={chosen.includes(p) ? chosen.length === 1 : chosen.length >= 4}
-                                onChange={() => setChosen(chosen.includes(p) ? chosen.filter(v => v !== p) : [...chosen, p])}>
+                                onChange={() => setChosenIds(chosenIds.includes(p.id) ? chosenIds.filter(id => id !== p.id) : [...chosenIds, p.id])}>
                                 {p.title}
                             </Checkbox>)}
                         </ControlGroup>

@@ -8,7 +8,10 @@ import Clickable from '@splunk/react-ui/Clickable';
 import Select from '@splunk/react-ui/Select';
 import { addLeadingSearchCommand } from '@splunk/splunk-utils/search';
 import { AiCanvasDialog, useAiCanvasEligibility } from '@/common/components/AiCanvasDialog';
-import { SplViewer } from '@/common/components/SplViewer';
+import ZtaLinkEditor, { type ZtaControls } from './ZtaLinkEditor';
+import { resultsCsv } from './ztaLinks';
+import AskAiIcon from '@/common/components/AskAiIcon';
+import { copySpl, SplViewer } from '@/common/components/SplViewer';
 import { SearchbaseDrilldownGuidance } from '@/common/components/workspace/SearchbaseDrilldownGuidance';
 import { Calendar, ChevronRight, ExternalLink, Layers, Search } from '@/common/icons/SuiIcon';
 import { splunkSearchAppUrl, splunkSearchbaseUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
@@ -69,6 +72,7 @@ export function InvestigationSelector({ ids, onChange }: SelectorProps) {
 }
 
 interface InvestigationProps {
+    zta?: ZtaControls;
     route: Pick<CenterRoute, 'section' | 'panel' | 'range' | 'detail'>;
     names?: Record<string, string>;
     customResult?: React.ReactNode;
@@ -81,9 +85,10 @@ interface InvestigationProps {
     pivot?: Pivot;
 }
 
-function DiagnosticRail({ ids, value, onChange, includePanel, names }: SelectorProps & {
+function DiagnosticRail({ ids, value, onChange, includePanel, names, zta }: SelectorProps & {
     value?: string;
     names?: Record<string, string>;
+    zta?: ZtaControls;
     includePanel: boolean;
 }) {
     return (
@@ -109,6 +114,7 @@ function DiagnosticRail({ ids, value, onChange, includePanel, names }: SelectorP
                 onClick={() => onChange()}>
                 <Layers size={16} aria-hidden="true" /> Panel results
             </Clickable>}
+            {zta?.updateLinks && <ZtaLinkEditor config={zta} ids={ids} selected={value} />}
         </nav>
     );
 }
@@ -121,16 +127,29 @@ function diagnosticChart(id: string, title: string, result: CenterSearchState): 
     return { id, title, description: '', kind, x: fields.includes('_time') ? '_time' : fields[0], y: [], drilldownIds: [] };
 }
 
-export default function Investigation({ route, result, rangeLabel, onChange, onBack, returnFocus, pivot, names, customResult, severity }: InvestigationProps) {
+export default function Investigation({ route, result, rangeLabel, onChange, onBack, returnFocus, pivot, names, customResult, severity, zta }: InvestigationProps) {
     const { section, panel, detail, range } = route;
     const { record, spl, app } = result;
     const sourceName = record && (record.searchName?.trim() || searchTitles[record.id]);
     const title = (detail && (sourceName || searchTitles[detail])) || panel?.title || section.label;
     const ids = panel?.drilldownIds ?? section.relatedIds ?? [];
+    const [wide, setWide] = useState(false);
+    const [hidden, setHidden] = useState(false);
+    const [copied, setCopied] = useState('');
+    const index = detail ? ids.indexOf(detail) : -1;
+    const exportCsv = () => {
+        const url = URL.createObjectURL(new Blob([resultsCsv(result.rows)], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'zta-results.csv';
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
     const body = useRef<HTMLElement>(null);
     const [tableFor, setTableFor] = useState<string>();
     const select = (id?: string) => {
         body.current?.scrollTo(0, 0);
+        setCopied('');
         setTableFor(undefined);
         onChange(id);
     };
@@ -152,7 +171,9 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
     const name = panel?.title ?? section.label;
     return (
         <Modal open returnFocus={returnFocus} onRequestClose={onBack} aria-labelledby="cc-diagnostic-name"
-            className="scd-insights-layer-content cc-diagnostic-modal" style={{ width: 'min(1120px, 96vw)', borderRadius: 6 }}>
+            className="scd-insights-layer-content cc-diagnostic-modal" style={{ width: wide ? '100vw' : zta ? 'min(1440px, 96vw)' : 'min(1120px, 96vw)',
+                ...(zta ? { display: 'flex', flexDirection: 'column', height: wide ? '100dvh' : '90dvh' } as const : {}),
+                ...(wide ? { maxWidth: '100vw', maxHeight: '100dvh', margin: 0 } : {}), borderRadius: wide ? 0 : 6 }}>
             <Modal.Header style={{ padding: '12px 18px' }}>
                 <div className="cc-diagnostic-head">
                     <span className="cc-diagnostic-icon"><Search size={18} aria-hidden="true" /></span>
@@ -160,17 +181,39 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                         <strong>{ids.length ? 'Diagnostic deep dive' : 'Panel results'}</strong>
                         <h2 id="cc-diagnostic-name">{name}</h2>
                     </div>
+                    {zta && <div className="zta-tools zta-investigation-actions">
+                        {(ids.length > 0 || panel) && <Button aria-expanded={!hidden} label={hidden ? 'Show searches' : 'Hide searches'}
+                            appearance="subtle" onClick={() => setHidden(!hidden)} />}
+                        {ids.length > 1 && <div className="zta-tools" role="group" aria-label="Browse linked searches"
+                            onKeyDown={event => {
+                                const by = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+                                if (by && !event.altKey && !event.metaKey && !event.ctrlKey && ids[index + by]) {
+                                    event.preventDefault();
+                                    select(ids[index + by]);
+                                }
+                            }}>
+                            <Button label="Previous search" hideLabel icon={<span aria-hidden="true">←</span>}
+                                disabled={index <= 0 ? 'dimmed' : false} onClick={() => select(ids[index - 1])} />
+                            <span aria-live="polite">{index < 0 ? 'Panel' : (index + 1) + ' of ' + ids.length}</span>
+                            <Button label="Next search" hideLabel icon={<span aria-hidden="true">→</span>}
+                                disabled={index === ids.length - 1 ? 'dimmed' : false} onClick={() => select(ids[index + 1])} />
+                        </div>}
+                        {zta.ask && <Button label="Ask AI" icon={<AskAiIcon size={16} />}
+                            onClick={event => zta.ask?.(event.currentTarget)} />}
+                        <Button aria-pressed={wide} label="Full screen" onClick={() => setWide(!wide)} />
+                    </div>}
                 </div>
             </Modal.Header>
-            <Modal.Body style={{ padding: 0 }}>
-                <div className="cc-investigation">
-                    {ids.length > 0 && <DiagnosticRail key={panel?.id ?? section.id} ids={ids} names={names}
+            <Modal.Body style={{ padding: 0, ...(zta ? { minHeight: 0, flex: 1 } : {}) }}>
+                <div className="cc-investigation" data-zta-size={zta ? wide ? 'full' : 'normal' : undefined}>
+                    {!hidden && (ids.length > 0 || zta?.updateLinks) && <DiagnosticRail zta={zta} key={panel?.id ?? section.id} ids={ids} names={names}
                         value={detail} onChange={select} includePanel={Boolean(panel)} />}
                     <section ref={body} className="cc-detail-body" aria-labelledby="cc-investigation-title">
                         <div className="cc-diagnostic-card">
                             <Heading aria-live="polite" level={2} id="cc-investigation-title" tabIndex={-1}>
                                 <Layers aria-hidden="true" size={15} /> {title}
                             </Heading>
+                            {zta?.parent && <div className="zta-parent">Parent KPI · {zta.parent.label} {zta.parent.status}</div>}
                             <div className="cc-diagnostic-data" key={detail ?? panel?.id}>
                                 {customResult ?? <PanelResult panel={showChart ? chart : undefined} result={result} title={title}
                                     action={detail ? undefined : panel?.pivot} pivot={pivot} />}
@@ -183,6 +226,11 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                                     onClick={() => setTableFor(showChart ? chartId : undefined)}>
                                     {showChart ? 'View table' : 'View chart'}
                                 </Clickable>}
+                                {zta && spl && <Button appearance="subtle" label="Copy SPL"
+                                    onClick={event => copySpl(spl, event.currentTarget).then(
+                                        () => setCopied('Copied'), () => setCopied('Copy failed. Select the text in View SPL.'))} />}
+                                {zta && copied && <span role="status">{copied}</span>}
+                                {zta && !!result.rows.length && <Button appearance="subtle" label="Export CSV" onClick={exportCsv} />}
                                 <CanvasAction key={detail ?? panel?.id} title={title} result={result} range={range} />
                                 <span><Calendar aria-hidden="true" size={16} />{rangeLabel || [range.earliest, range.latest].join(' – ')}</span>
                                 {spl && <Button label="Open in Search (opens in new window)" hideLabel icon={<Search size={16} />}
@@ -226,6 +274,7 @@ export default function Investigation({ route, result, rangeLabel, onChange, onB
                             </CollapsiblePanel>
                         )}
                     </section>
+                    {zta && <div ref={zta.setDock} className="zta-investigation-dock" />}
                 </div>
             </Modal.Body>
             <Modal.Footer style={{ padding: '12px 18px' }}>

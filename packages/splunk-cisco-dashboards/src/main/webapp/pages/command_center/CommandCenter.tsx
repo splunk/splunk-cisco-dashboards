@@ -18,6 +18,10 @@ import {
 } from '@/common/icons/SuiIcon';
 import { clearThemeReloadSettings, reloadWithTheme, themeReloadSettings } from '../executive_insights/themeReload';
 import WorkspaceThemeToggle from '../executive_insights/WorkspaceThemeToggle';
+import { reading } from './ZtaOverview';
+import ZtaGuide from './ZtaGuide';
+import { linkedChoices, resolveLinks } from './ztaLinks';
+import { getCurrentSplunkUsername, userScopedStorageKey } from '@/common/config/insightsWorkspaces';
 import type { Center, CenterPanel } from './catalog';
 import { readRoute, routeUrl, type CenterRoute } from './route';
 import { useCenterDrilldown, useCommandCenterSearch } from './search';
@@ -36,6 +40,21 @@ const pillarIcons = {
 type AskRequest = { id: string; trigger: HTMLElement };
 const panelKey = (route: CenterRoute, panel: CenterPanel) =>
     [route.tab.id, route.section.id, panel.id].join('.');
+
+function personalize(center: Center, allowed: string[]) {
+    if (center.id !== 'zta' || !getCurrentSplunkUsername()) {return center;}
+    return { ...center, tabs: center.tabs.map(tab => ({
+        ...tab, sections: tab.sections.map(section => ({
+            ...section, panels: section.panels.map(panel => {
+                const key = userScopedStorageKey(['zta.links', tab.id, section.id, panel.id].join('.'));
+                try {
+                    const drilldownIds = resolveLinks(localStorage.getItem(key), panel.drilldownIds, allowed);
+                    return { ...panel, drilldownIds };
+                } catch {return panel;}
+            }),
+        })),
+    })) };
+}
 
 function useCenterRoute(center: Center) {
     const current = () => readRoute(center, window.location.search);
@@ -111,7 +130,10 @@ function Progress({ pending, errors }: { pending: number; errors: number }) {
     return <span className="cc-progress" role="status">{message}</span>;
 }
 
-export default function CommandCenter({ center }: { center: Center }) {
+export default function CommandCenter({ center: original }: { center: Center }) {
+    const choices = useMemo(() => original.id === 'zta' ? linkedChoices(original) : [], [original]);
+    const [center, setCenter] = useState(() => personalize(original, choices));
+    const [investigationDock, setInvestigationDock] = useState<HTMLDivElement | null>(null);
     const { route, navigate, close } = useCenterRoute(center);
     const { tab, section, panel, detail } = route;
     const timeRange = useMemo(() => timeRangeFromChange(TIME_RANGE_OPTIONS[1], route.range), [route.range]);
@@ -144,7 +166,10 @@ export default function CommandCenter({ center }: { center: Center }) {
     }, [tab, section, compact]);
     const opener = useRef<string>();
     const prepare = useMemo(() => scopedSearch(route.scope, section.id), [route.scope, section.id]);
-    const results = useCommandCenterSearch(section.panels, timeRange, revision, panel, detail, prepare);
+    // Link preferences never change the search inputs or invalidate the current readings.
+    const sourceSection = original.tabs.find(t => t.id === tab.id)?.sections.find(s => s.id === section.id) ?? section;
+    const sourcePanel = sourceSection.panels.find(p => p.id === panel?.id);
+    const results = useCommandCenterSearch(sourceSection.panels, timeRange, revision, sourcePanel, detail, prepare);
     const drilldown = useCenterDrilldown(detail, timeRange, revision, prepare);
     const inspecting = drilldown ?? (panel && results[panel.id]);
     const visible = inspecting ? [inspecting] : Object.values(results);
@@ -174,7 +199,7 @@ export default function CommandCenter({ center }: { center: Center }) {
             restoreOpener();
             opener.current = undefined;
         }
-    }, [tab, section, panel, inDetail]);
+    }, [tab.id, section.id, panel?.id, inDetail]);
 
     const assistantPanels = section.panels.flatMap(item => {
         const spl = results[item.id]?.spl;
@@ -221,6 +246,17 @@ export default function CommandCenter({ center }: { center: Center }) {
             navigate({ ...route, panel: next, detail: undefined, scope: { ...route.scope, [key]: value } }, !!inspecting);
         }
     };
+    const updateLinks = (ids: string[], next?: string) => {
+        if (!panel || !getCurrentSplunkUsername()) {return false;}
+        try {
+            localStorage.setItem(userScopedStorageKey('zta.links.' + panelKey(route, panel)), JSON.stringify(ids));
+        } catch {return false;}
+        const updated = personalize(original, choices);
+        const newRoute = readRoute(updated, window.location.search);
+        setCenter(updated);
+        navigate({ ...newRoute, detail: next }, true);
+        return true;
+    };
     const changeDetail = (id?: string) => navigate({ ...route, detail: id }, Boolean(inspecting));
     return (
         <div className="scd-assistant-layout" style={{ height: height ?? '100vh' }}>
@@ -237,8 +273,8 @@ export default function CommandCenter({ center }: { center: Center }) {
                         <div className="cc-actions">
                             <TimeRangeControl range={timeRange}
                                 onChange={range => navigate({ ...route, range }, true)} />
-                            <AskAi showLabel context={`${center.title} · ${tab.label}`} contextId={`center-${center.id}`}
-                                dock={dock} range={timeRange} panels={assistantPanels}
+                            <AskAi showLabel context={center.id === 'zta' && section.id !== 'overview' ? [center.title, tab.label, section.label].join(' · ') : `${center.title} · ${tab.label}`} contextId={`center-${center.id}`}
+                                dock={investigationDock ?? dock} range={timeRange} panels={assistantPanels}
                                 onReady={setAssistantReady} onSessionChange={setAssistantActive} tileRequest={askRequest}
                                 onReveal={reveal} />
                             <Button label="Refresh results" hideLabel appearance="subtle"
@@ -277,6 +313,8 @@ export default function CommandCenter({ center }: { center: Center }) {
                             </div>
                         )}
                         {tab.sections.length === 1 && <p>{tab.description}</p>}
+                        {center.id === 'zta' && <ZtaGuide center={center} tab={tab} section={section}
+                            visit={(target, view) => navigate({ tab: target, section: view, range: timeRange })} />}
                         <RelatedViews center={center} route={route} />
                         <Progress pending={visible.filter(item => item.loading).length}
                             errors={visible.filter(item => item.error).length} />
@@ -301,6 +339,13 @@ export default function CommandCenter({ center }: { center: Center }) {
                     )}
                     {inspecting && (
                         <Investigation route={route} result={inspecting} rangeLabel={timeRange.label}
+                            zta={center.id === 'zta' ? {
+                                parent: detail && panel?.metric && results[panel.id] ? reading(panel, results[panel.id]) : undefined,
+                                choices, setDock: setInvestigationDock, updateLinks: panel ? updateLinks : undefined,
+                                defaults: sourcePanel?.drilldownIds ?? [],
+                                ask: assistantReady && assistantPanels.length && inspecting.spl
+                                    ? trigger => setAskRequest({ id: assistantPanels[0].id, trigger }) : undefined,
+                            } : undefined}
                             onChange={changeDetail} onBack={close} returnFocus={restoreOpener} pivot={pivot} />
                     )}
                 </div>
