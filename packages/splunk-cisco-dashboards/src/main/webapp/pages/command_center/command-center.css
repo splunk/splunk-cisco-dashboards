@@ -79,7 +79,8 @@
     color: var(--sui-content-muted);
     font-variant-numeric: tabular-nums;
 }
-.cc-subtabs { max-width: 100%; overflow-x: auto; padding: 3px; }
+.cc-subtabs { min-width: 0; max-width: 100%; overflow-x: auto; padding: 3px; scrollbar-width: thin; }
+.cc-subtabs [role="menubar"] { min-width: max-content; }
 .cc-glass {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr));
@@ -448,7 +449,7 @@
     }
 }
 
-.cc-section-picker { width: min(100%, 380px); }
+
 .cc-field { flex: 1 1 180px; min-width: 0; max-width: 300px; }
 .cc-scope-note {
     color: var(--sui-content-muted);

@@ -3,8 +3,8 @@ import type { SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import type { CenterPanel } from './catalog';
 import type { PrepareSearch } from './scope';
 import { useCommandCenterSearch, type CenterSearchState } from './search';
-import { chartValues, headline, numeric } from './presentation';
-import { priorWindow, sparkPath } from './ztaMetrics';
+import { headline, numeric, timeLabel, withTimeGaps } from './presentation';
+import { nearestReading, priorOffset, priorWindow, sparkPath, sparkPoints } from './ztaMetrics';
 import './zta.css';
 
 export interface ZtaOptions { revision: number; prepare: PrepareSearch }
@@ -16,14 +16,98 @@ interface Props extends ZtaOptions {
     renderPanel: (panel: CenterPanel, plot?: CenterPanel, controls?: React.ReactNode) => React.ReactNode;
 }
 
-function Trend({ panel, result }: { panel: CenterPanel; result: CenterSearchState }) {
+function seconds(raw: unknown) {
+    const n = numeric(raw);
+    return n === null ? Date.parse(String(raw)) / 1000 : n >= 1e12 ? n / 1000 : n;
+}
+
+function MetricCard({ panel, result, previous, range, inspect }: {
+    panel: CenterPanel;
+    result: CenterSearchState;
+    previous?: CenterSearchState;
+    range: SplunkSearchTimeRange;
+    inspect: Props['inspect'];
+}) {
+    const value = reading(panel, result);
+    const before = previous && reading(panel, previous);
+    const id = 'cc-kpi-' + panel.id;
     const field = panel.sparkline;
-    if (!field || (panel.x ?? '_time') !== '_time' || result.loading || result.error) {return null;}
-    const { data } = chartValues({ ...panel, kind: 'line', y: [field] }, result.rows);
-    const path = sparkPath(data.map(row => numeric(row.v0)));
-    return path && <svg viewBox="0 0 100 40" aria-hidden="true" className="zta-trend">
-        <path d={path} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" />
-    </svg>;
+    const [cursor, setCursor] = useState<{ result: CenterSearchState; index: number }>();
+    const { rows, points, path } = useMemo(() => {
+        const rows = field && (panel.x ?? '_time') === '_time' && !result.loading && !result.error
+            ? withTimeGaps(result.rows) : [];
+        const values = rows.map(row => numeric(row[field!]));
+        return { rows, points: sparkPoints(values), path: sparkPath(values) };
+    }, [field, panel.x, result]);
+    const index = cursor?.result === result ? cursor.index : -1;
+    const point = points[index];
+    const row = rows[index];
+    const move = (next: number) => setCursor({ result, index: next });
+    const offset = previous && priorOffset(range);
+    const priorRow = point && offset ? previous?.rows.find(item =>
+        seconds(item._time) === seconds(row._time) - offset) : undefined;
+    const prior = field && priorRow ? numeric(priorRow[field]) : null;
+    const format = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 8 }) + (panel.suffix ?? '');
+    const attempts = numeric(row?.['Bucket Authentications'] ?? row?.BucketAttempts);
+    const failures = numeric(row?.['Bucket Failures'] ?? row?.['Connect Failures']);
+    const visible = Boolean(point);
+    React.useEffect(() => {
+        if (!visible) {return undefined;}
+        const dismiss = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {setCursor(undefined);}
+        };
+        document.addEventListener('keydown', dismiss);
+        return () => document.removeEventListener('keydown', dismiss);
+    }, [visible]);
+    return <div className="zta-metric" onPointerLeave={() => setCursor(undefined)}>
+        <button id={id} className="zta-card" data-status={value.status}
+        onClick={() => {setCursor(undefined); inspect(panel, id);}} aria-haspopup="dialog"
+        aria-describedby={path ? id + '-help' : undefined}
+        onBlur={() => setCursor(undefined)}
+        onKeyDown={event => {
+            if (!path) {return;}
+            if (event.key === 'Escape') {setCursor(undefined); return;}
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {return;}
+            event.preventDefault();
+            const step = event.key === 'ArrowLeft' || event.key === 'End' ? -1 : 1;
+            const start = index < 0 || event.key === 'Home' || event.key === 'End'
+                ? (step > 0 ? 0 : points.length - 1) : index + step;
+            for (let i = start; i >= 0 && i < points.length; i += step) {
+                if (points[i]) {move(i); break;}
+            }
+        }}>
+        <span>{panel.title} <span aria-hidden="true">↗</span></span>
+        <span><strong title={value.exact}>{value.label}</strong>
+            {path && <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" className="zta-trend"
+                onPointerMove={event => {
+                    const box = event.currentTarget.getBoundingClientRect();
+                    const next = nearestReading(points, (event.clientX - box.left) * 100 / box.width);
+                    if (index !== next) {move(next);}
+                }}>
+                <path d={path} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" />
+                {points.map((p, i) => p && !points[i - 1] && !points[i + 1] &&
+                    <circle key={i} cx={p.x} cy={p.y} r={1.7} fill="currentColor" />)}
+                {point && <>
+                    <line x1={point.x} x2={point.x} y1="0" y2="40" stroke="currentColor" strokeDasharray="2 2" />
+                    <circle cx={point.x} cy={point.y} r="3" fill="currentColor" stroke="var(--cc-paper)" />
+                </>}
+            </svg>}
+        </span>
+        <span className="zta-footer"><small>{before && value.label !== '—'
+            ? 'Prior · ' + (before.label === '—' ? before.unit : before.label)
+            : value.unit || 'Selected period'}</small>
+            {value.status && <b>{value.status}</b>}</span>
+        </button>
+        {path && <span id={id + '-help'} className="zta-help">Use left and right arrows to explore readings. Escape closes the tooltip.</span>}
+        <span role="status" aria-atomic="true" className="zta-popover">{point && <>
+            <span>{timeLabel(row._time)}</span>
+            <strong>{format(point.value)}</strong>
+            {panel.metric === 'WindowFailureRatePct' && attempts !== null && failures !== null &&
+                <span>{failures.toLocaleString()} of {attempts.toLocaleString()} attempts failed</span>}
+            {previous && <span>Prior interval · {previous.loading ? 'Loading…' : prior === null ? 'Unavailable' : format(prior)}</span>}
+            {value.status && <span>Selected window · {value.status}</span>}
+        </>}</span>
+    </div>;
 }
 
 function reading(panel: CenterPanel, result: CenterSearchState) {
@@ -89,21 +173,8 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
                 </details>}
             </div>
             <div className="zta-cards" role="group" aria-label="Key metrics">
-                {chosen.map(panel => {
-                    const result = results[panel.id];
-                    const value = reading(panel, result);
-                    const before = comparing && previous[panel.id] && reading(panel, previous[panel.id]);
-                    const id = 'cc-kpi-' + panel.id;
-                    return <button key={id} id={id} className="zta-card" data-status={value.status}
-                        onClick={open(panel, id)} aria-haspopup="dialog" title={value.exact}>
-                        <span>{panel.title} <span aria-hidden="true">↗</span></span>
-                        <span><strong>{value.label}</strong><Trend panel={panel} result={result} /></span>
-                        <span><small>{before && value.label !== '—'
-                            ? 'Prior · ' + (before.label === '—' ? before.unit : before.label)
-                            : value.unit || 'Selected period'}</small>
-                            {value.status && <b>{value.status}</b>}</span>
-                    </button>;
-                })}
+                {chosen.map(panel => <MetricCard key={panel.id} panel={panel} result={results[panel.id]}
+                    previous={comparing ? previous[panel.id] : undefined} range={range} inspect={inspect} />)}
             </div>
         </>}
         {lead && <div className="zta-feature">

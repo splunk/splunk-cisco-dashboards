@@ -360,3 +360,15 @@ test('ZTA trends preserve gaps and flat readings without inventing data', () => 
     assert.equal(sparkPath([0, 0]), 'M0.00 20.00L100.00 20.00');
     assert.equal(sparkPath([0, 1, null, 2, 1]), 'M0.00 35.00L25.00 20.00M75.00 5.00L100.00 20.00');
 });
+
+test('ZTA hover uses plotted coordinates, skips missing buckets and preserves zero', () => {
+    const { nearestReading, sparkPoints, priorOffset } = load('pages/command_center/ztaMetrics.ts');
+    const points = sparkPoints([0, null, 100, 10]);
+    assert.equal(nearestReading(points, 0), 0);
+    assert.equal(nearestReading(points, 40), 2);
+    assert.equal(nearestReading(points, 100), 3);
+    assert.equal(points[2].y, 5);
+    assert.equal(nearestReading([], 30), -1);
+    assert.equal(priorOffset({ earliest: '-24h@h', latest: 'now' }), 86400);
+    assert.equal(priorOffset({ earliest: '200', latest: '260' }), 60);
+});

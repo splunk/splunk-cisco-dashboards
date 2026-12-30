@@ -103,7 +103,7 @@ export function timeLabel(raw: unknown) {
 
 // Restore omitted time buckets only when a regular sampling interval is evident.
 // Cap long breaks at two empty slots so sparse searches cannot inflate the chart.
-function withTimeGaps(rows: CenterRow[]): CenterRow[] {
+export function withTimeGaps(rows: CenterRow[]): CenterRow[] {
     if (rows.length < 4) {return rows;}
     const timestamps = rows.map(row => {
         const seconds = numeric(row._time);

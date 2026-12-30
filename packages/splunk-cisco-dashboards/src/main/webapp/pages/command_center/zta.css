@@ -81,7 +81,7 @@
 .zta-card > span:first-child span { color: var(--sui-content-muted); }
 .zta-card strong { font-size: clamp(26px, 2.4cqi, 38px); line-height: 1.16; letter-spacing: -1px; }
 .zta-trend { width: 39%; height: 44px; color: var(--tone); flex: none; }
-.zta-card > span:last-child { min-height: 26px; flex-wrap: wrap; }
+.zta-footer { min-height: 26px; flex-wrap: wrap; }
 .zta-card small, .zta-attention small { color: var(--sui-content-muted); font-weight: 400; font-size: 12px; }
 [data-center="zta"] [data-status="Healthy"] { --tone: var(--sui-content-positive); }
 [data-center="zta"] [data-status="Critical"] { --tone: var(--sui-content-negative); }
@@ -132,3 +132,29 @@
     background: color-mix(in srgb, var(--cc-accent) 10%, var(--cc-paper));
 }
 .zta-done { margin-top: 12px; }
+.zta-metric { position: relative; display: grid; min-width: 0; }
+.zta-trend { cursor: crosshair; overflow: visible; }
+.zta-help, .zta-popover:empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.zta-popover:not(:empty) {
+    position: absolute;
+    right: 10px;
+    top: calc(50% + 26px);
+    display: grid;
+    gap: 4px;
+    z-index: 4;
+    padding: 12px 16px;
+    text-align: left;
+    font-weight: 400;
+    font-size: var(--sui-font-size-small, 13px);
+    background: var(--sui-background-popup);
+    color: var(--sui-content-default);
+    border: 1px solid var(--cc-edge-soft);
+    border-radius: var(--sui-border-radius, 6px);
+}
+.zta-popover strong { font-size: var(--sui-font-size-default, 16px); letter-spacing: 0; }

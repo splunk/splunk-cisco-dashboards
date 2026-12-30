@@ -1,7 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Button from '@splunk/react-ui/Button';
-import ControlGroup from '@splunk/react-ui/ControlGroup';
-import Select from '@splunk/react-ui/Select';
 import Link from '@splunk/react-ui/Link';
 import Heading from '@splunk/react-ui/Heading';
 import Message from '@splunk/react-ui/Message';
@@ -123,6 +121,15 @@ export default function CommandCenter({ center }: { center: Center }) {
     const [restoreTheme] = useState(() => Boolean(themeReloadSettings(center.id)));
     const height = useAvailableDashboardHeight();
     const scroller = useRef<HTMLDivElement>(null);
+    const sectionStrip = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const strip = sectionStrip.current;
+        const active = strip?.querySelector<HTMLElement>('[aria-checked="true"]');
+        if (strip && active && strip.scrollWidth > strip.clientWidth) {
+            strip.scrollLeft += active.getBoundingClientRect().left - strip.getBoundingClientRect().left
+                - (strip.clientWidth - active.offsetWidth) / 2;
+        }
+    }, [tab, section]);
     const opener = useRef<string>();
     const prepare = useMemo(() => scopedSearch(route.scope, section.id), [route.scope, section.id]);
     const results = useCommandCenterSearch(section.panels, timeRange, revision, panel, detail, prepare);
@@ -243,18 +250,8 @@ export default function CommandCenter({ center }: { center: Center }) {
                 <div id="cc-content" ref={scroller} className="cc-content" tabIndex={0} role="tabpanel"
                     aria-labelledby={`cc-tab-${tab.id}`}>
                     <div className="cc-row cc-intro">
-                        {tab.sections.length > 4 && (
-                            <div className="cc-section-picker">
-                                <ControlGroup label="Investigation" labelPosition="left">
-                                    <Select value={section.id} onChange={(_event, data) => changeSection(String(data.value))}>
-                                        {tab.sections.map(item =>
-                                            <Select.Option key={item.id} value={item.id} label={item.label} />)}
-                                    </Select>
-                                </ControlGroup>
-                            </div>
-                        )}
-                        {tab.sections.length > 1 && tab.sections.length <= 4 && (
-                            <div className="cc-subtabs">
+                        {tab.sections.length > 1 && (
+                            <div className="cc-subtabs" ref={sectionStrip}>
                                 <OneCdRadioBar ariaLabel={tab.title} value={section.id}
                                     options={tab.sections.map(item => ({ label: item.label, value: item.id }))}
                                     onChange={changeSection} />

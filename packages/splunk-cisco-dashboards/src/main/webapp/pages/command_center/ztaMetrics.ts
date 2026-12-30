@@ -14,18 +14,44 @@ export function priorWindow({ earliest, latest }: SplunkSearchTimeRange) {
     return undefined;
 }
 
-export function sparkPath(values: (number | null)[]) {
+export function sparkPoints(values: (number | null)[]) {
     const points = values.filter((n): n is number => n !== null && Number.isFinite(n));
-    if (points.length < 2) {return '';}
+    if (points.length < 2) {return [];}
     const low = Math.min(...points);
     const span = Math.max(...points) - low;
-    let pen = 'M';
+
     return values.map((value, i) => {
-        if (value === null || !Number.isFinite(value)) {pen = 'M'; return '';}
-        const x = (100 * i / (values.length - 1)).toFixed(2);
+        if (value === null || !Number.isFinite(value)) {return null;}
+        const x = 100 * i / (values.length - 1);
         const y = span ? 35 - 30 * (value - low) / span : 20;
-        const segment = pen + x + ' ' + y.toFixed(2);
-        pen = 'L';
-        return segment;
-    }).join('');
+        return { x, y, value };
+    });
+}
+
+export function sparkPath(values: (number | null)[]) {
+    const points = sparkPoints(values);
+    return points.map((point, i) => point
+        ? (points[i - 1] ? 'L' : 'M') + point.x.toFixed(2) + ' ' + point.y.toFixed(2)
+        : '').join('');
+}
+
+export function nearestReading(points: ReturnType<typeof sparkPoints>, x: number) {
+    let best = -1;
+    let distance = Infinity;
+    points.forEach((point, index) => {
+        if (point && Math.abs(point.x - x) < distance) {
+            distance = Math.abs(point.x - x);
+            best = index;
+        }
+    });
+    return best;
+}
+
+export function priorOffset(range: SplunkSearchTimeRange) {
+    const prior = priorWindow(range);
+    if (!prior) {return undefined;}
+    const relative = /^-(\d+)([mhdw])/.exec(range.earliest);
+    if (!relative) {return Number(prior.latest) - Number(prior.earliest);}
+    const units: Record<string, number> = { m: 60, h: 3600, d: 86400, w: 604800 };
+    return Number(relative[1]) * units[relative[2]];
 }
