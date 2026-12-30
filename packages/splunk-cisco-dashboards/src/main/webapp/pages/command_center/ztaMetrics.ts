@@ -55,3 +55,19 @@ export function priorOffset(range: SplunkSearchTimeRange) {
     const units: Record<string, number> = { m: 60, h: 3600, d: 86400, w: 604800 };
     return Number(relative[1]) * units[relative[2]];
 }
+
+/** Keep every destination reachable, including a deep link into overflow. */
+export function sectionChoices<T extends { id: string }>(items: T[], active: T, limit: number) {
+    const shown = items.slice(0, limit);
+    if (!shown.some(item => item.id === active.id)) {shown[limit - 1] = active;}
+    return { shown, more: items.filter(item => !shown.some(s => s.id === item.id)) };
+}
+
+export function readingNote(result: { loading: boolean; error: string | null; rowLimitReached: boolean },
+    value: { label: string; insufficient?: boolean }) {
+    if (result.loading) {return 'Loading…';}
+    if (result.error) {return 'Search unavailable';}
+    if (result.rowLimitReached) {return 'Result limit reached';}
+    if (value.label === '—') {return 'No reading';}
+    return value.insufficient ? 'Insufficient data to score' : '';
+}

@@ -79,6 +79,8 @@
     color: var(--sui-content-muted);
     font-variant-numeric: tabular-nums;
 }
+.cc-section-group { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.cc-section-group > :last-child:not(.cc-subtabs) { flex-shrink: 0; }
 .cc-subtabs { min-width: 0; max-width: 100%; overflow-x: auto; padding: 3px; scrollbar-width: thin; }
 .cc-subtabs [role="menubar"] { min-width: max-content; }
 .cc-glass {

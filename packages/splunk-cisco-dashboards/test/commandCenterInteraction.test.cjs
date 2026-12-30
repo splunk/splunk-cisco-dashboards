@@ -372,3 +372,27 @@ test('ZTA hover uses plotted coordinates, skips missing buckets and preserves ze
     assert.equal(priorOffset({ earliest: '-24h@h', latest: 'now' }), 86400);
     assert.equal(priorOffset({ earliest: '200', latest: '260' }), 60);
 });
+
+test('long section strips keep deep links visible without dropping other sections', () => {
+    const { sectionChoices } = load('pages/command_center/ztaMetrics.ts');
+    const items = Array.from({ length: 10 }, (_, i) => ({ id: String(i) }));
+    for (const limit of [3, 6]) {
+        for (const active of items) {
+            const { shown, more } = sectionChoices(items, active, limit);
+            assert.equal(shown.length, limit);
+            assert.ok(shown.includes(active));
+            assert.equal(new Set([...shown, ...more]).size, 10);
+        }
+    }
+});
+
+test('coverage distinguishes measured zero, insufficient samples and missing results', () => {
+    const { readingNote } = load('pages/command_center/ztaMetrics.ts');
+    const zero = { label: '0%' };
+    assert.equal(readingNote({}, zero), '');
+    assert.equal(readingNote({}, { label: '—' }), 'No reading');
+    assert.equal(readingNote({}, { ...zero, insufficient: true }), 'Insufficient data to score');
+    assert.equal(readingNote({ loading: true }, zero), 'Loading…');
+    assert.equal(readingNote({ error: 'failed' }, zero), 'Search unavailable');
+    assert.equal(readingNote({ rowLimitReached: true }, zero), 'Result limit reached');
+});

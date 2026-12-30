@@ -1,4 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Dropdown from '@splunk/react-ui/Dropdown';
+import Menu from '@splunk/react-ui/Menu';
+import { sectionChoices } from './ztaMetrics';
 import Button from '@splunk/react-ui/Button';
 import Link from '@splunk/react-ui/Link';
 import Heading from '@splunk/react-ui/Heading';
@@ -121,6 +124,15 @@ export default function CommandCenter({ center }: { center: Center }) {
     const [restoreTheme] = useState(() => Boolean(themeReloadSettings(center.id)));
     const height = useAvailableDashboardHeight();
     const scroller = useRef<HTMLDivElement>(null);
+    const [compact, setCompact] = useState(false);
+    useLayoutEffect(() => {
+        const content = scroller.current;
+        if (!content) {return undefined;}
+        const observer = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width < 840));
+        observer.observe(content);
+        return () => observer.disconnect();
+    }, []);
+    const { shown, more } = sectionChoices(tab.sections, section, compact ? 3 : 6);
     const sectionStrip = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
         const strip = sectionStrip.current;
@@ -129,7 +141,7 @@ export default function CommandCenter({ center }: { center: Center }) {
             strip.scrollLeft += active.getBoundingClientRect().left - strip.getBoundingClientRect().left
                 - (strip.clientWidth - active.offsetWidth) / 2;
         }
-    }, [tab, section]);
+    }, [tab, section, compact]);
     const opener = useRef<string>();
     const prepare = useMemo(() => scopedSearch(route.scope, section.id), [route.scope, section.id]);
     const results = useCommandCenterSearch(section.panels, timeRange, revision, panel, detail, prepare);
@@ -251,10 +263,17 @@ export default function CommandCenter({ center }: { center: Center }) {
                     aria-labelledby={`cc-tab-${tab.id}`}>
                     <div className="cc-row cc-intro">
                         {tab.sections.length > 1 && (
-                            <div className="cc-subtabs" ref={sectionStrip}>
-                                <OneCdRadioBar ariaLabel={tab.title} value={section.id}
-                                    options={tab.sections.map(item => ({ label: item.label, value: item.id }))}
-                                    onChange={changeSection} />
+                            <div className="cc-section-group">
+                                <div className="cc-subtabs" ref={sectionStrip}>
+                                    <OneCdRadioBar ariaLabel={tab.title} value={section.id}
+                                        options={shown.map(item => ({ label: item.label, value: item.id }))}
+                                        onChange={changeSection} />
+                                </div>
+                                {more.length > 0 && <Dropdown toggle={<Button appearance="secondary" label="More sections" />}>
+                                    <Menu>{more.map(item => <Menu.Item key={item.id} onClick={() => changeSection(item.id)}>
+                                        {item.label}
+                                    </Menu.Item>)}</Menu>
+                                </Dropdown>}
                             </div>
                         )}
                         {tab.sections.length === 1 && <p>{tab.description}</p>}

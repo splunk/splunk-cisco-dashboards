@@ -1,18 +1,12 @@
 #scan-root .cc-center[data-center="zta"] {
-    --cc-base: #f2f6fa;
-    --cc-paper: #fff;
-    --cc-edge-soft: #dce5ef;
+    --cc-base: var(--sui-background-page);
+    --cc-paper: var(--sui-background-section);
+    --cc-edge-soft: var(--sui-border);
     --cc-inset: clamp(16px, 2.7vw, 52px);
-    --cc-accent: #1266ce;
+    --cc-accent: var(--sui-content-link);
+    --zta-padding: clamp(14px, 1.4cqi, 22px);
     background: var(--cc-base);
-    color: #122641;
-}
-#scan-root[data-app-color-scheme="dark"] .cc-center[data-center="zta"] {
-    --cc-base: #0b1320;
-    --cc-paper: #131f30;
-    --cc-edge-soft: #304155;
-    --cc-accent: #80beff;
-    color: #ecf4ff;
+    color: var(--sui-content-default);
 }
 [data-center="zta"] .cc-header { background: transparent; padding-top: 20px; }
 [data-center="zta"] .cc-eyebrow { color: var(--cc-accent); font-size: 11px; }
@@ -23,11 +17,10 @@
     background: var(--cc-paper);
     border-radius: 14px;
     border: 1px solid var(--cc-edge-soft);
-    padding: clamp(14px, 1.4cqi, 22px);
-    box-shadow: 0 2px 4px #18395306;
+    padding: var(--zta-padding);
     min-width: 0;
 }
-.zta-options, .zta-options label, .zta-card > span, .zta-attention button span {
+.zta-options, .zta-card > span, .zta-attention button span {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -39,8 +32,7 @@
     gap: 18px;
     font-size: 13px;
 }
-.zta-options label { margin: 0; cursor: pointer; }
-.zta-options input { margin: 0; accent-color: var(--cc-accent); }
+
 .zta-options summary { cursor: pointer; font-weight: 600; color: var(--cc-accent); }
 .zta-options details { position: relative; }
 .zta-menu {
@@ -51,9 +43,10 @@
     width: min(320px, 82cqi);
     max-height: 42vh;
     overflow: auto;
-    box-shadow: 0 8px 24px #00122b22;
+    display: grid;
+    gap: 12px;
 }
-.zta-menu label { padding-top: 12px; }
+
 .zta-cards, .zta-feature, [data-center="zta"] .cc-panels {
     display: grid;
     gap: 16px;
@@ -82,17 +75,16 @@
 .zta-card strong { font-size: clamp(26px, 2.4cqi, 38px); line-height: 1.16; letter-spacing: -1px; }
 .zta-trend { width: 39%; height: 44px; color: var(--tone); flex: none; }
 .zta-footer { min-height: 26px; flex-wrap: wrap; }
-.zta-card small, .zta-attention small { color: var(--sui-content-muted); font-weight: 400; font-size: 12px; }
+.zta-card small, .zta-attention small { color: var(--sui-content-muted); font-weight: 400; font-size: var(--sui-font-size-small); }
 [data-center="zta"] [data-status="Healthy"] { --tone: var(--sui-content-positive); }
 [data-center="zta"] [data-status="Critical"] { --tone: var(--sui-content-negative); }
-[data-center="zta"] [data-status="Warning"] { --tone: #865200; }
-[data-app-color-scheme="dark"] [data-center="zta"] [data-status="Warning"] { --tone: #ffc465; }
+[data-center="zta"] [data-status="Warning"] { --tone: var(--sui-content-warning); }
 .zta-card b, .zta-attention b, .zta-attention h2 span {
     color: var(--tone,var(--cc-accent));
     background: color-mix(in srgb,currentColor 10%,var(--cc-paper));
     border-radius: 18px;
     padding: 4px 10px;
-    font-size: 12px;
+    font-size: var(--sui-font-size-small);
 }
 .zta-card b::before, .zta-attention b::before { content: '● '; }
 .zta-attention h2 { font-size: 17px; margin: 0 0 14px; }
@@ -118,25 +110,13 @@
     .zta-cards { grid-template-columns: minmax(0,1fr); }
     [data-center="zta"] .cc-panel > header { flex-wrap: wrap; }
 }
-.zta-switch { display: flex; gap: 6px; }
-.zta-done, .zta-switch button {
-    cursor: pointer;
-    color: var(--cc-accent);
-    font-weight: 600;
-    background: transparent;
-    border: none;
-    border-radius: 6px;
-    padding: 6px 10px;
-}
-.zta-switch button[aria-pressed="true"], .zta-done {
-    background: color-mix(in srgb, var(--cc-accent) 10%, var(--cc-paper));
-}
-.zta-done { margin-top: 12px; }
+.zta-coverage { margin-right: auto; color: var(--sui-content-muted); font-size: var(--sui-font-size-small); }
+.zta-attention .zta-action { display: block; margin-top: 6px; color: var(--cc-accent); font-weight: 600; }
 .zta-metric { position: relative; display: grid; min-width: 0; }
 .zta-kpi-info {
     position: absolute;
-    top: calc(clamp(14px, 1.4cqi, 22px) + 1px);
-    right: calc(clamp(14px, 1.4cqi, 22px) + 26px);
+    top: calc(var(--zta-padding) + 1px);
+    right: calc(var(--zta-padding) + 26px);
     display: flex;
     align-items: center;
 }

@@ -1,10 +1,14 @@
 import React, { useMemo, useState } from 'react';
+import Button from '@splunk/react-ui/Button';
+import ControlGroup from '@splunk/react-ui/ControlGroup';
+import Checkbox from '@splunk/react-ui/Checkbox';
+import { OneCdRadioBar } from '@/common/components/workspace/OneCdPrimitives';
 import type { SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import type { CenterPanel } from './catalog';
 import type { PrepareSearch } from './scope';
 import { useCommandCenterSearch, type CenterSearchState } from './search';
 import { headline, numeric, timeLabel, withTimeGaps } from './presentation';
-import { nearestReading, priorOffset, priorWindow, sparkPath, sparkPoints } from './ztaMetrics';
+import { readingNote, nearestReading, priorOffset, priorWindow, sparkPath, sparkPoints } from './ztaMetrics';
 import AnimatedMetric from './AnimatedMetric';
 import './zta.css';
 
@@ -31,8 +35,16 @@ function MetricCard({ panel, result, previous, range, inspect, info }: {
     info: React.ReactNode;
     inspect: Props['inspect'];
 }) {
-    const value = reading(panel, result);
-    const before = previous && reading(panel, previous);
+    const value = useMemo(() => reading(panel, result), [panel, result]);
+    const before = useMemo(() => previous && reading(panel, previous), [panel, previous]);
+    const priorText = before && value.label !== '—'
+        ? previous?.rowLimitReached ? 'Prior result limited' : 'Prior ' + before.exact
+        : '';
+    const delta = before && before.target !== null && value.target !== null && !previous?.rowLimitReached &&
+        !result.rowLimitReached ? value.target - before.target : null;
+    const comparison = delta === null ? '' : delta === 0 ? 'Unchanged' :
+        (delta > 0 ? '+' : '') + delta.toLocaleString(undefined, { maximumFractionDigits: 6 }) +
+        (panel.suffix === '%' ? ' pp' : panel.suffix ?? '');
     const id = 'cc-kpi-' + panel.id;
     const field = panel.sparkline;
     const [cursor, setCursor] = useState<{ result: CenterSearchState; index: number }>();
@@ -65,8 +77,8 @@ function MetricCard({ panel, result, previous, range, inspect, info }: {
     return <div className="zta-metric" onPointerLeave={() => setCursor(undefined)}>
         <button id={id} className="zta-card" data-status={value.status}
         onClick={() => {setCursor(undefined); inspect(panel, id);}} aria-haspopup="dialog"
-        aria-label={[panel.title, value.exact, value.label !== '—' && value.unit, value.status,
-            before && value.label !== '—' && 'Prior ' + before.exact].filter(Boolean).join(', ')}
+        aria-label={[panel.title, value.exact, value.label !== '—' && value.unit, value.status, value.context,
+            priorText, comparison].filter(Boolean).join(', ')}
         aria-describedby={path ? id + '-help' : undefined}
         onBlur={() => setCursor(undefined)}
         onKeyDown={event => {
@@ -99,10 +111,11 @@ function MetricCard({ panel, result, previous, range, inspect, info }: {
                 </>}
             </svg>}
         </span>
-        <span className="zta-footer"><small>{before && value.label !== '—'
-            ? 'Prior · ' + (before.label === '—' ? before.unit : before.label)
+        <span className="zta-footer"><small>{priorText
+            ? [comparison, priorText].filter(Boolean).join(' · ')
             : value.unit || 'Selected period'}</small>
             {value.status && <b>{value.status}</b>}</span>
+        {value.context && <small>{value.context}</small>}
         </button>
         {info && <div className="zta-kpi-info" onPointerEnter={() => setCursor(undefined)}>
             {info}
@@ -113,7 +126,7 @@ function MetricCard({ panel, result, previous, range, inspect, info }: {
             <strong>{format(point.value)}</strong>
             {panel.metric === 'WindowFailureRatePct' && attempts !== null && failures !== null &&
                 <span>{failures.toLocaleString()} of {attempts.toLocaleString()} attempts failed</span>}
-            {previous && <span>Prior interval · {previous.loading ? 'Loading…' : prior === null ? 'Unavailable' : format(prior)}</span>}
+            {previous && <span>Prior interval · {previous.loading ? 'Loading…' : previous.rowLimitReached ? 'Limited' : prior === null ? 'Unavailable' : format(prior)}</span>}
             {value.status && <span>Selected window · {value.status}</span>}
         </>}</span>
     </div>;
@@ -123,9 +136,16 @@ function reading(panel: CenterPanel, result: CenterSearchState) {
     const value = headline(panel, result.rows, result.record?.vizOptions);
     if (result.loading || result.error || !result.rows.length || value.label === '—') {
         const unit = result.loading ? 'Loading…' : result.error ? 'Search unavailable' : 'No reading';
-        return { target: null, label: '—', unit, status: undefined, exact: unit };
+        return { target: null, label: '—', unit, status: undefined, exact: unit, context: '' };
     }
-    return value;
+    const note = readingNote(result, value);
+    const field = panel.sparkline;
+    const latest = field && (panel.x ?? '_time') === '_time' ? result.rows.reduce((last, item) => {
+        const stamp = seconds(item._time);
+        return numeric(item[field]) !== null && Number.isFinite(stamp) ? Math.max(last, stamp) : last;
+    }, -Infinity) : -Infinity;
+    const context = note || (Number.isFinite(latest) ? 'Latest bucket · ' + timeLabel(latest) : '');
+    return result.rowLimitReached ? { ...value, context, status: undefined } : { ...value, context };
 }
 
 export default function ZtaOverview({ panels, results, range, revision, prepare, inspect, renderInfo, renderPanel }: Props) {
@@ -149,12 +169,20 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
     const scored = readings.filter(v => v.status).length;
     const pending = metrics.filter(p => results[p.id].loading).length;
     const failed = metrics.filter(p => results[p.id].error).length;
+    const available = readings.filter(item => item.label !== '—' && !results[item.panel.id].rowLimitReached).length;
+    const limited = readings.filter(item => results[item.panel.id].rowLimitReached).length;
+    const missing = readings.filter(item => item.label === '—' && !results[item.panel.id].loading && !results[item.panel.id].error).length;
     const open = (panel: CenterPanel, id: string) => () => inspect(panel, id);
     return <>
         {!!metrics.length && <>
             <div className="zta-options">
-                {prior && <label><input type="checkbox" checked={compare}
-                    onChange={e => setCompare(e.target.checked)} /> Compare with prior window</label>}
+                <small className="zta-coverage" role="status">{available} of {metrics.length} metrics reporting
+                    {pending > 0 && ` · ${pending} loading`}{failed > 0 && ` · ${failed} unavailable`}
+                    {missing > 0 && ` · ${missing} without readings`}{limited > 0 && ` · ${limited} limited`}
+                </small>
+                {prior && <Checkbox checked={compare} onChange={() => setCompare(!compare)}>
+                    Compare with prior window
+                </Checkbox>}
                 {metrics.length > 1 && <details onKeyDown={event => {
                     if (event.key === 'Escape') {
                         event.currentTarget.open = false;
@@ -166,18 +194,19 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
                     }
                 }}>
                     <summary>Customize</summary>
-                    <div className="zta-menu">
-                        <strong>Choose up to four metrics</strong>
-                        {metrics.map(p => <label key={p.id}>
-                            <input type="checkbox" checked={chosen.includes(p)}
+                    <div className="zta-menu sui-shadow-overlay">
+                        <ControlGroup label={`Choose metrics · ${chosen.length} of 4 selected`}
+                            labelPosition="top" controlsLayout="stack" help="Select one to four metrics.">
+                            {metrics.map(p => <Checkbox key={p.id} checked={chosen.includes(p)}
                                 disabled={chosen.includes(p) ? chosen.length === 1 : chosen.length >= 4}
-                                onChange={e => setChosen(e.target.checked ? [...chosen, p] : chosen.filter(v => v !== p))} />
-                            {p.title}
-                        </label>)}
-                        <button className="zta-done" onClick={event => {
+                                onChange={() => setChosen(chosen.includes(p) ? chosen.filter(v => v !== p) : [...chosen, p])}>
+                                {p.title}
+                            </Checkbox>)}
+                        </ControlGroup>
+                        <Button appearance="primary" label="Done" onClick={event => {
                             const menu = event.currentTarget.closest('details');
                             if (menu) {menu.open = false; menu.querySelector('summary')?.focus();}
-                        }}>Done</button>
+                        }} />
                     </div>
                 </details>}
             </div>
@@ -187,21 +216,22 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
             </div>
         </>}
         {lead && <div className="zta-feature">
-            {renderPanel(lead, plot, attempts && <div className="zta-switch" role="group" aria-label="Authentication chart">
-                <button aria-pressed={!outcomes} onClick={() => setOutcomes(false)}>Attempts</button>
-                <button aria-pressed={outcomes} onClick={() => setOutcomes(true)}>By outcome</button>
-            </div>)}
+            {renderPanel(lead, plot, attempts && <OneCdRadioBar
+                ariaLabel="Authentication chart" value={outcomes ? 'outcomes' : 'attempts'}
+                options={[{ label: 'Attempts', value: 'attempts' }, { label: 'By outcome', value: 'outcomes' }]}
+                onChange={next => setOutcomes(next === 'outcomes')} />)}
             <aside className="zta-attention">
                 <h2>Needs attention <span>{flagged.length}</span></h2>
                 {flagged.map(({ panel, status, label }) => {
                     const id = 'zta-alert-' + panel.id;
                     return <button key={id} id={id} data-status={status} aria-haspopup="dialog" onClick={open(panel, id)}>
-                        <span><b>{status}</b> {label} ↗</span>{panel.title}
+                        <span><b>{status}</b> {label}</span>{panel.title}
+                        <small className="zta-action">Investigate →</small>
                     </button>;
                 })}
                 {!flagged.length && <p>{pending ? 'Checking metrics…' : scored
                     ? 'No warnings or critical readings among scored metrics.' : 'No scored readings available.'}</p>}
-                <small>{scored} of {metrics.length} metrics scored{failed ? ' · ' + failed + ' searches unavailable' : ''}</small>
+                <small>{scored} of {metrics.length} metrics scored</small>
             </aside>
         </div>}
         <div className="cc-panels">{rest.map(panel => renderPanel(panel))}</div>

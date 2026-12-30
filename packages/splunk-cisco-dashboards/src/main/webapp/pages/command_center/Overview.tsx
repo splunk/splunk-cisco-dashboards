@@ -1,6 +1,8 @@
 import React from 'react';
 import SpotLight from '@splunk/react-ui/SpotLight';
 import { TransparencyToggleProvider } from '@splunk/react-ui/TransparencyToggle';
+import Dropdown from '@splunk/react-ui/Dropdown';
+import Menu from '@splunk/react-ui/Menu';
 import Button from '@splunk/react-ui/Button';
 import Clickable from '@splunk/react-ui/Clickable';
 import Heading from '@splunk/react-ui/Heading';
@@ -12,7 +14,7 @@ import { DiagnoseIcon, buildOverviewInfoSections } from '@/common/components/wor
 import { OneCdGlassCard } from '@/common/components/workspace/OneCdPrimitives';
 import AskAiIcon from '@/common/components/AskAiIcon';
 import { InfoTooltip } from '@/common/components/workspace/InfoTooltip';
-import { ArrowRight, ExternalLink, Maximize2 } from '@/common/icons/SuiIcon';
+import { ArrowRight, ExternalLink, Maximize2, MoreVertical } from '@/common/icons/SuiIcon';
 import { splunkSearchAppUrl, type SplunkSearchTimeRange } from '@/common/lib/splunkSearchUrl';
 import type { CenterPanel } from './catalog';
 import type { Pivot } from './ResultTable';
@@ -98,7 +100,7 @@ export default function Overview({ panels, results, range, ask, inspect, pivot, 
     };
     const renderPanel = (panel: CenterPanel, plot = panel, controls?: React.ReactNode) => {
         const result = results[panel.id];
-        const resultsId = `cc-link-${panel.id}`;
+        const resultsId = zta ? `cc-actions-${panel.id}` : `cc-link-${panel.id}`;
         const interactive = panel.kind !== 'table' && panel.pivot?.[1] === 'readinessSite';
         const expand = () => inspect(panel, `cc-card-${panel.id}`);
         return (
@@ -110,20 +112,35 @@ export default function Overview({ panels, results, range, ask, inspect, pivot, 
                         {renderInfo(panel)}
                     </div>
                     <div className="cc-tools">
-                        {panel.drilldownIds.length > 0 && (
+                        {!zta && panel.drilldownIds.length > 0 && (
                             <Button aria-haspopup="dialog" hideLabel appearance="subtle" id={`cc-drill-${panel.id}`}
                                 label={`Diagnose ${panel.title} · Open ${panel.drilldownIds.length} diagnostic ${panel.drilldownIds.length === 1 ? 'search' : 'searches'} over the page time range`}
                                 icon={<DiagnoseIcon />}
                                 onClick={event => inspect(panel, event.currentTarget.id, panel.drilldownIds[0])} />
                         )}
-                        <Button aria-haspopup="dialog" id={resultsId} appearance="subtle" hideLabel
+                        {!zta && <Button aria-haspopup="dialog" id={resultsId} appearance="subtle" hideLabel
                             label={`View results for ${panel.title}`} icon={<Maximize2 size={16} aria-hidden="true" />}
-                            onClick={() => inspect(panel, resultsId)} />
+                            onClick={() => inspect(panel, resultsId)} />}
                         {ask && result.spl && (
                             <Button label={`Ask AI about ${panel.title}`} hideLabel appearance="subtle"
                                 icon={<AskAiIcon size={16} />} onClick={event => ask(panel, event.currentTarget)} />
                         )}
-                        {result.spl && (
+                        {zta && <Dropdown focusToggleReasons={['escapeKey', 'tabKey', 'toggleClick']}
+                            toggle={<Button appearance="subtle" id={resultsId} hideLabel
+                                label={`Actions for ${panel.title}`} icon={<MoreVertical aria-hidden="true" />} />}>
+                            <Menu>
+                                <Menu.Item onClick={() => inspect(panel, resultsId)}>View results</Menu.Item>
+                                {panel.drilldownIds.length > 0 && <Menu.Item
+                                    onClick={() => inspect(panel, resultsId, panel.drilldownIds[0])}>
+                                    Diagnose
+                                </Menu.Item>}
+                                {result.spl && <Menu.Item to={splunkSearchAppUrl(result.spl, range, result.app)}
+                                    openInNewContext rel="noopener noreferrer">
+                                    Open in Search
+                                </Menu.Item>}
+                            </Menu>
+                        </Dropdown>}
+                        {!zta && result.spl && (
                             <Button appearance="subtle" label={`Open ${panel.title} in Search (opens in new window)`} hideLabel
                                 to={splunkSearchAppUrl(result.spl, range, result.app)}
                                 target="_blank" rel="noopener noreferrer" icon={<ExternalLink aria-hidden="true" />} />
