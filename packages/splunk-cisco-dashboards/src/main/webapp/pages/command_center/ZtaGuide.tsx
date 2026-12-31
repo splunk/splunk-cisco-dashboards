@@ -70,13 +70,62 @@ const guides: Record<string, [string, string, string, string, string, string]> =
     ],
 };
 
+const watchFor: Record<string, string> = {
+    sn_secure_infrastructure_posture: 'Compare data center anomalies with changes in reachability. Check whether one location accounts for the increase.',
+    sn_secure_infrastructure_status: 'Check how many devices are reporting before interpreting a fall in errors as recovery.',
+    sn_data_center_operations: 'Check whether faults and security events involve the same fabric, workload or time window.',
+    dc_networking_operations: 'Separate new faults from persistent ones. Check the affected fabric and account before comparing counts.',
+    sn_hmf_sdwan_network_health: 'Compare affected sites with tunnel health to distinguish a local outage from a shared transport problem.',
+    sn_network_service_investigations: 'Look for clients with repeated failures. Compare DNS and application activity for the same interval.',
+    campus_wireless: 'Check whether the change follows one site, device or group of clients. Compare against the number of devices reporting.',
+    sn_segmentation_readiness: 'Check which devices support enforcement and where missing tags limit visibility.',
+    sn_segmentation_operations: 'Compare tagged authentication activity with policy decisions. Investigate unexpected gaps in coverage.',
+    sn_hmf_enforcement: 'Check the number of reporting firewalls before interpreting changes in blocked traffic.',
+    sn_hmf_threat_detection_enforcement: 'Compare denied traffic with overall decisions. Look for repeated sources or destinations.',
+    sn_hmf_dlp_cloud_native_security: 'Check whether elevated findings cluster around one application, policy or user.',
+    sn_agentic_ops_operational_intelligence: 'Compare degraded tests with path and routing changes during the same interval.',
+    sn_agentic_ops_secure_networking_assurance: 'Find the component behind a score change. Check its reporting coverage before escalating.',
+    sn_agentic_ops_executive_assurance: 'Look for a shared decline across services. A fleet average can mask a single failing site.',
+    digital_experience: 'Compare latency, loss and availability for the same test before focusing on a network path.',
+    resilience: 'Check whether identity failures and threat activity rose together or affected different systems.',
+    threats: 'Compare blocks with detections. A blocked connection alone does not establish a compromise.',
+    access: 'Look for repeated failures by user or device and compare with successful sign-ins.',
+    investigations: 'Confirm which sources reported before comparing firewall and malware evidence.',
+    overview: 'Compare occupancy peaks with changes in network quality. A connected device does not necessarily represent one person.',
+    building: 'Compare connected devices and room activity during occupied hours.',
+    environment: 'Look for sustained changes at the same location. Check sensor coverage before interpreting a gap.',
+    capacity: 'Compare peak demand with typical use. A short spike can hide long periods of spare capacity.',
+    rooms: 'Look for frequently occupied rooms alongside unused ones at the same time of day.',
+    visitors: 'Compare unique devices with repeat visits. Device counts are only an estimate of visitor activity.',
+    operations: 'Check whether network problems coincide with peaks in occupancy or demand.',
+    m365: 'Compare workloads over equivalent business hours and check for gaps in reporting.',
+    score: 'Select a site to see which measurements contribute most to its readiness score.',
+    before: 'Compare expected demand with available capacity at each site before the busiest interval.',
+    during: 'Check whether saturation persists and whether nearby access points have spare capacity.',
+    after: 'Compare recovery with the period before peak demand. Investigate sites that remain degraded.',
+    service_health: 'Compare service degradation across sites to separate a local issue from a shared dependency.',
+    inventory: 'Check for devices reported by more than one source before combining counts.',
+    coverage: 'Identify missing sources and check their most recent activity before concluding that a device is absent.',
+    firewalls: 'Compare known firewalls with reporting devices and investigate gaps in event coverage.',
+};
+
+function sectionGuide(center: Center, tab: CenterTab, section: CenterSection) {
+    const next = tab.sections[tab.sections.indexOf(section) + 1];
+    const target = next ? tab : center.tabs[(center.tabs.indexOf(tab) + 1) % center.tabs.length];
+    const visible = section.panels.filter(item => !item.summaryOnly);
+    const steps = visible.slice(0, 3).map((item, i) =>
+        ['Start with ', 'Compare with ', 'Check the supporting details in '][i] + item.title);
+    return [tab.description || tab.title, watchFor[tab.id], steps.join('|'), '',
+        target.id, (next ?? target.sections[0]).id];
+}
+
 export default function ZtaGuide({ center, tab, section, visit }: {
     center: Center; tab: CenterTab; section: CenterSection;
     visit: (tab: CenterTab, section: CenterSection) => void;
 }) {
     const trigger = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
     const [open, setOpen] = useState(false);
-    const [purpose, watch, steps, sources, nextTab, nextSection] = guides[tab.id + '.' + section.id] ?? [tab.description];
+    const [purpose, watch, steps, sources, nextTab, nextSection] = guides[tab.id + '.' + section.id] ?? sectionGuide(center, tab, section);
     const target = center.tabs.find(item => item.id === nextTab);
     const related = target?.sections.find(item => item.id === nextSection);
     return <>

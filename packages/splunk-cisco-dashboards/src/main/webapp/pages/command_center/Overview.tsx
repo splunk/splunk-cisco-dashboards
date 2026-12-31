@@ -93,7 +93,9 @@ export default function Overview({ panels, results, range, ask, inspect, pivot, 
         const result = results[panel.id];
         const definition = metricDefinition(result.record?.vizOptions, panel.metric);
         const thresholds = metricBands(definition?.thresholds);
-        return panel.description && <InfoTooltip title={panel.title} description={panel.description}
+        const description = panel.description || result.record?.description?.replace(/<[^>]*>/g, '').trim() ||
+            `Review ${panel.title} for the selected time range. Open View results for the search and its returned fields.`;
+        return <InfoTooltip title={panel.title} description={description}
             detailSections={result.record ? buildOverviewInfoSections(result.record) : undefined}
             thresholdLines={deriveThresholdLines(thresholds, panelUnit(panel))}
             thresholdNote={typeof definition?.thresholdNote === 'string' ? definition.thresholdNote : undefined}
@@ -152,7 +154,7 @@ export default function Overview({ panels, results, range, ask, inspect, pivot, 
                     {panel.spl.includes('$client_type_tok$') ? 'Site and client type filters' : 'Site filter'}
                 </span>}
                 {result.rowLimitReached && <small>First 1,000 results</small>}
-                {zta && !interactive ? <ZtaPlot panel={panel} result={result} views={zta.views} expand={expand} />
+                {zta && !interactive ? <ZtaPlot panel={panel} result={result} views={zta.views} pivot={pivot} expand={expand} />
                     : <PanelResult expand={interactive ? undefined : expand} title={panel.title} panel={panel} result={result} pivot={pivot} />}
             </article>
         );

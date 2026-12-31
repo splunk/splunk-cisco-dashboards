@@ -6,7 +6,7 @@ export function linkedChoices(center: Center) {
         section.panels.flatMap(panel => panel.drilldownIds)))));
 }
 
-// Only packaged ZTA diagnostic IDs are eligible. Never accept saved SPL.
+// Only this center’s packaged diagnostic IDs are eligible. Never accept saved SPL.
 export function resolveLinks(saved: string | null, defaults: string[], allowed: string[]) {
     if (!saved) {return defaults;}
     try {

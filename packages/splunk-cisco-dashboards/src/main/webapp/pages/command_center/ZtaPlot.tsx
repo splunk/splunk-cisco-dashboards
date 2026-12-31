@@ -7,6 +7,7 @@ import type { CenterSearchState } from './search';
 import { numeric, timeLabel, withTimeGaps } from './presentation';
 import { distribution, perspectives, recipe } from './ztaPerspectives';
 import PlotSurface from './PlotSurface';
+import type { Pivot } from './ResultTable';
 import PanelResult from './PanelResult';
 
 export interface Views {
@@ -74,8 +75,8 @@ function Mix({ model, flow }: { model: NonNullable<ReturnType<typeof distributio
     </>;
 }
 
-export default function ZtaPlot({ panel, result, views, expand }: {
-    panel: CenterPanel; result: CenterSearchState; views: Views; expand?: () => void;
+export default function ZtaPlot({ panel, result, views, expand, pivot }: {
+    panel: CenterPanel; result: CenterSearchState; views: Views; pivot?: Pivot; expand?: () => void;
 }) {
     const mode = views.get(panel);
     const options = perspectives(panel);
@@ -123,6 +124,6 @@ export default function ZtaPlot({ panel, result, views, expand }: {
     return <>{controls}
                 {ready && ['Heatmap', 'Access flow', 'Breakdown'].includes(mode) &&
                     <small>This perspective needs complete, compatible buckets. Showing the original chart.</small>}
-                <PanelResult title={panel.title} panel={recipe(panel, mode)} result={result} expand={expand} />
+                <PanelResult title={panel.title} panel={recipe(panel, mode)} pivot={pivot} action={panel.pivot} result={result} expand={expand} />
     </>;
 }

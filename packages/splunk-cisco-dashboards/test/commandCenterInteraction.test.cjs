@@ -480,11 +480,44 @@ test('all ZTA device lenses use the linked device search and table lenses bypass
                 if (modes.includes('Table')) {
                     tables += 1;
                     assert.equal(recipe(panel, 'Table'), undefined);
-                    assert.equal(recipe(panel, 'Ranked').kind, 'bar');
+                    if (modes.includes('Ranked')) assert.equal(recipe(panel, 'Ranked').kind, 'bar');
                 }
             }
         }
     }
     assert.ok(devices >= 4);
     assert.ok(tables >= 2);
+});
+
+test('every command center retains its panel, scoped route and original search across V2 perspectives', () => {
+    const { perspectives, recipe } = load('pages/command_center/ztaPerspectives.ts', {
+        './presentation': { chartValues },
+    });
+    for (const center of Object.values(centers)) {
+        let switches = 0;
+        for (const tab of center.tabs) for (const section of tab.sections) {
+            for (const panel of section.panels) {
+                const options = perspectives(panel);
+                if (panel.summaryOnly) {assert.deepEqual(options, []); continue;}
+                if (!options.length) {
+                    assert.equal(panel.pivot?.[1], 'readinessSite');
+                    continue;
+                }
+                switches++;
+                for (const perspective of options) {
+                    const url = routeUrl('https://host/app', { ...readRoute(center, ''), tab, section, panel, perspective });
+                    const restored = readRoute(center, url.search);
+                    assert.equal(restored.panel?.id, panel.id);
+                    assert.equal(restored.perspective, perspective);
+                    const chart = recipe(panel, perspective);
+                    if (perspective === 'Table') {assert.equal(chart, undefined);}
+                    else if (perspective !== 'By device') {
+                        assert.equal(chart.searchId, panel.searchId);
+                        assert.equal(chart.spl, panel.spl);
+                    }
+                }
+            }
+        }
+        assert.ok(switches > 0, center.id);
+    }
 });

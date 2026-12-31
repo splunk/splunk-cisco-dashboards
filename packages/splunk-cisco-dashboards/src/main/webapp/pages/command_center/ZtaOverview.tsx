@@ -175,6 +175,7 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
     const limited = readings.filter(item => results[item.panel.id].rowLimitReached).length;
     const missing = readings.filter(item => item.label === '—' && !results[item.panel.id].loading && !results[item.panel.id].error).length;
     const statusCount = metrics.length - scored;
+    const showAttention = scored > 0 || pending > 0;
     const open = (panel: CenterPanel, id: string) => () => inspect(panel, id);
     return <>
         {!!metrics.length && <>
@@ -218,7 +219,7 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
                     previous={comparing ? previous[panel.id] : undefined} range={range} inspect={inspect} />)}
             </div>
         </>}
-        {lead && <div className="zta-feature">
+        {lead && showAttention && <div className="zta-feature">
             {renderPanel(lead)}
             <aside className="zta-attention">
                 <h2>Needs attention <span>{flagged.length}</span></h2>
@@ -240,6 +241,6 @@ export default function ZtaOverview({ panels, results, range, revision, prepare,
                 <small className="zta-counts"><strong>{metrics.length} metrics</strong> · {scored} scored · {statusCount} unscored</small>
             </aside>
         </div>}
-        <div className="cc-panels">{rest.map(panel => renderPanel(panel))}</div>
+        <div className="cc-panels">{(showAttention ? rest : visible).map(panel => renderPanel(panel))}</div>
     </>;
 }

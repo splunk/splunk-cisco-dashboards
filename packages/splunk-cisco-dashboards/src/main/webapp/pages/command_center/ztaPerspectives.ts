@@ -10,6 +10,7 @@ const risky = 'secure_networking_zta_risky_mfa_outcomes_by_application_factor';
 export const deviceSearch = 'secure_networking_zta_ise_auth_by_device_fail_rate';
 
 export function perspectives(p: CenterPanel): string[] {
+    if (p.summaryOnly || (p.kind !== 'table' && p.pivot?.[1] === 'readinessSite')) {return [];}
     const modes = basePerspectives(p);
     if (modes.length && p.drilldownIds.includes(deviceSearch)) {modes.push('By device');}
     return modes;
@@ -24,7 +25,9 @@ function basePerspectives(p: CenterPanel): string[] {
     if (p.sparkline === 'Failure Rate %') {return ['Trend', 'Heatmap'];}
     if (p.kind === 'bar' && p.y.length === 1) {return ['Ranked', 'Table'];}
     if (p.x === '_time' && p.y.length === 1 && p.kind === 'line') {return ['Trend', 'Heatmap'];}
-    return [];
+    const label = { table: 'Preview', map: 'Map', linkgraph: 'Network', sankey: 'Flow', punchcard: 'Punchcard',
+        line: 'Trend', area: 'Trend', scatter: 'Scatter', column: 'Columns', bar: 'Bars' }[p.kind];
+    return [label, 'Table'];
 }
 
 export function recipe(p: CenterPanel, mode: string): CenterPanel | undefined {

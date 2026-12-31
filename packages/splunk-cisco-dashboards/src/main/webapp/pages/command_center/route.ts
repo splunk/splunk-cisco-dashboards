@@ -50,7 +50,7 @@ export function readRoute(center: Center, query: string): CenterRoute {
         if (value && value !== '*') {route.scope = { ...route.scope, [key]: value };}
     }
     const lens = params.get('perspective');
-    if (center.id === 'zta' && panel && lens && /^[A-Za-z ]{1,24}$/.test(lens)) {route.perspective = lens;}
+    if (panel && lens && /^[A-Za-z ]{1,24}$/.test(lens)) {route.perspective = lens;}
     return route;
 }
 

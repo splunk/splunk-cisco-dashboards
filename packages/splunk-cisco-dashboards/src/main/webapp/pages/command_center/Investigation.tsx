@@ -143,7 +143,7 @@ export default function Investigation({ views, route, result, rangeLabel, onChan
         const url = URL.createObjectURL(new Blob([resultsCsv(result.rows)], { type: 'text/csv;charset=utf-8' }));
         const link = document.createElement('a');
         link.href = url;
-        link.download = 'zta-results.csv';
+        link.download = 'command-center-results.csv';
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
@@ -185,7 +185,7 @@ export default function Investigation({ views, route, result, rangeLabel, onChan
                         <h2 id="cc-diagnostic-name">{name}</h2>
                     </div>
                     {zta && <div className="zta-tools zta-investigation-actions">
-                        {(ids.length > 0 || panel) && <Button aria-expanded={!hidden} label={hidden ? 'Show searches' : 'Hide searches'}
+                        {(ids.length > 0 || zta.updateLinks) && <Button aria-expanded={!hidden} label={hidden ? 'Show searches' : 'Hide searches'}
                             appearance="subtle" onClick={() => setHidden(!hidden)} />}
                         {ids.length > 1 && <div className="zta-tools" role="group" aria-label="Browse linked searches"
                             onKeyDown={event => {
@@ -219,7 +219,7 @@ export default function Investigation({ views, route, result, rangeLabel, onChan
                             {zta?.parent && <div className="zta-parent">Parent KPI · {zta.parent.label} {zta.parent.status}</div>}
                             <div className="cc-diagnostic-data" key={detail ?? panel?.id}>
                                 {views && panel && !detail && showChart && !customResult
-                                    ? <ZtaPlot panel={panel} result={result} views={views} />
+                                    ? <ZtaPlot panel={panel} result={result} views={views} pivot={pivot} />
                                     : customResult ?? <PanelResult panel={showChart ? chart : undefined} result={result} title={title}
                                     action={detail ? undefined : panel?.pivot} pivot={pivot} />}
                                 {result.rowLimitReached && <p>Showing up to 1,000 rows. Open in Search for the full results.</p>}
