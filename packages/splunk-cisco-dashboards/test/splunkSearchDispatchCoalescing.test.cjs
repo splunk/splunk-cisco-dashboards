@@ -819,3 +819,37 @@ for (const status of [401, 403]) {
     });
   });
 }
+
+test("Canvas admits ten searches and lowering the limit lets active jobs finish", async () => {
+  const pending = [];
+  const loaded = loadService(() => new Promise(resolve => pending.push(resolve)));
+  const { service } = loaded;
+  const finish = resolve => resolve({
+    status: 200,
+    json: async () => ({ results: [{ count: "1" }] }),
+  });
+  try {
+    assert.equal(service.getTileSearchConcurrency(), 2);
+    assert.equal(service.setCanvasSearchConcurrency(0), 1);
+    assert.equal(service.setCanvasSearchConcurrency(11), 10);
+    assert.equal(service.setCanvasSearchConcurrency(service.CANVAS_SEARCH_LIMIT), 10);
+    const jobs = Array.from({ length: 11 }, (_, id) => service.runSearch({
+      spl: `| makeresults | eval canvas_id=${id}`,
+    }));
+    await nextTurn();
+    assert.equal(pending.length, 10);
+    assert.equal(service.setCanvasSearchConcurrency(2), 2);
+    pending.slice(0, 8).forEach(finish);
+    await nextTurn();
+    assert.equal(pending.length, 10);
+    finish(pending[8]);
+    await nextTurn();
+    assert.equal(pending.length, 11);
+    pending.slice(9).forEach(finish);
+    await Promise.all(jobs);
+    assert.equal(service.setTileSearchConcurrency(10), 4);
+  } finally {
+    service.__resetDispatchQueue();
+    loaded.restore();
+  }
+});

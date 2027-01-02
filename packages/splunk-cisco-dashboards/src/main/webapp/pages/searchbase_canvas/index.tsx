@@ -1,6 +1,7 @@
 import React, {
     useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -115,8 +116,13 @@ import {
     openSplunkSearch,
     splunkSearchAppUrl,
 } from '@/common/lib/splunkSearchUrl';
+import { getCurrentSplunkUsername, userScopedStorageKey } from '@/common/config/insightsWorkspaces';
 import { cn } from '@/common/lib/utils';
 import {
+    CANVAS_SEARCH_LIMIT,
+    setCanvasSearchConcurrency,
+    setTileSearchConcurrency,
+    getTileSearchConcurrency,
     classifySearchDispatchError,
     runSearch,
 } from '@/common/services/splunkSearchService';
@@ -3872,6 +3878,51 @@ const SearchbaseBrowser: React.FC<SearchbaseBrowserProps> = ({
     );
 };
 
+const CanvasSearchLimit = () => {
+    const key = getCurrentSplunkUsername() ? userScopedStorageKey('scd_canvas_concurrency_v1') : null;
+    const [limit, setLimit] = useState(() => {
+        try {
+            const saved = key ? Number(window.localStorage.getItem(key)) : 0;
+            if (Number.isInteger(saved) && saved >= 1 && saved <= CANVAS_SEARCH_LIMIT) {
+                return saved;
+            }
+        } catch {
+            // Storage may be disabled in embedded Splunk Web.
+        }
+        return CANVAS_SEARCH_LIMIT;
+    });
+
+    useLayoutEffect(() => {
+        const previous = getTileSearchConcurrency();
+        return () => { setTileSearchConcurrency(previous); };
+    }, []);
+
+    useLayoutEffect(() => {
+        setCanvasSearchConcurrency(limit);
+    }, [limit]);
+
+    return (
+        <Select
+            inline
+            aria-label="Simultaneous searches"
+            value={limit}
+            onChange={(_, { value }) => {
+                const next = Number(value);
+                setLimit(next);
+                try {
+                    if (key) {window.localStorage.setItem(key, String(next));}
+                } catch {
+                    // Keep the selection for this session.
+                }
+            }}
+        >
+            {Array.from({ length: CANVAS_SEARCH_LIMIT }, (_, i) => i + 1).map(n => (
+                <Select.Option key={n} value={n} label={n === 1 ? '1 simultaneous search' : `${n} simultaneous searches`} />
+            ))}
+        </Select>
+    );
+};
+
 const SearchbaseCanvasPage: React.FC = () => {
     const { colorScheme } = useAppThemeControls();
     const initial = useMemo(readPersistedState, []);
@@ -5604,6 +5655,7 @@ const SearchbaseCanvasPage: React.FC = () => {
                                     </option>
                                 ))}
                             </select>
+                            <CanvasSearchLimit />
                         </div>
                         <div className="min-w-0 flex-1 truncate text-xs font-semibold  sui-color-default">
                             {catalogueError || (loadingCatalogue

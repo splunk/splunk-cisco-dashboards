@@ -9,6 +9,7 @@ Use Dashboard Manager to create and share your own dashboards.
 
 - Setup can now configure seven Cisco DC Networking index macros and the Cisco Enterprise Networking IOS XE telemetry metrics macro. Review the proposed indexes before saving.
 - Expand **About this view** for metric definitions, data sources and troubleshooting in workplace, security, readiness and inventory views. Select the information icon on a scored metric to check its thresholds. Security and building metrics with time-series data show trends on their cards.
+- In Searchbase Canvas (Preview), use **Simultaneous searches** beside the page size to choose how many searches can run at once (1–10, default 10). The setting applies to this browser for your account. Lowering the limit lets running jobs finish. Splunk search quotas still apply.
 - All Command Centers now share the same metric cards, chart controls, investigation layout and **About this view** guide. Available views and linked searches depend on the panel.
 - In Ask AI (Preview), review and run supported read-only SPL drafts directly in the conversation. Expand the result table or review a numeric summary before sharing it with the model for follow-up questions.
 - Select a command center chart to inspect its results and linked searches. Choose **View table** for the original rows. Ranked charts preview up to eight categories. A dotted bridge marks a missing interval. Longer gaps have a break.

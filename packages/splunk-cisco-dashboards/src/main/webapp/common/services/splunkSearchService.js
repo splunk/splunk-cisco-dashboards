@@ -416,14 +416,14 @@ const normalizeDispatchPriority = (value) => {
     : DEFAULT_DISPATCH_PRIORITY;
 };
 
-const normalizeDispatchConcurrency = (value) => {
+const normalizeDispatchConcurrency = (value, maximum, fallback) => {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) {
-    return DEFAULT_CONCURRENT_TILE_SEARCHES;
+    return fallback;
   }
   return Math.max(
     MIN_CONCURRENT_TILE_SEARCHES,
-    Math.min(MAX_CONCURRENT_TILE_SEARCHES, Math.round(parsed)),
+    Math.min(maximum, Math.round(parsed)),
   );
 };
 
@@ -549,11 +549,19 @@ const waitForSearchCapacity = async (signal) => {
  * Update the per-viewer dispatch cap. Running searches are never cancelled;
  * the new value is applied to queued work as slots become available.
  */
-export const setTileSearchConcurrency = (value) => {
-  dispatchConcurrency = normalizeDispatchConcurrency(value);
+const applyDispatchConcurrency = (value, maximum, fallback) => {
+  dispatchConcurrency = normalizeDispatchConcurrency(value, maximum, fallback);
   drainDispatchQueue();
   return dispatchConcurrency;
 };
+
+export const setTileSearchConcurrency = (value) =>
+  applyDispatchConcurrency(value, MAX_CONCURRENT_TILE_SEARCHES, DEFAULT_CONCURRENT_TILE_SEARCHES);
+
+// Only the standalone Searchbase Canvas opts into this larger dispatch budget.
+export const CANVAS_SEARCH_LIMIT = 10;
+export const setCanvasSearchConcurrency = (value) =>
+  applyDispatchConcurrency(value, CANVAS_SEARCH_LIMIT, CANVAS_SEARCH_LIMIT);
 
 export const getTileSearchConcurrency = () => dispatchConcurrency;
 
