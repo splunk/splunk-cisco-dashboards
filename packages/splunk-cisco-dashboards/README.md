@@ -7,6 +7,7 @@ Use Dashboard Manager to create and share your own dashboards.
 
 ### 1.1.20 (unreleased)
 
+- Setup can now configure seven Cisco DC Networking index macros and the Cisco Enterprise Networking IOS XE telemetry metrics macro. Review the proposed indexes before saving.
 - Expand **About this view** for metric definitions, data sources and troubleshooting in workplace, security, readiness and inventory views. Select the information icon on a scored metric to check its thresholds. Security and building metrics with time-series data show trends on their cards.
 - All Command Centers now share the same metric cards, chart controls, investigation layout and **About this view** guide. Available views and linked searches depend on the panel.
 - In Ask AI (Preview), review and run supported read-only SPL drafts directly in the conversation. Expand the result table or review a numeric summary before sharing it with the model for follow-up questions.

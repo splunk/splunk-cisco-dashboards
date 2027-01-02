@@ -11,9 +11,22 @@
 const SCD_SETUP_APP = "splunk-cisco-dashboards";
 const SCD_SETUP_HOME_VIEW = "workspace_insights";
 const SCD_SETUP_DISCOVERY_SEARCH = [
-  '| tstats count max(_time) AS latest WHERE index=* (sourcetype="cisco:*" OR sourcetype="meraki:*" OR sourcetype="WinEventLog" OR sourcetype="XmlWinEventLog" OR sourcetype="linux:*" OR sourcetype="nix:*") BY index sourcetype',
+  '| tstats count max(_time) AS latest WHERE index=* (sourcetype="cisco:*" OR sourcetype="vmware:events" OR sourcetype="vmware:esxlog:*" OR sourcetype="meraki:*" OR sourcetype="WinEventLog" OR sourcetype="XmlWinEventLog" OR sourcetype="linux:*" OR sourcetype="nix:*") BY index sourcetype',
   "| sort - count",
 ].join("\n");
+
+const SCD_DC_SOURCES = /^cisco:(?:(?:dc:)?(?:aci|nd|ndfc|nexus(?:9k)?)|dc:(?:mso|hyperfabric|mds))(?::|$)/i;
+const SCD_DC_SHARED_SOURCES = /^(?:cisco:isovalent(?::|$)|vmware:(?:events$|esxlog:))/i;
+
+// Shared sources alone should never require customers to install the DC app.
+function scdSetupSourcePattern(pattern, appEntries) {
+  if (pattern !== SCD_DC_SOURCES || !(appEntries || []).some(
+    (entry) => String(entry.name).toLowerCase() === "cisco_dc_networking_app_for_splunk",
+  )) {
+    return pattern;
+  }
+  return new RegExp(`${pattern.source}|${SCD_DC_SHARED_SOURCES.source}`, "i");
+}
 
 const SCD_SETUP_DEPENDENCIES = [
   {
@@ -61,7 +74,7 @@ const SCD_SETUP_DEPENDENCIES = [
     id: "dc-networking",
     name: "Cisco DC Networking App for Splunk",
     appIds: ["cisco_dc_networking_app_for_splunk"],
-    pattern: /^cisco:(?:dc:)?(?:aci|nd|ndfc|nexus(?:9k)?)(?::|$)/i,
+    pattern: SCD_DC_SOURCES,
     importance: "required",
     splunkbase:
       "https://splunkbase.splunk.com/apps/#/search/Cisco%20DC%20Networking/",
@@ -184,7 +197,7 @@ const SCD_SETUP_CAPABILITIES = [
   {
     id: "data-center",
     name: "Data-center networking",
-    pattern: /^cisco:(?:dc:)?(?:aci|nd|ndfc|nexus(?:9k)?)(?::|$)/i,
+    pattern: SCD_DC_SOURCES,
     impact: "Secure Infrastructure fabric, anomaly, and inventory",
   },
   {
@@ -534,12 +547,13 @@ function scdSetupMatchingSourcetypes(rows, pattern) {
   );
 }
 
-function scdSetupResolveCapabilities(rows) {
+function scdSetupResolveCapabilities(rows, appEntries) {
   return SCD_SETUP_CAPABILITIES.map((capability) => {
-    const sourcetypes = scdSetupMatchingSourcetypes(rows, capability.pattern);
+    const pattern = scdSetupSourcePattern(capability.pattern, appEntries);
+    const sourcetypes = scdSetupMatchingSourcetypes(rows, pattern);
     const events = (rows || [])
       .filter((row) =>
-        scdSetupPatternMatches(capability.pattern, row.sourcetype),
+        scdSetupPatternMatches(pattern, row.sourcetype),
       )
       .reduce((total, row) => total + (Number(row.count) || 0), 0);
     return {
@@ -561,7 +575,10 @@ function scdSetupResolvePrerequisites(rows, appEntries) {
       entry,
     ]),
   );
-  const resolved = SCD_SETUP_DEPENDENCIES.filter((dependency) => {
+  const resolved = SCD_SETUP_DEPENDENCIES.map((dependency) => ({
+    ...dependency,
+    pattern: scdSetupSourcePattern(dependency.pattern, appEntries),
+  })).filter((dependency) => {
     if (dependency.always) {
       return true;
     }
@@ -628,11 +645,11 @@ function scdSetupResolvePrerequisites(rows, appEntries) {
   return resolved;
 }
 
-function scdSetupResolveSkippedPackages(rows) {
+function scdSetupResolveSkippedPackages(rows, appEntries) {
   return SCD_SETUP_DEPENDENCIES.filter(
     (dependency) =>
       !dependency.always &&
-      scdSetupMatchingSourcetypes(rows, dependency.pattern).length === 0,
+      scdSetupMatchingSourcetypes(rows, scdSetupSourcePattern(dependency.pattern, appEntries)).length === 0,
   ).map((dependency) => ({
     id: dependency.id,
     impact: dependency.impact,
@@ -1588,7 +1605,7 @@ function scdSetupRenderDiscoveryStep(root) {
     (latest, row) => Math.max(latest, Number(row.latest) || 0),
     0,
   );
-  const capabilities = scdSetupResolveCapabilities(dataRows);
+  const capabilities = scdSetupResolveCapabilities(dataRows, state.appEntries);
   const detectedCapabilities = capabilities.filter(
     (capability) => capability.detected,
   ).length;
@@ -1769,7 +1786,7 @@ function scdSetupRenderPackageStep(root) {
   const content = root.querySelector(".scd-setup__content");
   content.textContent = "";
   const prerequisites = scdSetupResolvePrerequisites(dataRows, appEntries);
-  const skippedPackages = scdSetupResolveSkippedPackages(dataRows);
+  const skippedPackages = scdSetupResolveSkippedPackages(dataRows, appEntries);
   const needsAttention = prerequisites.filter((item) =>
     ["missing", "disabled", "update", "verify"].includes(item.status),
   ).length;
@@ -1980,7 +1997,7 @@ function scdSetupRenderPackageReviewStep(root, parent) {
     content.textContent = "";
   }
   const prerequisites = scdSetupResolvePrerequisites(dataRows, appEntries);
-  const skippedPackages = scdSetupResolveSkippedPackages(dataRows);
+  const skippedPackages = scdSetupResolveSkippedPackages(dataRows, appEntries);
   const attentionPrerequisites = prerequisites.filter((item) =>
     ["missing", "disabled", "update", "verify"].includes(item.status),
   );
@@ -2461,7 +2478,7 @@ function scdSetupRestoreStep(root, step) {
 
 function scdSetupRenderResults(root, dataRows, appEntries, errors, configured) {
   const setupRoot = root;
-  const detectedCapabilityIds = scdSetupResolveCapabilities(dataRows)
+  const detectedCapabilityIds = scdSetupResolveCapabilities(dataRows, appEntries)
     .filter((capability) => capability.detected)
     .map((capability) => capability.id);
   setupRoot.dataset.scdSetupDiscoveryState = errors.data ? "error" : "ready";
@@ -2469,7 +2486,7 @@ function scdSetupRenderResults(root, dataRows, appEntries, errors, configured) {
     detectedCapabilityIds.join(",");
   if (root.dataset.layout === "v2") {
     setupRoot.dataset.coverage = errors.data ? "" : JSON.stringify(
-      scdSetupResolveCapabilities(dataRows).map(({ name, detected }) => ({ name, detected })),
+      scdSetupResolveCapabilities(dataRows, appEntries).map(({ name, detected }) => ({ name, detected })),
     );
   }
   setupRoot.scdSetupState = {

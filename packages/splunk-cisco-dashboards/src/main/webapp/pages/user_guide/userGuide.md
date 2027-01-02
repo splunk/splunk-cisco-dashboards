@@ -39,6 +39,7 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
+- Setup can now configure seven Cisco DC Networking index macros and the Cisco Enterprise Networking IOS XE telemetry metrics macro. Review the proposed indexes before saving.
 - Expand **About this view** for metric definitions, data sources and troubleshooting in workplace, security, readiness and inventory views. Select the information icon on a scored metric to check its thresholds. Security and building metrics with time-series data show trends on their cards.
 - All Command Centers now share the same metric cards, chart controls, investigation layout and **About this view** guide. Available views and linked searches depend on the panel.
 - In Ask AI (Preview), review and run supported read-only SPL drafts directly in the conversation. Expand the result table or review a numeric summary before sharing it with the model for follow-up questions.
@@ -617,6 +618,7 @@ Install only the supporting products required by the dashboards you plan to use.
 | Cisco Intersight Add-On for Splunk | `Splunk_TA_Cisco_Intersight` | `Cisco_Intersight` | Intersight telemetry, acceleration readiness, and model coverage |
 | Cisco ThousandEyes App for Splunk | `ta_cisco_thousandeyes` | `Cisco_ThousandEyes` | ThousandEyes model macros, application experience, and path telemetry |
 | Cisco Enterprise Networking App for Splunk | `cisco-catalyst-app` | `Cisco_Catalyst_App` | Catalyst Center, ISE, Meraki, SD-WAN, NetFlow, health, inventory, and audit datasets |
+| Cisco DC Networking App for Splunk | `cisco_dc_networking_app_for_splunk` | `Cisco_DCN_Auth`, `Cisco_DCN_Counters`, `Cisco_DCN_Events`, `Cisco_DCN_Fault`, `Cisco_DCN_Health`, `Cisco_DCN_Statistics`, `Cisco_DCN_Systems`, `Cisco_DCN_nexus_dashboard` | Acceleration checks for detected DC Networking data. VMware or Isovalent data alone triggers these checks only when the DC app is installed. |
 | Splunk AI Toolkit | Installed app | Not applicable | Searches that use commands such as `fit` or `apply` |
 
 Every viewer also needs app access, the `search` capability, permission to search the selected indexes, and permission to use referenced data models and knowledge objects.
@@ -659,7 +661,7 @@ Setup has five stages.
 
 **Set up Ask AI** is also available during readiness checks. Choose a provider and model, review access, test the connection and finish AI setup. These changes save independently of the routing draft.
 
-Setup persists every reviewed user-tunable app routing macro and matched CIM allow list to the owning app's local configuration, including definitions that currently match a shipped default. TA-owned Cisco DC Networking macros and the Cisco Enterprise Networking sourcetype allow-list macro remain outside this user-driven save path.
+Setup persists every reviewed user-tunable app routing macro and matched CIM allow list to the owning app's local configuration, including definitions that currently match a shipped default. Setup preserves the combined DC Networking macro and the Enterprise Networking sourcetype allow list.
 
 Routing and CIM changes are saved at final confirmation. Canceling Setup discards that draft.
 
@@ -709,7 +711,7 @@ Test expected simultaneous usage separately. A successful administrator session 
 
 Setup discovers indexes that contain supported Cisco source types and proposes bounded macro definitions. Review every proposal before saving it.
 
-TA-owned Cisco DC Networking routing macros and the Cisco Enterprise Networking sourcetype allow-list macro are not user-tunable in this workflow. Their definitions remain static here and can continue to change through the owning TA's upgrade path.
+Setup checks each installed companion app for supported index macros. It uses event data for DC Networking and a separate metrics search for IOS XE telemetry. Choose a range that covers all relevant indexes. Setup skips unmatched routes. Saving changes affects other searches that use these macros.
 
 ### Configure app and companion macros
 
@@ -727,6 +729,8 @@ Primary app macros use definitions such as `index IN (network, security)`. CIM a
 | --- | --- | --- |
 | Splunk Secure Networking Essentials | `index_catalyst`, `index_firewall`, `index_spaces`, `index_security` | `splunk-cisco-dashboards/local/macros.conf` |
 | Splunk Common Information Model add-on | `cim_Authentication_indexes`, `cim_Network_Traffic_indexes` | `Splunk_SA_CIM/local/macros.conf` |
+| Cisco Enterprise Networking | `cisco_catalyst_app_index`, `cisco_catalyst_sdwan_index`, `cisco_telemetry_metrics_indexes` | `cisco-catalyst-app/local/macros.conf` |
+| Cisco DC Networking | `cisco_dc_aci_index`, `cisco_dc_nd_index`, `cisco_dc_n9k_index`, `cisco_dc_hyperfabric_index`, `cisco_dc_mds_index`, `cisco_dc_isovalent_index`, `cisco_dc_vmware_index` | `cisco_dc_networking_app_for_splunk/local/macros.conf` |
 | Cisco Security Cloud | `nvm_sysdata_index`, `nvm_process_index`, `nvm_flowdata_index` | `CiscoSecurityCloud/local/macros.conf` |
 | Cisco Intersight Add-On for Splunk | `cisco_intersight_index` | `Splunk_TA_Cisco_Intersight/local/macros.conf` |
 | Cisco ThousandEyes App for Splunk | `stream_index`, `path_viz_index`, `activity_index`, `event_index`, `trace_index`, `alert_index` | `ta_cisco_thousandeyes/local/macros.conf` |
@@ -753,7 +757,7 @@ Macro discovery and data-model acceleration are separate checks. Use the readine
 | Meraki | `meraki:*` | `index_meraki` |
 | Cisco Spaces | `cisco:spaces:*` | `index_spaces` |
 | ThousandEyes | `cisco:thousandeyes:*` and TA data-model macros | `index_thousandeyes` |
-| Intersight | `cisco:intersight:*` | `index_intersight` |
+| Intersight | `cisco:intersight`, `cisco:intersight:*` | `index_intersight` |
 | Cisco SD-WAN | `cisco:sdwan:*` | `index_sdwan` |
 | Data center | `cisco:dc:aci:*`, `cisco:dc:hyperfabric:*`, `cisco:dc:mds:*`, `cisco:dc:nd:*`, `cisco:dc:nexus9k*` | `index_dc` |
 | Security stack | Cisco XDR, Umbrella, Secure Access, Secure Endpoint, Isovalent, Zscaler ZPA/ZIA, and related security sources | `index_security` |

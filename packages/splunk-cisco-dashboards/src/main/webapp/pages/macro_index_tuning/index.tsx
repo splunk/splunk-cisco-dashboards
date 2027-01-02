@@ -306,8 +306,28 @@ const THOUSAND_EYES_MODEL_MACRO_NAMES = [
 const CATALYST_APP_MACRO_NAMES = [
   "cisco_catalyst_app_index",
   "cisco_catalyst_sdwan_index",
+  "cisco_telemetry_metrics_indexes",
+] as const;
+
+const CATALYST_METRICS_SEARCH = `| mstats count(_value) AS samples WHERE index=* AND (metric_name="telegraf.Cisco-IOS-XE-*" OR metric_name="Cisco-IOS-XE-*") BY index
+| stats values(index) AS indexes sum(samples) AS events
+| where events > 0`;
+
+const DC_ROUTING_MACROS = [
+  "cisco_dc_aci_index",
+  "cisco_dc_nd_index",
+  "cisco_dc_n9k_index",
+  "cisco_dc_hyperfabric_index",
+  "cisco_dc_mds_index",
+  "cisco_dc_isovalent_index",
+  "cisco_dc_vmware_index",
 ] as const;
 const COMPANION_APP_INDEX_MACROS = [
+  ...DC_ROUTING_MACROS.map((macro) => ({
+    macro,
+    targetApp: DATA_CENTER_NETWORKING_APP_NAME,
+    family: "dataCenter" as const,
+  })),
   {
     macro: "meraki_index",
     targetApp: MERAKI_APP_NAME,
@@ -327,6 +347,7 @@ const COMPANION_APP_INDEX_MACROS = [
 const TARGET_APP_ORDER = [
   APP_NAME,
   CATALYST_APP_NAME,
+  DATA_CENTER_NETWORKING_APP_NAME,
   MERAKI_APP_NAME,
   INTERSIGHT_APP_NAME,
   SPACES_APP_NAME,
@@ -375,6 +396,8 @@ const EXTERNAL_MACRO_DESCRIPTIONS: Record<string, string> = {
     "Routes ThousandEyes alert searches to indexes containing active and historical alert events.",
   cisco_catalyst_app_index:
     "Routes Cisco Catalyst dashboard searches to indexes containing Catalyst Center, ISE, SD-WAN, CyberVision, Meraki, IOS, ThousandEyes, and related network events.",
+  cisco_telemetry_metrics_indexes:
+    "Routes Catalyst IOS XE telemetry searches to metrics indexes. The count represents metric samples.",
   cisco_catalyst_sdwan_index:
     "Routes Cisco Catalyst SD-WAN dashboard searches to indexes containing Cisco SD-WAN events.",
   cisco_dc_aci_index:
@@ -437,6 +460,7 @@ interface TunableMacroConfig {
     | "scd"
     | "cim"
     | "catalyst"
+    | "dataCenter"
     | "meraki"
     | "intersight"
     | "spaces"
@@ -1665,7 +1689,11 @@ const saveMacroDefinition = async (
   description: string,
   targetApp = APP_NAME,
 ): Promise<void> => {
-  const definitionOnly = targetApp === CIM_APP_NAME;
+  const definitionOnly =
+    targetApp === CIM_APP_NAME ||
+    targetApp === DATA_CENTER_NETWORKING_APP_NAME ||
+    targetApp === INTERSIGHT_APP_NAME ||
+    macro === "cisco_telemetry_metrics_indexes";
   const requestBody = new URLSearchParams({ definition });
   if (!definitionOnly) {
     requestBody.set("description", description);
@@ -1830,10 +1858,19 @@ const loadMacroDetails = async (
   const entries = (
     payload as {
       entry?: Array<{
+        acl?: { app?: string };
         content?: { definition?: unknown; description?: unknown };
       }>;
     } | null
   )?.entry;
+  if (
+    (targetApp === DATA_CENTER_NETWORKING_APP_NAME ||
+      targetApp === INTERSIGHT_APP_NAME ||
+      macro === "cisco_telemetry_metrics_indexes") &&
+    entries?.[0]?.acl?.app !== targetApp
+  ) {
+    throw new Error("The index macro is unavailable in its owning app.");
+  }
   const content = entries?.[0]?.content;
   return {
     definition: normalizeText(content?.definition).trim(),
@@ -2747,6 +2784,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
   const [installedAppIds, setInstalledAppIds] = useState<Set<string>>(
     () => new Set([APP_NAME]),
   );
+  const [metricsWarning, setMetricsWarning] = useState("");
   const [appInventoryError, setAppInventoryError] = useState("");
   const [availableIndexNames, setAvailableIndexNames] = useState<string[]>([]);
   const [indexInventoryState, setIndexInventoryState] =
@@ -3473,6 +3511,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
     setSaveStatuses({});
 
     try {
+      setMetricsWarning("");
       const rawSpl = await loadTuningSearch();
       const discoveredIndexMacroNames = await loadScdIndexMacroNames();
       setScdIndexMacroNames(discoveredIndexMacroNames);
@@ -3495,8 +3534,36 @@ export default function MacroIndexTuningPage(): JSX.Element {
       const parsed = ((result.results || []) as Record<string, unknown>[])
         .map((row) => parseSearchResult(row, catalog.macroConfigByName))
         .filter((row): row is MacroRow => Boolean(row));
+      const telemetry = "cisco_telemetry_metrics_indexes";
+      const supportedConfigs = availableMacroConfigs.filter(({ macro, targetApp }) =>
+        (macro !== telemetry && targetApp !== DATA_CENTER_NETWORKING_APP_NAME && targetApp !== INTERSIGHT_APP_NAME) ||
+        Boolean(currentDetails[`${targetApp}:${macro}`]?.definition.trim()),
+      );
+      if (controller.signal.aborted) {return;}
+      if (supportedConfigs.some(({ macro }) => macro === telemetry)) {
+        try {
+          const metrics = await runSearch({
+            spl: CATALYST_METRICS_SEARCH,
+            earliestTime: timeRange.earliest,
+            latestTime: timeRange.latest,
+            count: 1,
+            tag: `${TUNING_SEARCHBASE_ID}:telemetry`,
+            signal: controller.signal,
+          });
+          const row = parseSearchResult(
+            { ...metrics.results?.[0], macro: telemetry },
+            catalog.macroConfigByName,
+          );
+          if (row?.indexes.length && row.events > 0) {
+            parsed.push({ ...row, definition: formatMacroDefinition(row.indexes, "indexIn") });
+          }
+        } catch (scanError) {
+          if (controller.signal.aborted || isAbortError(scanError)) {return;}
+          setMetricsWarning("Catalyst telemetry discovery failed. Check metrics access and retry. No new telemetry indexes were proposed.");
+        }
+      }
       const expectedRows = buildExpectedEditableRows(
-        availableMacroConfigs,
+        supportedConfigs,
         parsed,
         currentDetails,
       );
@@ -7047,6 +7114,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
                   <div className="text-xs font-bold uppercase tracking-wide sui-color-info">
                     Installed Cisco apps
                   </div>
+                  {metricsWarning && <Message type="warning">{metricsWarning}</Message>}
                   <h3
                     id="setup-external-app-macros-heading"
                     className="mt-1 text-base font-bold sui-color-active"
@@ -8067,6 +8135,7 @@ export default function MacroIndexTuningPage(): JSX.Element {
                 })}
               </div>
             )}
+            {metricsWarning && <Message type="warning">{metricsWarning}</Message>}
             {appInventoryError && (
               <div className="border-t sui-border-notification-warning sui-bg-notification-warning px-4 py-3 text-sm sui-color-default">
                 {appInventoryError}

@@ -466,9 +466,21 @@ test("routing macros use index multiselects that generate definitions", () => {
   assert.match(tuner, /return `index IN \(\$\{tokens\.join\(", "\)\}\)\$\{suffix\}`/);
 });
 
-test("TA-owned Cisco routing macros remain outside user-driven tuning", () => {
-  assert.doesNotMatch(tuner, /DATA_CENTER_NETWORKING_INDEX_MACRO_NAMES/);
-  assert.doesNotMatch(tuner, /DATA_CENTER_NETWORKING_INDEX_MACRO_CONFIGS/);
+test("setup routes DC event indexes and Catalyst metrics to their owning apps", () => {
+  const search = fs.readFileSync(path.join(packageRoot,
+    "src/main/resources/splunk/default/searchbase.conf"), "utf8")
+    .split("[admin_macro_index_tuning]")[1].split("\n[")[0];
+  const dc = tuner.split("const DC_ROUTING_MACROS = [")[1].split("] as const")[0];
+  for (const name of ["nd", "aci", "n9k", "hyperfabric", "mds", "vmware", "isovalent"]) {
+    const macro = `"cisco_dc_${name}_index"`;
+    assert.ok(dc.includes(macro) && search.includes(macro), name);
+  }
+  assert.match(tuner, /DC_ROUTING_MACROS\.map[\s\S]*?targetApp: DATA_CENTER_NETWORKING_APP_NAME/);
+  assert.doesNotMatch(dc, /cisco_dc_all_indexes/);
+  assert.match(tuner, /CATALYST_APP_MACRO_NAMES = \[[^\]]*"cisco_telemetry_metrics_indexes"/);
+  assert.match(tuner, /mstats count\(_value\).*Cisco-IOS-XE-.*BY index/);
+  assert.match(tuner, /row\?\.indexes.length && row.events > 0/);
+  assert.match(tuner, /entries\?\.\[0\]\?\.acl\?\.app !== targetApp/);
   assert.doesNotMatch(tuner, /cisco_catalyst_app_sourcetypes/);
   assert.match(
     tuner,
@@ -866,4 +878,31 @@ test("readiness blocks missing or disabled foundational dependencies only", () =
   assert.equal(blockingPackages(missing.map(item => ({ ...item, status: "disabled" })), {}).length, 2);
   assert.equal(blockingPackages(missing.map(item => ({ ...item, status: "installed" })), {}).length, 0);
   assert.equal(blockingPackages(missing, { apps: true }).length, 0);
+});
+
+test("setup detects Intersight and all eight DC acceleration requirements", () => {
+  const { resolveCapabilities, resolvePrerequisites, resolveSkippedPackages } =
+    require("../src/main/resources/splunk/appserver/static/start_bootstrap.js");
+  const dcApp = [{ name: "cisco_dc_networking_app_for_splunk" }];
+  const hasDC = (rows, apps) => resolveCapabilities(rows, apps)
+    .some(item => item.id === "data-center" && item.detected);
+  for (const sourcetype of ["cisco:dc:mds:port", "cisco:dc:hyperfabric:events",
+    "cisco:dc:mso:syslog", "cisco:dc:nd:switches", "cisco:dc:aci:fault", "cisco:dc:nexus9k"]) {
+    assert.ok(hasDC([{ sourcetype }], []), sourcetype);
+  }
+  for (const sourcetype of ["vmware:events", "vmware:esxlog:a", "cisco:isovalent:flows"]) {
+    const rows = [{ sourcetype }];
+    assert.ok(!hasDC(rows, []));
+    assert.ok(hasDC(rows, dcApp));
+    assert.ok(resolvePrerequisites(rows, dcApp).some(item => item.id === "dc-networking"));
+    assert.ok(!resolveSkippedPackages(rows, dcApp).some(item => item.id === "dc-networking"));
+  }
+  for (const sourcetype of ["cisco:intersight", "cisco:intersight:compute"]) {
+    assert.ok(resolveCapabilities([{ sourcetype }]).some(item => item.id === "intersight" && item.detected));
+  }
+  assert.match(tuner, /macro: "cisco_intersight_index",\s*targetApp: INTERSIGHT_APP_NAME/);
+  assert.match(searchbaseSearch("admin_macro_index_tuning"), /"cisco_intersight_index"/);
+  const models = [...tuner.matchAll(/app: DATA_CENTER_NETWORKING_APP_NAME,\s*model: "Cisco_DCN_([^"]+)",\s*priority: "required",\s*applicableCapabilities: \["data-center"\]/g)];
+  assert.deepEqual(models.map(m => m[1]).sort(),
+    ["Auth", "Counters", "Events", "Fault", "Health", "Statistics", "Systems", "nexus_dashboard"]);
 });
