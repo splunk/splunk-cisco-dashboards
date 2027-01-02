@@ -521,3 +521,20 @@ test('every command center retains its panel, scoped route and original search a
         assert.ok(switches > 0, center.id);
     }
 });
+
+test('operational scoring honors inclusive Studio boundaries and preserves unscored readings', () => {
+    const panels = Object.values(centers).flatMap(c => c.tabs.flatMap(t => t.sections.flatMap(s => s.panels)));
+    const scored = panels.filter(p => p.studioBands);
+    assert.equal(new Set(scored.map(p => p.id)).size, 16);
+    for (const panel of scored) {
+        const { bounds: [low, high], labels } = panel.studioBands;
+        const status = n => headline(panel, [panel.id === 'q5_at_risk_count'
+            ? { at_risk: n, label: n + ' / 25' } : { [panel.metric]: n }]).status;
+        assert.equal(status(low - 0.01), labels[0] ?? undefined, panel.id);
+        assert.equal(status(low), labels[1], panel.id);
+        assert.equal(status(high), labels[2], panel.id);
+        assert.equal(headline(panel, []).status, undefined);
+    }
+    const ap = scored.find(p => p.id === 'q5_at_risk_count');
+    assert.equal(headline(ap, [{ at_risk: 3, label: '3 / 25' }]).label, '3 / 25');
+});

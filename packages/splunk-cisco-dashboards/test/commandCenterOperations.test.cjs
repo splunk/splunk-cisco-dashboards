@@ -258,3 +258,26 @@ test('specialty panels preserve their data shape and distinguish empty from zero
     assert.equal(flowLayout([{ Site: 'AB', Role: 'Core (3)' }], true).ends.get('Core').depth, 42);
     assert.equal(flowLayout([{ Site: 'AB', Role: 'Core' }], true).links.length, 0);
 });
+
+test('review dashboards retain references, descriptions and time-series indicators', () => {
+    const { references } = JSON.parse(readCommandCenters());
+    const trends = new Set();
+    for (const view of [sources.security, sources.building, sources.spaces, sources.overview, sources.inventory, sources.readiness]) {
+        assert.ok(references[view].topics.length, view);
+        const { visualizations } = JSON.parse(definition(view).match(/<definition>\s*<!\[CDATA\[([\s\S]*?)\]\]>/)[1]);
+        for (const v of Object.values(visualizations)) {
+            if (!v.dataSources?.primary) continue;
+            const matches = panels.filter(p => p.sourceView === view && 'ds_' + p.id === v.dataSources.primary);
+            for (const p of matches) {
+                if (v.description) assert.ok(p.description.includes(v.description), p.id);
+                if (v.options?.showTrendIndicator) {
+                    assert.ok(p.sparkline && p.sparkline === p.metric && p.x === '_time', p.id);
+                    trends.add(p.id);
+                }
+            }
+        }
+    }
+    assert.equal(trends.size, 15);
+    assert.match(JSON.stringify(references[sources.readiness]), /D_risk/);
+    assert.match(JSON.stringify(references[sources.spaces]), /Forecast accuracy/);
+});

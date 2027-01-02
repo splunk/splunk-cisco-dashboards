@@ -336,7 +336,8 @@ function readCommandCenters() {
             tabs: Object.entries(tabs).map(([view, label]) => readTab(view, label, resolve)),
         };
     }
-    const filters = Object.fromEntries(addOperations(centers, readDefinition, resolve));
+    const references = {};
+    const filters = Object.fromEntries(addOperations(centers, readDefinition, resolve, references));
     for (const center of Object.values(centers)) {
         for (const tab of center.tabs) {
             for (const section of tab.sections) {
@@ -350,7 +351,7 @@ function readCommandCenters() {
             }
         }
     }
-    return JSON.stringify({ centers, searchTitles, filters });
+    return JSON.stringify({ centers, searchTitles, filters, references });
 }
 
 module.exports = { commandCenterFiles, readCommandCenters, studioViewsByCenter };

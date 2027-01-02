@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
 import BookOpen from '@splunk/react-icons/BookOpen';
 import Button from '@splunk/react-ui/Button';
+import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
 import Modal from '@splunk/react-ui/Modal';
-import type { Center, CenterTab, CenterSection } from './catalog';
+import { references, type Center, type CenterTab, type CenterSection } from './catalog';
 
 const guides: Record<string, [string, string, string, string, string, string]> = {
     'sn_zta_posture.overview': [
@@ -125,7 +126,10 @@ export default function ZtaGuide({ center, tab, section, visit }: {
 }) {
     const trigger = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
     const [open, setOpen] = useState(false);
-    const [purpose, watch, steps, sources, nextTab, nextSection] = guides[tab.id + '.' + section.id] ?? sectionGuide(center, tab, section);
+    const [purpose, watch, steps, sources, nextTab, nextSection] = guides[`${tab.id  }.${  section.id}`] ?? sectionGuide(center, tab, section);
+    const views = [...new Set(section.panels.map(panel => panel.sourceView).filter(
+        (view): view is string => Boolean(view && references[view])
+    ))];
     const target = center.tabs.find(item => item.id === nextTab);
     const related = target?.sections.find(item => item.id === nextSection);
     return <>
@@ -139,11 +143,18 @@ export default function ZtaGuide({ center, tab, section, visit }: {
                 {steps && <><h3>How to investigate</h3><ol>{steps.split('|').map(step => <li key={step}>{step}</li>)}</ol></>}
                 {sources && <><h3>Data sources</h3><p>{sources}</p></>}
                 <p>Use the information icon beside a metric for its definition and any scoring thresholds.</p>
+                {views.map(view => <section key={view}>
+                    <h3>{references[view].title} reference</h3>
+                    {references[view].topics.map(({ title, lines }) =>
+                        <CollapsiblePanel key={title} title={title} appearance="subtle" headingLevel={4}>
+                            {lines.map((line, i) => <p key={`${lines[i - 1]}-${line}`}>{line}</p>)}
+                        </CollapsiblePanel>)}
+                </section>)}
             </Modal.Body>
             <Modal.Footer>
                 <Button label="Close" onClick={() => setOpen(false)} />
                 {target && related && <Button appearance="primary"
-                    label={'Open ' + (related.id === 'overview' ? target.label : related.label)}
+                    label={`Open ${  related.id === 'overview' ? target.label : related.label}`}
                     onClick={() => { setOpen(false); visit(target, related); }} />}
             </Modal.Footer>
         </Modal>}

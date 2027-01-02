@@ -43,7 +43,13 @@ export function headline(panel: CenterPanel, rows: CenterRow[], options?: Record
     }
     const rule = metricBands(metricDefinition(options, metric)?.thresholds);
     const score = computeStatus(value ?? NaN, rule, row);
-    const status = score === 'unknown' ? undefined : ({ healthy: 'Healthy', warning: 'Warning', critical: 'Critical' } as const)[score];
+    const bands = panel.studioBands;
+    // The saturation tile displays a ratio but scores the number of affected APs.
+    const measured = panel.id === 'q5_at_risk_count' ? numeric(rows[rows.length - 1]?.at_risk) : value;
+    const baseStatus = score === 'unknown' ? undefined : ({ healthy: 'Healthy', warning: 'Warning', critical: 'Critical' } as const)[score];
+    const status = bands && measured !== null
+        ? bands.labels[Number(measured >= bands.bounds[0]) + Number(measured >= bands.bounds[1])] ?? undefined
+        : baseStatus;
     const suffix = panelUnit(panel);
     const rounded = value === null || panel.precision === undefined ? value : Number(value.toFixed(panel.precision));
     const label = rounded === null ? displayCell(raw) : formatReading(panel, rounded);

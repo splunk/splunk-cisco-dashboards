@@ -39,6 +39,7 @@ Use the app to:
 Browse the current release and recorded historical versions below. The newest release opens by default. Choose a version link or expand a release to read its changes; use **Expand all** to review the full history. Version **1.0.35** was an **alpha** release; the recorded versions **1.0.44 through 1.0.60** were **beta** releases.
 
 ::: release Unreleased | Version 1.1.20
+- Expand **About this view** for metric definitions, data sources and troubleshooting in workplace, security, readiness and inventory views. Select the information icon on a scored metric to check its thresholds. Security and building metrics with time-series data show trends on their cards.
 - All Command Centers now share the same metric cards, chart controls, investigation layout and **About this view** guide. Available views and linked searches depend on the panel.
 - In Ask AI (Preview), review and run supported read-only SPL drafts directly in the conversation. Expand the result table or review a numeric summary before sharing it with the model for follow-up questions.
 - Select a command center chart to inspect its results and linked searches. Choose **View table** for the original rows. Ranked charts preview up to eight categories. A dotted bridge marks a missing interval. Longer gaps have a break.

@@ -17,6 +17,7 @@ export interface CenterPanel {
     seriesUnit?: string;
     precision?: number;
     sparkline?: string;
+    studioBands?: { bounds: [number, number]; labels: ('Healthy' | 'Warning' | 'Critical' | null)[] };
     x?: string;
     /** An empty list selects the dynamic series, excluding the x axis and named exclusions. */
     y: string[];
@@ -53,7 +54,8 @@ export interface Center {
 declare const PACKAGED_COMMAND_CENTERS: {
     centers: Record<CenterId, Center>;
     searchTitles: Record<string, string>;
+    references: Record<string, { title: string; topics: { title: string; lines: string[] }[] }>;
     filters: Record<string, { label: string; value: string }[]>;
 };
 
-export const { centers, searchTitles, filters } = PACKAGED_COMMAND_CENTERS;
+export const { centers, searchTitles, filters, references } = PACKAGED_COMMAND_CENTERS;

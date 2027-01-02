@@ -96,6 +96,26 @@ function pipeline(data, id, visited = new Set()) {
     return pipeline(data, extend, visited.add(id)) + '\n' + query.trim();
 }
 
+// Studio ranges include their lower bound. Keep that convention separate
+// from Searchbase limits, where a reading equal to the limit is allowed.
+function studioBands(kpi) {
+    const expression = kpi?.options.majorColor;
+    if (!expression?.includes('rangeValue(')) return undefined;
+    const config = expression.match(/rangeValue\((\w+)\)/)?.[1];
+    const ranges = kpi.context?.[config];
+    const array = name => JSON.parse(expression.match(new RegExp(name + '=(\\[[^\\]]+\\])'))?.[1] || '[]');
+    const bounds = ranges ? ranges.slice(1).map(item => item.from) : array('thresholds');
+    const colors = ranges ? ranges.map(item => item.value) : array('colors');
+    const labels = { '#4cbf7f': 'Healthy', '#fa5762': 'Critical', '#f0c243': 'Warning',
+        '#f7782f': 'Warning', '#a6adb6': null };
+    if (bounds.length !== 2 || !bounds.every(Number.isFinite) || bounds[0] >= bounds[1] ||
+        colors.length !== 3 || colors.some(color => !Object.hasOwn(labels, color)) ||
+        ranges?.slice(0, 2).some((item, index) => item.to !== bounds[index])) {
+        throw new Error('Review scoring bands for ' + kpi.title);
+    }
+    return { bounds, labels: colors.map(color => labels[color]) };
+}
+
 function compilePanel(view, definition, key) {
     const id = 'ds_' + key;
     const views = Object.values(definition.visualizations).filter(v => v.dataSources?.primary === id);
@@ -119,7 +139,9 @@ function compilePanel(view, definition, key) {
     if (!['line', 'area', 'column', 'bar', 'table', 'scatter', 'linkgraph', 'map', 'sankey', 'punchcard'].includes(kind)) throw new Error('Unknown chart ' + kind);
     const title = titles[key] || (kpi || chart).title.replace(/^Q\d+[a-z]? - /, '').replaceAll('\\', '');
     return {
-        id: key, sourceView: view, title, description: (chart || kpi).description || '', kind,
+        id: key, sourceView: view, title, description: [...new Set(views.map(v => v.description).filter(Boolean))].join(' '), kind,
+        studioBands: [sources.spaces, sources.overview, sources.inventory, sources.readiness].includes(view) ? studioBands(kpi) : undefined,
+        sparkline: [sources.security, sources.building].includes(view) && kpi?.options.showTrendIndicator && x === '_time' && /\btimechart\b/.test(spl) ? metric : undefined,
         spl, metric, summaryOnly: Boolean(kpi && !chart && kind === 'table'),
         suffix: unit && /^[a-z]{2}/i.test(unit) ? ' ' + unit : unit, precision: kpi?.options.numberPrecision,
         x, y: series[key] || (metric && kind !== 'table' ? [metric] : []),
@@ -128,8 +150,41 @@ function compilePanel(view, definition, key) {
     };
 }
 
-function addOperations(centers, readDefinition, resolve) {
+// Keep the operational references once per source, including when a metric
+// appears in several centers. Only text is exposed to the client.
+const references = {
+    security: ['Security resilience', 'about_purpose', 'about_sources', 'info_overview', 'info_panel'],
+    building: ['Building intelligence', 'about_purpose', 'about_sources', 'info_collab', 'info_overview', 'info_trust', 'why_splunk'],
+    spaces: ['Spaces intelligence', 'about_body'],
+    overview: ['Workplace overview', 'about_md', 'corr_title', 'main_trend_title'],
+    inventory: ['Asset inventory', 'about_purpose', 'about_sources', 'info_charts', 'info_gap'],
+    readiness: ['Network readiness', 'about'],
+};
+
+function referenceTopics(visualizations, ids) {
+    const topics = [];
+    for (const id of ids) {
+        const text = visualizations['viz_' + id].options.markdown;
+        for (const block of text.split(/^#{1,4} /m)) {
+            const [title, ...body] = block.trim().split('\n');
+            if (!title || /^(How to Navigate|Architecture|Color coding|Tab Guide)/i.test(title)) continue;
+            const lines = body.map(line => line.replace(/^(> |[-*] )/, '')
+                .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+                .replace(/Milestone annotations.*$/, '')
+                .replace(/The remaining 15%.*?For now, treat/, 'Treat')
+                .replace(/Tile thresholds.*?macros\./, '').replaceAll('**', '').replaceAll('`', '').trim())
+                .filter(line => line && line !== '---' && !line.includes('IT Operations milestones'));
+            if (lines.length) topics.push({ title: title.replace(/^Tab \d+ - /, '').replace(/ Tab$/, ''), lines });
+        }
+    }
+    return topics;
+}
+
+function addOperations(centers, readDefinition, resolve, guides = {}) {
     const docs = Object.fromEntries(Object.entries(sources).map(([key, view]) => [key, readDefinition(view)]));
+    for (const [source, [title, ...ids]] of Object.entries(references)) {
+        guides[sources[source]] = { title, topics: referenceTopics(docs[source].visualizations, ids) };
+    }
     const panels = (source, keys) => keys.split(/\s+/).filter(Boolean)
         .map(key => compilePanel(sources[source], docs[source], key));
     // Keep data-backed chart annotations inspectable. Synthetic calendar

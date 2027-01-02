@@ -93,12 +93,19 @@ export default function Overview({ panels, results, range, ask, inspect, pivot, 
         const result = results[panel.id];
         const definition = metricDefinition(result.record?.vizOptions, panel.metric);
         const thresholds = metricBands(definition?.thresholds);
+        const bands = panel.studioBands;
+        const bandNote = bands && [
+            panel.id === 'q5_at_risk_count' ? 'Based on saturated AP count.' : '',
+            `${bands.labels[0] ?? 'Unscored'  } below ${  bands.bounds[0]  }.`,
+            `${bands.labels[1]  } from ${  bands.bounds[0]  } to below ${  bands.bounds[1]  }.`,
+            `${bands.labels[2]  } at ${  bands.bounds[1]  } or above.`,
+        ].filter(Boolean).join(' ');
         const description = panel.description || result.record?.description?.replace(/<[^>]*>/g, '').trim() ||
             `Review ${panel.title} for the selected time range. Open View results for the search and its returned fields.`;
         return <InfoTooltip title={panel.title} description={description}
             detailSections={result.record ? buildOverviewInfoSections(result.record) : undefined}
             thresholdLines={deriveThresholdLines(thresholds, panelUnit(panel))}
-            thresholdNote={typeof definition?.thresholdNote === 'string' ? definition.thresholdNote : undefined}
+            thresholdNote={bandNote ?? (typeof definition?.thresholdNote === 'string' ? definition.thresholdNote : undefined)}
             iconAriaLabel={`What does ${panel.title} measure?`} />;
     };
     const renderPanel = (panel: CenterPanel) => {
