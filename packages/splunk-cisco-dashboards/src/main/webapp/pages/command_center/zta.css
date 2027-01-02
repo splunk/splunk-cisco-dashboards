@@ -2,7 +2,7 @@
     --cc-base: var(--sui-background-page);
     --cc-paper: var(--sui-background-section);
     --cc-edge-soft: var(--sui-border);
-    --cc-inset: max(3.5%, (100% - 1560px) / 2);
+    --cc-inset: min(3.5%, clamp(24px, 1.6cqi, 32px));
     --cc-accent: var(--sui-content-link);
     --zta-padding: clamp(14px, 1.4cqi, 19px);
     background: var(--cc-base);
