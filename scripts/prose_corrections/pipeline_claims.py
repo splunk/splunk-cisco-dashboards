@@ -159,13 +159,6 @@ CORRECTIONS = [
         "",
         "the search reads the Cisco_ThousandEyes data model and never expands this macro",
     ),
-    (
-        "teuc_5_9_52_trace_span_analysis",
-        "related_info",
-        "Traces route through <code>index_thousandeyes</code> in typical Splunk TA deployments.",
-        "Traces route through <code>index_thousandeyes</code> in typical Splunk TA deployments; this search reads them through the <code>Cisco_ThousandEyes.Test_Traces</code> data model rather than scanning the index directly.",
-        "the bullet implied an index scan; the search reads the trace data model",
-    ),
 
     # -- R4: the macro does the opposite of what the bullet claims ---------
     (

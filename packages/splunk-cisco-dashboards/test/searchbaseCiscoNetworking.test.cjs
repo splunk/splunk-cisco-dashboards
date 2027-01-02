@@ -212,3 +212,15 @@ test("Meraki ranks before limiting and separates disconnects from failures", () 
   assert.match(search("secure_networking_meraki_top_ssids_by_auth_failures"), /by ssid\s*\| sort 15 - failures - affected_clients ssid/);
   assert.match(search("secure_networking_meraki_wireless_connectivity_outcome_trend"), /result="failure", "failure".*meraki_event_type="disassociation", "disassociation"/);
 });
+
+test('Lateral movement accepts IPv4 and IPv6 sources but not MAC addresses', () => {
+  const stanza = blocks.get('security_operations_lateral_movement_identity_network_pivots');
+  const filters = [...stanza.matchAll(/source_ip=if\((.*?),source_ip,null\(\)\)/g)];
+  assert.equal(filters.length, 2);
+  for (const [, predicate] of filters) {
+    const patterns = [...predicate.matchAll(/match\(source_ip,"([^"]+)"\)/g)].map(m => new RegExp(m[1].replace(/\\\\/g, '\\')));
+    const accepts = value => patterns.some(pattern => pattern.test(value));
+    for (const ip of ['10.1.2.3', 'fe80::1', '2001:db8:0:0:0:0:0:1']) assert.ok(accepts(ip), ip);
+    for (const other of ['aa:bb:cc:dd:ee:ff', 'AA-BB-CC-DD-EE-FF', 'host1']) assert.ok(!accepts(other), other);
+  }
+});

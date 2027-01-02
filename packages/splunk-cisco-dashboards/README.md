@@ -15,6 +15,7 @@ Use Dashboard Manager to create and share your own dashboards.
 - In Insights Workspace, select a chart for investigation options. Use the tile menu to configure or hide a tile.
 - Insights Workspace and command centers use Searchbase thresholds for matching metrics. ISE and remote access VPN failure rates require at least 20 attempts for a severity rating. Review the configured bands against your service targets.
 - Dashboard Manager avoids repeated page scans while charts draw and improves how editor labels identify their controls.
+- Fixed 18 searches that returned no data or an unusable chart when matching data was available. They cover ServiceNow, Meraki, SD-WAN, ISE, Umbrella, ThousandEyes, Catalyst, DC Networking, VMware and Attack Analyzer. ThousandEyes SaaS comparisons now group results by source agent. Meraki port rankings count each alert once.
 - Network inventory and fault searches keep readings from the same observation together, including when the latest poll omits a value.
 - DC Networking history charts use the latest reading per entity in each 15-minute interval. Unknown readings stay unknown. Intersight port rankings now show measured CRC errors before ports without a reported count.
 - Diagnostic Deep Dive now shows consistent search links in Insights Workspace and command centers. More charts include linked searches to investigate the underlying activity.
